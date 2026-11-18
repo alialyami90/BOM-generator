@@ -1536,6 +1536,13 @@ One PR each, test first, golden values unchanged. Each entry names the agent tha
   lead there, but *Search all parts*, an older project or two `other` rows with one part can.
   Fix: the plans are keyed per row (its tag), and `network.py` and the page's `_sfp_needs` read
   them per row; a regression test named after R3. Golden values unchanged. Size M.
+- **M97 — A Cisco or Moxa switch picks its make's extended-temperature SFP.** *`parts-network`;
+  Q83 (a).* Since psa-devices 1.18.0 (M85) the automatic SFP of a Cisco or Moxa switch is the
+  first matching SFP of its make (`engine/network.py`), which is the low tier, and some low tiers
+  are commercial-temperature parts (Moxa 0 to 60 °C). Fix: among the switch's own make, pick the
+  extended-temperature tier (the mid tier in today's data); a make with no such part falls back
+  as today. The row's *Automatic* names the new part. A test named after the rule. Golden values
+  unchanged (the example project's switches are Ruggedcom). Size S.
 - **M94 — Desk parts stay out of the cabinets.** *`panel-layout`; Q81.* Point 6. Reported by
   reading, to confirm first: a monitor or keyboard (0 U, "on the workstation desk") is placed as a
   0 U unit in a generated PSA cabinet and its row offers a rack priority and a panel. Size S.
@@ -2119,11 +2126,12 @@ change to the data, the example, the golden values or projects already saved). (
 the five ids to drop the role, which changes `examples/`, the tests that name them and every
 saved project that uses them, and still needs a way to tell the two RST-2228 parts apart.
 
-**Q83 — The SFP a Cisco or Moxa switch picks by itself** (M86; found under M85). *Open.* The rule
+**Q83 — The SFP a Cisco or Moxa switch picks by itself** (M86; found under M85). *Answered (Ali,
+2026-11-19): (a), built as M97.* The rule
 is "the first matching SFP of the switch's make", and since psa-devices 1.18.0 those makes have
 SFPs, so such a switch takes its make's low tier where it took the Ruggedcom part before. Some
 low tiers are commercial-temperature parts (the Moxa ones 0 to 60 °C). (a) Among the switch's
-own make, pick the extended-temperature tier, the mid tier in today's data (recommended: a
+own make, pick the extended-temperature tier, the mid tier in today's data (chosen: a
 substation cabinet is not an office). (b) Keep the rule; the engineer changes the SFP on Parts.
 (c) Never follow the make: always the group's original.
 

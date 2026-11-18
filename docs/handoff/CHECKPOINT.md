@@ -3,6 +3,13 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-11-19: M91 merged; Ali says release v0.6.0 now and answers Q83 (a) (Lead)
+
+- **Base:** main `4bbd7ad` (#411). M91's CI had closed green; merged.
+- **Ali's answers:** release now, with today's rule for Q83; Q83 itself (a), the
+  extended-temperature SFP of the switch's own make, planned as M97 for after the release.
+- **Next:** this docs PR, the changelog PR, the bump PR; then M97.
+
 ## 2026-11-11, end of day: M82 to M90 and M95 on main, M91 in PR #411; the release waits for Ali (Lead)
 
 - **Base:** main `5306449` (#409) plus this docs PR. **Open: PR #411 (M91).** Its tests passed on
