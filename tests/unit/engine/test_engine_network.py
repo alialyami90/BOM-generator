@@ -1,6 +1,7 @@
 """Group C network and IO accessories (spec: Derivation rules -> Network accessories
 (group C); Data model and generation order, step 3)."""
 
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -10,6 +11,7 @@ from bomgen.engine.errors import EngineError
 from bomgen.engine.items import BomItem
 from bomgen.engine.network import accessories, automatic_sfp
 from bomgen.engine.units import expand_devices
+from bomgen.io.loader import load_library
 from bomgen.models.bom import Group, QtySum
 from bomgen.models.library import DeviceType, Media, PortSpeed, SfpChoice
 
@@ -271,3 +273,78 @@ def test_the_automatic_sfp_the_parts_page_names_is_the_one_the_bom_takes() -> No
     assert pick(fw, PortSpeed.G1) == summary(build([{"part_id": "FW"}], plans))[0][2] == "FR-SX"
     assert pick(rtac, PortSpeed.G1) == "SFP-SX"
     assert pick(rtac, PortSpeed.G10) is None
+
+
+# plan M97, Q83 (a): among the switch's own make, the extended-temperature tier, which is
+# the mid tier in the library's data; a make without one picks as before
+def tiered(part_id: str, make: str, tier: str) -> dict[str, Any]:
+    return sfp(part_id, "1G", "MM", make=make) | {"alt_group": "SFP-SX", "tier": tier}
+
+
+TIERED = (
+    switch("CISCO-SW", "L1", make="Cisco"),
+    switch("MOXA-SW", "L1", make="Moxa"),
+    switch("RC-SW", "L1"),
+    sfp("SFP-SX", "1G", "MM"),
+    tiered("SFP-SX.CISCO-LOW", "Cisco", "low"),
+    tiered("SFP-SX.CISCO-MID", "Cisco", "mid"),
+    tiered("SFP-SX.CISCO-HIGH", "Cisco", "high"),
+    tiered("SFP-SX.MOXA-LOW", "Moxa", "low"),
+    tiered("SFP-SX.MOXA-HIGH", "Moxa", "high"),
+    device("CM", "cable_manager", tag_pattern="Cable Manager"),
+)
+
+
+def tiered_pick(host_id: str) -> tuple[str | None, str | None]:
+    """The host's automatic 1G MM SFP, as the Parts page names it and as the BOM takes it."""
+    lib = library(*TIERED)
+    host = lib.get(host_id)
+    assert host is not None
+    named = automatic_sfp(host, PortSpeed.G1, Media.MM, lib)
+    p = panel(
+        [{"part_id": host_id}],
+        port_plans={host_id: {"uplinks": [{"count": 4, "speed": "1G", "media": "MM"}]}},
+    )
+    taken = accessories(p, expand_devices(p, lib), lib)[0].line.part_id
+    return (named.part_id if named is not None else None, taken)
+
+
+def test_cisco_switch_takes_its_make_extended_temperature_sfp() -> None:
+    assert tiered_pick("CISCO-SW") == ("SFP-SX.CISCO-MID", "SFP-SX.CISCO-MID")
+
+
+def test_make_without_mid_tier_falls_back_to_first_same_make_sfp() -> None:
+    assert tiered_pick("MOXA-SW") == ("SFP-SX.MOXA-LOW", "SFP-SX.MOXA-LOW")
+
+
+def test_ruggedcom_switch_sfp_unchanged() -> None:
+    assert tiered_pick("RC-SW") == ("SFP-SX", "SFP-SX")
+
+
+SHIPPED = Path(__file__).resolve().parents[3] / "data" / "library" / "psa-devices.yaml"
+
+
+@pytest.mark.parametrize(
+    ("make", "expected"),
+    [
+        (
+            "Cisco",  # GLC-LX-SM-RGD, SFP-GE-S, GLC-FE-100FX-RGD
+            ["SFP-1G-LX-SM.CISCO-MID", "SFP-1G-SX-MM.CISCO-MID", "SFP-100M-FX-MM.CISCO-MID"],
+        ),
+        (
+            "Moxa",  # the -T parts; Moxa's one 100M MM SFP, SFP-1FEMLC-T, is its low tier
+            ["SFP-1G-LX-SM.MOXA-MID", "SFP-1G-SX-MM.MOXA-MID", "SFP-100M-FX-MM.MOXA-LOW"],
+        ),
+        ("Ruggedcom", ["SFP-1G-LX-SM", "SFP-1G-SX-MM", "SFP-100M-FX-MM"]),
+    ],
+)
+def test_shipped_library_switch_takes_its_make_extended_temperature_sfp(
+    make: str, expected: list[str]
+) -> None:
+    lib = load_library(SHIPPED)
+    host = next(d for d in lib.devices if d.category == "network_switch" and d.make == make)
+    links = [(PortSpeed.G1, Media.SM), (PortSpeed.G1, Media.MM), (PortSpeed.M100, Media.MM)]
+
+    picks = [automatic_sfp(host, speed, media, lib) for speed, media in links]
+
+    assert [p.part_id if p is not None else None for p in picks] == expected

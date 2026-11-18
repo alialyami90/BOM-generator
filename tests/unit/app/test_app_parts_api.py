@@ -1030,3 +1030,33 @@ def test_m87_a_switch_the_hand_written_files_do_not_place_says_so(
 
     assert l1["pin"] is None
     assert (l1["sfp"], l1["sfp_reason"], l1["sfp_hand"]) == ([], NOT_PLACED, None)
+
+
+@pytest.mark.parametrize(
+    ("switch", "expected"),
+    [
+        (
+            "RST2228-L2.CISCO-LOW",
+            {"SFP-1G-LX-SM.CISCO-MID", "SFP-1G-SX-MM.CISCO-MID", "SFP-100M-FX-MM.CISCO-MID"},
+        ),
+        (
+            "RST2228-L2.MOXA-LOW",  # Moxa's one 100M MM SFP is its low tier, a -T part
+            {"SFP-1G-LX-SM.MOXA-MID", "SFP-1G-SX-MM.MOXA-MID", "SFP-100M-FX-MM.MOXA-LOW"},
+        ),
+    ],
+)
+def test_m97_the_automatic_sfp_of_a_cisco_or_moxa_switch_is_the_one_the_bom_takes(
+    project: Path, substation: Path, store: LibraryStore, switch: str, expected: set[str]
+) -> None:
+    """plan M97, Q83 (a): the shipped library's Cisco and Moxa switches take their make's
+    extended-temperature SFPs; the row's *Automatic* names the part each BOM row prints."""
+    shipped = EXAMPLES.parent / "data" / "library" / "psa-devices.yaml"
+    shutil.copyfile(shipped, project.parent / "library.yaml")
+    edit(substation, "part_id: RST2228-L2,", f"part_id: {switch},")
+    psa1 = substation.parent / "panels" / "psa1.yaml"
+    psa1.write_text(psa1.read_text("utf-8").replace("RST2228-L2", switch), "utf-8")
+
+    page = parts_page(project, "gis01", store)
+
+    assert {f["auto"] for f in row(page["parts"], "l2")["sfp"]} == expected
+    assert page_sfps(page) == bom_sfps(substation)
