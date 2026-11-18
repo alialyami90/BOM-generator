@@ -15,6 +15,10 @@ rather than copy it.
   PC only for what needs Excel or a person at the screen (NEXT.md §1). The main session is the
   lead; the nine agents are in `.claude/agents/` (`CLAUDE.md` "Agents") and their state in
   [CLI-HANDOFF.md](CLI-HANDOFF.md).
+- **v0.6.0 is released** (#415, 2026-11-19, `ecef241`) with `bomgen-setup-0.6.0.exe` and
+  psa-devices 1.18.0: https://github.com/alialyami90/BOM-generator/releases/tag/v0.6.0. It
+  ships M82–M87, M89, M90, M91 and M95 (#397–#411), Ali's six points on v0.5.0. Changelog
+  section #414.
 - **v0.5.0 is released** (#392, 2026-11-04) with `bomgen-setup-0.5.0.exe` and psa-devices 1.17.0.
   It ships M70–M81 (#373–#389; `plan.md` "M70–M81" has
   each PR number and the coverage table of the workflow review): panel and row notes with a
@@ -123,16 +127,16 @@ rather than copy it.
   is Rejected. The next free ADR is **0042**, the next free question **Q93** and the next
   milestone **M98** (M70–M81 are done; Q72 "only above", Q73 "both, built-in by default").
   M82–M96 are planned (2026-11-11), ADR 0041 is reserved for M88 and Q74–Q84 belong to them
-  (Q75, Q82 and Q85 answered, Q78 partly; Q86–Q92 came out of the work). **On main, not yet
-  released:** M82–M87, M89, M90, M91 and M95 (#397–#411); psa-devices is 1.18.0. **Ali gave
-  the go-ahead for v0.6.0 on 2026-11-19** and answered Q83 (a), planned as M97. Q51 (annunciator) and Q55 (categories for the contractor's other part types) are open.
-- **Changelog** has a `[0.5.0]` section, and `[Unreleased]` is empty.
+  (Q75, Q82 and Q85 answered, Q78 partly; Q86–Q92 came out of the work). M82–M87, M89, M90,
+  M91 and M95 shipped in v0.6.0. Ali answered Q83 (a) on 2026-11-19, planned as M97
+  (`parts-network`, in progress). Q51 (annunciator) and Q55 (categories for the contractor's other part types) are open.
+- **Changelog** has a `[0.6.0]` section, and `[Unreleased]` is empty.
 - **Next work:** the rest of M82–M96, Ali's six points on v0.5.0 of 2026-11-11 (`plan.md`
   "M82–M94", `backlog.md` "v0.6"). Done on main: the substation switch (M82), the part picker
   (M83), the Library list (M84), SFP alternatives (M85), SFP rows and a typed quantity (M86,
   M87), the L2 link line on Parts and on Panels › Ports (M89), the row controls (M90), and
   the suite green on Windows with a CI job (M95), and Add a device's roles (M91). Next: the
-  v0.6.0 release, then M97 (Q83 (a)), M96, M92 to M94, and M88 after ADR 0041. Still
+  M97 (Q83 (a)), then M96, M92 to M94, and M88 after ADR 0041. Still
   waiting on Ali: try *Use Excel* in PDF export on Windows (NEXT §3), his hand test of drag
   and drop on Windows (ALI-8), and his answers on the v0.3.4 review list (keyboard nameplate, a
   DC supply-voltage check, Q51, Q55, reviewer mode, Q11/Q23). Open ends the workstreams left:
