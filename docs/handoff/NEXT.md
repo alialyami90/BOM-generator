@@ -117,10 +117,9 @@ path exists before relying on it.
    being an IP KVM (Q78, partly answered). Each open question has a recommended answer that its
    milestone assumes until Ali answers.
 
-**Next work: the v0.6.0 release, then M97.** M91 merged (#411) on 2026-11-19, and Ali gave the
-go-ahead the same day: release now, with today's rule for Q83. Section 5's steps: the changelog
-PR, then the bump PR. Then M97 (Q83 (a)). After the release, Ali must
-import that release's `default.bomlib` to get psa-devices 1.18.0, since an upgrade keeps the
+**Next work: M97 (Q83 (a)).** v0.6.0 was released on 2026-11-19 (#415) with M82–M91 and M95;
+`parts-network` builds M97 on `feat/m97-sfp-extended-temperature`. Ali must
+import v0.6.0's `default.bomlib` to get psa-devices 1.18.0, since an upgrade keeps the
 installed library. M96, M92 to M94 and M88 follow. Ali's field tests of
 v0.5.0 (PDF export with Excel, drag and drop) and the open ends in STATE.md §1 stay open.
 

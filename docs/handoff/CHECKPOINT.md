@@ -3,6 +3,15 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-11-19: v0.6.0 released (Lead)
+
+- **Base:** main `ecef241` (#415). https://github.com/alialyami90/BOM-generator/releases/tag/v0.6.0
+  with `bomgen-setup-0.6.0.exe` and `default.bomlib` (psa-devices 1.18.0). Changelog #414,
+  handoff #412. Local gate on the PC before the bump: 3659 passed, 7 skipped.
+- **Not done:** none of M82–M91 seen in the app window yet; that is Ali's check of v0.6.0, after
+  importing its `default.bomlib` (an upgrade keeps the installed library).
+- **Next:** M97 (`parts-network`, dispatched), then M96, M92 to M94, M88 after ADR 0041.
+
 ## 2026-11-19: M91 merged; Ali says release v0.6.0 now and answers Q83 (a) (Lead)
 
 - **Base:** main `4bbd7ad` (#411). M91's CI had closed green; merged.
