@@ -74,7 +74,7 @@ path exists before relying on it.
   either. Don't move golden values without an ADR. Only Ali marks ADRs Accepted. Don't commit `.xlsx`.
   Don't force-push (LESSONS "Branch restart"). Don't bump the version outside a release PR (on main it
   publishes at once). Don't push tags.
-- Next free numbers: ADR 0042, Q93, milestone M98. Handed out for M82–M94 (2026-11-11): ADR 0041
+- Next free numbers: ADR 0043, Q95, milestone M100. Handed out for M82–M94 (2026-11-11): ADR 0041
   to `parts-network` for M88, Q74–Q81 as `plan.md` section 6 lists them. Handed out for M70–M81
   (2026-11-04): ADR 0038 to
   W4 for M73, ADR 0039 and Q73 to W2 for M78, ADR 0040 to the lead for M77, Q72 to W4 for M72;
@@ -110,15 +110,20 @@ path exists before relying on it.
 12. **Q74, Q76 to Q81, Q83, Q84 and Q86 to Q92** (2026-11-11) are open in plan §6, from Ali's six
    points on v0.5.0 and the work on them; Q82, Q83 and Q85 are answered. Q83 (the SFP a Cisco
    or Moxa switch picks by itself) was answered (a) on 2026-11-19: the extended-temperature tier
-   of the switch's make, built as M97.
+   of the switch's make, built as M97. Q93 and Q94 came out of M97 and are answered; Q93 is
+   superseded by ADR 0042 (i) (a).
    Ali answered Q75 the same day: the substation list stays open only while the mouse button is
    held, which fits M82's cause; the "duplicate" is the library id `SEL-2730M-EXT` shown as a
    part's name (Q82); and the SFPs on a monitor and a KVM are the link line of M89, his KVM not
    being an IP KVM (Q78, partly answered). Each open question has a recommended answer that its
    milestone assumes until Ali answers.
 
-**Next work: M97 (Q83 (a)).** v0.6.0 was released on 2026-11-19 (#415) with M82–M91 and M95;
-`parts-network` builds M97 on `feat/m97-sfp-extended-temperature`. Ali must
+**Next work: M99, once Ali accepts ADR 0042.** Work paused on 2026-11-19 at Ali's request with no
+open PR. Since v0.6.0 (#415): M97 (#417, the make's mid-tier SFP), M98 (#418 research, #419 the
+`operating_temp_c` field, psa-devices 1.19.0). ADR 0042 is Proposed; Ali answered its questions
+((i) (a) `min` ≤ -40 °C, (ii) (a) no figure does not count) but has not said "Accepted": ask
+first. Then dispatch M99 to `parts-network` (`plan.md` M99): `automatic_sfp` reads the range,
+Cisco 1G SX moves to GLC-SX-MM-RGD, spec step 3 and ADR 0014 item 1 amended again. Ali must
 import v0.6.0's `default.bomlib` to get psa-devices 1.18.0, since an upgrade keeps the
 installed library. M96, M92 to M94 and M88 follow. Ali's field tests of
 v0.5.0 (PDF export with Excel, drag and drop) and the open ends in STATE.md §1 stay open.

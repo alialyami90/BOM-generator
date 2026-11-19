@@ -625,3 +625,11 @@ The rules are in ADR 0013 and the design spec (R1–R10).
 - **W1 M81 (2026-11-04).** A part's port tag counts its largest port group: summing every group
   tagged the C9300-24T "33-port" (24 access + 8 SFP slots + 1 management). A `list[str]` field
   that is one CSV cell needs excluding from the "every list is a child table" test.
+- **Lead, 2026-11-19 (M97, M98).** A tier is not a rating: "mid" meant -40 °C for Moxa and most
+  Cisco groups, but Cisco's SFP-GE-S mid tier is -5 to 85 °C. Check a stand-in against the data
+  before an answer rests on it; Q93 was answered on the stand-in and reopened a day later.
+- The device-db `Tier` model forbids unknown keys, so a research agent cannot add a tier field
+  until `src/` does; it parks figures under the free-form `ratings` key. Dispatch the model
+  change first, or tell the research agent where to put them.
+- A psa-devices bump touches `release.yml` (version, notes, first-start check), `examples/project.yaml`,
+  README and `tests/unit/app/test_app_library_edit.py`'s version literal.
