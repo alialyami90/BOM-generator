@@ -3,6 +3,21 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-11-19, paused: M97 and M98 on main; M99 waits for ADR 0042 (Lead)
+
+- **Base:** main after #419. No open PR. `[Unreleased]` holds M97 and M98; psa-devices 1.19.0.
+- **Done:** M97 (#417): with no SFP choice, a Cisco or Moxa switch takes its make's mid tier;
+  ADR 0014 item 1 and spec step 3 amended. M98: `device-research` sourced a range for every SFP
+  tier (#418); `library-parts` added `operating_temp_c` to parts, device-db tiers, the build,
+  CSV and the device editor, with ADR 0042 (#419).
+- **Found:** Cisco's "extended temperature" is -5 to 85 °C. SFP-GE-S, the Cisco 1G SX mid tier,
+  is not a -40 °C part, and Cisco's low tiers are -5 to 85 °C, not commercial.
+- **Ali's answers:** Q93 (a), then superseded by ADR 0042 (i) (a) `min` ≤ -40 °C; (ii) (a) a
+  part with no figure does not count; Q94 (b); spec and ADR amended by dated note.
+- **Not done:** ADR 0042 not yet marked Accepted; M99 not started; nothing of M97 or M98 seen
+  on screen; the three Siemens SFP ranges are assumed from the family.
+- **Next:** ask Ali to accept ADR 0042, then M99 (`parts-network`).
+
 ## 2026-11-19: v0.6.0 released (Lead)
 
 - **Base:** main `ecef241` (#415). https://github.com/alialyami90/BOM-generator/releases/tag/v0.6.0
