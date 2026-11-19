@@ -1546,7 +1546,8 @@ records:
     product_url: https://www.cebeo.be/catalog/fr-be/products/siemens-ruggedcom-accessory-sfp-1-x-1000mbit-s-1000base-lx-lc-in-terface-optical-s-5309926
     notes: Legacy RUGGEDCOM code 1FG52; third-party compatibles are sold as 1FG52-AO (AddOn) and 1FG52-C
       (ProLabs). 6GK6000-8FG53 is the 25 km variant. The -40/85 C rating is assumed from the RUGGEDCOM
-      family (not verified).
+      family (not verified for this code; no Siemens data sheet for it was found). The Siemens data sheet
+      of 6GK6000-8FG52-4EA0 (module with 4 x SFP1132-1LX10, 1310 nm, 10 km) gives -40 ... +85 C.
     mounting_kind: plug_in
     height_u: 0
     height_note: SFP cage of its host switch
@@ -1557,13 +1558,19 @@ records:
       low:
         model: GLC-LH-SMD
         ordering_code: GLC-LH-SMD
-        description: 1000BASE-LX/LH SMF 10 km, DOM, commercial temperature
+        description: 1000BASE-LX/LH SMF 10 km, DOM, extended temperature (-5 to 85 C)
         url: https://au.stockinthechannel.com/Product/Cisco-GLC-LH-SMD-network-transceiver-module-1000-Mbit-s-SFP-1300-nm/8600444
         notes: Part number seen on a manufacturer or distributor page this session.
         verified: true
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
+        ratings:
+          operating_temp_c:
+            min: -5
+            max: 85
+        sources:
+        - https://cisco.com/c/en/us/products/collateral/interfaces-modules/gigabit-ethernet-gbic-sfp-modules/datasheet-c78-366584.html
       mid:
         model: GLC-LX-SM-RGD
         ordering_code: GLC-LX-SM-RGD
@@ -1574,6 +1581,12 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
+        ratings:
+          operating_temp_c:
+            min: -40
+            max: 85
+        sources:
+        - https://cisco.com/c/en/us/products/collateral/interfaces-modules/gigabit-ethernet-gbic-sfp-modules/datasheet-c78-366584.html
       high:
         model: GLC-ZX-SM-RGD
         ordering_code: GLC-ZX-SM-RGD
@@ -1584,6 +1597,12 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
+        ratings:
+          operating_temp_c:
+            min: -40
+            max: 85
+        sources:
+        - https://cisco.com/c/en/us/products/collateral/interfaces-modules/gigabit-ethernet-gbic-sfp-modules/datasheet-c78-366584.html
   - make: Moxa
     manufacturer: Moxa Inc.
     tiers:
@@ -1597,6 +1616,12 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
+        ratings:
+          operating_temp_c:
+            min: 0
+            max: 60
+        sources:
+        - https://www.moxa.com/en/products/accessories/sfp-modules/gigabit-ethernet-sfp-modules/sfp-1g-series/sfp-1glxlc
       mid:
         model: SFP-1GLXLC-T
         ordering_code: SFP-1GLXLC-T
@@ -1607,6 +1632,12 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
+        ratings:
+          operating_temp_c:
+            min: -40
+            max: 85
+        sources:
+        - https://www.moxa.com/en/products/accessories/sfp-modules/gigabit-ethernet-sfp-modules/sfp-1g-series/sfp-1glxlc-t
       high:
         model: SFP-1GLHLC-T
         ordering_code: SFP-1GLHLC-T
@@ -1617,6 +1648,12 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
+        ratings:
+          operating_temp_c:
+            min: -40
+            max: 85
+        sources:
+        - https://www.moxa.com/en/products/accessories/sfp-modules/gigabit-ethernet-sfp-modules/sfp-1g-series/sfp-1glhlc-t
   sources:
   - https://www.cebeo.be/catalog/fr-be/products/siemens-ruggedcom-accessory-sfp-1-x-1000mbit-s-1000base-lx-lc-in-terface-optical-s-5309926
   - https://mall.industry.siemens.com/mall/en/kr/Catalog/Product/6GK6000-8FG53-0AB0
@@ -1652,23 +1689,36 @@ records:
       low:
         model: GLC-SX-MMD
         ordering_code: GLC-SX-MMD
-        description: 1000BASE-SX MMF, DOM, commercial temperature
+        description: 1000BASE-SX MMF, DOM, extended temperature (-5 to 85 C)
         url: https://eshop.spacecom.cz/detail/Cisco-GLCSXMMD-1000BASESX-SFP/638081
         notes: Part number seen on a manufacturer or distributor page this session.
         verified: true
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
+        ratings:
+          operating_temp_c:
+            min: -5
+            max: 85
+        sources:
+        - https://cisco.com/c/en/us/products/collateral/interfaces-modules/gigabit-ethernet-gbic-sfp-modules/datasheet-c78-366584.html
       mid:
         model: SFP-GE-S
         ordering_code: SFP-GE-S
-        description: 1000BASE-SX MMF, DOM, extended temperature
+        description: 1000BASE-SX MMF, DOM, extended temperature (-5 to 85 C)
         url: https://www.neweggbusiness.com/cisco-sfp-ge-s/p/9B-2AS-0093-00029
         notes: Part number seen on a manufacturer or distributor page this session.
         verified: true
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
+        ratings:
+          operating_temp_c:
+            min: -5
+            max: 85
+        sources:
+        - https://cisco.com/c/en/us/products/collateral/interfaces-modules/gigabit-ethernet-gbic-sfp-modules/datasheet-c78-366584.html
+        - https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-ie9300-rugged-series/catalyst-ie9300-rugged-series-ds.html
       high:
         model: GLC-SX-MM-RGD
         ordering_code: GLC-SX-MM-RGD
@@ -1679,6 +1729,12 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
+        ratings:
+          operating_temp_c:
+            min: -40
+            max: 85
+        sources:
+        - https://cisco.com/c/en/us/products/collateral/interfaces-modules/gigabit-ethernet-gbic-sfp-modules/datasheet-c78-366584.html
   - make: Moxa
     manufacturer: Moxa Inc.
     tiers:
@@ -1692,6 +1748,12 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
+        ratings:
+          operating_temp_c:
+            min: 0
+            max: 60
+        sources:
+        - https://www.moxa.com/en/products/accessories/sfp-modules/gigabit-ethernet-sfp-modules/sfp-1g-series/sfp-1gsxlc
       mid:
         model: SFP-1GSXLC-T
         ordering_code: SFP-1GSXLC-T
@@ -1702,6 +1764,12 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
+        ratings:
+          operating_temp_c:
+            min: -40
+            max: 85
+        sources:
+        - https://www.moxa.com/en/products/accessories/sfp-modules/gigabit-ethernet-sfp-modules/sfp-1g-series/sfp-1gsxlc-t
       high:
         model: SFP-1GLSXLC-T
         ordering_code: SFP-1GLSXLC-T
@@ -1712,6 +1780,12 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
+        ratings:
+          operating_temp_c:
+            min: -40
+            max: 85
+        sources:
+        - https://www.moxa.com/en/products/accessories/sfp-modules/gigabit-ethernet-sfp-modules/sfp-1g-series/sfp-1glsxlc-t
   sources:
   - https://shop.electro-matic.com/6gk60008fg510aa0
   - https://www.cebeo.be/catalog/fr-be/products/siemens-ruggedcom-accessory-sfp-1-x-1000mbit-s-1000base-sx-lc-in-terface-optical-m-5309923
@@ -1747,13 +1821,19 @@ records:
       low:
         model: GLC-FE-100FX
         ordering_code: GLC-FE-100FX
-        description: 100BASE-FX MMF 1310 nm 2 km, commercial temperature
+        description: 100BASE-FX MMF 1310 nm 2 km, extended temperature (-5 to 85 C)
         url: https://multitronic.fi/en/products/54396/cisco-100base-fx-sfp-module-for-gigabit-ethernet-ports--1310-nm-wavelength--2-km-over-mmf
         notes: Part number seen on a manufacturer or distributor page this session.
         verified: true
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
+        ratings:
+          operating_temp_c:
+            min: -5
+            max: 85
+        sources:
+        - https://www.cisco.com/c/en/us/products/collateral/interfaces-modules/fast-ethernet-sfp-modules/datasheet-c78-486906.html
       mid:
         model: GLC-FE-100FX-RGD
         ordering_code: GLC-FE-100FX-RGD
@@ -1764,6 +1844,12 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
+        ratings:
+          operating_temp_c:
+            min: -40
+            max: 85
+        sources:
+        - https://www.cisco.com/c/en/us/products/collateral/interfaces-modules/fast-ethernet-sfp-modules/datasheet-c78-486906.html
       high:
         model: GLC-FE-100LX-RGD
         ordering_code: GLC-FE-100LX-RGD
@@ -1774,6 +1860,12 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
+        ratings:
+          operating_temp_c:
+            min: -40
+            max: 85
+        sources:
+        - https://www.cisco.com/c/en/us/products/collateral/interfaces-modules/fast-ethernet-sfp-modules/datasheet-c78-486906.html
   - make: Moxa
     manufacturer: Moxa Inc.
     tiers:
@@ -1789,6 +1881,12 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
+        ratings:
+          operating_temp_c:
+            min: -40
+            max: 85
+        sources:
+        - https://www.moxa.com/en/products/accessories/sfp-modules/fast-ethernet-sfp-modules/sfp-1fe-series/sfp-1femlc-t
       mid:
         model: SFP-1FEMLC-T
         ordering_code: SFP-1FEMLC-T
@@ -1802,6 +1900,12 @@ records:
         height_u: 0
         mounting_kind: plug_in
         supply_type: none
+        ratings:
+          operating_temp_c:
+            min: -40
+            max: 85
+        sources:
+        - https://www.moxa.com/en/products/accessories/sfp-modules/fast-ethernet-sfp-modules/sfp-1fe-series/sfp-1femlc-t
       high:
         model: SFP-1FESLC-T
         ordering_code: SFP-1FESLC-T
@@ -1813,6 +1917,12 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
+        ratings:
+          operating_temp_c:
+            min: -40
+            max: 85
+        sources:
+        - https://www.moxa.com/en/products/accessories/sfp-modules/fast-ethernet-sfp-modules/sfp-1fe-series/sfp-1feslc-t
   sources:
   - https://mall.industry.siemens.com/mall/en/us/Catalog/Product/6GK60008FE500AA0
   - https://outlet.cisco.com/us/glc-fe-100fxrgd-rf.html
@@ -1835,7 +1945,10 @@ records:
       min: -40
       max: 85
     product_url: https://www.touchpoint.com.au/shop/fr-tran-sx-1ge-sfp-sx-transceiver-module-40-to-85c-over-mmf-for-all-systems-with-sfp-and-sfp-sfp-slots/
-    notes: 'FN-TRAN-SX is the commercial-temperature equivalent. Fortinet-coded third-party compatibles
+    notes: 'The -40 to 85 C figure is in the Fortinet name of the part (FortiGate Rugged Series data sheet,
+      https://www.fortinet.com/content/dam/fortinet/assets/data-sheets/FortiGate_Rugged_Series.pdf: "1 GE
+      SFP SX transceiver module, -40 C to 85 C, over MMF"). FN-TRAN-SX is the standard equivalent (the
+      Fortinet Transceivers data sheet gives it -20 C to 85 C). Fortinet-coded third-party compatibles
       exist: AddOn FR-TRAN-SX-AO, Axiom, ProLine. Non-Fortinet optics in a FortiGate may not be supported
       by Fortinet TAC.'
     mounting_kind: plug_in
@@ -1848,7 +1961,7 @@ records:
       low:
         model: GLC-SX-MMD
         ordering_code: GLC-SX-MMD
-        description: 1000BASE-SX MMF DOM, commercial temperature (only if the firewall vendor changes)
+        description: 1000BASE-SX MMF DOM, extended temperature (-5 to 85 C) (only if the firewall vendor changes)
         url: https://eshop.spacecom.cz/detail/Cisco-GLCSXMMD-1000BASESX-SFP/638081
         notes: Part number seen on a manufacturer or distributor page this session. Applies when the firewall
           is changed to Cisco ISA3000.
@@ -1856,16 +1969,29 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
+        ratings:
+          operating_temp_c:
+            min: -5
+            max: 85
+        sources:
+        - https://cisco.com/c/en/us/products/collateral/interfaces-modules/gigabit-ethernet-gbic-sfp-modules/datasheet-c78-366584.html
       mid:
         model: SFP-GE-S
         ordering_code: SFP-GE-S
-        description: 1000BASE-SX MMF DOM, extended temperature
+        description: 1000BASE-SX MMF DOM, extended temperature (-5 to 85 C)
         url: https://www.neweggbusiness.com/cisco-sfp-ge-s/p/9B-2AS-0093-00029
         notes: Part number seen on a manufacturer or distributor page this session.
         verified: true
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
+        ratings:
+          operating_temp_c:
+            min: -5
+            max: 85
+        sources:
+        - https://cisco.com/c/en/us/products/collateral/interfaces-modules/gigabit-ethernet-gbic-sfp-modules/datasheet-c78-366584.html
+        - https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-ie9300-rugged-series/catalyst-ie9300-rugged-series-ds.html
       high:
         model: GLC-SX-MM-RGD
         ordering_code: GLC-SX-MM-RGD
@@ -1876,6 +2002,12 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
+        ratings:
+          operating_temp_c:
+            min: -40
+            max: 85
+        sources:
+        - https://cisco.com/c/en/us/products/collateral/interfaces-modules/gigabit-ethernet-gbic-sfp-modules/datasheet-c78-366584.html
   - make: Moxa
     manufacturer: Moxa Inc.
     tiers:
@@ -1890,6 +2022,12 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
+        ratings:
+          operating_temp_c:
+            min: 0
+            max: 60
+        sources:
+        - https://www.moxa.com/en/products/accessories/sfp-modules/gigabit-ethernet-sfp-modules/sfp-1g-series/sfp-1gsxlc
       mid:
         model: SFP-1GSXLC-T
         ordering_code: SFP-1GSXLC-T
@@ -1900,6 +2038,12 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
+        ratings:
+          operating_temp_c:
+            min: -40
+            max: 85
+        sources:
+        - https://www.moxa.com/en/products/accessories/sfp-modules/gigabit-ethernet-sfp-modules/sfp-1g-series/sfp-1gsxlc-t
       high:
         model: SFP-1GLSXLC-T
         ordering_code: SFP-1GLSXLC-T
@@ -1910,6 +2054,12 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
+        ratings:
+          operating_temp_c:
+            min: -40
+            max: 85
+        sources:
+        - https://www.moxa.com/en/products/accessories/sfp-modules/gigabit-ethernet-sfp-modules/sfp-1g-series/sfp-1glsxlc-t
   sources:
   - https://datacenter360.ca/?p=146834
   - https://www.touchpoint.com.au/shop/fr-tran-sx-1ge-sfp-sx-transceiver-module-40-to-85c-over-mmf-for-all-systems-with-sfp-and-sfp-sfp-slots/
