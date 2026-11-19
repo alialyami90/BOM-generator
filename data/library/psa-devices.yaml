@@ -7,7 +7,8 @@
 # datasheet inrush and input voltage range from data/device-db/ (plan Q38), and its make
 # as the device database records it, then the parts and MCB brand sets in
 # data/library/additions.yaml, with its overrides applied. Each SFP alternative takes the
-# port of the part it replaces (plan M85).
+# port of the part it replaces (plan M85). Every part whose record gives an operating
+# temperature carries it (ADR 0042).
 
 devices:
   # --- Group B: network cabinets (example workbook, 'Panel 1'!B4:H12) -----------------
@@ -82,6 +83,9 @@ devices:
     ports:  # device database (PR #18); the workbook gives no port inventory. Slot 6 is blank (G00).
       - { count: 20, speed: 1G, kind: sfp_slot, usable_for: any }  # slots 1-5, 100M/1G
       - { count: 4, speed: 1G, kind: sfp_slot, usable_for: uplink }  # slot 0, SFP+
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Network switch"
       - "L2 switch"
@@ -128,6 +132,9 @@ devices:
       - { count: 4, speed: 1G, kind: sfp_slot, usable_for: uplink }  # SFP+ (1/10G), 1G fitted
       # Written 1G, not the device database's 10G: 1G SFPs are fitted, and M1c matches groups by speed.
     excluded_from_power: false
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Network switch"
       - "L1 switch"
@@ -170,6 +177,9 @@ devices:
       - { count: 4, speed: 1G, kind: sfp_slot, usable_for: uplink }  # ports 1-4
       - { count: 4, speed: 1G, media: RJ45, kind: fixed, usable_for: any }  # ports 5-8
       - { count: 16, speed: 100M, media: MM, kind: fixed, usable_for: ied }  # ports 9-24
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Network switch"
       - "EXT switch"
@@ -212,6 +222,9 @@ devices:
     load_type: CONTINUOUS
     power_supplies: 2
     min_branch_mcb_a: 2
+    operating_temp_c:
+      min: -40
+      max: 75
     tags:
       - "Gateway"
     sources:
@@ -297,6 +310,9 @@ devices:
       - { part_id: SEL-C961-025, qty: 1 }
       - { part_id: SEL-915900043, qty: 1 }
 
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Gps clock"
     sources:
@@ -337,6 +353,9 @@ devices:
         count: 5
         per: serial_port
         description: "Terminal Blocks for RTAC COM Port"  # 'Panel 3'!C60
+    operating_temp_c:
+      min: -40
+      max: 75
     tags:
       - "Rtac"
     sources:
@@ -377,6 +396,9 @@ devices:
       - { part_id: SEL-2243, qty: 2 }
       - { part_id: SEL-2244-2, qty: 4 }
 
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Io chassis"
     sources:
@@ -400,6 +422,9 @@ devices:
     model: SEL-2242
     ordering_code: "2242#5DPM"
     description_template: "Chassis/Backpane"
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Component"
     sources:
@@ -415,6 +440,9 @@ devices:
     model: SEL-2241
     ordering_code: "2241#4D2J"
     description_template: "RTAC"
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Component"
     sources:
@@ -430,6 +458,9 @@ devices:
     model: SEL-2243
     ordering_code: "224311X0"
     description_template: "Power Coupler (125V DC)"
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Component"
     sources:
@@ -453,6 +484,9 @@ devices:
         first_slot: D
         # 'Panel 3'!C55:C58 (trailing space trimmed)
         description: 'Knife Disconnect Terminal Blocks For Axion "{slot} Slot" (DI)'
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Component"
     sources:
@@ -481,6 +515,9 @@ devices:
     load_type: CONTINUOUS
     power_supplies: 2
     min_branch_mcb_a: 2
+    operating_temp_c:
+      min: -40
+      max: 75
     tags:
       - "Workstation"
     sources:
@@ -515,6 +552,9 @@ devices:
     load_type: CONTINUOUS
     power_supplies: 1  # single-fed through the change-over diodes (WS-QCOD-1)
     min_branch_mcb_a: 2
+    operating_temp_c:
+      min: 0
+      max: 55
     tags:
       - "Monitor"
     sources:
@@ -537,6 +577,9 @@ devices:
     ordering_code: K-TEK-A420TP-KP-FN-MDT
     description_template: "Industrial Keyboard & Mouse"
     tag_pattern: "Keyboard & Mouse"
+    operating_temp_c:
+      min: -20
+      max: 60
     tags:
       - "Peripheral"
     sources:
@@ -560,6 +603,9 @@ devices:
     ports:
       - { count: 1, speed: 1G, media: SM, kind: fixed }
 
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Sfp"
       - "1-port"
@@ -579,6 +625,9 @@ devices:
     ports:
       - { count: 1, speed: 1G, media: MM, kind: fixed }
 
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Sfp"
       - "1-port"
@@ -596,6 +645,9 @@ devices:
     ports:
       - { count: 1, speed: 100M, media: MM, kind: fixed }
 
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Sfp"
       - "1-port"
@@ -613,6 +665,9 @@ devices:
     ports:
       - { count: 1, speed: 1G, media: MM, kind: fixed }
 
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Sfp"
       - "1-port"
@@ -667,6 +722,9 @@ devices:
     voltage_v: 230
     unit_power_w: 11  # 'Power Consumption'!I17
     load_type: INTERMITTENT
+    operating_temp_c:
+      min: -20
+      max: 55
     tags:
       - "Lamp"
     sources:
@@ -686,6 +744,9 @@ devices:
     voltage_v: 230
     unit_power_w: 87  # 'Power Consumption'!I18, per fan
     load_type: INTERMITTENT
+    operating_temp_c:
+      min: -30
+      max: 55
     tags:
       - "Fan"
     sources:
@@ -744,6 +805,9 @@ devices:
       - { part_id: IPR-SUPP-2900944, qty: 1 }
       - { part_id: IPR-BRACKET-2900954, qty: 1 }
 
+    operating_temp_c:
+      min: -40
+      max: 55
     tags:
       - "Relay"
     sources:
@@ -760,6 +824,9 @@ devices:
     model: "2900934"
     ordering_code: "2900934"
     description_template: "IPR Relay Base"
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Component"
 
@@ -839,6 +906,9 @@ devices:
     load_type: CONTINUOUS  # 'Power Consumption'!K84
     power_supplies: 1  # single-fed through PSA3's change-over diodes (PSA3-QCOD-1)
     min_branch_mcb_a: 2
+    operating_temp_c:
+      min: 0
+      max: 55
     tags:
       - "Annunciator"
     sources:
@@ -859,6 +929,9 @@ devices:
     model: US-EMLP (60X30)
     ordering_code: "0828805"
     description_template: "Device nameplate, white PVC plate 60 x 30 mm, self-adhesive"
+    operating_temp_c:
+      min: -30
+      max: 80
     tags:
       - "Accessory"
 
@@ -899,6 +972,9 @@ devices:
     model: SEL-9524B
     ordering_code: "Included with SEL-2488"
     description_template: "GPS/GLONASS Antenna"
+    operating_temp_c:
+      min: -50
+      max: 85
     tags:
       - "Accessory"
 
@@ -3992,6 +4068,9 @@ devices:
       - { count: 1, speed: 1G, media: SM, kind: fixed }
     alt_group: SFP-1G-LX-SM
     tier: low
+    operating_temp_c:
+      min: -5
+      max: 85
     tags:
       - "Sfp"
       - "1-port"
@@ -4014,6 +4093,9 @@ devices:
       - { count: 1, speed: 1G, media: SM, kind: fixed }
     alt_group: SFP-1G-LX-SM
     tier: mid
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Sfp"
       - "1-port"
@@ -4036,6 +4118,9 @@ devices:
       - { count: 1, speed: 1G, media: SM, kind: fixed }
     alt_group: SFP-1G-LX-SM
     tier: high
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Sfp"
       - "1-port"
@@ -4058,6 +4143,9 @@ devices:
       - { count: 1, speed: 1G, media: SM, kind: fixed }
     alt_group: SFP-1G-LX-SM
     tier: low
+    operating_temp_c:
+      min: 0
+      max: 60
     tags:
       - "Sfp"
       - "1-port"
@@ -4080,6 +4168,9 @@ devices:
       - { count: 1, speed: 1G, media: SM, kind: fixed }
     alt_group: SFP-1G-LX-SM
     tier: mid
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Sfp"
       - "1-port"
@@ -4102,6 +4193,9 @@ devices:
       - { count: 1, speed: 1G, media: SM, kind: fixed }
     alt_group: SFP-1G-LX-SM
     tier: high
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Sfp"
       - "1-port"
@@ -4124,6 +4218,9 @@ devices:
       - { count: 1, speed: 1G, media: MM, kind: fixed }
     alt_group: SFP-1G-SX-MM
     tier: low
+    operating_temp_c:
+      min: -5
+      max: 85
     tags:
       - "Sfp"
       - "1-port"
@@ -4146,6 +4243,9 @@ devices:
       - { count: 1, speed: 1G, media: MM, kind: fixed }
     alt_group: SFP-1G-SX-MM
     tier: mid
+    operating_temp_c:
+      min: -5
+      max: 85
     tags:
       - "Sfp"
       - "1-port"
@@ -4168,6 +4268,9 @@ devices:
       - { count: 1, speed: 1G, media: MM, kind: fixed }
     alt_group: SFP-1G-SX-MM
     tier: high
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Sfp"
       - "1-port"
@@ -4190,6 +4293,9 @@ devices:
       - { count: 1, speed: 1G, media: MM, kind: fixed }
     alt_group: SFP-1G-SX-MM
     tier: low
+    operating_temp_c:
+      min: 0
+      max: 60
     tags:
       - "Sfp"
       - "1-port"
@@ -4212,6 +4318,9 @@ devices:
       - { count: 1, speed: 1G, media: MM, kind: fixed }
     alt_group: SFP-1G-SX-MM
     tier: mid
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Sfp"
       - "1-port"
@@ -4234,6 +4343,9 @@ devices:
       - { count: 1, speed: 1G, media: MM, kind: fixed }
     alt_group: SFP-1G-SX-MM
     tier: high
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Sfp"
       - "1-port"
@@ -4256,6 +4368,9 @@ devices:
       - { count: 1, speed: 100M, media: MM, kind: fixed }
     alt_group: SFP-100M-FX-MM
     tier: low
+    operating_temp_c:
+      min: -5
+      max: 85
     tags:
       - "Sfp"
       - "1-port"
@@ -4278,6 +4393,9 @@ devices:
       - { count: 1, speed: 100M, media: MM, kind: fixed }
     alt_group: SFP-100M-FX-MM
     tier: mid
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Sfp"
       - "1-port"
@@ -4298,6 +4416,9 @@ devices:
     description_template: 100BASE-FX MM SFP (1310nm, <2km)
     alt_group: SFP-100M-FX-MM
     tier: high
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Sfp"
     sources:
@@ -4316,6 +4437,9 @@ devices:
       - { count: 1, speed: 100M, media: MM, kind: fixed }
     alt_group: SFP-100M-FX-MM
     tier: low
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Sfp"
       - "1-port"
@@ -4336,6 +4460,9 @@ devices:
     description_template: 100BASE-FX MM SFP (1310nm, <2km)
     alt_group: SFP-100M-FX-MM
     tier: high
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Sfp"
     sources:
@@ -4354,6 +4481,9 @@ devices:
       - { count: 1, speed: 1G, media: MM, kind: fixed }
     alt_group: FR-TRAN-SX
     tier: low
+    operating_temp_c:
+      min: -5
+      max: 85
     tags:
       - "Sfp"
       - "1-port"
@@ -4376,6 +4506,9 @@ devices:
       - { count: 1, speed: 1G, media: MM, kind: fixed }
     alt_group: FR-TRAN-SX
     tier: mid
+    operating_temp_c:
+      min: -5
+      max: 85
     tags:
       - "Sfp"
       - "1-port"
@@ -4398,6 +4531,9 @@ devices:
       - { count: 1, speed: 1G, media: MM, kind: fixed }
     alt_group: FR-TRAN-SX
     tier: high
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Sfp"
       - "1-port"
@@ -4420,6 +4556,9 @@ devices:
       - { count: 1, speed: 1G, media: MM, kind: fixed }
     alt_group: FR-TRAN-SX
     tier: low
+    operating_temp_c:
+      min: 0
+      max: 60
     tags:
       - "Sfp"
       - "1-port"
@@ -4442,6 +4581,9 @@ devices:
       - { count: 1, speed: 1G, media: MM, kind: fixed }
     alt_group: FR-TRAN-SX
     tier: mid
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Sfp"
       - "1-port"
@@ -4464,6 +4606,9 @@ devices:
       - { count: 1, speed: 1G, media: MM, kind: fixed }
     alt_group: FR-TRAN-SX
     tier: high
+    operating_temp_c:
+      min: -40
+      max: 85
     tags:
       - "Sfp"
       - "1-port"

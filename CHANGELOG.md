@@ -7,6 +7,14 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Library parts carry an optional operating temperature (`operating_temp_c`, min and max in °C;
+  M98, ADR 0042). The shipped library fills it from the device database for every SFP and the
+  original parts whose data sheet gives one; the CSV export and import carry it as two columns,
+  and the device editor edits it on Electrical. Cisco's low-tier SFPs are described as -5 to
+  85 °C, not commercial temperature. psa-devices 1.19.0.
+
 ### Changed
 
 - A Cisco or Moxa switch with no SFP choice takes its make's extended-temperature SFP (M97,

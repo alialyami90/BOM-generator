@@ -412,6 +412,13 @@ and a Sources table on Electrical (power, inrush, maximum input voltage) and Por
 with a kind, a reference and a date per figure. Changing a sized figure marks its source row until the source
 changes too, so the refusal never comes as a surprise on apply.
 
+Operating temperature (ADR 0042, M98): Electrical also has **Lowest operating temperature** and **Highest
+operating temperature** (°C), the two ends of the library field `operating_temp_c`. Both ends or neither:
+one end alone reads "Give both ends of the range, or leave both empty."; the model's "the lowest operating
+temperature must be below the highest" shows under the end just left. They are saved as one edit, and Review
+shows them as "Operating temperature: -40 to 85 °C". The Datasheet tab's operating temperature is the device
+record's, kept apart as with the two heights.
+
 - **In use:** a banner says how many equipment rows in the open substation use the device, and that an edit
   reaches a project only when it records the version you apply. *Delete…* names the rows that use it and
   warns that the substation will report an error until another part is picked.

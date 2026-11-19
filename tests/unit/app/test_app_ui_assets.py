@@ -170,6 +170,16 @@ def test_m81_function_tags_are_edited_and_searched() -> None:
     assert "...(o.tags || [])].join(' ')" in parts
 
 
+def test_adr_0042_the_device_editor_edits_the_operating_temperature_as_two_ends() -> None:
+    edit = (UI_DIR / "screens-libedit.js").read_text(encoding="utf-8")
+    assert "['operating_temp_c__min', 'Lowest operating temperature', 'snum'" in edit
+    assert "['operating_temp_c__max', 'Highest operating temperature', 'snum'" in edit
+    # both ends are checked and saved as the one model field
+    assert "Bridge.call('check_library_field', id, top, r)" in edit
+    assert "...draft.filter(([k]) => !isRec(k) && !isEnd(k)), ...ranges" in edit
+    assert "const RANGES = { operating_temp_c: 'Operating temperature' }" in edit
+
+
 def test_the_device_editor_has_a_datasheet_tab_on_the_record() -> None:
     edit = (UI_DIR / "screens-libedit.js").read_text(encoding="utf-8")
     assert "datasheet: ['Datasheet'" in edit

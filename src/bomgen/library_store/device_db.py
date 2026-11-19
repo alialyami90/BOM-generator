@@ -155,6 +155,7 @@ class Tier(_Electrical):
     port_groups: list[PortGroup] | None = None
     airflow_m3h: Number | None = None  # fans
     di_inputs: WholeNumber | None = None  # digital input modules, as ordered (finding 31)
+    operating_temp_c: TemperatureRange | None = None  # the library part's (ADR 0042)
     ratings: dict[str, Any] | None = None  # free-form, like `datasheet.ratings`
     sources: list[str] | None = None
 

@@ -59,6 +59,7 @@ def test_the_shipped_library_is_the_example_plus_the_originals_datasheet_figures
 ) -> None:
     example = load_library(EXAMPLE)
     keys = {"inrush_a", "inrush_ms", "input_v_min", "input_v_max", "make", "sources", "tags"}
+    keys.add("operating_temp_c")  # ADR 0042: the tests at the end
     overrides = yaml.safe_load(ADDITIONS.read_text(encoding="utf-8"))["overrides"]
 
     originals = shipped.devices[: len(example.devices)]
@@ -74,7 +75,8 @@ def test_the_shipped_library_is_the_example_plus_the_originals_datasheet_figures
         changed = keys | derived | set(overrides["devices"].get(ours.part_id, {}))
         assert ours.model_dump(exclude=changed) == theirs.model_dump(exclude=changed), ours.part_id
         if ours.tier is not None:
-            tier_keys = {"sources", "tags", *derived, *overrides["devices"].get(ours.part_id, {})}
+            tier_keys = {"sources", "tags", "operating_temp_c", *derived}
+            tier_keys |= set(overrides["devices"].get(ours.part_id, {}))
             assert ours.model_dump(exclude=tier_keys) == theirs.model_dump(exclude=tier_keys)
 
 
@@ -83,9 +85,10 @@ def test_the_shipped_library_ends_with_the_additions(shipped: Library) -> None:
     added = shipped.devices[len(load_library(EXAMPLE).devices) :]
 
     assert [d.part_id for d in added] == [a["part_id"] for a in additions]
+    built = {"sources", "tags", "operating_temp_c"}  # operating_temp_c: ADR 0042, at the end
     for device, entry in zip(added, additions, strict=True):
-        expected = DeviceType.model_validate(entry).model_dump(exclude={"sources", "tags"})
-        assert device.model_dump(exclude={"sources", "tags"}) == expected, device.part_id
+        expected = DeviceType.model_validate(entry).model_dump(exclude=built)
+        assert device.model_dump(exclude=built) == expected, device.part_id
 
 
 def test_each_addition_is_a_valid_part_new_to_the_example() -> None:
@@ -552,3 +555,71 @@ def test_m85_the_parts_page_offers_the_alternative_sfps_for_a_link(tmp_path: Pat
     ]
     fx = "SFP-100M-FX-MM"  # its single-mode high tiers serve no multimode link
     assert offered[("100M", "MM")] == [fx, f"{fx}.CISCO-LOW", f"{fx}.CISCO-MID", f"{fx}.MOXA-LOW"]
+
+
+# M98, ADR 0042: each part's operating temperature comes from its device-database record
+
+
+def _recorded_temperatures() -> dict[str, dict[str, float]]:
+    """The operating temperature each part's record gives: an original's datasheet, an
+    alternative's tier (part id ``<original>.<MAKE>-<TIER>``, STATE.md section 4)."""
+    found: dict[str, dict[str, float]] = {}
+    for path in (REPO / "data" / "device-db").glob("*.yaml"):
+        for record in yaml.safe_load(path.read_text(encoding="utf-8"))["records"]:
+            if rated := record["datasheet"].get("operating_temp_c"):
+                found[record["part_id"]] = rated
+            for alternative in record["alternatives"]:
+                make = re.sub(r"[^A-Z0-9]+", "-", alternative["make"].upper()).strip("-")
+                for tier, part in alternative["tiers"].items():
+                    if rated := part.get("operating_temp_c"):
+                        found[f"{record['part_id']}.{make}-{tier.upper()}"] = rated
+    return found
+
+
+def test_adr_0042_each_part_carries_the_temperature_its_record_gives(shipped: Library) -> None:
+    recorded = _recorded_temperatures()
+
+    carried = {
+        part.part_id: part.operating_temp_c.model_dump()
+        for part in shipped.devices
+        if part.operating_temp_c is not None
+    }
+
+    assert carried == {pid: rated for pid, rated in recorded.items() if shipped.get(pid)}
+
+
+def test_m98_every_shipped_sfp_gives_its_operating_temperature(shipped: Library) -> None:
+    without = [p.part_id for p in shipped.devices if p.category == "sfp" and not p.operating_temp_c]
+
+    assert without == []
+
+
+def test_m98_the_cisco_sx_tiers_are_extended_mid_and_industrial_high(shipped: Library) -> None:
+    def rated(part_id: str) -> tuple[float, float]:
+        part = shipped.get(part_id)
+        assert part is not None
+        assert part.operating_temp_c is not None
+        return (part.operating_temp_c.min, part.operating_temp_c.max)
+
+    assert rated("SFP-1G-SX-MM.CISCO-MID") == (-5, 85)  # SFP-GE-S, Cisco EXT (plan Q93)
+    assert rated("SFP-1G-SX-MM.CISCO-HIGH") == (-40, 85)  # GLC-SX-MM-RGD, Cisco IND
+
+
+def test_a_build_takes_an_alternatives_temperature_from_its_tier() -> None:
+    build = _build_module()
+    found = build.evidence()
+    record = found.records["SFP-1G-LX-SM"]
+    moxa = next(a for a in record["alternatives"] if a["make"] == "Moxa")
+    moxa["tiers"]["low"]["operating_temp_c"] = {"min": -10, "max": 70}
+
+    text = build.build(
+        EXAMPLE.read_text(encoding="utf-8"),
+        build.datasheets(),
+        ADDITIONS.read_text(encoding="utf-8"),
+        found,
+    )
+
+    part = Library.model_validate(yaml.safe_load(text)).get("SFP-1G-LX-SM.MOXA-LOW")
+    assert part is not None
+    assert part.operating_temp_c is not None
+    assert (part.operating_temp_c.min, part.operating_temp_c.max) == (-10, 70)

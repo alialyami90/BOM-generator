@@ -5,8 +5,9 @@ and input voltage range from data/device-db added (plan Q38), and its make as th
 database records it, followed by the parts and MCB brand sets in
 data/library/additions.yaml, with that file's overrides applied to the example's parts and
 catalogues, and each SFP alternative given the port of the part it replaces (plan M85).
-The example library leaves them out so the golden values stay those of the spec's example
-workbook.
+Each part also takes the operating temperature its record gives: an original's datasheet
+range, an alternative's tier range (ADR 0042). The example library leaves them out so the
+golden values stay those of the spec's example workbook.
 
 Usage, from the repository root: ``python data/library/build.py``. It rewrites
 data/library/psa-devices.yaml; tests/unit/test_shipped_library.py fails while the file
@@ -46,7 +47,8 @@ HEADER = """\
 # datasheet inrush and input voltage range from data/device-db/ (plan Q38), and its make
 # as the device database records it, then the parts and MCB brand sets in
 # data/library/additions.yaml, with its overrides applied. Each SFP alternative takes the
-# port of the part it replaces (plan M85).
+# port of the part it replaces (plan M85). Every part whose record gives an operating
+# temperature carries it (ADR 0042).
 """
 OVERRIDE = "override (data/library/additions.yaml)"
 
@@ -124,7 +126,12 @@ def build(example: str, figures: dict[str, dict[str, Any]], additions: str, foun
     data["catalogue_brands"]["mcb"].extend(extra["catalogue_brands"]["mcb"])
     delivered = {device["part_id"] for device in extra["devices"]}
     replaced = _give_sfps_their_originals_port(data["devices"])
+    temperatures = _temperatures(found.records)
     for device in data["devices"]:
+        if "operating_temp_c" in device:
+            raise ValueError(f"{device['part_id']} gives operating_temp_c; data/device-db does")
+        if rated := temperatures.get(device["part_id"]):
+            set_entry(device, "operating_temp_c", rated)
         set_entry(device, "tags", _tags(device))
         sources = {
             name: _source(device, name, device["part_id"] in delivered, found)
@@ -165,6 +172,25 @@ def _give_sfps_their_originals_port(devices: Any) -> dict[str, str]:
         device.insert(list(device).index("description_template") + 1, "ports", ports)
         replaced[part_id] = original["part_id"]
     return replaced
+
+
+def _temperatures(records: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """The operating temperature each part's record gives, by library part id (ADR 0042):
+    an original's datasheet, an alternative's tier. A tier that repeats another
+    (``same_as``) is not a part of its own."""
+    found: dict[str, Any] = {}
+    for base, record in records.items():
+        found[base] = record["datasheet"].get("operating_temp_c")
+        for alternative in record["alternatives"]:
+            slug = re.sub(r"[^A-Z0-9]+", "-", alternative["make"].upper()).strip("-")
+            for tier_name, tier in alternative["tiers"].items():
+                if not tier.get("same_as"):
+                    found[f"{base}.{slug}-{tier_name.upper()}"] = tier.get("operating_temp_c")
+    return {
+        part_id: {"min": rated["min"], "max": rated["max"]}
+        for part_id, rated in found.items()
+        if rated
+    }
 
 
 def _tags(device: Any) -> CommentedSeq:

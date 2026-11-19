@@ -85,6 +85,7 @@
     electrical: ['Electrical', [['supply_type', 'Supply type', 'choice'], ['voltage_v', 'Voltage', 'int', '', 0, 'V'], ['power_supplies', 'Power supplies', 'feeds'],
       ['unit_power_w', 'Rated power', 'num', 'What the power sheet uses.', 0, 'W'], ['inrush_a', 'Inrush current', 'num', 'The branch MCB is sized to clear it.', 0, 'A'], ['load_type', 'Load type', 'choice'],
       ['min_branch_mcb_a', 'Minimum branch MCB (deprecated)', 'fixed', 'Kept from older libraries; it no longer sets a rating. Branch MCBs are sized from the rated power and the inrush current (ADR 0019).', 0, 'A'], ['hwio_points', 'HWIO points', 'int', 'Hardwired points one unit gives.'], ['di_inputs', 'Digital inputs', 'int'],
+      ['operating_temp_c__min', 'Lowest operating temperature', 'snum', 'The rated range. Give both ends, or leave both empty.', 0, '°C'], ['operating_temp_c__max', 'Highest operating temperature', 'snum', '', 0, '°C'],
       ['alarm_on_branch_mcb', 'Alarm on the branch MCB', 'bool'], ['excluded_from_power', 'Leave out of the power total', 'bool']]],
     ports: ['Ports and mounting', [['height_u', 'Height', 'int', '0 for a DIN-rail part; empty if not known yet.', 0, 'U'], ['cores', 'Fibre cores', 'int', 'For patch panels.']]],
     parts: ['Parts it brings', []],
@@ -106,6 +107,10 @@
   const isRec = (key) => key.startsWith('rec__');
   const recPath = (key) => key.slice(5).split('__');
   const recKey = (path) => 'rec__' + path.replace(/\./g, '__');
+  /* A range field (operating_temp_c, ADR 0042) is edited as its two ends, `<field>__min` and `<field>__max`, and saved as one value. */
+  const RANGES = { operating_temp_c: 'Operating temperature' };
+  const isEnd = (key) => !isRec(key) && key.includes('__');
+  const endOf = (key) => key.split('__');
   /* List fields are edited as a whole list: [title, tab, columns [key, label, kind], a new row]. Kinds: int, choice, part, qty, mono, text. */
   const LISTS = {
     ports: ['Port groups', 'ports', [['count', 'Count', 'int'], ['speed', 'Speed', 'choice'], ['media', 'Media', 'choice'], ['kind', 'Kind', 'choice'], ['usable_for', 'Used for', 'choice']], { count: 1, speed: '100M', media: 'RJ45', kind: 'fixed', usable_for: 'any' }],
@@ -116,9 +121,9 @@
   const FIELDS = Object.values(TABS).flatMap(([, f]) => f);
   const kindOf = (key) => (FIELDS.find((f) => f[0] === key) || [])[2];
   /* Review entries name a device field, or a record path such as datasheet.weight_kg. */
-  const fieldOf = (key) => FIELDS.find((f) => f[0] === key) || FIELDS.find((f) => f[0] === recKey(key));
+  const fieldOf = (key) => FIELDS.find((f) => f[0] === key) || FIELDS.find((f) => f[0] === recKey(key)) || FIELDS.find((f) => f[0] === key + '__min');
   const sourcedLabel = (f) => (SOURCED.find((x) => x[0] === f) || [f, f])[1];
-  const labelOf = (key) => (key.startsWith('sources.') ? `Source of ${sourcedLabel(key.slice(8)).toLowerCase()}` : LISTS[key] ? LISTS[key][0] : (fieldOf(key) || [key, key])[1]);
+  const labelOf = (key) => (key.startsWith('sources.') ? `Source of ${sourcedLabel(key.slice(8)).toLowerCase()}` : LISTS[key] ? LISTS[key][0] : RANGES[key] || (fieldOf(key) || [key, key])[1]);
   const withUnit = (key, v) => { const u = (fieldOf(key) || [])[5]; return v ? (u ? `${v} ${u}` : v) : 'empty'; };
 
   function loadDevice(id) {
@@ -131,8 +136,10 @@
       .then(() => { if (ED.key === id) { ED.state = 'loaded'; App.render(); } });
   }
   /* The value as it now stands (pending edits applied): a device field or a record path. */
-  const current = (key) => (isRec(key) ? recPath(key).reduce((o, k) => (o == null ? null : o[k]), ED.reply.record) : ED.reply.device[key]);
+  const current = (key) => (isRec(key) ? recPath(key).reduce((o, k) => (o == null ? null : o[k]), ED.reply.record)
+    : isEnd(key) ? ((ED.reply.device[endOf(key)[0]] || {})[endOf(key)[1]] ?? null) : ED.reply.device[key]);
   const value = (key) => (key in ED.draft ? ED.draft[key] : current(key));
+  const range = (top) => { const lo = value(top + '__min'), hi = value(top + '__max'); return lo == null && hi == null ? null : { min: lo, max: hi }; };
   const same = (a, b) => (a == null && b == null) || JSON.stringify(a) === JSON.stringify(b);
   const changes = () => Object.keys(ED.draft).length;
   const invalid = () => Object.keys(ED.errors).length;
@@ -369,6 +376,7 @@
     const key = m[1], kind = kindOf(key);
     if (!kind || kind === 'fixed') return;
     const [v, local] = parse(kind, kind === 'bool' ? e.target.checked : e.target.value);
+    if (isEnd(key)) { setEnd(key, v, local); return; }
     const was = current(key);
     if (same(v, was) || (Array.isArray(v) && !v.length && was == null)) { delete ED.draft[key]; delete ED.errors[key]; queueMicrotask(App.render); return; }
     ED.draft[key] = v;
@@ -383,6 +391,26 @@
       App.render();
     }).catch(() => {});
   });
+  /* One end of a range: the model checks both ends as one value; its message shows under the end just left.
+     An end still holding a typed mistake keeps its own message and waits. */
+  function setEnd(key, v, local) {
+    const top = endOf(key)[0], other = top + (endOf(key)[1] === 'min' ? '__max' : '__min');
+    if (same(v, current(key))) delete ED.draft[key]; else ED.draft[key] = v;
+    delete ED.errors[key];
+    queueMicrotask(App.render);
+    if (local) { ED.errors[key] = local; return; }
+    if (typeof value(other) === 'string') return;
+    delete ED.errors[other];
+    const r = range(top);
+    if (r && (r.min == null || r.max == null)) { ED.errors[r.min == null ? top + '__min' : top + '__max'] = 'Give both ends of the range, or leave both empty.'; return; }
+    if (!(key in ED.draft) && !(other in ED.draft)) return;
+    const id = ED.key;
+    Bridge.call('check_library_field', id, top, r).then((msg) => {
+      if (ED.key !== id || !same(range(top), r)) return;
+      if (msg) ED.errors[key] = msg; else delete ED.errors[key];
+      App.render();
+    }).catch(() => {});
+  }
   ACTIONS['de-discard'] = () => { ED.draft = {}; ED.errors = {}; ED.refusal = ''; App.render(); toast('Changes discarded', 'undo'); };
   function checkUnfinished() {  // on Save: the rows still being filled in are checked too, and marked if the model refuses them
     const id = ED.key, keys = Object.keys(ED.draft).filter((k) => LISTS[k] && ED.draft[k].some(unfinished));
@@ -397,7 +425,8 @@
   function write() {
     const id = ED.key;
     const draft = Object.entries(ED.draft), rec = draft.filter(([k]) => isRec(k));
-    const edits = draft.filter(([k]) => !isRec(k)).map(([k, v]) => (v == null ? { op: 'remove', path: ['devices', id, k] } : { op: 'set', path: ['devices', id, k], value: v }));
+    const ranges = [...new Set(draft.filter(([k]) => isEnd(k)).map(([k]) => endOf(k)[0]))].map((t) => [t, range(t)]);
+    const edits = [...draft.filter(([k]) => !isRec(k) && !isEnd(k)), ...ranges].map(([k, v]) => (v == null ? { op: 'remove', path: ['devices', id, k] } : { op: 'set', path: ['devices', id, k], value: v }));
     const fields = Object.fromEntries(rec.map(([k, v]) => [recPath(k).join('.'), Array.isArray(v) && !v.length ? null : v]));
     ED.saving = true; ED.refusal = ''; App.render();
     /* Device fields first, then the record's; a refused record keeps its fields in the form. */

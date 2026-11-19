@@ -664,6 +664,8 @@ def _text(value: object) -> str:
         return ", ".join(value)
     if isinstance(value, list) and all(isinstance(item, dict) for item in value):
         return "; ".join(_item_text(item) for item in value)
+    if isinstance(value, dict) and value.keys() == {"min", "max"}:  # a temperature (ADR 0042)
+        return f"{_text(value['min'])} to {_text(value['max'])}"
     return json.dumps(value, ensure_ascii=False)
 
 

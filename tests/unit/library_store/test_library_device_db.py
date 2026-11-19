@@ -366,3 +366,18 @@ def test_the_dc_input_minimum_is_not_above_the_maximum() -> None:
         parse_device_records(_tier("input_v_min: 60, input_v_max: 18"))
     with pytest.raises(LibraryPackageError, match="input_v_min must not be above input_v_max"):
         parse_device_records(_datasheet("input_v_min: 60\n      input_v_max: 18"))
+
+
+# M98, ADR 0042: an alternative tier gives its own operating temperature
+
+
+def test_a_tier_may_give_its_operating_temperature() -> None:
+    records = parse_device_records(_tier("operating_temp_c: {min: -40, max: 85}"))
+
+    rated = records["SW-1"].alternatives[0].tiers.low.operating_temp_c
+    assert rated is not None
+    assert (rated.min, rated.max) == (-40, 85)
+
+
+def test_a_tier_operating_temperature_is_a_number() -> None:
+    _refused(_tier("operating_temp_c: {min: '-40', max: 85}"), "low.operating_temp_c.min")

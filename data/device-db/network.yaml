@@ -1565,10 +1565,9 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
-        ratings:
-          operating_temp_c:
-            min: -5
-            max: 85
+        operating_temp_c:
+          min: -5
+          max: 85
         sources:
         - https://cisco.com/c/en/us/products/collateral/interfaces-modules/gigabit-ethernet-gbic-sfp-modules/datasheet-c78-366584.html
       mid:
@@ -1581,10 +1580,9 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
-        ratings:
-          operating_temp_c:
-            min: -40
-            max: 85
+        operating_temp_c:
+          min: -40
+          max: 85
         sources:
         - https://cisco.com/c/en/us/products/collateral/interfaces-modules/gigabit-ethernet-gbic-sfp-modules/datasheet-c78-366584.html
       high:
@@ -1597,10 +1595,9 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
-        ratings:
-          operating_temp_c:
-            min: -40
-            max: 85
+        operating_temp_c:
+          min: -40
+          max: 85
         sources:
         - https://cisco.com/c/en/us/products/collateral/interfaces-modules/gigabit-ethernet-gbic-sfp-modules/datasheet-c78-366584.html
   - make: Moxa
@@ -1616,10 +1613,9 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
-        ratings:
-          operating_temp_c:
-            min: 0
-            max: 60
+        operating_temp_c:
+          min: 0
+          max: 60
         sources:
         - https://www.moxa.com/en/products/accessories/sfp-modules/gigabit-ethernet-sfp-modules/sfp-1g-series/sfp-1glxlc
       mid:
@@ -1632,10 +1628,9 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
-        ratings:
-          operating_temp_c:
-            min: -40
-            max: 85
+        operating_temp_c:
+          min: -40
+          max: 85
         sources:
         - https://www.moxa.com/en/products/accessories/sfp-modules/gigabit-ethernet-sfp-modules/sfp-1g-series/sfp-1glxlc-t
       high:
@@ -1648,10 +1643,9 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
-        ratings:
-          operating_temp_c:
-            min: -40
-            max: 85
+        operating_temp_c:
+          min: -40
+          max: 85
         sources:
         - https://www.moxa.com/en/products/accessories/sfp-modules/gigabit-ethernet-sfp-modules/sfp-1g-series/sfp-1glhlc-t
   sources:
@@ -1696,10 +1690,9 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
-        ratings:
-          operating_temp_c:
-            min: -5
-            max: 85
+        operating_temp_c:
+          min: -5
+          max: 85
         sources:
         - https://cisco.com/c/en/us/products/collateral/interfaces-modules/gigabit-ethernet-gbic-sfp-modules/datasheet-c78-366584.html
       mid:
@@ -1712,10 +1705,9 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
-        ratings:
-          operating_temp_c:
-            min: -5
-            max: 85
+        operating_temp_c:
+          min: -5
+          max: 85
         sources:
         - https://cisco.com/c/en/us/products/collateral/interfaces-modules/gigabit-ethernet-gbic-sfp-modules/datasheet-c78-366584.html
         - https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-ie9300-rugged-series/catalyst-ie9300-rugged-series-ds.html
@@ -1729,10 +1721,9 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
-        ratings:
-          operating_temp_c:
-            min: -40
-            max: 85
+        operating_temp_c:
+          min: -40
+          max: 85
         sources:
         - https://cisco.com/c/en/us/products/collateral/interfaces-modules/gigabit-ethernet-gbic-sfp-modules/datasheet-c78-366584.html
   - make: Moxa
@@ -1748,10 +1739,9 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
-        ratings:
-          operating_temp_c:
-            min: 0
-            max: 60
+        operating_temp_c:
+          min: 0
+          max: 60
         sources:
         - https://www.moxa.com/en/products/accessories/sfp-modules/gigabit-ethernet-sfp-modules/sfp-1g-series/sfp-1gsxlc
       mid:
@@ -1764,10 +1754,9 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
-        ratings:
-          operating_temp_c:
-            min: -40
-            max: 85
+        operating_temp_c:
+          min: -40
+          max: 85
         sources:
         - https://www.moxa.com/en/products/accessories/sfp-modules/gigabit-ethernet-sfp-modules/sfp-1g-series/sfp-1gsxlc-t
       high:
@@ -1780,10 +1769,9 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
-        ratings:
-          operating_temp_c:
-            min: -40
-            max: 85
+        operating_temp_c:
+          min: -40
+          max: 85
         sources:
         - https://www.moxa.com/en/products/accessories/sfp-modules/gigabit-ethernet-sfp-modules/sfp-1g-series/sfp-1glsxlc-t
   sources:
@@ -1828,10 +1816,9 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
-        ratings:
-          operating_temp_c:
-            min: -5
-            max: 85
+        operating_temp_c:
+          min: -5
+          max: 85
         sources:
         - https://www.cisco.com/c/en/us/products/collateral/interfaces-modules/fast-ethernet-sfp-modules/datasheet-c78-486906.html
       mid:
@@ -1844,10 +1831,9 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
-        ratings:
-          operating_temp_c:
-            min: -40
-            max: 85
+        operating_temp_c:
+          min: -40
+          max: 85
         sources:
         - https://www.cisco.com/c/en/us/products/collateral/interfaces-modules/fast-ethernet-sfp-modules/datasheet-c78-486906.html
       high:
@@ -1860,10 +1846,9 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
-        ratings:
-          operating_temp_c:
-            min: -40
-            max: 85
+        operating_temp_c:
+          min: -40
+          max: 85
         sources:
         - https://www.cisco.com/c/en/us/products/collateral/interfaces-modules/fast-ethernet-sfp-modules/datasheet-c78-486906.html
   - make: Moxa
@@ -1881,10 +1866,9 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
-        ratings:
-          operating_temp_c:
-            min: -40
-            max: 85
+        operating_temp_c:
+          min: -40
+          max: 85
         sources:
         - https://www.moxa.com/en/products/accessories/sfp-modules/fast-ethernet-sfp-modules/sfp-1fe-series/sfp-1femlc-t
       mid:
@@ -1900,10 +1884,9 @@ records:
         height_u: 0
         mounting_kind: plug_in
         supply_type: none
-        ratings:
-          operating_temp_c:
-            min: -40
-            max: 85
+        operating_temp_c:
+          min: -40
+          max: 85
         sources:
         - https://www.moxa.com/en/products/accessories/sfp-modules/fast-ethernet-sfp-modules/sfp-1fe-series/sfp-1femlc-t
       high:
@@ -1917,10 +1900,9 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
-        ratings:
-          operating_temp_c:
-            min: -40
-            max: 85
+        operating_temp_c:
+          min: -40
+          max: 85
         sources:
         - https://www.moxa.com/en/products/accessories/sfp-modules/fast-ethernet-sfp-modules/sfp-1fe-series/sfp-1feslc-t
   sources:
@@ -1969,10 +1951,9 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
-        ratings:
-          operating_temp_c:
-            min: -5
-            max: 85
+        operating_temp_c:
+          min: -5
+          max: 85
         sources:
         - https://cisco.com/c/en/us/products/collateral/interfaces-modules/gigabit-ethernet-gbic-sfp-modules/datasheet-c78-366584.html
       mid:
@@ -1985,10 +1966,9 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
-        ratings:
-          operating_temp_c:
-            min: -5
-            max: 85
+        operating_temp_c:
+          min: -5
+          max: 85
         sources:
         - https://cisco.com/c/en/us/products/collateral/interfaces-modules/gigabit-ethernet-gbic-sfp-modules/datasheet-c78-366584.html
         - https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-ie9300-rugged-series/catalyst-ie9300-rugged-series-ds.html
@@ -2002,10 +1982,9 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
-        ratings:
-          operating_temp_c:
-            min: -40
-            max: 85
+        operating_temp_c:
+          min: -40
+          max: 85
         sources:
         - https://cisco.com/c/en/us/products/collateral/interfaces-modules/gigabit-ethernet-gbic-sfp-modules/datasheet-c78-366584.html
   - make: Moxa
@@ -2022,10 +2001,9 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
-        ratings:
-          operating_temp_c:
-            min: 0
-            max: 60
+        operating_temp_c:
+          min: 0
+          max: 60
         sources:
         - https://www.moxa.com/en/products/accessories/sfp-modules/gigabit-ethernet-sfp-modules/sfp-1g-series/sfp-1gsxlc
       mid:
@@ -2038,10 +2016,9 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
-        ratings:
-          operating_temp_c:
-            min: -40
-            max: 85
+        operating_temp_c:
+          min: -40
+          max: 85
         sources:
         - https://www.moxa.com/en/products/accessories/sfp-modules/gigabit-ethernet-sfp-modules/sfp-1g-series/sfp-1gsxlc-t
       high:
@@ -2054,10 +2031,9 @@ records:
         mounting_kind: plug_in
         height_u: 0
         supply_type: none
-        ratings:
-          operating_temp_c:
-            min: -40
-            max: 85
+        operating_temp_c:
+          min: -40
+          max: 85
         sources:
         - https://www.moxa.com/en/products/accessories/sfp-modules/gigabit-ethernet-sfp-modules/sfp-1g-series/sfp-1glsxlc-t
   sources:

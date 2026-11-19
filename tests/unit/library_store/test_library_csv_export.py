@@ -68,14 +68,31 @@ def test_every_device_field_is_a_column_or_a_child_table() -> None:
     columns = set(TABLES["devices.csv"])
 
     sourced = {f"source_{name}" for name in SOURCED_FIELDS}
+    temperature = {"operating_temp_c_min", "operating_temp_c_max"}  # ADR 0042
 
     assert nested == set(CHILD_TABLES)
     assert sourced <= columns
+    assert temperature <= columns
     assert "tags" in columns
-    assert (columns - sourced) | nested | set(LOADER_ONLY) | {"sources"} == set(
-        DeviceType.model_fields
-    )
+    assert (columns - sourced - temperature) | nested | set(LOADER_ONLY) | {
+        "sources",
+        "operating_temp_c",
+    } == set(DeviceType.model_fields)
     assert columns.isdisjoint(nested)
+
+
+def test_the_operating_temperature_is_a_lowest_and_a_highest_column(library: Library) -> None:
+    data = library.model_dump(mode="json")
+    switch = next(d for d in data["devices"] if d["part_id"] == SWITCH)
+    switch["operating_temp_c"] = {"min": -40, "max": 85}
+    rows = {r["part_id"]: r for r in library_tables(Library.model_validate(data))["devices.csv"]}
+
+    assert "operating_temp_c" not in TABLES["devices.csv"]
+    assert (rows[SWITCH]["operating_temp_c_min"], rows[SWITCH]["operating_temp_c_max"]) == (
+        "-40.0",
+        "85.0",
+    )
+    assert (rows[RTAC]["operating_temp_c_min"], rows[RTAC]["operating_temp_c_max"]) == ("", "")
 
 
 def test_sources_are_a_column_per_sized_field_written_kind_ref_date(library: Library) -> None:
