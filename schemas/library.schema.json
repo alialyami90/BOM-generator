@@ -565,6 +565,17 @@
           "default": null,
           "title": "Note"
         },
+        "operating_temp_c": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TemperatureRange"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "ordering_code": {
           "anyOf": [
             {
@@ -1476,6 +1487,26 @@
       ],
       "title": "SupplyType",
       "type": "string"
+    },
+    "TemperatureRange": {
+      "additionalProperties": false,
+      "description": "A part's rated operating temperature, in degrees C (ADR 0042).",
+      "properties": {
+        "max": {
+          "title": "Max",
+          "type": "number"
+        },
+        "min": {
+          "title": "Min",
+          "type": "number"
+        }
+      },
+      "required": [
+        "min",
+        "max"
+      ],
+      "title": "TemperatureRange",
+      "type": "object"
     },
     "TerminalBlockBrand": {
       "additionalProperties": false,

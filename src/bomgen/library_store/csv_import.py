@@ -37,6 +37,7 @@ from bomgen.library_store.csv_export import (
     LIST_SEPARATOR,
     SOURCE_COLUMNS,
     TABLES,
+    TEMPERATURE_COLUMNS,
     cell,
 )
 from bomgen.library_store.diff import LibraryDiff
@@ -200,6 +201,7 @@ def _numeric_columns(file: str) -> set[str]:
         else set()
     )
     return columns | {
+        "devices.csv": set(TEMPERATURE_COLUMNS.values()),
         "housekeeping.csv": {"airflow_m3h", "rating_a"},
         "mcb_codes.csv": {"rating_a"},
     }.get(file, set())
@@ -484,6 +486,7 @@ def _devices(
         data["part_id"] = pid
         if isinstance(data.get("tags"), str):  # plan M81: one cell, tags split by bars
             data["tags"] = [tag for tag in data["tags"].split(LIST_SEPARATOR) if tag.strip()]
+        _temperature(table, data, old)
         if not _sources(table, cells, data, old, (pid, row), asm):
             if skip and old is not None:
                 candidates.append(old)
@@ -505,6 +508,19 @@ def _devices(
             continue
         candidates.append(device)
     asm.devices = candidates
+
+
+def _temperature(table: _Table, data: dict[str, Any], old: Mapping[str, Any] | None) -> None:
+    """Move the two operating-temperature cells into `data["operating_temp_c"]` (ADR 0042);
+    a column the file lacks keeps the installed end."""
+    installed = (old or {}).get("operating_temp_c") or {}
+    ends = {}
+    for end, column in TEMPERATURE_COLUMNS.items():
+        value = data.pop(column, None) if column in table.columns else installed.get(end)
+        if value is not None:
+            ends[end] = value
+    if ends:
+        data["operating_temp_c"] = ends
 
 
 SOURCE_FORMAT = "Write the source as kind|ref|date, for example datasheet|p. 12|."
@@ -562,6 +578,9 @@ def _device_problems(
             asm.problem(CHILD_TABLES[fld], child_row, column, message, pid)
         elif loc and loc[0] == "sources" and len(loc) > 1:
             asm.problem("devices.csv", row, SOURCE_COLUMNS.get(str(loc[1])), message, pid)
+        elif loc and loc[0] == "operating_temp_c":  # an end's cell; the pair's on the lowest
+            end = str(loc[1]) if len(loc) > 1 else "min"
+            asm.problem("devices.csv", row, TEMPERATURE_COLUMNS.get(end), message, pid)
         else:
             column = str(loc[0]) if loc else None
             asm.problem("devices.csv", row, column, message, pid)

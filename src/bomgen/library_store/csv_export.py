@@ -63,6 +63,8 @@ LOADER_ONLY = ("derived_from", "sfp_choice")  # set on derived parts, never in a
 _REFERENCE_COLUMN = {"children": "child_part_id", "loose_items": "item_part_id"}
 # A sized field's source is one cell, `kind|ref|date` (ADR 0037)
 SOURCE_COLUMNS: dict[str, str] = {name: f"source_{name}" for name in SOURCED_FIELDS}
+# The operating temperature is a cell per end (ADR 0042)
+TEMPERATURE_COLUMNS: dict[str, str] = {end: f"operating_temp_c_{end}" for end in ("min", "max")}
 
 HOUSEKEEPING_ROLES = tuple(
     role
@@ -90,9 +92,10 @@ TABLES: dict[str, tuple[str, ...]] = {
     "library.csv": ("key", "value"),
     "devices.csv": (
         *(
-            name
+            column
             for name in DeviceType.model_fields
             if name not in {*CHILD_TABLES, *LOADER_ONLY, "sources"}
+            for column in (TEMPERATURE_COLUMNS.values() if name == "operating_temp_c" else (name,))
         ),
         *SOURCE_COLUMNS.values(),
     ),
@@ -166,7 +169,9 @@ def library_tables(library: Library, *, name: str = "", based_on: str = "") -> d
 def _device_rows(library: Library, tables: dict[str, list[Row]]) -> None:
     for device in library.devices:
         sources = {SOURCE_COLUMNS[f]: source_cell(device.sources.get(f)) for f in SOURCED_FIELDS}
-        tables["devices.csv"].append(_row(device, TABLES["devices.csv"], **sources))
+        rated = device.operating_temp_c
+        ends = {c: getattr(rated, end, None) for end, c in TEMPERATURE_COLUMNS.items()}
+        tables["devices.csv"].append(_row(device, TABLES["devices.csv"], **sources, **ends))
         for field, file in CHILD_TABLES.items():
             rename = _REFERENCE_COLUMN.get(field)
             for seq, item in enumerate(getattr(device, field), start=1):

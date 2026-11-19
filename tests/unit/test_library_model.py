@@ -519,3 +519,29 @@ def test_function_tags_default_to_none_and_are_trimmed() -> None:
 def test_a_blank_function_tag_is_refused() -> None:
     with pytest.raises(ValidationError, match="tags"):
         device(tags=["24-port", "  "])
+
+
+# M98, ADR 0042: the rated operating temperature of a part
+
+
+def test_operating_temperature_is_optional_and_unset_by_default() -> None:
+    assert device().operating_temp_c is None
+
+
+def test_operating_temperature_gives_its_lowest_and_highest_degrees_c() -> None:
+    rated = device(operating_temp_c={"min": -40, "max": 85}).operating_temp_c
+
+    assert rated is not None
+    assert (rated.min, rated.max) == (-40, 85)
+
+
+@pytest.mark.parametrize("ends", [{"min": 85, "max": -40}, {"min": 70, "max": 70}])
+def test_operating_temperature_min_is_below_its_max(ends: dict[str, int]) -> None:
+    with pytest.raises(ValidationError, match="lowest operating temperature must be below"):
+        device(operating_temp_c=ends)
+
+
+@pytest.mark.parametrize("ends", [{"min": -40}, {"max": 85}])
+def test_operating_temperature_needs_both_ends(ends: dict[str, int]) -> None:
+    with pytest.raises(ValidationError, match="operating_temp_c"):
+        device(operating_temp_c=ends)

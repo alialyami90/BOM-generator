@@ -214,6 +214,19 @@ class Source(InputModel):
     date: dt.date | None = None
 
 
+class TemperatureRange(InputModel):
+    """A part's rated operating temperature, in degrees C (ADR 0042)."""
+
+    min: float
+    max: float
+
+    @model_validator(mode="after")
+    def _min_below_max(self) -> "TemperatureRange":
+        if self.min >= self.max:
+            raise ValueError("the lowest operating temperature must be below the highest")
+        return self
+
+
 class DeviceType(InputModel):
     """One orderable part (spec: Inputs, 1. Device library)."""
 
@@ -253,6 +266,7 @@ class DeviceType(InputModel):
     inrush_ms: PositiveFloat | None = None  # inrush duration
     input_v_min: PositiveFloat | None = None  # rated input voltage range, V
     input_v_max: PositiveFloat | None = None
+    operating_temp_c: TemperatureRange | None = None  # ADR 0042
     state: PartState = "released"
     successor: PartId | None = None  # an obsolete part's replacement
     sources: dict[SourcedField, Source] = Field(default_factory=dict)

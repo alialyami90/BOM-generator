@@ -88,7 +88,7 @@ records:
                  height_u, mounting_kind, supply_type, voltage_v, input_v_min, input_v_max,
                  supply_option, supply_ok, power_supplies, power_basis, power_note,
                  inrush_a, inrush_ms, inrush_basis, inrush_note, port_groups, airflow_m3h,
-                 di_inputs, ratings, sources}
+                 di_inputs, operating_temp_c, ratings, sources}
           mid:  {...}
           high: {..., same_as: mid}   # only when no distinct part exists for this tier
     sources: [https://...]
@@ -145,10 +145,11 @@ part and its branch MCB can be sized from its own data:
   In, plus `dc_rating_v` for the poles in series), terminal cross-sections, socket
   ratings and the like.
 - `sources` lists the pages for that tier's figures.
-- SFP tiers give their operating range as `ratings.operating_temp_c: {min, max}` (°C), with the
-  manufacturer page in `sources`; a part with no sourced figure leaves it out (M98).
+- `operating_temp_c: {min, max}` (°C), the tier's rated operating range, with the
+  manufacturer page in `sources`; a part with no sourced figure leaves it out. Every SFP tier
+  gives it (M98); `data/library/build.py` copies it to the library part (ADR 0042).
 
-The original part's datasheet carries the same inrush and input-range keys. They go into
+The original part's datasheet carries the same inrush, input-range and `operating_temp_c` keys. They go into
 the shipped library, `data/library/psa-devices.yaml`, which `data/library/build.py`
 generates from `examples/library.yaml` and these records (plan Q38); the example library
 leaves them out so its golden values stay those of the example workbook. Run

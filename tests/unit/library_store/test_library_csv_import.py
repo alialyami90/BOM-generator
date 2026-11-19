@@ -184,6 +184,100 @@ def test_state_successor_and_sources_survive_the_round_trip(
     assert preview.library == edited
 
 
+# ADR 0042: the operating temperature is two columns, lowest and highest
+
+
+def test_the_operating_temperature_survives_the_round_trip(
+    tmp_path: Path, store: LibraryStore, base: Library
+) -> None:
+    data = base.model_dump(mode="json")
+    switch = next(d for d in data["devices"] if d["part_id"] == SWITCH)
+    switch["operating_temp_c"] = {"min": -40, "max": 85.5}
+    edited = Library.model_validate(data)
+    out = tmp_path / "temperature.zip"
+    export_csv(edited, out, name="psa", based_on="1.0.0")
+
+    preview = _preview(store, out)
+
+    assert preview.problems == []
+    assert preview.library == edited
+    assert [(c.key, c.field) for c in preview.changes] == [(SWITCH, "operating_temp_c")]
+
+
+def test_typed_operating_temperatures_set_the_range(store: LibraryStore, folder: Path) -> None:
+    _edit(
+        folder,
+        "devices.csv",
+        lambda rows: _set(rows, SWITCH, operating_temp_c_min="-40", operating_temp_c_max="70"),
+    )
+
+    preview = _preview(store, folder)
+
+    assert preview.library is not None
+    rated = _device(preview.library, SWITCH).operating_temp_c
+    assert rated is not None
+    assert (rated.min, rated.max) == (-40, 70)
+
+
+def test_blank_operating_temperatures_clear_the_range(
+    store: LibraryStore, folder: Path, base: Library
+) -> None:
+    data = base.model_dump(mode="json")
+    switch = next(d for d in data["devices"] if d["part_id"] == SWITCH)
+    switch["operating_temp_c"] = {"min": -40, "max": 85}
+    save_local_version(store, "psa", Library.model_validate(data))
+
+    preview = _preview(store, folder)  # exported before the range was saved: blank cells
+
+    assert preview.library is not None
+    assert _device(preview.library, SWITCH).operating_temp_c is None
+
+
+def test_a_file_without_the_temperature_columns_keeps_the_installed_range(
+    store: LibraryStore, folder: Path, base: Library
+) -> None:
+    data = base.model_dump(mode="json")
+    switch = next(d for d in data["devices"] if d["part_id"] == SWITCH)
+    switch["operating_temp_c"] = {"min": -40, "max": 85}
+    save_local_version(store, "psa", Library.model_validate(data))
+    columns = [c for c in TABLES["devices.csv"] if not c.startswith("operating_temp_c")]
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(
+        buffer, fieldnames=columns, lineterminator="\r\n", extrasaction="ignore"
+    )
+    writer.writeheader()
+    writer.writerows(_read(folder, "devices.csv"))
+    (folder / "devices.csv").write_bytes(buffer.getvalue().encode("utf-8-sig"))
+
+    preview = _preview(store, folder)
+
+    assert preview.library is not None
+    rated = _device(preview.library, SWITCH).operating_temp_c
+    assert rated is not None
+    assert (rated.min, rated.max) == (-40, 85)
+
+
+@pytest.mark.parametrize(
+    ("cells", "column"),
+    [
+        ({"operating_temp_c_min": "-40", "operating_temp_c_max": ""}, "operating_temp_c_max"),
+        ({"operating_temp_c_min": "", "operating_temp_c_max": "85"}, "operating_temp_c_min"),
+        ({"operating_temp_c_min": "cold", "operating_temp_c_max": "85"}, "operating_temp_c_min"),
+        ({"operating_temp_c_min": "85", "operating_temp_c_max": "-40"}, "operating_temp_c_min"),
+    ],
+)
+def test_a_bad_operating_temperature_is_a_problem_on_its_column(
+    store: LibraryStore, folder: Path, cells: dict[str, str], column: str
+) -> None:
+    _edit(folder, "devices.csv", lambda rows: _set(rows, SWITCH, **cells))
+
+    preview = _preview(store, folder)
+
+    assert [(p.table, p.column, p.key) for p in preview.problems] == [
+        ("devices.csv", column, SWITCH)
+    ]
+
+
 def test_a_bad_source_cell_is_a_problem_on_its_column(store: LibraryStore, folder: Path) -> None:
     _edit(
         folder,
@@ -805,6 +899,7 @@ def test_a_device_with_every_field_set_survives_the_round_trip(
         "tier": "mid",
         "inrush_a": 30.5,
         "inrush_ms": 12.0,
+        "operating_temp_c": {"min": -40, "max": 85},  # ADR 0042
     }
     edited = apply_edits(base, [Insert(path=["devices"], value=full)]).library
     assert edited is not None

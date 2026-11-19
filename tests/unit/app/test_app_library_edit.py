@@ -263,6 +263,45 @@ def test_describe_shows_a_changed_list_as_readable_text() -> None:
     assert "{" not in entry["from"]
 
 
+# M98, ADR 0042: the operating temperature in the device editor
+
+
+def temperature(part: str, low: float, high: float) -> dict[str, object]:
+    rated = {"min": low, "max": high}
+    return {"op": "set", "path": ["devices", part, "operating_temp_c"], "value": rated}
+
+
+def test_describe_shows_an_operating_temperature_as_a_range() -> None:
+    library = load_library(EXAMPLES / "library.yaml")
+    data = library.model_dump(mode="json")
+    device = next(d for d in data["devices"] if d["part_id"] == PART)
+    device["operating_temp_c"] = {"min": -40, "max": 75}
+
+    entry = next(
+        e
+        for e in describe(library, type(library).model_validate(data))
+        if e["field"] == "operating_temp_c"
+    )
+
+    assert (entry["from"], entry["to"]) == ("", "-40 to 75")
+
+
+def test_check_field_refuses_a_lowest_temperature_above_the_highest(app: api.Api) -> None:
+    rated = {"min": -40, "max": 85}
+    assert ok(app.check_library_field(PART, "operating_temp_c", rated)) is None
+
+    message = ok(app.check_library_field(PART, "operating_temp_c", {"min": 85, "max": -40}))
+
+    assert message == "the lowest operating temperature must be below the highest"
+
+
+def test_an_operating_temperature_is_saved_without_a_source(app: api.Api) -> None:
+    ok(app.add_library_edits([temperature(PART, -40, 75)]))
+
+    assert ok(app.library_device(PART))["device"]["operating_temp_c"] == {"min": -40, "max": 75}
+    assert ok(app.apply_library_edits("Datasheet range"))["version"] == "1.0.0+local.1"
+
+
 def test_library_device_lists_the_part_ids_and_the_list_choices(app: api.Api) -> None:
     reply = ok(app.library_device(PART))
     assert PART in reply["part_ids"]
