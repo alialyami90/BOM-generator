@@ -145,6 +145,8 @@ part and its branch MCB can be sized from its own data:
   In, plus `dc_rating_v` for the poles in series), terminal cross-sections, socket
   ratings and the like.
 - `sources` lists the pages for that tier's figures.
+- SFP tiers give their operating range as `ratings.operating_temp_c: {min, max}` (°C), with the
+  manufacturer page in `sources`; a part with no sourced figure leaves it out (M98).
 
 The original part's datasheet carries the same inrush and input-range keys. They go into
 the shipped library, `data/library/psa-devices.yaml`, which `data/library/build.py`
