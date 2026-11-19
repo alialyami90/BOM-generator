@@ -15,6 +15,7 @@ distribution (group F)").
 | `generator-spec-v2.md` | v2.1 + ADR 0030 (1 Nov 2026) | Hand-edited: "Tag naming conventions" gives every device with a level its level, type, side and number, and the duplicate-tag failure (ADR 0030, accepted by Ali 2026-11-01) |
 | `generator-spec-v2.md` | v2.1 + ADR 0029 (1 Nov 2026) | Hand-edited: "Rule for the tool" (heat) says how a forced cabinet steps up to a larger fan (ADR 0029, accepted by Ali 2026-11-01) |
 | `generator-spec-v2.md` | v2.1 + ADR 0013 layout (1 Nov 2026) | Hand-edited: new section "Automatic panel layout" with the rules of ADR 0013 R5–R9 and its amendments (Q25, Q26, Q32, M17, M21, M22, M24), all accepted; the layout inputs under "Inputs the tool needs" (audit ALI-14) |
+| `generator-spec-v2.md` | v2.1 + Q83 (19 Nov 2026) | Hand-edited: generation step 3 picks the switch's make's extended-temperature SFP first (Q83 (a), ADR 0014 item 1 amended, M97; answered by Ali 2026-11-19) |
 
 The export replaces the doc's embedded "workbook data flow" diagram with a text
 placeholder under "Relationships between sheets"; the surrounding text describes

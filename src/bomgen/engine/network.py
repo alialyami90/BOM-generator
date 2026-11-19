@@ -93,7 +93,7 @@ def _sfp_items(panel: Panel, row: DeviceRow, library: Library) -> list[BomItem]:
 
 def _sfp_for(row: DeviceRow, allocation: PortAllocation, library: Library) -> DeviceType:
     """The SFP serving ``allocation``: the host's choice for its speed and media (ADR 0024),
-    else the host's make first, else library order."""
+    else the automatic pick (``automatic_sfp``)."""
     choice = _choice(row, allocation)
     chosen = choice.part_id if choice is not None else None
     if chosen is not None:
@@ -118,10 +118,12 @@ def automatic_sfp(
     host: DeviceType, speed: PortSpeed, media: Media, library: Library
 ) -> DeviceType | None:
     """The SFP ``host``'s ``speed`` ``media`` ports take with no choice: the host's make
-    first, else library order; none when no library SFP serves them."""
+    first, its extended-temperature part before the others (Q83: the mid tier, the only
+    mark of it the library has), else library order; none when no library SFP serves them."""
     matches = [device for device in library.devices if _serves(device, speed, media)]
     same_make = [device for device in matches if device.make == host.make]
-    return next(iter(same_make or matches), None)
+    extended = [device for device in same_make if device.tier == "mid"]
+    return next(iter(extended or same_make or matches), None)
 
 
 def _choice(row: DeviceRow, allocation: PortAllocation) -> SfpChoice | None:

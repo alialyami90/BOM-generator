@@ -7,6 +7,13 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- A Cisco or Moxa switch with no SFP choice takes its make's extended-temperature SFP (M97,
+  Q83): the mid tier, e.g. Moxa SFP-1GSXLC-T rather than the 0 to 60 °C SFP-1GSXLC. Where the
+  make has no such part for a link it picks as before. *Automatic* on Parts names the same
+  part. Ruggedcom switches and the example project are unchanged.
+
 ## [0.6.0] - 2026-11-19
 
 ### Changed
