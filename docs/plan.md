@@ -1552,7 +1552,15 @@ One PR each, test first, golden values unchanged. Each entry names the agent tha
   `data/device-db` (`operating_temp_c` on each researched part) and shown in the device editor;
   psa-devices minor bump. Then `automatic_sfp` keys "extended temperature" on it instead of the
   mid tier; the exact rule, and a part with no figure, are settled in ADR 0042 (Proposed until
-  Ali accepts it). Golden values unchanged. Size M.
+  Ali accepts it). Golden values unchanged. Size M. *Built:* research #418 (every SFP tier has a
+  sourced range; Cisco's low tiers and SFP-GE-S are -5 to 85 °C, not commercial or -40 °C); the
+  field, build, CSV and device editor in `library-parts`, psa-devices 1.19.0. Ali answered ADR
+  0042's questions: (i) (a) `min` ≤ -40 °C, (ii) (a) no figure does not count.
+- **M99 — The automatic SFP pick reads the temperature.** *`parts-network`; ADR 0042 item 7.*
+  `automatic_sfp`: among the host make's SFPs that serve the link, the lowest tier whose
+  `operating_temp_c.min` ≤ -40 °C, then the M97 rule (mid tier, then the make's first, then
+  library order). Cisco 1G SX moves to GLC-SX-MM-RGD. Spec step 3 and ADR 0014 item 1 follow.
+  Golden values unchanged. Size S.
 - **M94 — Desk parts stay out of the cabinets.** *`panel-layout`; Q81.* Point 6. Reported by
   reading, to confirm first: a monitor or keyboard (0 U, "on the workstation desk") is placed as a
   0 U unit in a generated PSA cabinet and its row offers a rack priority and a panel. Size S.
@@ -2197,7 +2205,9 @@ other rows until *Move up* is used. (a) At the end, as now (recommended: one sim
 for a fourth computer (recommended). (b) Rename it "Other workstation". (c) Remove it, so every
 computer has a role.
 
-**Q93 — The Cisco 1G multimode SFP a switch picks** (M97). *Answered (Ali, 2026-11-19): (a).* The mid tier there, SFP-GE-S,
+**Q93 — The Cisco 1G multimode SFP a switch picks** (M97). *Answered (Ali, 2026-11-19): (a);
+superseded the same day by ADR 0042 (i) (a), once the research showed SFP-GE-S is -5 to 85 °C:
+the pick takes GLC-SX-MM-RGD.* The mid tier there, SFP-GE-S,
 is "extended temperature" in the device database with no figures (Cisco's usual extended range
 is -5 to 85 °C); the -40 to 85 °C GLC-SX-MM-RGD is the high tier. (a) Keep it; a substation
 cabinet stays above -5 °C and the engineer can pick GLC-SX-MM-RGD on Parts (chosen).

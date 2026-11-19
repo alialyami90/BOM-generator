@@ -51,6 +51,9 @@ family, not read on a Siemens data sheet for those codes.
    is "extended temperature", then library order. What "extended" means and what a part without
    a figure does are the two questions below; until Ali answers them, `automatic_sfp` keeps the
    M97 rule.
+   *Answered (Ali, 2026-11-19):* (i) (a), "extended" is `min` ≤ -40 °C, which supersedes Q93;
+   (ii) (a), a part with no figure does not count and the pick falls back to the M97 rule.
+   Built in `parts-network` as M99.
 
 ### Question (i): what "extended temperature" means for the pick
 
