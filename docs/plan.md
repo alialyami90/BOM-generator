@@ -1546,7 +1546,13 @@ One PR each, test first, golden values unchanged. Each entry names the agent tha
   "mid"`, the only mark of temperature the library holds; checked against `data/device-db` for
   every Cisco and Moxa group. Moxa 100M MM has no mid part and falls back to SFP-1FEMLC-T
   (-40 to 85 °C). The spec's generation step 3, ADR 0014 item 1 and `docs/ui/` still state the
-  old rule. Q93, Q94.
+  old rule; amended in this PR (ADR 0014 item 1, spec step 3). Q93, Q94.
+- **M98 — Operating temperature on library parts.** *`library-parts`, then `parts-network`; Q94
+  (b); ADR 0042.* `DeviceType` gets `operating_temp_c` (min and max), filled for the SFPs from
+  `data/device-db` (`operating_temp_c` on each researched part) and shown in the device editor;
+  psa-devices minor bump. Then `automatic_sfp` keys "extended temperature" on it instead of the
+  mid tier; the exact rule, and a part with no figure, are settled in ADR 0042 (Proposed until
+  Ali accepts it). Golden values unchanged. Size M.
 - **M94 — Desk parts stay out of the cabinets.** *`panel-layout`; Q81.* Point 6. Reported by
   reading, to confirm first: a monitor or keyboard (0 U, "on the workstation desk") is placed as a
   0 U unit in a generated PSA cabinet and its row offers a rack priority and a panel. Size S.
@@ -2191,13 +2197,14 @@ other rows until *Move up* is used. (a) At the end, as now (recommended: one sim
 for a fourth computer (recommended). (b) Rename it "Other workstation". (c) Remove it, so every
 computer has a role.
 
-**Q93 — The Cisco 1G multimode SFP a switch picks** (M97). *Open.* The mid tier there, SFP-GE-S,
+**Q93 — The Cisco 1G multimode SFP a switch picks** (M97). *Answered (Ali, 2026-11-19): (a).* The mid tier there, SFP-GE-S,
 is "extended temperature" in the device database with no figures (Cisco's usual extended range
 is -5 to 85 °C); the -40 to 85 °C GLC-SX-MM-RGD is the high tier. (a) Keep it; a substation
-cabinet stays above -5 °C and the engineer can pick GLC-SX-MM-RGD on Parts (recommended).
+cabinet stays above -5 °C and the engineer can pick GLC-SX-MM-RGD on Parts (chosen).
 (b) Prefer the high tier for Cisco multimode. (c) Swap the two tiers in the data.
 
-**Q94 — Operating temperature in the library** (M97). *Open.* The automatic SFP pick reads the
+**Q94 — Operating temperature in the library** (M97). *Answered (Ali, 2026-11-19): (b), as M98.* The automatic SFP pick reads the
 mid tier as "extended temperature", so a library whose mid tier is not that part changes the
 pick silently. (a) Not now; the tier holds for today's data (recommended). (b) Add
-`operating_temp_c` to `DeviceType` (ADR, `library-parts` and the data) and key the pick on it.
+`operating_temp_c` to `DeviceType` (ADR, `library-parts` and the data) and key the pick on it
+(chosen).

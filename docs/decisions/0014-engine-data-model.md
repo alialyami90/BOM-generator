@@ -36,6 +36,9 @@ that reproduce them):
    speed and media. Among matches, the host's make wins, then library order. RJ45
    allocations need no SFP. One host's allocations served by the same part form one
    row (`QtySum` of the counts and spares).
+   *Amended (Ali, 2026-11-19, Q83 (a), M97):* among the host's own make, its
+   extended-temperature part wins (the mid tier, the only mark of it the library holds until
+   M98 adds `operating_temp_c`, Q94), then the rest of its make, then library order.
 2. Cable managers = units of `network_switch` and `patch_panel` in the panel
    (001: FOPP + L2 + 6 L1 + EXT = 9); none when that is 0.
 3. Serial cables = the RTAC port plans' `serial_ports` (6). Port plans, and so SFPs
