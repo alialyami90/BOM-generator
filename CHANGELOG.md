@@ -24,6 +24,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Settings › Design basis › Nameplate text: set the plate text for RedBoxes and media
+  converters (ADR 0038).
 - Library psa-devices 1.22.0: a RedBox (Moxa PT-G503-PHR-PTP-HV) and a media converter
   (Siemens RUGGEDCOM RMC41) as shipped parts for the ADR 0038 roles, with the alternatives that
   give a power figure (Hirschmann RSPE35, ComNet RLMC1005M2-HV), sourced to their device-database
