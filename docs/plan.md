@@ -1529,6 +1529,10 @@ One PR each, test first, golden values unchanged. Each entry names the agent tha
   "Siemens" for one family, the `Rtac` tag. `device-research` confirms each from datasheets;
   `library-parts` then marks a true duplicate obsolete with its successor (ADR 0037). Size S plus
   the research.
+  *Built in part (2026-11-21):* research #424 (finding 33); the code and tag fixes, psa-devices
+  1.20.0. Retiring the six `FR-TRAN-SX.*` duplicates is a draft PR (psa-devices 1.21.0): it
+  contradicts ADR 0037 item 1 ("a shipped library is all released") and Q80 is open, so it
+  waits for Ali. Q98 (FGR-60F Moxa high) and Q99 (the RUGGEDCOM make) are open.
 - **M96 — One port plan per row.** *`panel-layout`, then `parts-network`.* Found under M83 and
   confirmed on a copy of `examples/`: the generated port plans are keyed by part id
   (`engine/layout.py` `_port_plans`), and `engine/network.py` `port_plan()` reads them by tag,
