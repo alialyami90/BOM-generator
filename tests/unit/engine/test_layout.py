@@ -507,11 +507,6 @@ def test_r3_a_unit_moved_to_the_other_sides_panel_reads_its_own_plan(
     assert sum(a.spare for a in uplinks) == 3 * 2  # 3 spare per side's L1 row
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="M96 hand-over: engine/cables.py _cords reads each port_plans key as a part id; "
-    "it should read each row's plan with network.port_plan and the row's own level and tag",
-)
 def test_r3_the_l2_row_suggests_its_cords_when_the_ext_row_shares_its_part(
     example: LoadedSubstation,
 ) -> None:

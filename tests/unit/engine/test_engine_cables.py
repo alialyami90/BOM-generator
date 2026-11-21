@@ -7,7 +7,9 @@ from pathlib import Path
 import pytest
 
 from bomgen.engine.cables import CableSuggestion, loose_item, suggest_cables
+from bomgen.engine.layout import layout_substation
 from bomgen.engine.pipeline import build
+from bomgen.io.derived import derive_parts
 from bomgen.io.loader import LoadedSubstation, load_substation
 from bomgen.models.library import Category, DeviceType, Media, PortSpeed
 from bomgen.models.project import CableRef, LooseExtra
@@ -143,6 +145,47 @@ def test_a_suggestion_becomes_a_loose_item_with_cable_data(example: LoadedSubsta
         media=Media.MM,
         speed=PortSpeed.G1,
     )
+
+
+def laid_out_with(loaded: LoadedSubstation, device: str, part_id: str) -> LoadedSubstation:
+    """The example's panels laid out again with equipment ``device`` on ``part_id``."""
+    equipment = [
+        e.model_validate({**e.model_dump(exclude_unset=True), "part_id": part_id})
+        if e.id == device
+        else e
+        for e in loaded.substation.equipment
+    ]
+    substation = loaded.substation.model_copy(update={"equipment": equipment})
+    library, problems = derive_parts(loaded.library, substation)
+    assert problems == []
+    changed = replace(loaded, substation=substation, library=library)
+    return replace(changed, panels=tuple(layout_substation(changed).panels))
+
+
+def test_r3_the_l2_row_on_the_l1_part_suggests_its_cords_and_interlinks_once(
+    example: LoadedSubstation,
+) -> None:
+    # M96: the L2 row (tagged L1-ESW-x11 by its part) keeps its L2 cords; the L1 row's
+    # A-B interlinks are listed once, from the L1 row itself
+    found = rows(laid_out_with(example, "l2", "RST2228-L1-24MM"))
+    uplinks = [(r.from_tag, r.qty) for r in found if r.rule == "L2 uplinks to L3"]
+    assert uplinks == [("PSA1-L1-ESW-A11", 2), ("PSA2-L1-ESW-B11", 2)]
+    to_l1 = find(found, "PSA1-L1-ESW-A11", "PSA1-L1-ESW-A12 to A14")
+    assert (to_l1.qty, to_l1.rule) == (3, "L2 downlinks to the L1 switches in the cabinet")
+    interlinks = [(r.from_tag, r.to_tag, r.qty) for r in found if r.rule.startswith("L1 A-B")]
+    assert interlinks == [("PSA1-L1-ESW-A12 to A14", "PSA2-L1-ESW-B12 to B14", 3)]
+    assert len(found) == len(rows(laid_out_with(example, "l2", "RST2228-L2")))
+
+
+def test_an_external_link_leaves_once_per_side_from_the_l2_switch(
+    example: LoadedSubstation,
+) -> None:
+    # the generated B panel also holds the RTAC, an L2 part with a port plan of its own
+    link = ExternalLink(name="CCR", count=1, media=Media.SM)
+    network = example.substation.network.model_copy(update={"external_links": [link]})
+    found = rows(laid_out_with(with_substation(example, network=network), "l2", "RST2228-L2"))
+    ccr = [r.from_tag for r in found if r.to_tag == "CCR"]
+    assert ccr == ["PSA1-L2-ESW-A01", "PSA2-L2-ESW-B01"]
 
 
 def test_a_ring_has_its_neighbour_links_and_no_interlinks(example: LoadedSubstation) -> None:
