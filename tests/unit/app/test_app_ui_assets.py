@@ -1675,7 +1675,7 @@ def test_design_basis_sets_the_nameplate_text_of_a_redbox_and_a_media_converter(
     keys = [c for c, _ in plates]
     gateway = keys.index("gateway")
     assert plates[gateway + 1 : gateway + 3] == [
-        ("redbox", "RedBox"),
-        ("media_converter", "Media converter"),
+        ("redbox", "RedBoxes"),
+        ("media_converter", "Media converters"),
     ]
     assert Tagging.model_validate({"nameplate_pattern": dict.fromkeys(keys, "{tag}")})

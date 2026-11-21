@@ -24,6 +24,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Settings › Design basis › Nameplate text: set the plate text for RedBoxes and media
+  converters (ADR 0038).
 - A panel can choose its auxiliary socket from the library's sockets, in the panel editor's
   *Cabinet housekeeping* (`options.housekeeping.socket`). The BOM row, the Aux PS breaker (from
   the part's AC watts, never below the socket rating) and the part's own terminal strips follow
