@@ -127,7 +127,8 @@ def build(example: str, figures: dict[str, dict[str, Any]], additions: str, foun
     _override(data["catalogues"], overrides.get("catalogues") or {})
     data["devices"].extend(extra["devices"])
     data["catalogue_brands"]["mcb"].extend(extra["catalogue_brands"]["mcb"])
-    delivered = {device["part_id"] for device in extra["devices"]}
+    # a tier is a device-db alternative the M14 generator appended, not a contractor part
+    delivered = {d["part_id"] for d in extra["devices"] if d.get("tier") is None}
     replaced = _give_sfps_their_originals_port(data["devices"])
     temperatures = _temperatures(found.records)
     for device in data["devices"]:

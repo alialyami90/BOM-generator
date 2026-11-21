@@ -780,6 +780,56 @@ devices:
     description_template: Device nameplate, white PVC plate 60 x 30 mm, self-adhesive
     alt_group: NAMEPLATE-0828805
     tier: high
+  - part_id: SEL-3355.SIEMENS-LOW
+    category: workstation
+    height_u: 0
+    make: Siemens
+    model: SIMATIC IPC427E
+    ordering_code: 6AG4141-5BB17-0FA0
+    description_template: PSA DA Server/Operator/Engineering Automation Workstation
+    tag_type: SRV/OAS/EAS
+    purdue_level: L2
+    supply_type: VDC
+    voltage_v: 24
+    unit_power_w: 64.8
+    load_type: CONTINUOUS
+    power_supplies: 1
+    input_v_min: 19.2
+    input_v_max: 28.8
+    alt_group: SEL-3355
+    tier: low
+  - part_id: SEL-3355.SIEMENS-MID
+    category: workstation
+    height_u: 2
+    make: Siemens
+    model: SIMATIC IPC647E
+    ordering_code: 6AG4112-3HR13-4BJ1
+    description_template: PSA DA Server/Operator/Engineering Automation Workstation
+    tag_type: SRV/OAS/EAS
+    purdue_level: L2
+    supply_type: VAC
+    voltage_v: 230
+    unit_power_w: 103
+    load_type: CONTINUOUS
+    inrush_a: 80
+    inrush_ms: 3.6
+    alt_group: SEL-3355
+    tier: mid
+  - part_id: SEL-3355.SIEMENS-HIGH
+    category: workstation
+    height_u: 4
+    make: Siemens
+    model: SIMATIC IPC847E
+    ordering_code: 6AG4114-3MR12-3BX1
+    description_template: PSA DA Server/Operator/Engineering Automation Workstation
+    tag_type: SRV/OAS/EAS
+    purdue_level: L2
+    supply_type: VAC
+    voltage_v: 230
+    unit_power_w: 120
+    load_type: CONTINUOUS
+    alt_group: SEL-3355
+    tier: high
 catalogue_brands:
   mcb:
     - id: hager-mcn-2p  # AC set: Hager gives no DC rating, so no dc_rating_v
