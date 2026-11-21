@@ -1484,10 +1484,12 @@ records:
         ordering_code: EDR-G9010-VPN-2MGSFP-HV-T
         description: HV model with IPS/DPI licence and MXsecurity management
         url: https://uk.rs-online.com/web/p/routers/0288917
-        notes: 'Hardware code seen at RS (0288917); same hardware as mid. The high tier adds the IPS licence,
-          whose SKU was not found this session. M14: Hardware identical to mid. The IPS licence and MXsecurity
-          SKUs were not identified (the earlier round also did not find them), so the tier differs only
-          by software.'
+        notes: 'Hardware code seen at RS (0288917); same hardware as mid. The high tier adds software only.
+          M93: the MXsecurity licence is Moxa LIC-MXsecurity-NEW-XN-SR, a perpetual per-node licence that
+          lists the EDR-G9010 series (firmware 3.0 or later) as supported (Moxa product page, moxa.com
+          mxsecurity-series lic-mxsecurity-new-xn-sr). The IPS licence SKU is still not confirmed
+          (Moxa lists IPS licences separately, e.g. LIC-IPS-MGMT-X-POINT-SR; not matched to this
+          router). The ordering code stays the hardware code (it is copied into examples/library.yaml); the lead decides whether to add the licence there.'
         verified: true
         height_u: 0
         mounting_kind: din_rail

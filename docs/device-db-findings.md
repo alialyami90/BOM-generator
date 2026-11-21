@@ -166,3 +166,37 @@ height, ports) and the MCB brand sets. Ali chose to keep the iC60N as the defaul
     and SK 3244.100 fans' Rittal pages give rated current only. Their branches stay sized from
     running current and the 2 A floor (ADR 0019); a figure joins the library when a maker
     publishes one.
+33. **Duplicates and data defects (M93, researched 2026-11-21).**
+    *Duplicates.* The alternatives of `SFP-1G-SX-MM` (RUGGEDCOM 6GK6000-8FG51-0AA0) and `FR-TRAN-SX`
+    (Fortinet) are the same six parts by maker and ordering code: Cisco GLC-SX-MMD, SFP-GE-S and
+    GLC-SX-MM-RGD, Moxa SFP-1GSXLC, SFP-1GSXLC-T and SFP-1GLSXLC-T. Cisco's SFP datasheet
+    (datasheet-c78-366584) lists GLC-SX-MMD (-5 to 85 C) and GLC-SX-MM-RGD (-40 to 85 C) as
+    1000BASE-SX; SFP-GE-S is not in it and rests on the distributor page. Moxa's SFP-1G series page
+    lists the Moxa three. The library's automatic SFP pick (`automatic_sfp`) takes the first match
+    in library order, so the `SFP-1G-SX-MM.*` part is the one it reaches and stays the successor.
+    The originals `SFP-1G-SX-MM` and `FR-TRAN-SX` are different items and stay.
+    `FGR-60F.MOXA-MID` and `-HIGH` carried the same code EDR-G9010-VPN-2MGSFP-HV-T; the high tier
+    differs only by the MXsecurity software (Moxa LIC-MXsecurity-NEW-XN-SR, a perpetual per-node
+    licence listing the EDR-G9010 series). With that licence added to the code they would no longer be
+    one orderable item. The record keeps the hardware code, because `examples/library.yaml` holds
+    these alternatives and `test_device_db_tools` requires the two to match; the IPS licence SKU is
+    still not confirmed.
+    *Defects found.* The codes below are not changed in the records, because
+    `examples/library.yaml` holds the same alternatives and `test_device_db_tools` requires the
+    two to match; the notes of each tier say what the code should be. (a) `SEL-2241` high (CP-8050
+    redundant pair) and `SEL-2244-2` mid and high (DI-8112 and DI-8113, two modules each) carry
+    one module's code; they should read `2 x` (a CP-8050 redundancy runtime licence, 6MF2750-0RE00,
+    phase-out, successor 6MF2750-2RE00, also exists; the pair's composition is not verified).
+    (b) The 25 ft and 50 ft antenna cables share `LMR-400 + 2 x TC-400-TM-X` (and the `-FR` code);
+    the code should carry the length. No Times assembly code exists for them in what was found
+    (L-com sells LCCA30196-FT2/4/5/10 with Times parts, not FT25 or FT50). (c) Cable alternatives without a code stay without one: the Times LMR-240 tier and the three
+    Meinberg tiers (Meinberg names Ultraflex-10/H2010 and RG-58 C/U but no article number, and a
+    non-standard length is given at order). (d) The make "Ruggedcom" on the five RUGGEDCOM
+    originals (RST2228 L2 and L1, the three SFPs) should be "Siemens", the make of the 30 other
+    Siemens-family parts (RUGGEDCOM stays in the model name). Not changed here: the example
+    library, the golden values and a UI test
+    (`test_a_library_row_is_named_by_make_and_model_not_by_its_id`) read "Ruggedcom". (e) The tag "Rtac" (also "Sfp") comes from
+    `data/library/build.py` `_tags()` capitalising the category; it should read "RTAC" (and "SFP",
+    "GPS clock", "IO chassis"). That is a build.py change, not a record. Not confirmed: the
+    SICAM CP-8050 pair composition (the Siemens redundancy page was unreadable), and the Rittal
+    VX25 800x2000x1000 code (`ENCL-RAWABI-2100` high) is still missing.
