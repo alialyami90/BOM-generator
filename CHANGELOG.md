@@ -9,6 +9,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- *Export PDF…* with the built-in renderer prints the company logo in the page header, at
+  Excel's size scaled with the sheet; a logo taller than the header is shrunk to fit (ADR 0039
+  amended).
 - Suggest cables lists an external link that lands on the external switch from that side's EXT
   switch, not the L2 switch, and an L2-landing link once per side even when the side's L2
   switches are in two panels (M100).
