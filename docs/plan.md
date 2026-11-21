@@ -2220,3 +2220,16 @@ mid tier as "extended temperature", so a library whose mid tier is not that part
 pick silently. (a) Not now; the tier holds for today's data (recommended). (b) Add
 `operating_temp_c` to `DeviceType` (ADR, `library-parts` and the data) and key the pick on it
 (chosen).
+
+**Q95 — Port-plan keys in a generated panel file** (M96). *Open; (a) built.* The layout keys a
+row that shares its part with another row of the panel by the row's BOM tag, which the file does
+not write, so the loader's key check refused the file. (a) Skip the key check for
+`generated: true` files, which the layout rewrites on every build (recommended, built). (b) Also
+accept the panel's expanded row tags (the check then needs the substation's tagging). (c) Store
+the plan on each row, a `port_plan` field on `DeviceInstance` (a model and schema change; the
+golden plans would move).
+
+**Q96 — Rows of one part with no tag or the same tag** (M96). *Open; (a) built.* Two rows of one
+part in a panel that have no tag of their own, or the same written tag, cannot be told apart, so
+they still share the merged plan. (a) Keep them merged, a rare case (recommended, built). (b)
+Report it as a layout issue.
