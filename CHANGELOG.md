@@ -24,6 +24,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Library: the device detail pane's Overview shows the part's function tags (for example RTAC,
+  SFP, GPS clock) as read-only badges (an M81 open end).
 - Library psa-devices 1.20.0 (M93, from finding 33): the SICAM tiers that are a pair of modules
   order `2 x` the module, the LMR-400 antenna cable tiers carry their 25 ft or 50 ft length in
   the code, and the RTAC, SFP, GPS clock and IO chassis tags are in capitals.
