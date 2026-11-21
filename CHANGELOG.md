@@ -24,6 +24,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A panel can choose its auxiliary socket from the library's sockets, in the panel editor's
+  *Cabinet housekeeping* (`options.housekeeping.socket`). The BOM row, the Aux PS breaker (from
+  the part's AC watts, never below the socket rating) and the part's own terminal strips follow
+  it; a part that is not a library socket is refused at the field. Unset, the catalogue's socket
+  is used as before (an M56 open end).
 - Library psa-devices 1.21.0: the Siemens SIMATIC IPC427E, IPC647E and IPC847E are the
   SEL-3355's low, mid and high alternatives, with the power their operating instructions give
   (finding 30). Alternatives from the device database cite their own tier as their source, not

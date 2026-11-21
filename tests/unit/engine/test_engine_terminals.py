@@ -308,3 +308,19 @@ def test_heater_brings_its_parts_own_strip_and_leaves_thf() -> None:
         s.code: s.qty for s in strip_table(panel([{"part_id": "SW"}]), lib_, [], inputs(kit=kit))
     }
     assert (table["THF"], table["XHT"]) == (12, 3)
+
+
+def test_chosen_socket_brings_its_parts_own_strip_beside_xps() -> None:
+    socket = device(
+        "SOCKET-13",
+        "socket",
+        tag_type="AUX PS",
+        terminals=[{"strip": "XSO", "block": "UT-2.5-MTD", "count": 2}],
+    )
+    lib_ = library(SWITCH, socket)
+    options = {"aux_socket_a": 10, "housekeeping": {"socket": "SOCKET-13"}}
+    p = panel([{"part_id": "SW"}], options=options)
+    table = {s.code: s.qty for s in strip_table(p, lib_, [], inputs())}
+    assert (table["XPS"], table["XSO"]) == (4, 2)
+    p = panel([{"part_id": "SW"}], options={"housekeeping": {"socket": "SOCKET-13"}})
+    assert "XSO" not in {s.code for s in strip_table(p, lib_, [], inputs())}

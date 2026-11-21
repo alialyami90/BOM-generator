@@ -51,6 +51,20 @@ def _unknown_busbar(source: YamlSource, loc: Loc, busbar: str) -> Issue:
     return _issue(source, loc, f"unknown busbar '{busbar}' (not in catalogues.busbars)")
 
 
+def socket_issues(source: YamlSource, loc: Loc, part_id: object, library: Library) -> list[Issue]:
+    """A panel's chosen socket (``options.housekeeping.socket``) must be a library socket."""
+    if not isinstance(part_id, str):
+        return []  # absent, or refused by the model
+    part = library.get(part_id)
+    if part is None:
+        message = f"unknown part_id '{part_id}' (not in the library)"
+    elif part.category is not Category.SOCKET:
+        message = f"part '{part_id}' is not a socket (its category is {part.category.value})"
+    else:
+        return []
+    return [_issue(source, loc, message)]
+
+
 def library_issues(library: Library, source: YamlSource) -> list[Issue]:
     """Duplicate part ids and references from the library to parts and catalogue entries."""
     issues: list[Issue] = []
@@ -182,6 +196,8 @@ def panel_issues(
     for index, busbar in enumerate(panel.options.grounding_busbars):
         if busbar not in library.catalogues.busbars:
             issues.append(_unknown_busbar(source, ("options", "grounding_busbars", index), busbar))
+    socket_loc: Loc = ("options", "housekeeping", "socket")
+    issues += socket_issues(source, socket_loc, panel.options.housekeeping.socket, library)
     return issues
 
 
@@ -189,12 +205,16 @@ def mirror_issues(mirror: PanelMirror, source: YamlSource, library: Library) -> 
     """Unknown grounding busbars named in the mirror file's own ``options``.
 
     A mirror inherits the busbars of the panel it mirrors, which ``panel_issues`` already
-    checked there; only a list the mirror file sets itself is checked here.
+    checked there; only a list the mirror file sets itself is checked here. So is a chosen
+    socket.
     """
+    housekeeping = mirror.options.get("housekeeping")
+    socket = housekeeping.get("socket") if isinstance(housekeeping, dict) else None
+    issues = socket_issues(source, ("options", "housekeeping", "socket"), socket, library)
     busbars = mirror.options.get("grounding_busbars")
     if not isinstance(busbars, list):
-        return []
-    return [
+        return issues
+    return issues + [
         _unknown_busbar(source, ("options", "grounding_busbars", index), busbar)
         for index, busbar in enumerate(busbars)
         if isinstance(busbar, str) and busbar not in library.catalogues.busbars

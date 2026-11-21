@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 from bomgen.engine.dc_dist import branch_sizing, unit_current
 from bomgen.engine.errors import EngineError
-from bomgen.engine.housekeeping import kit_counts, kit_role
+from bomgen.engine.housekeeping import kit_counts, kit_role, socket_part
 from bomgen.engine.items import BomItem
 from bomgen.engine.mcb import (
     alarms_wired,
@@ -52,8 +52,13 @@ def ac_distribution(
     kit = housekeeping_branches(panel, library, ventilation, constants, mcb, fan)
     loads: list[tuple[str, int]] = [(b.load, b.rating_a) for b in kit]
     spare_a = max((rating for _load, rating in loads), default=LAMP_A)
-    socket_a = panel.options.aux_socket_a
-    if socket_a is not None:
+    socket, socket_a = socket_part(panel, library), panel.options.aux_socket_a
+    if socket is not None and socket_a is not None:
+        # the part's watts when it gives them, never below aux_socket_a (ADR 0032 item 4)
+        part, carried = lookup(library, socket), float(socket_a)
+        if part.unit_power_w and part.supply_type is SupplyType.VAC:
+            carried = max(carried, unit_current(part, constants))
+        socket_a = rating_at_least(mcb, carried)
         loads.append(("Aux PS", socket_a))
     prefix = panel.tag_prefix
     first = len(loads) + 1  # the first AC unit's C number
