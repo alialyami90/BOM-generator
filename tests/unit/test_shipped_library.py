@@ -433,8 +433,29 @@ def test_every_shipped_part_has_a_source_or_assumed(shipped: Library) -> None:
     assert missing == []
 
 
-def test_the_shipped_library_is_all_released(shipped: Library) -> None:
-    assert {part.state for part in shipped.devices} == {"released"}
+def test_the_shipped_library_is_released_but_for_the_retired_duplicates(shipped: Library) -> None:
+    retired = {part.part_id for part in shipped.devices if part.state != "released"}
+
+    assert retired == set(RETIRED)  # plan M93
+
+
+# plan M93 (Q80 (a), finding 33): the FR-TRAN-SX alternatives are the SFP-1G-SX-MM ones
+RETIRED = {
+    f"FR-TRAN-SX.{tier}": f"SFP-1G-SX-MM.{tier}"
+    for tier in ("CISCO-LOW", "CISCO-MID", "CISCO-HIGH", "MOXA-LOW", "MOXA-MID", "MOXA-HIGH")
+}
+
+
+def test_m93_the_six_duplicate_sfps_are_obsolete_with_their_successor(shipped: Library) -> None:
+    for part_id, successor_id in RETIRED.items():
+        part, successor = shipped.get(part_id), shipped.get(successor_id)
+        assert part is not None
+        assert successor is not None
+
+        assert (part.state, part.successor) == ("obsolete", successor_id)
+        assert successor.state == "released"
+        same = (part.make, part.model, part.ordering_code)
+        assert same == (successor.make, successor.model, successor.ordering_code)
 
 
 def test_m93_a_tier_of_two_modules_orders_two(shipped: Library) -> None:
