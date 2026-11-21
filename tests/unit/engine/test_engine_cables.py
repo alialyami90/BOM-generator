@@ -210,6 +210,22 @@ def from_tags(found: list[CableSuggestion], to_tag: str) -> list[str]:
     return [r.from_tag for r in found if r.to_tag == to_tag]
 
 
+def test_m100_an_l2_external_link_leaves_once_per_side_when_the_l2_switches_are_split(
+    example: LoadedSubstation,
+) -> None:
+    # side A's second L2 switch is moved to panel 3; the layout puts CCR on panel 1's L2 row
+    network = example.substation.network.model_copy(
+        update={"l2_per_side": 2, "external_links": [ExternalLink(name="CCR")]}
+    )
+    override = {"device": "l2", "unit": 2, "side": "a", "panel": 3}
+    current = example.substation.layout
+    layout = current.model_validate(
+        {**current.model_dump(exclude_unset=True), "overrides": [override]}
+    )
+    found = rows(laid_out(with_substation(example, network=network, layout=layout)))
+    assert from_tags(found, "CCR") == ["PSA1-L2-ESW-A01", "PSA2-L2-ESW-B01 to B02"]
+
+
 def test_m100_an_external_link_landing_on_ext_leaves_from_the_ext_switch(
     example: LoadedSubstation,
 ) -> None:

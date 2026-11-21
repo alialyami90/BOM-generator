@@ -144,6 +144,7 @@ def _cords(loaded: LoadedSubstation) -> Iterator[_Cord]:
     panels = loaded.panels
     rows = {p.id: expand_devices(p, loaded.library, tagging=loaded.tagging) for p in panels}
     ext_homes = _ext_homes(panels, rows)
+    l2_sides: set[Lan] = set()  # a side's L2 links leave from its first panel's L2 switch
     for panel in panels:
         plans = _plans(panel, rows[panel.id])
         switches = [(row, plan) for row, plan in plans if _is_l2(row, plan)]
@@ -185,7 +186,8 @@ def _cords(loaded: LoadedSubstation) -> Iterator[_Cord]:
                 yield _Cord(
                     upper, L3_NETWORK, alloc.count, alloc.speed, alloc.media, "external", rule
                 )
-        if switches and panel.lan:
+        if switches and panel.lan and panel.lan not in l2_sides:
+            l2_sides.add(panel.lan)
             yield from _external(loaded, _tag(switches[0][0]), "l2", panel.lan)
         for home_id, side, row in ext_homes:
             if home_id == panel.id:
