@@ -9,6 +9,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Suggest cables lists an external link that lands on the external switch from that side's EXT
+  switch, not the L2 switch, and an L2-landing link once per side even when the side's L2
+  switches are in two panels (M100).
 - Two rows of one part in a generated panel (an L1 switch part on the L2 row, an L2 part on the
   external switch row, or two other rows of one part) each keep their own port plan (M96). The
   BOM no longer orders both rows' SFPs and serial cables twice (the example with the L1 part on
