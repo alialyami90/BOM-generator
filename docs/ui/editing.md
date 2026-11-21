@@ -196,6 +196,8 @@ Delete removes a device from the BOM (`layout.removed`). It is not a pin. The to
   editable with an **Apply to** switch: *All generated panels* or *This panel only*; a value set for one panel
   is marked **Own value** with a link to go back to the shared one. **Port plans** are editable; they belong
   to the equipment, so a change applies to the other panels with that device and to both sides, and the tab says so.
+  Each section is one row of the panel and is headed by the row's BOM tag; a device's second row in a panel
+  reads "Edited above" (M96, `screens.md` "Departures").
   **Document** is editable. The YAML tab is read-only.
 - **Hand-written panels.** Everything is editable, as before, plus **Delete panel…** (confirmation, Undo).
   Created from Panels › **Add hand-written panel…**.
