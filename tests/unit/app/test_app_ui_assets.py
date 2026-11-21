@@ -11,6 +11,7 @@ import pytest
 
 from bomgen.app.api import Api
 from bomgen.app.window import INDEX, UI_DIR
+from bomgen.models.substation import Tagging
 
 REPO = Path(__file__).parents[3]
 DESIGN = REPO / "docs" / "ui"
@@ -1651,3 +1652,30 @@ def test_the_socket_is_picked_from_the_librarys_sockets(tmp_path: Path) -> None:
     page["options"] = [{"key": "housekeeping"} | kit | {"shared": {"socket": "SOCKET-B"}}]
     select = _socket_select(_kit_section(page, True, tmp_path))
     assert '<option value="">Shared: Schneider Lisse</option>' in select
+
+
+def test_design_basis_sets_the_nameplate_text_of_a_redbox_and_a_media_converter(
+    tmp_path: Path,
+) -> None:
+    """ADR 0038's open end: the Design basis nameplate patterns (plan M75) include the two
+    new network categories, after the gateways as "Add a device" offers them, and every
+    key is a category the model's tagging takes."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    js = (UI_DIR / "screens-substation.js").read_text(encoding="utf-8")
+    start = js.index("  const PLATES = [")
+    script = tmp_path / "plates.js"
+    script.write_text(
+        f"{js[start : js.index(chr(10), start)]}\nconsole.log(JSON.stringify(PLATES));\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    plates = [tuple(p) for p in json.loads(run.stdout)]
+    keys = [c for c, _ in plates]
+    gateway = keys.index("gateway")
+    assert plates[gateway + 1 : gateway + 3] == [
+        ("redbox", "RedBox"),
+        ("media_converter", "Media converter"),
+    ]
+    assert Tagging.model_validate({"nameplate_pattern": dict.fromkeys(keys, "{tag}")})

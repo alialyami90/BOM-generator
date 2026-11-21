@@ -107,7 +107,7 @@
   /* ---------- Design basis (ADR 0031, plan M52b): defaults only; a value set elsewhere wins ---------- */
   const LEVELS = ['L2', 'L1', 'L3'];
   /* plan M75: the nameplate text per category; {tag} is today's text */
-  const PLATES = [['network_switch', 'Switches'], ['firewall', 'Firewalls'], ['gateway', 'Gateways'], ['patch_panel', 'Patch panels'], ['gps_clock', 'GPS clocks'], ['rtac', 'RTACs'], ['io_chassis', 'I/O chassis'], ['workstation', 'Workstations'], ['monitor', 'Monitors'], ['kvm', 'KVMs'], ['console', 'Consoles']];
+  const PLATES = [['network_switch', 'Switches'], ['firewall', 'Firewalls'], ['gateway', 'Gateways'], ['redbox', 'RedBox'], ['media_converter', 'Media converter'], ['patch_panel', 'Patch panels'], ['gps_clock', 'GPS clocks'], ['rtac', 'RTACs'], ['io_chassis', 'I/O chassis'], ['workstation', 'Workstations'], ['monitor', 'Monitors'], ['kvm', 'KVMs'], ['console', 'Consoles']];
   const DB = {
     dc_voltage_v: [['design_basis', 'dc_voltage_v'], 'num'], ac_voltage_v: [['design_basis', 'ac_voltage_v'], 'num'],
     purdue_scope: [['design_basis', 'purdue_scope'], 'list'], time_sync: [['design_basis', 'time_sync'], 'choice'],
