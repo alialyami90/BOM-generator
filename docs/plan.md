@@ -2233,3 +2233,10 @@ golden plans would move).
 part in a panel that have no tag of their own, or the same written tag, cannot be told apart, so
 they still share the merged plan. (a) Keep them merged, a rare case (recommended, built). (b)
 Report it as a layout issue.
+
+**Q97 — One device with two rows in a panel on the Ports tab** (M96). *Open; (a) built.* After a
+move override one device can have two rows in a panel, each with its own plan. (a) Each section's
+heading shows the row's BOM tag; the edit table shows only in the device's first section, the
+second reads "Edited above" with its own engine lines (recommended, built). (b) Two sections
+with the same heading and the edit table twice. (c) Merge the rows into one section showing the
+combined plan.
