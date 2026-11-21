@@ -147,6 +147,17 @@ height, ports) and the MCB brand sets. Ali chose to keep the iC60N as the defaul
     1202B/C has its catalogue page's 30 W maximum. The other nine publish no figure (the RTU540
     is discontinued, the 560CMG10 does not exist, and the IPC pages give only supply ratings);
     they say `power_basis: not_given` with what was searched.
+    *Researched again 2026-11-21 (first PR of two):* the three Siemens IPCs now have figures from
+    their operating instructions: IPC427E 64.8 W maximum at 24 V (A5E37454814-AB p. 105), IPC647E
+    103 W typical for the Core i7 base device with an 80 A, 3.6 ms inrush (A5E45589180-AA pp. 144-145)
+    and IPC847E 120 W typical for the Xeon base device (A5E43920357-AA p. 153). Six stay
+    `not_given`: the RTU540 (discontinued; a 5.4 W figure seen in a search summary of the Scribd copy
+    could not be read, so it is not recorded) and the 560CMG10 (no data sheet; it appears in an ABB
+    module overview next to the 560CIG10, so it may not be a CMU) in `SEL-3555-GW`, `SEL-3555-RTAC`
+    and `SEL-2240`. Their notes propose replacements: the RTU530 line (530CID01 or 530CID02), which
+    Hitachi names as the RTU540's successor, and the 560CMR02 on two 560PSU01. No figure was found for
+    either: Hitachi gives the 560CMR02 about 2.5 W alone (CMU only, release 12 page) and the
+    560PSU01 only a 44 W output. The second PR adds the tiers with a figure to the library.
 31. **DI-module alternatives carry no `di_inputs`.** Their input counts differ from the
     original's and were not researched per module, so the library leaves the field out.
     A project that swaps in one of them needs the count added first. (`SEL-2244-2`)

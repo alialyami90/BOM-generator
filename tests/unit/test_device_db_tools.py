@@ -89,11 +89,16 @@ def test_a_powered_tier_without_a_power_figure_is_skipped(tool: ModuleType) -> N
 def test_the_shipped_library_has_every_powered_alternative_but_the_unpowered_figures(
     tool: ModuleType,
 ) -> None:
-    # Finding 30: the nine powered tiers that publish no figure are the only ones left out.
+    # Finding 30: the six Hitachi tiers that publish no figure are the only ones left out. The
+    # three Siemens IPC tiers have a figure and wait for the library (second PR of finding 30).
     parts, skipped = tool.alternative_parts(*tool.inputs(ROOT))
 
-    assert parts == []
-    assert len(skipped) == 9
+    assert [p["part_id"] for p in parts] == [
+        "SEL-3355.SIEMENS-LOW",
+        "SEL-3355.SIEMENS-MID",
+        "SEL-3355.SIEMENS-HIGH",
+    ]
+    assert len(skipped) == 6
 
 
 def test_the_generator_reproduces_the_examples_alternatives(tool: ModuleType) -> None:
