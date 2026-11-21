@@ -8617,17 +8617,17 @@ devices:
       - "16-port"
     sources:
       unit_power_w:
-        kind: contractor
-        ref: "contractor delivery 2026-10-31, devices.csv"
+        kind: datasheet
+        ref: "https://mall.industry.siemens.com/mall/en/EN/Catalog/Product/6GK5324-4GG10-4JR2"
       height_u:
-        kind: contractor
-        ref: "contractor delivery 2026-10-31, devices.csv"
+        kind: datasheet
+        ref: "https://mall.industry.siemens.com/mall/en/EN/Catalog/Product/6GK5324-4GG10-4JR2"
       input_v_max:
-        kind: contractor
-        ref: "contractor delivery 2026-10-31, devices.csv"
+        kind: datasheet
+        ref: "https://mall.industry.siemens.com/mall/en/EN/Catalog/Product/6GK5324-4GG10-4JR2"
       ports:
-        kind: contractor
-        ref: "contractor delivery 2026-10-31, device_ports.csv"
+        kind: datasheet
+        ref: "https://mall.industry.siemens.com/mall/en/EN/Catalog/Product/6GK5324-4GG10-4JR2"
   - part_id: SEL-2488.ARBITER-SYSTEMS-MID
     category: gps_clock
     height_u: 1
@@ -8663,14 +8663,14 @@ devices:
       - "GPS clock"
     sources:
       unit_power_w:
-        kind: contractor
-        ref: "contractor delivery 2026-10-31, devices.csv"
+        kind: datasheet
+        ref: "https://arbiter.com/catalog/product/model-1202b-c-gnss-synchronized-clock-100ns-.php"
       height_u:
-        kind: contractor
-        ref: "contractor delivery 2026-10-31, devices.csv"
+        kind: assumed
+        ref: "alternative not checked against its datasheet"
       input_v_max:
-        kind: contractor
-        ref: "contractor delivery 2026-10-31, devices.csv"
+        kind: assumed
+        ref: "alternative not checked against its datasheet"
   - part_id: NAMEPLATE-0828805.WEIDMULLER-LOW
     category: accessory
     height_u: 0
@@ -8684,8 +8684,8 @@ devices:
       - "Accessory"
     sources:
       height_u:
-        kind: contractor
-        ref: "contractor delivery 2026-10-31, devices.csv"
+        kind: datasheet
+        ref: "https://www.mouser.com/datasheet/2/575/2005330000_CC_30_60_MM_WS_en-3034641.pdf"
   - part_id: NAMEPLATE-0828805.WEIDMULLER-MID
     category: accessory
     height_u: 0
@@ -8699,8 +8699,8 @@ devices:
       - "Accessory"
     sources:
       height_u:
-        kind: contractor
-        ref: "contractor delivery 2026-10-31, devices.csv"
+        kind: datasheet
+        ref: "https://www.e-sonic.com/productfiles/mf-we/1934390000_cc_30_60_k_mc_ne_ws_en.pdf"
   - part_id: NAMEPLATE-0828805.WEIDMULLER-HIGH
     category: accessory
     height_u: 0
@@ -8714,8 +8714,8 @@ devices:
       - "Accessory"
     sources:
       height_u:
-        kind: contractor
-        ref: "contractor delivery 2026-10-31, devices.csv"
+        kind: datasheet
+        ref: "https://media.onlinecomponents.com/productfiles/mf-we/1934420000_cc_30_60_mc_neutral_ws_en.pdf_78.pdf"
   - part_id: NAMEPLATE-0828805.BRADY-LOW
     category: accessory
     height_u: 0
@@ -8729,8 +8729,8 @@ devices:
       - "Accessory"
     sources:
       height_u:
-        kind: contractor
-        ref: "contractor delivery 2026-10-31, devices.csv"
+        kind: datasheet
+        ref: "https://www.labelzone.co.uk/products/brady-ptlep-08-7593-bk-eprep-labels-polyethylene-foam-laminate-b-7593"
   - part_id: NAMEPLATE-0828805.BRADY-MID
     category: accessory
     height_u: 0
@@ -8744,8 +8744,8 @@ devices:
       - "Accessory"
     sources:
       height_u:
-        kind: contractor
-        ref: "contractor delivery 2026-10-31, devices.csv"
+        kind: datasheet
+        ref: "https://www.labelzone.co.uk/products/brady-312120-eprep-labels-polyethylene-foam-laminate-b-7593"
   - part_id: NAMEPLATE-0828805.BRADY-HIGH
     category: accessory
     height_u: 0
@@ -8759,8 +8759,91 @@ devices:
       - "Accessory"
     sources:
       height_u:
-        kind: contractor
-        ref: "contractor delivery 2026-10-31, devices.csv"
+        kind: datasheet
+        ref: "https://www.steinerelectric.com/Product/Brady-M71EP-176-593-BK-Engraved-Plate-Raised-Panel-Label3-in-W-x-1-in-HBlackB-593-Polyester-1457571"
+  - part_id: SEL-3355.SIEMENS-LOW
+    category: workstation
+    height_u: 0
+    make: Siemens
+    model: SIMATIC IPC427E
+    ordering_code: 6AG4141-5BB17-0FA0
+    description_template: PSA DA Server/Operator/Engineering Automation Workstation
+    tag_type: SRV/OAS/EAS
+    purdue_level: L2
+    supply_type: VDC
+    voltage_v: 24
+    unit_power_w: 64.8
+    load_type: CONTINUOUS
+    power_supplies: 1
+    input_v_min: 19.2
+    input_v_max: 28.8
+    alt_group: SEL-3355
+    tier: low
+    tags:
+      - "Workstation"
+    sources:
+      unit_power_w:
+        kind: datasheet
+        ref: "https://steinerelectric.com/Catalog/Automation-And-Pneumatics/Industrial-Computer-And-Human-Machine-Interface/Industrial-Computers/Siemens-6AG41415BB170FA0-Siemens-IPC427E-1044846"
+      height_u:
+        kind: assumed
+        ref: "alternative not checked against its datasheet"
+      input_v_max:
+        kind: assumed
+        ref: "alternative not checked against its datasheet"
+  - part_id: SEL-3355.SIEMENS-MID
+    category: workstation
+    height_u: 2
+    make: Siemens
+    model: SIMATIC IPC647E
+    ordering_code: 6AG4112-3HR13-4BJ1
+    description_template: PSA DA Server/Operator/Engineering Automation Workstation
+    tag_type: SRV/OAS/EAS
+    purdue_level: L2
+    supply_type: VAC
+    voltage_v: 230
+    unit_power_w: 103
+    load_type: CONTINUOUS
+    inrush_a: 80
+    inrush_ms: 3.6
+    alt_group: SEL-3355
+    tier: mid
+    tags:
+      - "Workstation"
+    sources:
+      unit_power_w:
+        kind: datasheet
+        ref: "https://mall.industry.siemens.com/mall/es/WW/Catalog/Product/6AG4112-3HR13-4BJ1"
+      inrush_a:
+        kind: assumed
+        ref: "alternative not checked against its datasheet"
+      height_u:
+        kind: assumed
+        ref: "alternative not checked against its datasheet"
+  - part_id: SEL-3355.SIEMENS-HIGH
+    category: workstation
+    height_u: 4
+    make: Siemens
+    model: SIMATIC IPC847E
+    ordering_code: 6AG4114-3MR12-3BX1
+    description_template: PSA DA Server/Operator/Engineering Automation Workstation
+    tag_type: SRV/OAS/EAS
+    purdue_level: L2
+    supply_type: VAC
+    voltage_v: 230
+    unit_power_w: 120
+    load_type: CONTINUOUS
+    alt_group: SEL-3355
+    tier: high
+    tags:
+      - "Workstation"
+    sources:
+      unit_power_w:
+        kind: datasheet
+        ref: "https://dattech.com.vn/p/6ag4114-3mr12-3bx1/"
+      height_u:
+        kind: assumed
+        ref: "alternative not checked against its datasheet"
 catalogues:
   enclosure_u: 42  # rack units of the standard enclosure (ADR 0013)
   mcb:  # spec: Derivation rules -> Breaker part numbers

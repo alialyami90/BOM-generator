@@ -24,6 +24,10 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Library psa-devices 1.21.0: the Siemens SIMATIC IPC427E, IPC647E and IPC847E are the
+  SEL-3355's low, mid and high alternatives, with the power their operating instructions give
+  (finding 30). Alternatives from the device database cite their own tier as their source, not
+  the contractor delivery.
 - Library: the device detail pane's Overview shows the part's function tags (for example RTAC,
   SFP, GPS clock) as read-only badges (an M81 open end).
 - Library psa-devices 1.20.0 (M93, from finding 33): the SICAM tiers that are a pair of modules
