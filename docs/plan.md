@@ -1473,7 +1473,8 @@ One PR each, test first, golden values unchanged. Each entry names the agent tha
   only (`models/substation.py`, ADR 0024), so a firewall's or EXT switch's SFP part is always the
   automatic one and its count is edited only on Panels › Ports. The engine already reads the
   choice from any derived part. ADR 0041 amends that rule: `sfp` on any row whose generated port
-  plan has fibre. Size M. Starts after Ali accepts the ADR.
+  plan has fibre. Size M. Starts after Ali accepts the ADR. *ADR 0041 drafted 2026-11-21*
+  (Proposed), with two questions: an unused choice, and the quantity on such a row.
 - **M89 — The L2 link only on networked rows.** *`parts-network`, with `panel-detailing` for the
   Ports tab; Q75, Q78, Q79.* **Done (#402, #404).** On Parts: `io/parts_edit.has_l2_link` is the rule: a written
   link always; never a sized switch or the patch panel; else the part's category (the seeded
