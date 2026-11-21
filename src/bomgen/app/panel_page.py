@@ -88,6 +88,7 @@ def _ports(
                 "device": device,
                 "role": entry.role.value,
                 "part_id": part_id,
+                "tag": tag,  # the row's BOM tag, which tells two rows of a device apart
                 "editable": entry.role not in SIZED,
                 "offered": entry.role not in SIZED and (linked or entry.port_plan is not None),
                 "equipment": index,

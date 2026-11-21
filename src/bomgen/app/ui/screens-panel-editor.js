@@ -371,8 +371,10 @@
   const result = (r) => `<div class="table-foot"><span>Engine result</span><span>${r.lines.length ? r.lines.map((x) => `<span class="mono" style="color:var(--color-text)">${esc(x.qty)} × ${esc(x.part_id || '')}</span> <span class="muted">${esc(x.description)}</span>`).join('<br>') : '<span class="muted">No SFPs or cables for this device</span>'}</span></div>`;
   /* r.l2 is null for a device with no link to the L2 switch (plan M89): nothing to change on Parts */
   const l2Line = (r) => `<p class="small" style="margin:var(--space-2) 0">${r.l2 && r.l2.ports ? `Linked to the L2 switch: ${r.l2.ports} × ${esc(r.l2.speed)} ${esc(r.l2.media)}.` : 'Not linked to the L2 switch.'}${r.l2 ? ` <a href="#/parts" data-action="pe-parts" data-i="${r.equipment}">Change on Parts</a>` : ''}</p>`;
+  /* one section per generated row, headed by its BOM tag (plan M96, Q97) */
   function portSection(r, p) {
-    const d = p.devices.find((x) => x.device === r.device) || { role: r.role, label: r.device }, head = `<h3>${esc(devName(d))} <span class="muted mono" style="font-weight:400;font-size:13px">${esc(r.part_id)}</span></h3>`;
+    const d = p.devices.find((x) => x.device === r.device) || { role: r.role, label: r.device }, tag = r.tag ? ` <span class="mono" style="font-weight:400;font-size:13px">${esc(r.tag)}</span>` : '';
+    const head = `<h3>${esc(devName(d))}${tag} <span class="muted mono" style="font-weight:400;font-size:13px">${esc(r.part_id)}</span></h3>`;
     if (!r.editable) {
       const rows = allocs(r.used);
       return `<section class="section" style="padding-top:var(--space-4)">${head}<p class="muted small" style="margin:var(--space-1) 0 var(--space-2)">Worked out by the switch sizing from Parts. Read-only.</p>
@@ -381,6 +383,9 @@
     }
     /* a monitor or a plain KVM: no link and no plan written, so nothing to allocate (plan M89) */
     if (!r.offered) return `<section class="section" style="padding-top:var(--space-4)">${head}<p class="muted small" style="margin:var(--space-1) 0 var(--space-2)">Not on the network, so it has no port plan.</p></section>`;
+    /* a device's rows share its port plan: only its first section in the panel edits it */
+    if (p.ports.findIndex((x) => x.device === r.device) < p.ports.indexOf(r)) return `<section class="section" style="padding-top:var(--space-4)">${head}<p class="muted small" style="margin:var(--space-1) 0 var(--space-2)">Edited above: the device's rows share one port plan.</p>
+      <div class="table-wrap" style="max-width:820px">${result(r)}</div></section>`;
     const rows = allocs(r.own), k = (x, f) => `p.${r.equipment}.${x.g}.${x.i}.${f}`;
     return `<section class="section" style="padding-top:var(--space-4)"><div class="row" style="justify-content:space-between">${head}
         <span class="row" style="gap:var(--space-2)"><label class="sr-only" for="pa-g-${r.equipment}">Use of the new allocation</label><select class="select" id="pa-g-${r.equipment}" style="width:auto">${GROUPS.map(([g, u]) => `<option value="${g}" ${g === 'downlinks' ? 'selected' : ''}>${u}</option>`).join('')}</select>

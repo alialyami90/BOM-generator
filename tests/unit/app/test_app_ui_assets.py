@@ -1374,6 +1374,90 @@ def test_m89_the_ports_tab_offers_an_allocation_only_where_the_page_says() -> No
     assert "row.l2.speed" not in js
 
 
+def _ports_tab(page: dict[str, Any], tmp_path: Path) -> str:
+    """The Port plans tab's HTML for ``page``, from screens-panel-editor.js in node, with the
+    form helpers stubbed to bare controls that carry their ids."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    js = (UI_DIR / "screens-panel-editor.js").read_text(encoding="utf-8")
+    source = js[js.index("  /* ---------- Port plans:") : js.index("  /* Adding or removing an")]
+    script = tmp_path / "ports-tab.js"
+    script.write_text(
+        "const esc = (s) => String(s == null ? '' : s), icon = () => '';\n"
+        "const devName = (d) => d.label;\n"
+        "const PD = { dirty: () => false, errors: {}, draft: {}, shown: () => '' };\n"
+        'const select = (id) => `<select id="${id}"></select>`;\n'
+        'const text = (k) => `<input id="pe-${k}" class="input">`, num = text;\n'
+        "const edit = (k, label, control) => control;\n"
+        f"{source}\nconsole.log(JSON.stringify(ports({json.dumps(page)})));\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    return json.loads(run.stdout)  # type: ignore[no-any-return]
+
+
+def _port_row(device: str, tag: str, equipment: int, **kw: Any) -> dict[str, Any]:
+    plan = {"uplinks_l3": [], "uplinks": [], "downlinks": [], "serial_ports": 1}
+    used = {"uplinks_l3": [], "uplinks": [{"count": 2, "speed": "1G", "media": "MM", "spare": 0}]}
+    return {
+        "device": device,
+        "role": "other",
+        "part_id": "SEL-3555-RTAC",
+        "tag": tag,
+        "editable": True,
+        "offered": True,
+        "equipment": equipment,
+        "own": plan,
+        "used": used | {"downlinks": [], "serial_ports": 1},
+        "l2": {"ports": 2, "speed": "1G", "media": "MM"},
+        "lines": [{"description": f"{tag} SFP", "part_id": "SFP-1G-SX-MM", "qty": "2"}],
+    } | kw
+
+
+def test_r3_q97_a_devices_second_row_reads_edited_above_with_its_own_lines(
+    tmp_path: Path,
+) -> None:
+    """Plan Q97 (a): each section's heading names its row's BOM tag; a device's rows share
+    its port plan, so only its first section edits it and no element id repeats."""
+    page = {
+        "devices": [{"device": d, "label": d.upper()} for d in ("rtac", "gw")],
+        "ports": [
+            _port_row("rtac", "PSA1-L2-RTAC-A01", 7),
+            _port_row("gw", "PSA1-L2-GW-A01", 3),
+            _port_row("rtac", "PSA1-L2-RTAC-B01", 7),
+        ],
+    }
+
+    html = _ports_tab(page, tmp_path)
+
+    sections = html.split('<section class="section"')[1:]
+    assert len(sections) == 3
+    for section, tag in zip(sections, ("RTAC-A01", "GW-A01", "RTAC-B01"), strict=True):
+        assert f"PSA1-L2-{tag}</span>" in section[: section.index("</h3>")]
+    assert 'data-action="pe-alloc-add"' in sections[0]
+    assert 'data-action="pe-alloc-add"' in sections[1]  # another device: its own plan
+    assert "Edited above" in sections[2]
+    assert 'data-action="pe-alloc-add"' not in sections[2]
+    assert "PSA1-L2-RTAC-B01 SFP" in sections[2]  # its own engine lines
+    ids = re.findall(r'\bid="([^"]+)"', html)
+    assert len(ids) == len(set(ids)), ids
+
+
+def test_r3_q97_a_sized_switch_rows_each_keep_their_own_table(tmp_path: Path) -> None:
+    """The sized switches' plans are read-only and differ per row: both rows show theirs."""
+    rows = [
+        _port_row("l1", tag, 1, role="l1_switch", editable=False, offered=False)
+        for tag in ("PSA1-L1-ESW-A11 to A13", "PSA1-L1-ESW-B11")
+    ]
+    page = {"devices": [{"device": "l1", "label": "L1"}], "ports": rows}
+
+    html = _ports_tab(page, tmp_path)
+
+    assert html.count("Worked out by the switch sizing") == 2
+    assert "Edited above" not in html
+
+
 def test_m87_the_sfp_total_is_the_derived_value_the_engineer_types() -> None:
     """plan M87 (Ali's v0.5.0 point 2, Q77 (a)): on an editable SFP row the quantity on each
     BOM row is a derived value: typed, checked and written by the API as the spare it

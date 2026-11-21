@@ -434,3 +434,16 @@ def test_r3_a_unit_moved_to_the_other_sides_panel_shows_its_rows_own_plan(
         [{"count": 6, "speed": "1G", "media": "MM", "spare": 3}],
         [{"count": 2, "speed": "1G", "media": "MM", "spare": 3}],
     ]
+
+
+def test_r3_each_ports_entry_names_its_rows_bom_tag(app: api.Api, generated: Path) -> None:
+    """Plan Q97 (a): the section heading tells two rows of one device apart by their tag."""
+    move = {"device": "l1", "panel": 1, "unit": 1, "side": "b", "position": None, "top_u": None}
+    ok(app.set_layout_overrides(str(generated), "gis01", [move]))
+
+    ports = ok(app.panel_page(str(generated), "gis01", "psa1"))["ports"]
+    assert [p["tag"] for p in ports if p["device"] == "l2"] == ["PSA1-L2-ESW-A01"]
+    assert [p["tag"] for p in ports if p["device"] == "l1"] == [
+        "PSA1-L1-ESW-A11 to A13",
+        "PSA1-L1-ESW-B11",
+    ]
