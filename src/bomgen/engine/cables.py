@@ -19,7 +19,6 @@ from bomgen.engine.network import port_plan
 from bomgen.engine.sizing import NetworkInputs, l1_links
 from bomgen.engine.units import DeviceRow, expand_devices
 from bomgen.io.loader import LoadedSubstation
-from bomgen.models.bom import BuildResult
 from bomgen.models.library import Category, Media, PortSpeed, PurdueLevel
 from bomgen.models.panel import Panel, PortAllocation, PortPlan
 from bomgen.models.substation import CableDefaults, Topology
@@ -63,7 +62,7 @@ class _Cord:
     length_m: float | None = None  # set: an external link's own length
 
 
-def suggest_cables(loaded: LoadedSubstation, result: BuildResult) -> CableSuggestions:
+def suggest_cables(loaded: LoadedSubstation) -> CableSuggestions:
     basis = loaded.substation.design_basis
     defaults = (basis.cables if basis else None) or CableDefaults()
     lengths: dict[LengthClass, float | None] = {

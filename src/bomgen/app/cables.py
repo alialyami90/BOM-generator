@@ -24,7 +24,8 @@ def cables_page(project_file: Path, substation_id: str, store: LibraryStore) -> 
         page["reason"] = f"{count} error{'' if count == 1 else 's'} in the input files"
         return page
     try:
-        result = suggest_cables(loaded, build(loaded))
+        build(loaded)  # the engine's errors stop the page as for every other one
+        result = suggest_cables(loaded)
     except EngineError as exc:
         page["reason"] = f"The engine stopped: {exc}"
         return page

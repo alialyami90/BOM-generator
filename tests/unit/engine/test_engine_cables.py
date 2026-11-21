@@ -8,7 +8,6 @@ import pytest
 
 from bomgen.engine.cables import CableSuggestion, loose_item, suggest_cables
 from bomgen.engine.layout import layout_substation
-from bomgen.engine.pipeline import build
 from bomgen.io.derived import derive_parts
 from bomgen.io.loader import LoadedSubstation, load_substation
 from bomgen.models.library import Category, DeviceType, Media, PortSpeed
@@ -24,7 +23,7 @@ def example() -> LoadedSubstation:
 
 
 def rows(loaded: LoadedSubstation) -> list[CableSuggestion]:
-    return list(suggest_cables(loaded, build(loaded)).rows)
+    return list(suggest_cables(loaded).rows)
 
 
 def with_substation(loaded: LoadedSubstation, **update: object) -> LoadedSubstation:
@@ -95,7 +94,7 @@ def test_an_external_link_uses_its_own_cable_length(example: LoadedSubstation) -
 
 
 def test_no_library_cable_for_media_is_a_warning(example: LoadedSubstation) -> None:
-    result = suggest_cables(example, build(example))
+    result = suggest_cables(example)
     assert all(r.part_id is None for r in result.rows)
     assert "No library cable for MM 2 m: 16 cords are free text" in result.warnings
     assert find(list(result.rows), "PSA1-L2-ESW-A01", "PSA1-EXT-FW-A01").description == (
@@ -112,7 +111,7 @@ def test_a_library_cable_of_the_media_and_length_is_picked(example: LoadedSubsta
         length_m=2,
     )
     library = example.library.model_copy(update={"devices": [*example.library.devices, cord]})
-    result = suggest_cables(replace(example, library=library), build(example))
+    result = suggest_cables(replace(example, library=library))
     in_cabinet = [r for r in result.rows if r.length_class == "in_cabinet"]
     assert {r.part_id for r in in_cabinet} == {"LC-MM-2M"}
     assert not [w for w in result.warnings if "MM 2 m" in w]

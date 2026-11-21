@@ -512,7 +512,7 @@ def test_r3_the_l2_row_suggests_its_cords_when_the_ext_row_shares_its_part(
 ) -> None:
     loaded = with_entry(example, "ext-esw", part_id="RST2228-L2")
     generated = replace(loaded, panels=tuple(layout_substation(loaded).panels))
-    rows = suggest_cables(generated, build(generated)).rows
+    rows = suggest_cables(generated).rows
     uplinks = [(x.from_tag, x.qty) for x in rows if x.rule == "L2 uplinks to L3"]
     assert uplinks == [("PSA1-L2-ESW-A01", 2), ("PSA2-L2-ESW-B01", 2)]
 
