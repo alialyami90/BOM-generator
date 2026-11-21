@@ -2,6 +2,7 @@
 
 import json
 import shutil
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -10,7 +11,10 @@ import pytest
 from typer.testing import CliRunner
 
 from bomgen.app import api
+from bomgen.app.parts import _sfp_needs
 from bomgen.cli import app as cli
+from bomgen.engine.layout import layout_preview
+from bomgen.io.loader import LoadedSubstation, load_substation
 
 EXAMPLES = Path(__file__).parents[3] / "examples"
 runner = CliRunner()
@@ -144,3 +148,47 @@ def test_api_generate_panels_makes_the_board_editable(
     assert reply["issues"] == []
     assert reply["page"]["generated"] is True
     assert ok(app.substation_layout(str(project), "gis01"))["generated"] is True
+
+
+# --- One port plan per row (plan M96) --------------------------------------------------
+
+L2_ROW = "{ id: l2, part_id: RST2228-L2,"
+
+
+def _l1_part_on_the_l2_row(substation: Path) -> None:
+    text = substation.read_text()
+    assert L2_ROW in text
+    substation.write_text(text.replace(L2_ROW, "{ id: l2, part_id: RST2228-L1-24MM,"))
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="M96 hand-over: io/references.py panel_issues accepts a port_plans key only when it "
+    "is a row's part_id or written tag; the layout keys rows that share a part by their BOM tag",
+)
+def test_r3_generated_panels_whose_rows_share_a_part_load_back(substation: Path) -> None:
+    _l1_part_on_the_l2_row(substation)
+    result = runner.invoke(cli, ["layout", "--substation", str(substation), "--force"])
+    assert result.exit_code == 0, result.output
+
+    loaded = load_substation(substation)
+
+    assert [p.id for p in loaded.panels][:2] == ["psa1", "psa2"]
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="M96 hand-over: app/parts.py _sfp_needs gives an entry every row of its part; it "
+    "should read only the rows the layout made from that entry (runs of result.fills)",
+)
+def test_r3_the_parts_page_counts_each_switch_rows_own_sfp_links(substation: Path) -> None:
+    def needs(loaded: LoadedSubstation) -> dict[str, Any]:
+        result = layout_preview(loaded)
+        return _sfp_needs(replace(loaded, panels=tuple(result.panels)), result)
+
+    before = needs(load_substation(substation))
+    _l1_part_on_the_l2_row(substation)
+
+    after = needs(load_substation(substation))
+
+    assert (after["l1"], after["l2"]) == (before["l1"], before["l2"])
