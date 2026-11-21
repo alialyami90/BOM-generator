@@ -153,6 +153,12 @@ height, ports) and the MCB brand sets. Ali chose to keep the iC60N as the defaul
     *Researched 2026-11-01 (M41b):* the Siemens tiers give 16, 32 and 32 inputs (one or two
     SICAM A8000 DI-8112 or DI-8113 modules of 16 inputs each, RS listings). The Hitachi tiers'
     boards are not identified, so they still have none.
+    *Sourced to the manufacturer 2026-11-21 (finding 31 PR 1):* Siemens' SICAM A8000 partner
+    presentation (VAR Partner Day 2019, slide 7) lists DI-8112 (DC 110 V) and DI-8113 (DC 220 V)
+    as "16 binary inputs", and the A8000 Industry Profile (p. 2) lists DI-8110/11/12/13 as 2x8
+    inputs. `di_inputs` is per unit as ordered: 16 (low, one DI-8112), 32 (mid, 2 x DI-8112),
+    32 (high, 2 x DI-8113); both URLs are in each tier's `sources`. The Siemens mall pages
+    returned 403 and no data sheet was found. The library parts follow in a second PR.
 32. **No published inrush to apply (audit ALI-9, M42).** 91 powered parts of psa-devices 1.13.0
     have no `inrush_a`. Contractor library v2 searched the full datasheet or manual of 63 of
     them and found no supply inrush (`inrush_a` `not_given` in
