@@ -129,15 +129,15 @@ rather than copy it.
   M82–M96 are planned (2026-11-11), ADR 0041 is reserved for M88 and Q74–Q84 belong to them
   (Q75, Q82 and Q85 answered, Q78 partly; Q86–Q92 came out of the work). M82–M87, M89, M90,
   M91 and M95 shipped in v0.6.0. On main, not released: M97 (#417, Q83 (a)) and M98 (#418,
-  #419; `operating_temp_c` on library parts, psa-devices 1.19.0). ADR 0042 is Proposed with
-  Ali's answers to its questions; Q93 and Q94 answered. M99 planned. Q51 (annunciator) and Q55 (categories for the contractor's other part types) are open.
-- **Changelog** has a `[0.6.0]` section; `[Unreleased]` holds M97 and M98.
+  #419; `operating_temp_c` on library parts, psa-devices 1.19.0) and M99 (#421, the automatic
+  SFP reads the temperature). ADR 0042 Accepted by Ali on 2026-11-21; Q93 and Q94 answered. Q51 (annunciator) and Q55 (categories for the contractor's other part types) are open.
+- **Changelog** has a `[0.6.0]` section; `[Unreleased]` holds M97, M98 and M99.
 - **Next work:** the rest of M82–M96, Ali's six points on v0.5.0 of 2026-11-11 (`plan.md`
   "M82–M94", `backlog.md` "v0.6"). Done on main: the substation switch (M82), the part picker
   (M83), the Library list (M84), SFP alternatives (M85), SFP rows and a typed quantity (M86,
   M87), the L2 link line on Parts and on Panels › Ports (M89), the row controls (M90), and
   the suite green on Windows with a CI job (M95), and Add a device's roles (M91). Next: the
-  M99 (after ADR 0042 is Accepted), then M96, M92 to M94, and M88 after ADR 0041. Still
+  M96, M92 to M94, and M88 after ADR 0041 (M99 done, #421). Still
   waiting on Ali: try *Use Excel* in PDF export on Windows (NEXT §3), his hand test of drag
   and drop on Windows (ALI-8), and his answers on the v0.3.4 review list (keyboard nameplate, a
   DC supply-voltage check, Q51, Q55, reviewer mode, Q11/Q23). Open ends the workstreams left:

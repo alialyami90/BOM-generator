@@ -118,14 +118,13 @@ path exists before relying on it.
    being an IP KVM (Q78, partly answered). Each open question has a recommended answer that its
    milestone assumes until Ali answers.
 
-**Next work: M99, once Ali accepts ADR 0042.** Work paused on 2026-11-19 at Ali's request with no
-open PR. Since v0.6.0 (#415): M97 (#417, the make's mid-tier SFP), M98 (#418 research, #419 the
-`operating_temp_c` field, psa-devices 1.19.0). ADR 0042 is Proposed; Ali answered its questions
-((i) (a) `min` ≤ -40 °C, (ii) (a) no figure does not count) but has not said "Accepted": ask
-first. Then dispatch M99 to `parts-network` (`plan.md` M99): `automatic_sfp` reads the range,
-Cisco 1G SX moves to GLC-SX-MM-RGD, spec step 3 and ADR 0014 item 1 amended again. Ali must
-import v0.6.0's `default.bomlib` to get psa-devices 1.18.0, since an upgrade keeps the
-installed library. M96, M92 to M94 and M88 follow. Ali's field tests of
+**Next work: M96, then M92 to M94, then M88 after ADR 0041.** Since v0.6.0 (#415): M97 (#417,
+the make's mid-tier SFP), M98 (#418 research, #419 the `operating_temp_c` field, psa-devices
+1.19.0) and M99 (#421, 2026-11-21: Ali accepted ADR 0042; `automatic_sfp` takes the make's
+lowest tier rated down to -40 °C, else the M97 rule; Cisco 1G SX moves to GLC-SX-MM-RGD; built
+by the lead as a small change). A release (v0.6.1 or v0.7.0) can ship M97 to M99 whenever Ali
+wants. Ali must import v0.6.0's `default.bomlib` to get psa-devices 1.18.0, since an upgrade
+keeps the installed library. Ali's field tests of
 v0.5.0 (PDF export with Excel, drag and drop) and the open ends in STATE.md §1 stay open.
 
 ## 4. When Ali's feedback arrives
