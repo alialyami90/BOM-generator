@@ -308,12 +308,17 @@ def _sfp_needs(loaded: LoadedSubstation, result: LayoutResult) -> dict[str, SfpC
     """The (speed, media) pairs each sized switch entry's ports use, with the links and
     automatic spare of every BOM row that hosts it (plan M49), read from the panels the
     build uses, as the BOM reads them (plan M87). An L1 row with no part has those of the
-    switch the sizing picked (plan M86); hand-written files place the library part."""
+    switch the sizing picked (plan M86); hand-written files place the library part. A
+    generated panel gives an entry only the rows the layout made from it, so two rows of
+    one part each count their own links (plan M96)."""
     hand = _hand_written(loaded)
     built = [
         (panel, expand_devices(panel, loaded.library, tagging=loaded.tagging))
         for panel in _built_panels(loaded, result)
     ]
+    # the entry of each row of the layout's panels, which come first unless hand-written
+    fills = [] if hand else [f for f in result.fills if f.units]
+    owners = [[run[0].device for run in runs(fill)] for fill in fills]
     needs: dict[str, SfpCounts] = {}
     for entry in loaded.substation.equipment:
         if entry.role not in SIZED or (
@@ -326,9 +331,11 @@ def _sfp_needs(loaded: LoadedSubstation, result: LayoutResult) -> dict[str, SfpC
             else effective_part_id(entry)
         )
         keys = {key, entry.part_id} if hand else {key}
-        for panel, rows in built:
-            for row in rows:
-                plan = port_plan(panel, row) if row.device.part_id in keys else None
+        for n, (panel, rows) in enumerate(built):
+            made = owners[n] if n < len(owners) else None
+            for i, row in enumerate(rows):
+                ours = made[i] == entry.id if made is not None else row.device.part_id in keys
+                plan = port_plan(panel, row) if ours else None
                 if plan is None:
                     continue
                 counts: dict[tuple[str, str], tuple[int, int]] = {}
