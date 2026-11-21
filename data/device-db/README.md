@@ -41,6 +41,7 @@ workbook or the spec. Those are open questions for Ali, not changes.
 | `sel-automation.yaml` | SEL RTACs, Axion IO modules, GPS clock and antenna kit, workstation, serial cable |
 | `housekeeping.yaml` | Enclosures, lamp, fan, filter, thermostat, interposing relay kit, socket, change-over diodes |
 | `electrical.yaml` | MCBs, auxiliary contact, terminal blocks, grounding busbars |
+| `redbox-media-converter.yaml` | A PRP/HSR RedBox and a media converter for the ADR 0038 roles; not in the example library, so the check lists them as not yet in the library |
 | `workstation-loose.yaml` | Monitor, annunciator and mount, keyboard, software, loose cables, patch cords |
 
 `contractor-2026-10-31/` holds the contractor's consolidated library for reference only: CSV

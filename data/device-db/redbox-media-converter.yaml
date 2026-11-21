@@ -1,0 +1,421 @@
+# Device database: A PRP/HSR RedBox and a copper-to-fibre media converter (ADR 0038, finding 34).
+# Parts for the `redbox` and `media_converter` library categories. Neither is in
+# examples/library.yaml or the shipped library yet; a later library-parts PR adds them.
+# Format and field meanings: data/device-db/README.md
+schema_version: 1
+area: network
+title: RedBox and media converter (ADR 0038 roles)
+records:
+- part_id: RBX-PT-G503-PHR-PTP-HV
+  kind: device
+  description: PRP/HSR RedBox, 3 x 10/100/1000 or SFP combo ports, DIN rail, 110/220 VDC/VAC input
+  make: Moxa
+  verified: confirmed
+  datasheet:
+    full_name: Moxa PT-G503-PHR-PTP-HV, IEC 61850-3 / IEC 62439-3 three-port full Gigabit managed redundancy box
+    manufacturer: Moxa Inc.
+    summary: DIN-rail PRP/HSR RedBox (IEC 62439-3 clauses 4 and 5, plus Coupling and QuadBox). One combo port is
+      the INTERLINK port for a singly attached node, the other two are LAN A and LAN B. IEC 61850-3 and
+      IEEE 1613, redundant dual HV power inputs.
+    power:
+      input: 'HV model: redundant dual inputs, 110/220 VAC/VDC (85-264 VAC, 88-300 VDC)'
+      redundant_psu: true
+      max_w: 17.6
+    ratings:
+      total_ports: 3
+      redundancy: IEC 62439-3 clause 4 (PRP) and clause 5 (HSR); Coupling and QuadBox; RSTP grouping
+      input_current: 0.150 A @ 110 VDC, 0.080 A @ 220 VDC (HV-DC); 0.260 / 0.170 A @ 110 / 220 VAC
+      overload_and_reverse_polarity_protection: supported
+      degree_of_protection: IP40
+      mtbf_h: 566844
+      timing: IEEE 1588v2 hardware PTP, end-to-end one-step transparent clock
+    ports:
+    - 3 x 10/100/1000BaseT(X) or 100/1000BaseSFP combo ports (SFP modules sold separately)
+    - 1 x Ethernet console (10/100/1000 RJ45), 1 x USB-serial console, 1 x USB type A
+    - 'Roles: one INTERLINK port (singly attached node), one LAN A and one LAN B port'
+    dimensions_mm:
+      h: 160
+      w: 80
+      d: 110
+    weight_kg: 1.21
+    mounting: DIN rail (kit included)
+    operating_temp_c:
+      min: -40
+      max: 85
+    certifications:
+    - IEC 61850-3
+    - IEEE 1613
+    - IEC 62439-3 clause 4 and clause 5
+    - UL 508
+    - EN 50121-4
+    ordering_code_decoded:
+      PT-G503: three-port IEC 61850-3 redundancy box series
+      PHR: PRP/HSR RedBox
+      PTP: hardware IEEE 1588v2 transparent clock
+      HV: 110/220 VAC/VDC input (85-264 VAC, 88-300 VDC); WV is the 24/48 VDC (18-72 VDC) option
+    datasheet_url: https://moxa.ru/files/datasheets_2021/moxa-pt-g503-series-datasheet-v1_1.pdf
+    product_url: https://ipc2u.com/catalog/pt-g503-phr-ptp-hv/
+    notes: 'Datasheet v1.1 (updated Jan 06, 2021), pp. 1-4. The specification table (p. 3) gives -40 to 85 C;
+      the ordering table (p. 4) gives -45 to 85 C for both models; the lower figure is recorded. The datasheet
+      gives input current, not watts, and no inrush figure. max_w is computed: 0.150 A x 110 V = 16.5 W and
+      0.080 A x 220 V = 17.6 W (HV-DC, p. 2); the larger is recorded; no figure at 125 VDC. ADR 0038 keeps PRP and HSR refused as network modes: the part
+      is placed as a device only.'
+    mounting_kind: din_rail
+    height_u: 0
+    height_note: DIN rail, no rack unit; 80 x 160 x 110 mm without ears (datasheet p. 3)
+    input_v_min: 88
+    input_v_max: 300
+    inrush_basis: not_given
+    inrush_note: The datasheet (v1.1, pp. 2-3) lists overload current protection but no inrush current or duration.
+  alternatives:
+  - make: Siemens
+    manufacturer: Siemens Industry, Inc. (RUGGEDCOM)
+    tiers:
+      low:
+        model: RUGGEDCOM RSG909R
+        ordering_code: 6GK6498-0RB00-1CN0-Z
+        description: PRP/HSR RedBox switch, 6 x 10/100/1000BASE-T + 3 x 1000BASE-X SFP, HI supply, standard coating, DIN rail
+        url: https://cache.industry.siemens.com/dl/files/351/109766351/att_980982/v1/SIE_RSG907-909R.pdf
+        notes: 'The code is built from the ordering key on p. 10 (digit 1 = DIN rail kit, C = HI supply, 0 =
+          standard coating, N0), not a published example: the examples there are 3AN0 for the RSG909R and 1CN1 for
+          the RSG907R. Verify before ordering. A larger part than the original: 9 ports, six for singly attached nodes.'
+        verified: false
+        height_u: 0
+        mounting_kind: din_rail
+        supply_type: VDC
+        voltage_v: 125
+        input_v_min: 100
+        input_v_max: 300
+        supply_option: HI (100-240 VAC / 100-300 VDC), ordering digit C
+        supply_ok: true
+        power_supplies: 2
+        power_basis: not_given
+        power_note: The ordering overview (SIE_RSG907-909R.pdf, pp. 4-5 and 10) gives no power consumption. The
+          Siemens datasheet itself was not opened.
+        inrush_basis: not_given
+        operating_temp_c:
+          min: -40
+          max: 85
+        ratings:
+          ports: 6 x 10/100/1000BASE-T + 3 x 1000BASE-X SFP (RNA uplinks A/B and coupler port)
+          dimensions_mm: 91 x 177 x 173 (w x h x d)
+          weight_kg: 2.9
+          redbox_note: multi-port RedBox, connects up to 6 non-PRP or non-HSR end devices
+        sources:
+        - https://cache.industry.siemens.com/dl/files/351/109766351/att_980982/v1/SIE_RSG907-909R.pdf
+      mid:
+        model: RUGGEDCOM RSG907R
+        ordering_code: 6GK6490-7RB00-1CN1-Z
+        description: PRP/HSR RedBox switch, 4 x 100BASE-FX + 3 x 1000BASE-X SFP, HI supply, conformal coating, DIN rail
+        url: https://cache.industry.siemens.com/dl/files/351/109766351/att_980982/v1/SIE_RSG907-909R.pdf
+        notes: The code is Siemens' published example on p. 10 (DIN rail kit, HI supply, conformal coating). Fixed
+          fibre ports are 100BASE-FX; the overview does not say multimode or single-mode or the connector.
+        verified: true
+        height_u: 0
+        mounting_kind: din_rail
+        supply_type: VDC
+        voltage_v: 125
+        input_v_min: 100
+        input_v_max: 300
+        supply_option: HI (100-240 VAC / 100-300 VDC), ordering digit C
+        supply_ok: true
+        power_supplies: 2
+        power_basis: not_given
+        power_note: The ordering overview (SIE_RSG907-909R.pdf, pp. 4-5 and 10) gives no power consumption. The
+          Siemens datasheet itself was not opened.
+        inrush_basis: not_given
+        operating_temp_c:
+          min: -40
+          max: 85
+        ratings:
+          ports: 4 x 100BASE-FX + 3 x 1000BASE-X SFP (RNA uplinks A/B and coupler port)
+          dimensions_mm: 91 x 177 x 173 (w x h x d)
+          weight_kg: 2.9
+        sources:
+        - https://cache.industry.siemens.com/dl/files/351/109766351/att_980982/v1/SIE_RSG907-909R.pdf
+      high:
+        model: RUGGEDCOM RSG907R
+        ordering_code: 6GK6490-7RB00-1CN1-Z
+        description: same part as mid; no more capable Siemens RedBox was researched
+        same_as: mid
+        verified: true
+        height_u: 0
+        mounting_kind: din_rail
+        supply_type: VDC
+        voltage_v: 125
+        power_basis: not_given
+        power_note: Same part as mid.
+        inrush_basis: not_given
+  - make: Hirschmann
+    manufacturer: Belden (Hirschmann)
+    tiers:
+      low:
+        model: RSPE35
+        ordering_code: RSPE35-24044O7T99SK9V999HHPE2S
+        description: Managed DIN-rail switch, 4 Gigabit combo + 8 Fast Ethernet TX, PRP and HSR, 60-250 VDC / 110-230 VAC
+        unit_power_w: 18
+        url: https://ipd.com.au/managed-din-rail-switch-rspe35-24044o7t99sk9v999hhpe2s-942-084-999-005
+        notes: 'Weaker fit: the distributor page (Hirschmann 942 084-999-005) lists PRP and HSR but not RedBox mode, and
+          the temperature is 0 to +60 C, not -40. The 18 W is the page''s "rated power". A larger part than the
+          original (12 ports, two media-module slots). Hirschmann''s RED25 (7 W, 12-48 VDC) was rejected: no 125 VDC input.'
+        verified: true
+        height_u: 0
+        mounting_kind: din_rail
+        supply_type: VDC
+        voltage_v: 125
+        input_v_min: 48
+        input_v_max: 320
+        supply_option: 1 x 60-250 VDC (48-320 VDC) and 110-230 VAC (88-265 VAC), one supply
+        supply_ok: true
+        power_supplies: 1
+        power_basis: datasheet_typical
+        power_note: The distributor page gives "Rated power 18 W" and no separate consumption figure.
+        inrush_basis: not_given
+        operating_temp_c:
+          min: 0
+          max: 60
+        ratings:
+          ports: 12 (4 Gigabit combo + 8 Fast Ethernet TX), expandable with two 8-port media modules
+          dimensions_mm: 209 x 164 x 120 (w x h x d)
+          weight_kg: 2.2
+        sources:
+        - https://ipd.com.au/managed-din-rail-switch-rspe35-24044o7t99sk9v999hhpe2s-942-084-999-005
+      mid:
+        model: RSPE35
+        ordering_code: RSPE35-24044O7T99SK9V999HHPE2S
+        description: same part as low; no other Hirschmann RedBox with a 125 VDC input was researched
+        same_as: low
+        verified: true
+        height_u: 0
+        mounting_kind: din_rail
+        supply_type: VDC
+        voltage_v: 125
+        unit_power_w: 18
+        power_basis: datasheet_typical
+        power_note: Same part as low.
+        inrush_basis: not_given
+      high:
+        model: RSPE35
+        ordering_code: RSPE35-24044O7T99SK9V999HHPE2S
+        description: same part as low; no other Hirschmann RedBox with a 125 VDC input was researched
+        same_as: low
+        verified: true
+        height_u: 0
+        mounting_kind: din_rail
+        supply_type: VDC
+        voltage_v: 125
+        unit_power_w: 18
+        power_basis: datasheet_typical
+        power_note: Same part as low.
+        inrush_basis: not_given
+  sources:
+  - https://moxa.ru/files/datasheets_2021/moxa-pt-g503-series-datasheet-v1_1.pdf
+  - https://ipc2u.com/catalog/pt-g503-phr-ptp-hv/
+  - https://cache.industry.siemens.com/dl/files/351/109766351/att_980982/v1/SIE_RSG907-909R.pdf
+  - https://ipd.com.au/managed-din-rail-switch-rspe35-24044o7t99sk9v999hhpe2s-942-084-999-005
+  - https://cdn11.bigcommerce.com/s-hltjsp5jm3/content/pdfs/Hirschmann-RED25.pdf
+- part_id: MC-RMC41-HI-MC
+  kind: device
+  description: Copper-to-fibre media converter, 1 x 10/100BASE-TX + 1 x 100BASE-FX multimode SC, DIN rail, HI supply
+  make: Siemens
+  verified: partial
+  datasheet:
+    full_name: RUGGEDCOM RMC41 two-port Ethernet media and speed converter
+    manufacturer: Siemens Industry, Inc. (RUGGEDCOM)
+    summary: Unmanaged two-port converter, 10/100BASE-TX copper to 100BASE-FX fibre (SC or ST multimode, SC
+      single-mode), integrated power supply, fanless, -40 to +85 C, IEC 61850-3 and IEEE 1613.
+    power:
+      input: 'HI supply: 88-300 VDC / 85-264 VAC (also 24 VDC and 48 VDC options)'
+      redundant_psu: false
+      max_w: 5
+    ratings:
+      total_ports: 2
+      fibre_options: MM SC, MM ST, SM SC 20 / 50 / 90 km (1310 nm)
+      degree_of_protection: IP40
+    ports:
+    - 1 x 10/100BASE-TX (RJ45)
+    - 1 x 100BASE-FX (order code A04 = multimode 1300 nm, SC)
+    dimensions_mm:
+      h: 109.2
+      w: 58.4
+      d: 94
+    weight_kg: 0.68
+    mounting: DIN rail (standard); panel mounting kit optional
+    operating_temp_c:
+      min: -40
+      max: 85
+    certifications:
+    - IEC 61850-3
+    - IEEE 1613
+    - IEC 61000-6-2
+    - NEMA TS 2
+    - CSA/UL 60950
+    ordering_code_decoded:
+      6GK6004-1AC0: RUGGEDCOM RMC41
+      digit 5 = 3: HI supply (88-300 VDC / 85-264 VAC); 1 = 24 VDC, 2 = 48 VDC
+      digit 9 = 0: standard coating (1 = conformal coating)
+      Z option A04: 1 x 100BASE-FX multimode 1300 nm SC (A01-A03 single-mode SC 20 / 50 / 90 km, A05 multimode ST)
+      legacy code RMC41-HI-MC: the RuggedCom datasheet's key (PS = HI, P2 = MC multimode SC)
+    datasheet_url: https://cdn.shopify.com/s/files/1/0455/5286/1338/files/rmc41_datasheet.pdf
+    product_url: https://cache.industry.siemens.com/dl/files/942/109793942/att_1073617/v1/SIE_compactlayer_2_ethernet_switches_ordering_overview.pdf
+    notes: 'The datasheet is the RuggedCom Rev 1a of 2012 (pp. 1-4): 5 W maximum, HI supply 88-300 VDC / 85-265 VAC,
+      4.3 x 2.3 x 3.7 in, 1.5 lb. Siemens'' ordering overview (p. 17) gives the article number and the same HI range
+      but shows 24 V as 10-36 V and 48 V as 36-72 V. The overview''s published example is the 48 VDC code
+      6GK6004-1AC02-0BA0-Z A04; the HI code 6GK6004-1AC03-0BA0-Z A04 is that key with digit 3, so it is not
+      verified as seen. The datasheet gives no inrush figure.'
+    mounting_kind: din_rail
+    height_u: 0
+    height_note: DIN rail, no rack unit
+    input_v_min: 88
+    input_v_max: 300
+    inrush_basis: not_given
+    inrush_note: The datasheet gives no inrush current.
+  alternatives:
+  - make: Moxa
+    manufacturer: Moxa Inc.
+    tiers:
+      low:
+        model: PTC-101-M-SC-HV
+        ordering_code: PTC-101-M-SC-HV
+        description: 10/100BaseTX to 100BaseFX multimode SC media converter, 85-264 VAC / 88-300 VDC, DIN rail
+        url: https://cdn11.bigcommerce.com/s-hltjsp5jm3/content/pdfs/PTC-101_Series.pdf
+        notes: 'Datasheet (updated Aug 21, 2024) p. 4 ordering table. IEC 61850-3 compliant, -40 to 85 C. Single
+          HV supply (redundant inputs are LV only). The datasheet gives input current 350 to 200 mA @ 100 to 240 V
+          and repeats "VAC" in its DC consumption row; 100 V x 0.35 A would be 35 W, which reads as a VA figure for
+          AC, so no watts are computed.'
+        verified: true
+        height_u: 0
+        mounting_kind: din_rail
+        supply_type: VDC
+        voltage_v: 125
+        input_v_min: 88
+        input_v_max: 300
+        supply_option: HV, 100-240 VAC/VDC (85-264 VAC, 88-300 VDC)
+        supply_ok: true
+        power_supplies: 1
+        power_basis: not_given
+        power_note: 'Datasheet p. 3 gives only 350 to 200 mA @ 100 to 240 VDC (HV-DC), no wattage; the DC row is
+          ambiguous (it also says VAC). Searched: Moxa PTC-101 datasheet v1.7.'
+        inrush_basis: not_given
+        operating_temp_c:
+          min: -40
+          max: 85
+        ratings:
+          ports: 1 x 10/100BaseT(X) RJ45 + 1 x 100BaseFX multimode SC (5 km, 50/125 um)
+          dimensions_mm: 152.15 x 126.46 x 66.65
+          weight_kg: 0.785
+        sources:
+        - https://cdn11.bigcommerce.com/s-hltjsp5jm3/content/pdfs/PTC-101_Series.pdf
+      mid:
+        model: PTC-101-M-SC-HV
+        ordering_code: PTC-101-M-SC-HV
+        description: same part as low; it is the closest like-for-like
+        same_as: low
+        verified: true
+        height_u: 0
+        mounting_kind: din_rail
+        supply_type: VDC
+        voltage_v: 125
+        power_basis: not_given
+        power_note: Same part as low.
+        inrush_basis: not_given
+      high:
+        model: PTC-101-S-SC-HV
+        ordering_code: PTC-101-S-SC-HV
+        description: 10/100BaseTX to 100BaseFX single-mode SC media converter, 85-264 VAC / 88-300 VDC, DIN rail
+        url: https://cdn11.bigcommerce.com/s-hltjsp5jm3/content/pdfs/PTC-101_Series.pdf
+        notes: The same datasheet (p. 4) lists this single-mode SC model with the same HV input; longer reach than
+          multimode. Same power figures and the same ambiguity as the multimode part.
+        verified: true
+        height_u: 0
+        mounting_kind: din_rail
+        supply_type: VDC
+        voltage_v: 125
+        input_v_min: 88
+        input_v_max: 300
+        supply_option: HV, 100-240 VAC/VDC (85-264 VAC, 88-300 VDC)
+        supply_ok: true
+        power_supplies: 1
+        power_basis: not_given
+        power_note: Same datasheet row as the multimode model (350 to 200 mA @ 100 to 240 V); no wattage.
+        inrush_basis: not_given
+        operating_temp_c:
+          min: -40
+          max: 85
+        ratings:
+          ports: 1 x 10/100BaseT(X) RJ45 + 1 x 100BaseFX single-mode SC
+        sources:
+        - https://cdn11.bigcommerce.com/s-hltjsp5jm3/content/pdfs/PTC-101_Series.pdf
+  - make: ComNet
+    manufacturer: Communication Networks Corporation (ComNet)
+    tiers:
+      low:
+        model: RLMC1005M2-HV
+        ordering_code: RLMC1005M2-HV
+        description: Electrical-substation-rated 10/100 copper to multimode ST media converter, HV supply
+        unit_power_w: 5
+        url: https://manualmachine.com/comnet/rlmc1005s2hv/6977335-specsheet
+        notes: 'Not verified: the spec sheet page returned 403 and the figure comes from a search-result summary
+          (5 W max across the RLMC1005 HV, 24DC and 48DC models); the HV input range, connector and temperature were
+          not read.'
+        verified: false
+        height_u: 0
+        mounting_kind: din_rail
+        supply_type: VDC
+        voltage_v: 125
+        supply_option: HV (range not read; ComNet lists HV as 88-300 VDC / 85-264 VAC on the RLMCSFP-HV)
+        supply_ok: true
+        power_supplies: 1
+        power_basis: datasheet_max
+        power_note: Search-result summary of the RLMC1005 spec sheet, "Power Consumption 5 W (max)"; page not opened.
+        inrush_basis: not_given
+        sources:
+        - https://manualmachine.com/comnet/rlmc1005s2hv/6977335-specsheet
+      mid:
+        model: RLMC1005M2-HV
+        ordering_code: RLMC1005M2-HV
+        description: same part as low; no other 100M ComNet HV converter was researched
+        same_as: low
+        verified: false
+        height_u: 0
+        mounting_kind: din_rail
+        supply_type: VDC
+        voltage_v: 125
+        unit_power_w: 5
+        power_basis: datasheet_max
+        power_note: Same part as low.
+        inrush_basis: not_given
+      high:
+        model: RLMCSFP-HV
+        ordering_code: RLMCSFP-HV
+        description: Electrical-substation-rated 10/100/1000 media converter with an SFP optical port, 85-264 VAC / 88-300 VDC
+        url: https://manualmachine.com/comnet/rlmcsfphv/6977330-specsheet
+        notes: 'Gigabit, SFP port (SFP sold separately). The input range, -40 to +85 C and IEC 61850-3 / IEEE 1613
+          Class 2 come from a search-result excerpt of comnet.net/site/assets/files/11485/rlmcsfp.pdf; both pages
+          could not be opened (403, 404). No watt figure for this model was found.'
+        verified: true
+        height_u: 0
+        mounting_kind: din_rail
+        supply_type: VDC
+        voltage_v: 125
+        input_v_min: 88
+        input_v_max: 300
+        supply_option: HV, 85-264 VAC / 88-300 VDC
+        supply_ok: true
+        power_supplies: 1
+        power_basis: not_given
+        power_note: 'Searched: ComNet RLMCSFP spec sheet (not opened); a search summary quoted 5 W for the sibling
+          RLMC1005 and RLGE2+1SMS, not for this model.'
+        inrush_basis: not_given
+        operating_temp_c:
+          min: -40
+          max: 85
+        sources:
+        - https://manualmachine.com/comnet/rlmcsfphv/6977330-specsheet
+        - https://comnet.net/site/assets/files/11485/rlmcsfp.pdf
+  sources:
+  - https://cdn.shopify.com/s/files/1/0455/5286/1338/files/rmc41_datasheet.pdf
+  - https://cache.industry.siemens.com/dl/files/942/109793942/att_1073617/v1/SIE_compactlayer_2_ethernet_switches_ordering_overview.pdf
+  - https://assets.new.siemens.com/siemens/assets/api/uuid:8f83d876-2cf5-4c6e-9075-2a81707d2d62/di-pa-ci-rcm-its-media-converters-datasheet-en.pdf
+  - https://cdn11.bigcommerce.com/s-hltjsp5jm3/content/pdfs/PTC-101_Series.pdf
+  - https://manualmachine.com/comnet/rlmcsfphv/6977330-specsheet

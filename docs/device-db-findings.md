@@ -217,3 +217,21 @@ height, ports) and the MCB brand sets. Ali chose to keep the iC60N as the defaul
     "GPS clock", "IO chassis"). That was a build.py change, not a record. Not confirmed: the
     SICAM CP-8050 pair composition (the Siemens redundancy page was unreadable), and the Rittal
     VX25 800x2000x1000 code (`ENCL-RAWABI-2100` high) is still missing.
+34. **A RedBox and a media converter for ADR 0038 (researched 2026-11-21).**
+    psa-devices has no part for the `redbox` and `media_converter` roles, so two records are in
+    `redbox-media-converter.yaml`. The library-parts PR adds the parts (its test list
+    `NOT_YET_IN_LIBRARY` then empties). *RedBox:* Moxa PT-G503-PHR-PTP-HV (datasheet v1.1, Jan 2021): 3 combo
+    ports (one INTERLINK, LAN A, LAN B), DIN rail, 88-300 VDC dual inputs, -40 to 85 C. Power is only
+    given as current (0.150 A at 110 VDC, 0.080 A at 220 VDC); the 17.6 W recorded is computed. The
+    spec table says -40 C and the ordering table -45 C. No inrush is published. *Media converter:*
+    Siemens RUGGEDCOM RMC41 (RuggedCom datasheet Rev 1a, 2012): 1 x 10/100TX + 1 x 100FX MM SC,
+    5 W max, HI 88-300 VDC, -40 to 85 C. The HI article number 6GK6004-1AC03-0BA0-Z A04 is built from
+    Siemens' published 48 VDC example (p. 17 of the compact-switch ordering overview), so it is not
+    verified as seen. Alternatives: Siemens RSG907R (published example 6GK6490-7RB00-1CN1-Z) and
+    RSG909R (derived code), Hirschmann RSPE35 (0 to 60 C, RedBox mode not stated on the page);
+    Moxa PTC-101-M-SC-HV and -S-SC-HV (no wattage: the datasheet gives 350 to 200 mA at 100 to
+    240 V and repeats "VAC" in the DC row), ComNet RLMC1005M2-HV (5 W from a search summary, page
+    not opened) and RLMCSFP-HV. Not found: any power figure for the Siemens RedBoxes and the ComNet
+    RLMCSFP-HV; an inrush figure for any part; a Hirschmann RedBox with 125 VDC and -40 C (the
+    RED25 takes 12-48 VDC and 0 to 60 C). The RMC30, named in the task, is a serial device
+    server, not a media converter; Moxa IMC-21GA takes 12-48 VDC only, so it was not recorded.
