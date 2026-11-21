@@ -1268,7 +1268,11 @@ records:
         ordering_code: 6MF2805-0AA00
         description: Redundant CPUs
         url: https://www.siemens.com/ja-jp/products/sicam/a8000-cp8050/
-        notes: The redundancy configuration is not verified.
+        notes: 'M93 - the code is one CP-8050 (6MF2805-0AA00, Siemens mall: CP-8050 Master Module, active)
+          for a tier described as a pair; it should read 2 x (library-parts and examples/library.yaml carry the code). Siemens lists a separate CP-8050 device
+          redundancy runtime licence, 6MF2750-0RE00 (2 licences A/B; Phase Out Started, successor
+          6MF2750-2RE00); it is not in the code because the redundancy configuration is still not
+          verified (Siemens page for the licence not readable, found through search).'
         verified: true
         mounting_kind: plug_in
         height_u: 0
@@ -1471,7 +1475,8 @@ records:
         ordering_code: 6MF2811-2AA00
         description: Two modules for 32 inputs, at least the 24 needed, the like-for-like point count
         url: https://uk.rs-online.com/web/p/plc-io-modules/2751773
-        notes: Same order number as low; see its note.
+        notes: M93 - the code is one module's; the tier is two, so it should read 2 x. Same module as low (one 6MF2811-2AA00 is one module of 16 inputs, RS 275-1773); see its
+          note.
         verified: true
         mounting_kind: plug_in
         height_u: 0
@@ -1485,7 +1490,7 @@ records:
         description: 220 VDC variant for 220/250 VDC batteries; not for 125 VDC
         url: https://www.rowse-automation.co.uk/siemens-6mf2811-3aa00
         notes: The order number exists; RS lists the 220 VDC module. Listed only to complete the voltage
-          range; use DI-8112 for 125 VDC.
+          range; use DI-8112 for 125 VDC. M93 - the tier is two modules, so the code should read 2 x.
         verified: true
         mounting_kind: plug_in
         height_u: 0
@@ -2011,7 +2016,7 @@ records:
       low:
         model: LMR-240 cable assembly with TNC male connectors, 50 ft
         description: Thinner, higher-loss cable; acceptable for short runs only
-        notes: LMR-240 is a real cable type; the assembly part number was not researched.
+        notes: 'LMR-240 is a real cable type; the assembly part number was not researched. M93 - no Times assembly code found; L-com sells Times-component TNC-TNC LMR-400 assemblies as LCCA30196-FT<feet> (2, 4, 5 and 10 ft seen; 25 and 50 ft not seen), none for LMR-240.'
         verified: false
         mounting_kind: external
         height_u: 0
@@ -2022,7 +2027,7 @@ records:
         description: Like-for-like (SEL-C961 is LMR-400)
         url: https://timesmicrowave.com/connectors/tc-400-tm-x-coax-connectors
         notes: Built from bulk LMR-400 and two Times TC-400-TM-X TNC male crimp connectors (connector
-          confirmed on the Times page); no ready-made assembly part number was researched.
+          confirmed on the Times page); no ready-made assembly part number was researched. M93 - the code gives no length; it should carry the 50 ft run (cable length and 2 connectors).
         verified: true
         mounting_kind: external
         height_u: 0
@@ -2044,7 +2049,7 @@ records:
       low:
         model: Meinberg antenna cable (per length)
         description: Coax supplied to match Meinberg antennas (only valid with Meinberg clocks)
-        notes: Not researched.
+        notes: 'M93: no Meinberg article number found; Meinberg gives the cable type (RG-58 C/U, max about 300 m, meinbergglobal.com/english/specs/gpscable.htm) and says a non-standard length is specified when ordering, so no ordering code is recorded.'
         verified: false
         mounting_kind: external
         height_u: 0
@@ -2052,7 +2057,7 @@ records:
       mid:
         model: Meinberg low-loss antenna cable (per length)
         description: Low-loss cable option
-        notes: Not researched.
+        notes: 'M93: Meinberg names its low-loss cable Ultraflex-10/H2010 (7.3 mm, up to 150 m for GNM/GNS receivers; meinbergglobal.com/english/news/extra-flexible-low-loss-cable-for-gnss-antennas.htm). No article number was found, so no ordering code is recorded.'
         verified: false
         mounting_kind: external
         height_u: 0
@@ -2101,7 +2106,7 @@ records:
       low:
         model: LMR-240 cable assembly with TNC male connectors, 25 ft
         description: Thinner, higher-loss cable
-        notes: Assembly part number not researched.
+        notes: 'Assembly part number not researched. M93 - no Times assembly code found; L-com sells Times-component TNC-TNC LMR-400 assemblies as LCCA30196-FT<feet> (2, 4, 5 and 10 ft seen; 25 and 50 ft not seen), none for LMR-240.'
         verified: false
         mounting_kind: external
         height_u: 0
@@ -2112,7 +2117,7 @@ records:
         description: Like-for-like
         url: https://timesmicrowave.com/connectors/tc-400-tm-x-coax-connectors
         notes: Built from bulk LMR-400 and two Times TC-400-TM-X TNC male crimp connectors (connector
-          confirmed on the Times page); no ready-made assembly number researched.
+          confirmed on the Times page); no ready-made assembly number researched. M93 - the code gives no length; it should carry the 25 ft run (cable length and 2 connectors).
         verified: true
         mounting_kind: external
         height_u: 0
@@ -2133,7 +2138,7 @@ records:
       low:
         model: Meinberg antenna cable (per length)
         description: Only valid with Meinberg clocks
-        notes: Not researched.
+        notes: 'M93: no Meinberg article number found; Meinberg gives the cable type (RG-58 C/U, max about 300 m, meinbergglobal.com/english/specs/gpscable.htm) and says a non-standard length is specified when ordering, so no ordering code is recorded.'
         verified: false
         mounting_kind: external
         height_u: 0
@@ -2141,7 +2146,7 @@ records:
       mid:
         model: Meinberg low-loss antenna cable (per length)
         description: Low-loss option
-        notes: Not researched.
+        notes: 'M93: Meinberg names its low-loss cable Ultraflex-10/H2010 (7.3 mm, up to 150 m for GNM/GNS receivers; meinbergglobal.com/english/news/extra-flexible-low-loss-cable-for-gnss-antennas.htm). No article number was found, so no ordering code is recorded.'
         verified: false
         mounting_kind: external
         height_u: 0
