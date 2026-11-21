@@ -28,6 +28,7 @@ from bomgen.io.edit import EditError
 from bomgen.io.errors import InputError
 from bomgen.io.loader import LoadedSubstation
 from bomgen.io.parts_edit import ROLE_IDS, has_l2_link
+from bomgen.io.references import NETWORK_DEVICES
 from bomgen.io.yaml_source import read_yaml
 from bomgen.library_store.store import LibraryStore
 from bomgen.models.library import Category, DeviceType, Library, Media, PortSpeed, PurdueLevel
@@ -112,16 +113,6 @@ ADD_CATEGORIES = (
     Category.WORKSTATION,  # a computer with no role: its part's type code
     Category.MONITOR,  # APP-23: the console's screen and keyboard
     Category.PERIPHERAL,
-)
-NETWORK_CATEGORIES = frozenset(
-    {
-        Category.NETWORK_SWITCH,
-        Category.PATCH_PANEL,
-        Category.FIREWALL,
-        Category.GATEWAY,
-        Category.REDBOX,
-        Category.MEDIA_CONVERTER,
-    }
 )
 VALUES = (
     "height_u",
@@ -521,7 +512,7 @@ def _row(
         "sized": entry.role in SIZED,
         "redundant": entry.redundant,
         "ab": offers_ab(entry.role),  # M90
-        "network": category in NETWORK_CATEGORIES,
+        "network": category in NETWORK_DEVICES,
         "library": {k: getattr(part, k) for k in VALUES} if part is not None else None,
         # ADR 0037: the figures its part assumes, for the chip on the row
         "assumed": [
@@ -569,7 +560,7 @@ def _row(
             "default": default,
             "zero_u": zero_u,
         }
-        if category in NETWORK_CATEGORIES and (not zero_u or entry.cable_manager is not None)
+        if category in NETWORK_DEVICES and (not zero_u or entry.cable_manager is not None)
         else None,
         # M58: the alarm on its branch MCBs' trip, over the library's value
         "alarm": {

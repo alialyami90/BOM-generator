@@ -1518,7 +1518,11 @@ One PR each, test first, golden values unchanged. Each entry names the agent tha
   `engine/network.py`, `engine/layout.py`) and they are not the same;
   the two cable-manager sets differ on the firewall, so a firewall in a hand-written panel gets no
   cable manager where a generated one does. Check the golden values first: if one set would move
-  them, the question goes to Ali before any code. Size S.
+  them, the question goes to Ali before any code. Size S. *Partly built (2026-11-21):* the
+  Parts page and the stack order now read `io/references.py` `NETWORK_DEVICES`, the loader's
+  set (all three held the same six categories). The two cable-manager sets were checked: adding
+  the firewall to `engine/network.py`'s, which hand-written panels use, moves three golden tests
+  (psa1 and psa2 would get 10 cable managers, not the workbook's 9), so it waits for Q101.
 - **M93 — Duplicate parts retired, data defects fixed.** *`device-research`, then `library-parts`;
   Q80.* Point 4. Found in psa-devices 1.17.0: 7 groups of true duplicates (six `FR-TRAN-SX.*` and
   `SFP-1G-SX-MM.*` pairs, and `FGR-60F.MOXA-MID` with `-HIGH`); 12 groups where one orderable item
@@ -2267,3 +2271,14 @@ the model (recommended by the research; the example library, the golden values i
 has no role, so the cable suggestions take an L2 plan to be an L2 part's or any plan with L3
 uplinks; only `l3_uplinks_per_l2: 0` with an L1 part on the L2 row misreads it. (a) Not now
 (recommended, built). (b) The layout writes a role on each `DeviceInstance` (a model change).
+
+**Q101 — A firewall's cable manager in a hand-written panel** (M92). *Open; nothing changed.* A
+generated panel gives a firewall a 1U cable manager (`engine/layout.py` `CABLE_MANAGED`, spec
+"Automatic panel layout"); a hand-written panel does not (`engine/network.py` `CABLE_MANAGED`,
+spec "Cable managers: 9 per network cabinet"). The example's psa1 and psa2 are hand-written and
+hold a firewall. (a) One rule, the layout's, everywhere; the example's firewall rows set
+`cable_manager: false` so the workbook's 9 stand (recommended: one rule, golden values kept,
+spec "Automatic panel layout" already allows `cable_manager` on a firewall row; a user's
+hand-written panel with a firewall gains a cable manager). (b) Keep the two rules and say so in
+the spec. (c) The layout's rule drops the firewall too (generated panels lose one cable manager
+per firewall).

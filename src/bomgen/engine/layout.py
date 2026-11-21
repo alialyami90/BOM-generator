@@ -155,12 +155,7 @@ def _order(unit: Unit) -> tuple[int, str, int]:
 # Stack order inside a panel (part-picking design §5); every other category is 4.
 PRIORITY: dict[Category, int] = {
     Category.GPS_CLOCK: 1,
-    Category.NETWORK_SWITCH: 2,
-    Category.PATCH_PANEL: 2,
-    Category.FIREWALL: 2,
-    Category.GATEWAY: 2,
-    Category.REDBOX: 2,
-    Category.MEDIA_CONVERTER: 2,
+    **dict.fromkeys(NETWORK_DEVICES, 2),  # plan M92: one definition of a network device
     Category.WORKSTATION: 3,
 }
 WAIST: frozenset[Category] = frozenset({Category.KVM, Category.CONSOLE})
