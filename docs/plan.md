@@ -1579,7 +1579,10 @@ One PR each, test first, golden values unchanged. Each entry names the agent tha
 - **M100 — An external link that lands on EXT is suggested from the external switch.**
   *`issue-outputs`.* Found under M96: `engine/cables.py` `_external` suggests every external link
   from the L2 switch, ignoring `lands_on` (L2 or EXT) and `through_firewall`. Fix: a link with
-  `lands_on: ext` leaves from the EXT switch's row. Size S. Not started.
+  `lands_on: ext` leaves from the EXT switch's row. Size S. *Built (2026-11-21):* a link
+  landing on EXT leaves from the first EXT switch row of its side; a link landing on L2 leaves
+  once per side, from the L2 switch of the side's first panel (it was listed again from a second
+  L2 panel). `through_firewall` unchanged (Q103).
 - **M94 — Desk parts stay out of the cabinets.** *`panel-layout`; Q81.* Point 6. Reported by
   reading, to confirm first: a monitor or keyboard (0 U, "on the workstation desk") is placed as a
   0 U unit in a generated PSA cabinet and its row offers a rack priority and a panel. Size S.
@@ -2275,6 +2278,11 @@ the model (recommended by the research; the example library, the golden values i
 has no role, so the cable suggestions take an L2 plan to be an L2 part's or any plan with L3
 uplinks; only `l3_uplinks_per_l2: 0` with an L1 part on the L2 row misreads it. (a) Not now
 (recommended, built). (b) The layout writes a role on each `DeviceInstance` (a model change).
+
+**Q103 — An external link through the firewall in the cable suggestions** (M100). *Open; (a)
+built.* (a) No change: the suggestion stays switch to outside, the firewall's own cords come
+from its port plan (recommended). (b) Two cords: switch to firewall in the cabinet, firewall to
+outside at the link's length. (c) The cord starts from the firewall.
 
 **Q101 — A firewall's cable manager in a hand-written panel** (M92). *Open; nothing changed.* A
 generated panel gives a firewall a 1U cable manager (`engine/layout.py` `CABLE_MANAGED`, spec
