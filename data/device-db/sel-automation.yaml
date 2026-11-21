@@ -1506,6 +1506,8 @@ records:
         di_inputs: 16
         sources:
         - https://uk.rs-online.com/web/p/plc-io-modules/2751773
+        - https://assets.new.siemens.com/siemens/assets/api/uuid:9aaa9dd3-b9c1-4418-8fe6-77be1670a112/04-var2019-sicam-devices-krug-reva.pdf
+        - https://assets.new.siemens.com/siemens/assets/api/uuid:b5a8a2a9-49d7-484d-9418-f5a6ca8d78f9/SICAM-A8000-Industry-Profile.pdf
       mid:
         model: SICAM A8000 DI-8112 (16 DI, 110 VDC) x2
         ordering_code: 2 x 6MF2811-2AA00
@@ -1520,6 +1522,8 @@ records:
         di_inputs: 32
         sources:
         - https://uk.rs-online.com/web/p/plc-io-modules/2751773
+        - https://assets.new.siemens.com/siemens/assets/api/uuid:9aaa9dd3-b9c1-4418-8fe6-77be1670a112/04-var2019-sicam-devices-krug-reva.pdf
+        - https://assets.new.siemens.com/siemens/assets/api/uuid:b5a8a2a9-49d7-484d-9418-f5a6ca8d78f9/SICAM-A8000-Industry-Profile.pdf
       high:
         model: SICAM A8000 DI-8113 (16 DI, 220 VDC) x2
         ordering_code: 2 x 6MF2811-3AA00
@@ -1534,6 +1538,8 @@ records:
         di_inputs: 32
         sources:
         - https://uk.rs-online.com/web/p/plc-io-modules/2751774
+        - https://assets.new.siemens.com/siemens/assets/api/uuid:9aaa9dd3-b9c1-4418-8fe6-77be1670a112/04-var2019-sicam-devices-krug-reva.pdf
+        - https://assets.new.siemens.com/siemens/assets/api/uuid:b5a8a2a9-49d7-484d-9418-f5a6ca8d78f9/SICAM-A8000-Industry-Profile.pdf
   - make: Hitachi Energy
     manufacturer: Hitachi Energy
     tiers:

@@ -2298,6 +2298,15 @@ breaker ratings with its rule, registered in `engine/overrides.py`.
 panels adds none (recommended). (b) Yes: a chosen socket implies one, its rating from a
 catalogue entry naming the part.
 
+**Q106 — The source an alternative's power cites** (finding 30). *Open; nothing changed.* An
+alternative's power cites its tier's `url`, usually a shop or product page, not the document its
+`power_note` names. (a) Later, a small PR: cite the `sources` entry the note names, or a
+`power_source` key on the tier (recommended). (b) Leave it.
+
+**Q107 — An alternative's inrush with `inrush_basis: datasheet` but `verified: false`** (finding
+30). *Open; nothing changed.* It is shown as assumed. (a) Cite inrush by `inrush_basis`, as
+power is by `power_basis` (recommended). (b) Keep `verified` as the gate.
+
 **Q101 — A firewall's cable manager in a hand-written panel** (M92). *Open; nothing changed.* A
 generated panel gives a firewall a 1U cable manager (`engine/layout.py` `CABLE_MANAGED`, spec
 "Automatic panel layout"); a hand-written panel does not (`engine/network.py` `CABLE_MANAGED`,

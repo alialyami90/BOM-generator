@@ -336,6 +336,49 @@ def test_m41c_the_newly_powered_alternatives_and_nameplate_tiers_are_parts(
     assert len(plates) == 6
 
 
+def test_finding_30_the_siemens_ipc_alternatives_of_the_sel_3355_are_parts(
+    shipped: Library,
+) -> None:
+    by_id = {d.part_id: d for d in shipped.devices}
+
+    low, mid, high = (by_id[f"SEL-3355.SIEMENS-{tier}"] for tier in ("LOW", "MID", "HIGH"))
+
+    assert (low.model, low.supply_type, low.voltage_v, low.unit_power_w) == (
+        "SIMATIC IPC427E",
+        "VDC",
+        24,
+        64.8,
+    )
+    assert (low.input_v_min, low.input_v_max, low.height_u) == (19.2, 28.8, 0)
+    assert (mid.model, mid.supply_type, mid.voltage_v, mid.unit_power_w) == (
+        "SIMATIC IPC647E",
+        "VAC",
+        230,
+        103,
+    )
+    assert (mid.inrush_a, mid.inrush_ms, mid.height_u) == (80, 3.6, 2)
+    assert (high.model, high.supply_type, high.unit_power_w, high.height_u) == (
+        "SIMATIC IPC847E",
+        "VAC",
+        120,
+        4,
+    )
+    assert {d.alt_group for d in (low, mid, high)} == {"SEL-3355"}
+    assert all(d.sources["unit_power_w"].kind == "datasheet" for d in (low, mid, high))
+
+
+def test_an_alternative_tier_in_the_additions_is_sourced_to_its_tier_not_the_contractor(
+    shipped: Library,
+) -> None:
+    # The generator appends device-db tiers to the additions; the contractor delivered none.
+    groups = ("SEL-2488", "SEL-3355")
+    tiers = [d for d in shipped.devices if d.tier and d.alt_group in groups]
+
+    cited = {d.part_id: d.sources["unit_power_w"].ref for d in tiers}
+
+    assert not [pid for pid, ref in cited.items() if "contractor" in ref]
+
+
 def test_finding_31_the_sicam_di_modules_give_their_inputs(shipped: Library) -> None:
     by_id = {d.part_id: d for d in shipped.devices}
 
