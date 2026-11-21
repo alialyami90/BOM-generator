@@ -1575,6 +1575,11 @@ One PR each, test first, golden values unchanged. Each entry names the agent tha
 - **M94 — Desk parts stay out of the cabinets.** *`panel-layout`; Q81.* Point 6. Reported by
   reading, to confirm first: a monitor or keyboard (0 U, "on the workstation desk") is placed as a
   0 U unit in a generated PSA cabinet and its row offers a rack priority and a panel. Size S.
+  *Built, waiting for Ali (2026-11-21, draft PR):* confirmed by running it (a monitor and a
+  keyboard row landed in psa2 as 0 U units). The layout racks no `monitor` or `peripheral` part
+  (`engine/layout.py` `DESK`) and warns (`desk-part`) when no manual panel lists it; Parts offers
+  such a row no panel or rack priority. It changes R5, so it merges only when Ali accepts the
+  ADR 0013 amendment and answers Q102.
 
 **Order.** M82 first (a bug on every page). Then M83 and M89, which answer points 3 and 5 directly,
 with M85 and M84 beside them in `library-parts`. Then M86 and M87, then M90 and M91. M88 waits for
@@ -2267,3 +2272,11 @@ the model (recommended by the research; the example library, the golden values i
 has no role, so the cable suggestions take an L2 plan to be an L2 part's or any plan with L3
 uplinks; only `l3_uplinks_per_l2: 0` with an L1 part on the L2 row misreads it. (a) Not now
 (recommended, built). (b) The layout writes a role on each `DeviceInstance` (a model change).
+
+**Q102 — Where a desk row reaches the BOM** (M94). *Open; (a) built in the draft PR.* With the
+monitor and keyboard kept out of the generated cabinets: (a) the engineer lists them in the
+console panel, as the example's `ws` does, and the layout warns while none lists them
+(recommended: smallest, manual panels stay untouched by the layout, R7). (b) The build adds desk
+rows to the console panel by itself (a pipeline change, and a rule for a substation with no
+console panel). (c) Parts stops offering Monitor and Keyboard and mouse in Add a device (reverses
+M38, APP-23).

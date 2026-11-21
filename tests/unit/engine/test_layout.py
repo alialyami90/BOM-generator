@@ -630,6 +630,38 @@ def test_r5_missing_height_is_reported(example: LoadedSubstation) -> None:
     assert result.report.has_errors
 
 
+def with_desk_rows(loaded: LoadedSubstation, monitor: str, keyboard: str) -> LoadedSubstation:
+    """The example with a monitor and a keyboard row, as Parts > Add a device writes them."""
+    desk = [
+        Equipment(id="mon", part_id=monitor, role=EquipmentRole.OTHER),
+        Equipment(id="kbd", part_id=keyboard, role=EquipmentRole.OTHER),
+    ]
+    return with_changes(loaded, equipment=[*loaded.substation.equipment, *desk])
+
+
+def test_r5_desk_parts_stay_out_of_the_generated_panels(example: LoadedSubstation) -> None:
+    # M94, Q81 (a): a monitor or keyboard sits on the workstation desk, not in a PSA cabinet
+    before = layout_preview(example)
+    result = layout_preview(with_desk_rows(example, "NAP-F23", "KEYTEK-KBM"))
+
+    assert [x.device for f in result.fills for x in f.units if x.device in ("mon", "kbd")] == []
+    parts = {d.part_id for p in result.panels for d in p.devices}
+    assert parts.isdisjoint({"NAP-F23", "KEYTEK-KBM"})
+    assert result.report.fill_lines == before.report.fill_lines  # psa1 23U, psa2 19U
+    # the hand-written ws console lists both parts, so the BOM has them: no warning
+    assert [i for i in result.report.issues if i.kind == "desk-part"] == []
+
+
+def test_r5_a_desk_part_no_manual_panel_lists_is_a_warning(example: LoadedSubstation) -> None:
+    loaded = with_desk_rows(example, "NAP-F23.ADVANTECH-LOW", "KEYTEK-KBM.IKEY-LOW")
+
+    issues = [i for i in layout_preview(loaded).report.issues if i.kind == "desk-part"]
+
+    assert [(i.subject, i.is_error) for i in issues] == [("mon", False), ("kbd", False)]
+    assert "NAP-F23.ADVANTECH-LOW" in issues[0].message
+    assert "console panel" in issues[0].message
+
+
 def test_r9_build_keeps_hand_written_panels(example: LoadedSubstation) -> None:
     assert with_layout(example) == (example, None)
 
