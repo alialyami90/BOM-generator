@@ -2,7 +2,8 @@
 accepted (plan M65, ADR 0035). Nothing is written here.
 
 Each link is one cord, counted once at its upper end (Q71): an L2 switch's downlinks,
-its L3 uplinks and the external links. A downlink is in the cabinet when the panel holds
+its L3 uplinks and the external links, which leave from the EXT switch when they land on
+it (M100). A downlink is in the cabinet when the panel holds
 the device it serves (its own L1 switches, or a device whose port plan sends downlinks
 to it), else between cabinets. The L1 A-B interlinks, which have no upper end, count once
 from side A; ring links once per neighbour pair. Lengths per class come from the design
@@ -16,11 +17,11 @@ from typing import Any, Literal
 
 from bomgen.engine.layout import network_inputs
 from bomgen.engine.network import port_plan
-from bomgen.engine.sizing import NetworkInputs, l1_links
+from bomgen.engine.sizing import NetworkInputs, external_sides, l1_links
 from bomgen.engine.units import DeviceRow, expand_devices
 from bomgen.io.loader import LoadedSubstation
 from bomgen.models.library import Category, Media, PortSpeed, PurdueLevel
-from bomgen.models.panel import Panel, PortAllocation, PortPlan
+from bomgen.models.panel import Lan, Panel, PortAllocation, PortPlan
 from bomgen.models.substation import CableDefaults, Topology
 
 LengthClass = Literal["in_cabinet", "inter_cabinet", "external"]
@@ -142,6 +143,7 @@ def _cords(loaded: LoadedSubstation) -> Iterator[_Cord]:
     net = network_inputs(loaded)
     panels = loaded.panels
     rows = {p.id: expand_devices(p, loaded.library, tagging=loaded.tagging) for p in panels}
+    ext_homes = _ext_homes(panels, rows)
     for panel in panels:
         plans = _plans(panel, rows[panel.id])
         switches = [(row, plan) for row, plan in plans if _is_l2(row, plan)]
@@ -183,8 +185,11 @@ def _cords(loaded: LoadedSubstation) -> Iterator[_Cord]:
                 yield _Cord(
                     upper, L3_NETWORK, alloc.count, alloc.speed, alloc.media, "external", rule
                 )
-        if switches:
-            yield from _external(loaded, panel, _tag(switches[0][0]))
+        if switches and panel.lan:
+            yield from _external(loaded, _tag(switches[0][0]), "l2", panel.lan)
+        for home_id, side, row in ext_homes:
+            if home_id == panel.id:
+                yield from _external(loaded, _tag(row), "ext", side)
         if l1:
             yield from _l1_links(panels, panel, l1, net, rows, l1_media)
 
@@ -231,10 +236,32 @@ def _l1_link(panel: Panel, row: DeviceRow) -> tuple[PortSpeed, Media | None]:
     return PortSpeed.G1, Media.MM
 
 
-def _external(loaded: LoadedSubstation, panel: Panel, upper: str) -> Iterator[_Cord]:
-    """The links leaving the substation from this side's L2 switch (plan M61)."""
+def _ext_homes(
+    panels: Sequence[Panel], rows: dict[str, tuple[DeviceRow, ...]]
+) -> list[tuple[str, Lan | None, DeviceRow]]:
+    """The first EXT switch row of each side, with its panel: the links landing on EXT
+    leave from it, as the layout puts them on its port plan (plan M61, M100). A generated
+    row's side is its own (none: a switch of no side); a hand-written one's is its panel's."""
+    firsts: dict[Lan | None, tuple[str, Lan | None, DeviceRow]] = {}
+    for panel in panels:
+        for row in rows[panel.id]:
+            if row.device.category is Category.NETWORK_SWITCH and (
+                row.device.purdue_level is PurdueLevel.EXT
+            ):
+                side = row.instance.lan if panel.generated else row.lan
+                firsts.setdefault(side, (panel.id, side, row))
+    return list(firsts.values())
+
+
+def _external(
+    loaded: LoadedSubstation, upper: str, lands_on: str, side: Lan | None
+) -> Iterator[_Cord]:
+    """The links leaving the substation that land on ``lands_on``, from ``upper``, the
+    switch that takes them on ``side``; one of no side takes every link (plan M61)."""
     for link in loaded.substation.network.external_links:
-        if panel.lan == "A" or (link.redundant and panel.lan == "B"):
+        if link.lands_on != lands_on:
+            continue
+        if side is None or side.lower() in external_sides(link):
             yield _Cord(
                 upper,
                 link.name,
