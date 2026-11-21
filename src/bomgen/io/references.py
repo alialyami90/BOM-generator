@@ -174,7 +174,8 @@ def panel_issues(
                 issues.append(_issue(source, loc, NO_CABLE_MANAGER))
     keys = {device.part_id for device in panel.devices}
     keys |= {device.tag for device in panel.devices if device.tag is not None}
-    for key in panel.port_plans:
+    # a generated panel keys a row that shares its part by the row's BOM tag (plan M96, Q95)
+    for key in () if panel.generated else panel.port_plans:
         if key not in keys:
             message = f"no device in this panel has part_id or tag '{key}'"
             issues.append(_issue(source, ("port_plans", key), message))

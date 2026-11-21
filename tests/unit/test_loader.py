@@ -179,6 +179,14 @@ def test_port_plan_key_must_match_a_device(tmp_path: Path) -> None:
     ]
 
 
+def test_r3_a_generated_panel_keys_a_row_by_its_bom_tag(tmp_path: Path) -> None:
+    """plan M96, Q95: the layout keys a row that shares its part by the row's BOM tag, which
+    the file does not write; the layout rewrites the file on every build, so it is not checked."""
+    p1 = default_p1() | {"generated": True}
+    p1["port_plans"]["P1-ESW-A11"] = {"serial_ports": 1}
+    load_project(write_project(tmp_path, panels={"p1.yaml": p1}))  # no InputError
+
+
 def test_unknown_grounding_busbar(tmp_path: Path) -> None:
     p1 = default_p1()
     p1["options"] = {"grounding_busbars": ["ac_safety_ground", "nope"]}

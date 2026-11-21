@@ -161,11 +161,6 @@ def _l1_part_on_the_l2_row(substation: Path) -> None:
     substation.write_text(text.replace(L2_ROW, "{ id: l2, part_id: RST2228-L1-24MM,"))
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="M96 hand-over: io/references.py panel_issues accepts a port_plans key only when it "
-    "is a row's part_id or written tag; the layout keys rows that share a part by their BOM tag",
-)
 def test_r3_generated_panels_whose_rows_share_a_part_load_back(substation: Path) -> None:
     _l1_part_on_the_l2_row(substation)
     result = runner.invoke(cli, ["layout", "--substation", str(substation), "--force"])
