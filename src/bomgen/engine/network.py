@@ -118,12 +118,19 @@ def automatic_sfp(
     host: DeviceType, speed: PortSpeed, media: Media, library: Library
 ) -> DeviceType | None:
     """The SFP ``host``'s ``speed`` ``media`` ports take with no choice: the host's make
-    first, its extended-temperature part before the others (Q83: the mid tier, the only
-    mark of it the library has), else library order; none when no library SFP serves them."""
+    first, its lowest tier rated down to -40 °C (ADR 0042 item 7), else its mid tier (Q83),
+    else the rest of its make, else library order; none when no library SFP serves them."""
     matches = [device for device in library.devices if _serves(device, speed, media)]
     same_make = [device for device in matches if device.make == host.make]
-    extended = [device for device in same_make if device.tier == "mid"]
-    return next(iter(extended or same_make or matches), None)
+    rated = sorted(
+        (d for d in same_make if d.operating_temp_c is not None and d.operating_temp_c.min <= -40),
+        key=lambda d: _TIER_ORDER[d.tier],
+    )
+    mid = [device for device in same_make if device.tier == "mid"]
+    return next(iter(rated or mid or same_make or matches), None)
+
+
+_TIER_ORDER: dict[str | None, int] = {"low": 0, "mid": 1, "high": 2, None: 3}
 
 
 def _choice(row: DeviceRow, allocation: PortAllocation) -> SfpChoice | None:

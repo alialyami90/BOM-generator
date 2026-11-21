@@ -1037,7 +1037,7 @@ def test_m87_a_switch_the_hand_written_files_do_not_place_says_so(
     [
         (
             "RST2228-L2.CISCO-LOW",
-            {"SFP-1G-LX-SM.CISCO-MID", "SFP-1G-SX-MM.CISCO-MID", "SFP-100M-FX-MM.CISCO-MID"},
+            {"SFP-1G-LX-SM.CISCO-MID", "SFP-1G-SX-MM.CISCO-HIGH", "SFP-100M-FX-MM.CISCO-MID"},
         ),
         (
             "RST2228-L2.MOXA-LOW",  # Moxa's one 100M MM SFP is its low tier, a -T part

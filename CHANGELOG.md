@@ -21,6 +21,10 @@ project uses [Semantic Versioning](https://semver.org/).
   Q83): the mid tier, e.g. Moxa SFP-1GSXLC-T rather than the 0 to 60 °C SFP-1GSXLC. Where the
   make has no such part for a link it picks as before. *Automatic* on Parts names the same
   part. Ruggedcom switches and the example project are unchanged.
+- The automatic SFP of a switch reads the part's operating temperature (M99, ADR 0042): the
+  make's lowest tier rated down to -40 °C wins, else the mid tier as in M97. Cisco 1G SX moves
+  from SFP-GE-S (-5 to 85 °C) to GLC-SX-MM-RGD (-40 to 85 °C); every other pick and the example
+  project are unchanged.
 
 ## [0.6.0] - 2026-11-19
 

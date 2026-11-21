@@ -39,6 +39,10 @@ that reproduce them):
    *Amended (Ali, 2026-11-19, Q83 (a), M97):* among the host's own make, its
    extended-temperature part wins (the mid tier, the only mark of it the library holds until
    M98 adds `operating_temp_c`, Q94), then the rest of its make, then library order.
+   *Amended (Ali, 2026-11-21, ADR 0042 item 7, M99):* the extended-temperature part is the
+   make's lowest tier (low, mid, high, then a part without a tier) whose `operating_temp_c.min`
+   is -40 °C or lower; a part without a figure does not count, and with none rated the mid
+   tier wins as before.
 2. Cable managers = units of `network_switch` and `patch_panel` in the panel
    (001: FOPP + L2 + 6 L1 + EXT = 9); none when that is 0.
 3. Serial cables = the RTAC port plans' `serial_ports` (6). Port plans, and so SFPs
