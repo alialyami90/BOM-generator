@@ -3,6 +3,20 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-11-21, night: everything without a decision merged; four items wait for Ali (Lead)
+
+- **Base:** main after the RedBox research PR and this docs PR. Ali asked to keep going until
+  all pending work was done while he slept.
+- **Merged:** M96 one port plan per row (#425, five agents' halves and the loader), M92 in part
+  (#426), M93 research and fixes (#424, #428), M100 external links (#431), Library detail tags
+  (#432), design docs (#433), finding 30 (#435, #437), finding 31 (#436), the socket pick list
+  (#438), the RedBox and media converter (#439, #440, #441). psa-devices 1.22.0.
+- **Waiting for Ali:** ADR 0041 (M88); drafts #427 (M94, R5), #430 (M93 retirement, ADR 0037,
+  Q80; renumber to psa-devices 1.23.0), #434 (PDF logo, ADR 0039); Q98, Q99, Q101; the
+  recommended answers built for Q95–Q97, Q100, Q103–Q105. NEXT §3 has the list.
+- **Not done:** nothing seen on screen; no release (recommend v0.7.0 after the drafts).
+- **Next:** Ali's cards (NEXT §3). Nothing else is waiting.
+
 ## 2026-11-21: ADR 0042 accepted, M99 built (Lead)
 
 - **Base:** main after #420. **PR #421 (M99)**: Ali accepted ADR 0042; `automatic_sfp` takes the

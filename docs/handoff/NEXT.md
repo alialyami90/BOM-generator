@@ -74,7 +74,7 @@ path exists before relying on it.
   either. Don't move golden values without an ADR. Only Ali marks ADRs Accepted. Don't commit `.xlsx`.
   Don't force-push (LESSONS "Branch restart"). Don't bump the version outside a release PR (on main it
   publishes at once). Don't push tags.
-- Next free numbers: ADR 0043, Q95, milestone M100. Handed out for M82–M94 (2026-11-11): ADR 0041
+- Next free numbers: ADR 0043, Q110, milestone M101. Handed out for M82–M94 (2026-11-11): ADR 0041
   to `parts-network` for M88, Q74–Q81 as `plan.md` section 6 lists them. Handed out for M70–M81
   (2026-11-04): ADR 0038 to
   W4 for M73, ADR 0039 and Q73 to W2 for M78, ADR 0040 to the lead for M77, Q72 to W4 for M72;
@@ -118,14 +118,30 @@ path exists before relying on it.
    being an IP KVM (Q78, partly answered). Each open question has a recommended answer that its
    milestone assumes until Ali answers.
 
-**Next work: M96, then M92 to M94, then M88 after ADR 0041.** Since v0.6.0 (#415): M97 (#417,
-the make's mid-tier SFP), M98 (#418 research, #419 the `operating_temp_c` field, psa-devices
-1.19.0) and M99 (#421, 2026-11-21: Ali accepted ADR 0042; `automatic_sfp` takes the make's
-lowest tier rated down to -40 °C, else the M97 rule; Cisco 1G SX moves to GLC-SX-MM-RGD; built
-by the lead as a small change). A release (v0.6.1 or v0.7.0) can ship M97 to M99 whenever Ali
-wants. Ali must import v0.6.0's `default.bomlib` to get psa-devices 1.18.0, since an upgrade
-keeps the installed library. Ali's field tests of
-v0.5.0 (PDF export with Excel, drag and drop) and the open ends in STATE.md §1 stay open.
+**Next work: Ali's decisions (2026-11-21 night).** Everything that needed no decision is merged
+(STATE.md §1). Ask Ali, one card each, recommendation first:
+
+1. **ADR 0041** (Proposed, #423), then M88 (`parts-network`): an SFP choice on any row with fibre;
+   questions (i) an unused choice → Check warning, (ii) the quantity → as on a switch (M87).
+2. **M94, draft #427:** accept the ADR 0013 R5 amendment in the PR body (desk parts in no
+   generated panel, `desk-part` warning) and Q102 (a). Then mark it ready, add the dated R5
+   amendment to ADR 0013 and the spec's "Which panel", merge.
+3. **M93 retirement, draft #430:** Q80 (a) and an ADR 0037 item 1 amendment ("a shipped library
+   is all released, but for retired duplicates with a successor"). It needs psa-devices 1.23.0
+   before merging (1.21.0 went to finding 30, #437, and 1.22.0 to the RedBox and media converter): renumber in `release.yml`, README,
+   `examples/project.yaml` and the test literal.
+4. **PDF header logo, draft #434:** accept the ADR 0039 Decision 2 amendment in the PR body.
+5. **Q98, Q99** (M93 data: the FGR-60F Moxa high tier, the RUGGEDCOM make) and **Q101** (a
+   firewall's cable manager in a hand-written panel; (a) keeps the golden values).
+6. The questions built on their recommended answer, to confirm: Q95–Q97, Q100, Q103–Q105, Q108;
+   and Q106, Q107, Q109 (nothing built).
+7. **Release:** M97 to M100 and the night's work are on main, unreleased (psa-devices 1.22.0).
+   Recommend a release (v0.7.0) once the drafts above are settled.
+
+Still open, no decision needed: "Low-tier" vs "Low tier" in the picker and Library sub-lines; `pdf.py`
+`_Sheet` crashes on a sheet with no print area (unreachable today, a one-word fix). Ali must import
+the next release's `default.bomlib`, since an upgrade keeps the installed library. Ali's field
+tests of v0.5.0 (PDF export with Excel, drag and drop) stay open.
 
 ## 4. When Ali's feedback arrives
 
