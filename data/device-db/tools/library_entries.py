@@ -3,8 +3,9 @@
 Usage: ``python data/device-db/tools/library_entries.py``
 
 Each distinct tier (one with no ``same_as``) of a ``data/device-db`` record whose part is an
-original in ``examples/library.yaml`` becomes a part with the original's ``alt_group`` and a
-``tier``. Parts already in the example or in ``data/library/additions.yaml`` are left alone,
+original in ``examples/library.yaml`` or ``data/library/additions.yaml`` becomes a part with
+the original's ``alt_group`` and a ``tier``. Parts already in the example or in
+``data/library/additions.yaml`` are left alone,
 so a second run adds nothing. New parts are appended to the additions' ``devices`` list
 (plan Q38: the example stays the spec's example); run ``python data/library/build.py``
 after. A powered tier with no ``unit_power_w`` is skipped and printed (finding 30).
@@ -132,7 +133,7 @@ def alternative_parts(
 
 
 def inputs(root: Path) -> tuple[list[Part], dict[str, Part], set[str]]:
-    """The example's originals, the database records and every part id already shipped."""
+    """The originals, the database records and every part id already shipped."""
     example = yaml.safe_load((root / "examples" / "library.yaml").read_text(encoding="utf-8"))
     additions = yaml.safe_load(
         (root / "data" / "library" / "additions.yaml").read_text(encoding="utf-8")
@@ -141,7 +142,8 @@ def inputs(root: Path) -> tuple[list[Part], dict[str, Part], set[str]]:
     for path in sorted((root / "data" / "device-db").glob("*.yaml")):
         for record in yaml.safe_load(path.read_text(encoding="utf-8"))["records"]:
             records[record["part_id"]] = record
-    originals = [d for d in example["devices"] if "tier" not in d]
+    # the additions' originals too: a part researched for the shipped library only (finding 34)
+    originals = [d for d in example["devices"] + additions["devices"] if "tier" not in d]
     existing = {d["part_id"] for d in example["devices"] + additions["devices"]}
     return originals, records, existing
 
