@@ -1568,3 +1568,23 @@ def test_m91_add_a_device_draws_the_entries_the_page_offers() -> None:
     assert "role: c.role };" in add
     assert "if (c.ab && v('pa-red').checked) row.redundant = true;" in add
     assert "time_server" not in js  # which roles are offered is the API's rule
+
+
+def test_the_library_detail_pane_shows_a_parts_function_tags(tmp_path: Path) -> None:
+    """plan M81: the detail pane's Overview lists the part's function tags, read-only, as
+    plain badges; a part without tags shows no row."""
+    shown = _library_js(
+        "(globalThis.badge = (kind, text) => `<${kind}>${text}`,"
+        " [tagRow({ tags: ['RTAC', 'SFP'] }), tagRow({ tags: [] })])",
+        [],
+        tmp_path,
+    )
+
+    assert shown == [
+        '<dt>Function tags</dt><dd class="row" style="gap:4px"><plain>RTAC<plain>SFP</dd>',
+        "",
+    ]
+    js = LIBRARY.read_text(encoding="utf-8")
+    start, end = js.index("if (t === 'overview') body ="), js.index("else if (t === 'datasheet')")
+    overview = js[start:end]
+    assert "<dd>${esc(catName(d.cat))}</dd>${tagRow(d)}<dt>Tag</dt>" in overview
