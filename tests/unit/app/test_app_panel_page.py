@@ -377,3 +377,73 @@ def test_m89_the_sized_switches_keep_their_generated_plans(app: api.Api, desk: P
         assert ports[device]["used"] is not None
     sfps = {(line["part_id"], line["qty"]) for line in ports["l2"]["lines"]}
     assert ("SFP-1G-LX-SM", "2") in sfps
+
+
+# Plan M96: each generated row reads its own port plan, so two rows of one part in a panel
+# show their own plans and the lines the engine made of each.
+def _layout_with(app: api.Api, project: Path, old: str, new: str) -> Path:
+    file = project.parent / "substations" / "gis01" / "substation.yaml"
+    text = file.read_text("utf-8")
+    assert old in text
+    text = text.replace(old, new, 1)
+    file.write_text(text[: text.index("\nloose_material:") + 1], "utf-8")  # fed from psa3
+    ok(app.generate_panels(str(project), "gis01"))
+    return project
+
+
+def test_r3_two_rows_of_one_part_each_show_their_own_port_plan(app: api.Api, project: Path) -> None:
+    """The L1 switch part on the L2 row: psa1 has two rows of RST2228-L1-24MM."""
+    old, new = "{ id: l2, part_id: RST2228-L2,", "{ id: l2, part_id: RST2228-L1-24MM,"
+    ports = ports_of(app, _layout_with(app, project, old, new), "psa1")
+
+    l2, l1 = ports["l2"], ports["l1"]
+    assert l2["part_id"] == l1["part_id"] == "RST2228-L1-24MM"
+    assert l2["used"]["uplinks_l3"] == [{"count": 2, "speed": "1G", "media": "SM", "spare": 0}]
+    assert l2["used"]["uplinks"] == []
+    assert l1["used"]["uplinks_l3"] == []
+    assert l1["used"]["uplinks"] == [{"count": 6, "speed": "1G", "media": "MM", "spare": 3}]
+    assert ("SFP-1G-LX-SM", "2") in {(x["part_id"], x["qty"]) for x in l2["lines"]}
+    assert "SFP-1G-LX-SM" not in {x["part_id"] for x in l1["lines"]}
+
+
+def test_r3_editing_a_row_that_shares_its_part_writes_its_own_entry(
+    app: api.Api, project: Path
+) -> None:
+    """The gateway on the RTAC part: psa2 has two other rows of SEL-3555-RTAC."""
+    old, new = "    part_id: SEL-3555-GW\n", "    part_id: SEL-3555-RTAC\n"
+    generated = _layout_with(app, project, old, new)
+    plan = {"uplinks_l3": [], "uplinks": [], "downlinks": [], "serial_ports": 2}
+    assert ok(app.set_port_plan(str(generated), "gis01", "gw", plan))["written"]
+
+    ports = ports_of(app, generated, "psa2")
+    gw, rtac = ports["gw"], ports["rtac"]
+    assert (gw["own"]["serial_ports"], rtac["own"]["serial_ports"]) == (2, 6)
+    assert (gw["used"]["serial_ports"], rtac["used"]["serial_ports"]) == (2, 6)
+
+
+def test_r3_a_unit_moved_to_the_other_sides_panel_shows_its_rows_own_plan(
+    app: api.Api, generated: Path
+) -> None:
+    """L1 B unit 1 moved into psa1: two L1 rows there, each with its own uplinks."""
+    move = {"device": "l1", "panel": 1, "unit": 1, "side": "b", "position": None, "top_u": None}
+    ok(app.set_layout_overrides(str(generated), "gis01", [move]))
+
+    page = ok(app.panel_page(str(generated), "gis01", "psa1"))
+    l1 = [p["used"]["uplinks"] for p in page["ports"] if p["device"] == "l1"]
+    assert l1 == [
+        [{"count": 6, "speed": "1G", "media": "MM", "spare": 3}],
+        [{"count": 2, "speed": "1G", "media": "MM", "spare": 3}],
+    ]
+
+
+def test_r3_each_ports_entry_names_its_rows_bom_tag(app: api.Api, generated: Path) -> None:
+    """Plan Q97 (a): the section heading tells two rows of one device apart by their tag."""
+    move = {"device": "l1", "panel": 1, "unit": 1, "side": "b", "position": None, "top_u": None}
+    ok(app.set_layout_overrides(str(generated), "gis01", [move]))
+
+    ports = ok(app.panel_page(str(generated), "gis01", "psa1"))["ports"]
+    assert [p["tag"] for p in ports if p["device"] == "l2"] == ["PSA1-L2-ESW-A01"]
+    assert [p["tag"] for p in ports if p["device"] == "l1"] == [
+        "PSA1-L1-ESW-A11 to A13",
+        "PSA1-L1-ESW-B11",
+    ]

@@ -1536,7 +1536,12 @@ One PR each, test first, golden values unchanged. Each entry names the agent tha
   row adds 38 SFPs over both panels; an L2 part on the EXT row adds 20. M83's lists no longer
   lead there, but *Search all parts*, an older project or two `other` rows with one part can.
   Fix: the plans are keyed per row (its tag), and `network.py` and the page's `_sfp_needs` read
-  them per row; a regression test named after R3. Golden values unchanged. Size M.
+  them per row; a regression test named after R3. Golden values unchanged. Size M. *Built*
+  (2026-11-21): `panel-layout` keys a row that shares its part by its BOM tag (`_row_keys`);
+  the loader skips the key check on generated files (Q95); `parts-network` pairs Parts rows with
+  their own layout rows; `panel-detailing` gives the Ports tab one entry per row (Q97);
+  `issue-outputs` reads each row's plan in the cable suggestions (an L2 plan is an L2 part's or
+  one with L3 uplinks, Q100). Rows of one part with no tag or the same tag stay merged (Q96).
 - **M97 — A Cisco or Moxa switch picks its make's extended-temperature SFP.** *`parts-network`;
   Q83 (a).* Since psa-devices 1.18.0 (M85) the automatic SFP of a Cisco or Moxa switch is the
   first matching SFP of its make (`engine/network.py`), which is the low tier, and some low tiers
@@ -1563,6 +1568,10 @@ One PR each, test first, golden values unchanged. Each entry names the agent tha
   library order). Cisco 1G SX moves to GLC-SX-MM-RGD. Spec step 3 and ADR 0014 item 1 follow.
   Golden values unchanged. Size S. *Built* by the lead (a small change) after Ali accepted ADR
   0042 on 2026-11-21.
+- **M100 — An external link that lands on EXT is suggested from the external switch.**
+  *`issue-outputs`.* Found under M96: `engine/cables.py` `_external` suggests every external link
+  from the L2 switch, ignoring `lands_on` (L2 or EXT) and `through_firewall`. Fix: a link with
+  `lands_on: ext` leaves from the EXT switch's row. Size S. Not started.
 - **M94 — Desk parts stay out of the cabinets.** *`panel-layout`; Q81.* Point 6. Reported by
   reading, to confirm first: a monitor or keyboard (0 U, "on the workstation desk") is placed as a
   0 U unit in a generated PSA cabinet and its row offers a rack priority and a panel. Size S.
@@ -2220,3 +2229,41 @@ mid tier as "extended temperature", so a library whose mid tier is not that part
 pick silently. (a) Not now; the tier holds for today's data (recommended). (b) Add
 `operating_temp_c` to `DeviceType` (ADR, `library-parts` and the data) and key the pick on it
 (chosen).
+
+**Q95 — Port-plan keys in a generated panel file** (M96). *Open; (a) built.* The layout keys a
+row that shares its part with another row of the panel by the row's BOM tag, which the file does
+not write, so the loader's key check refused the file. (a) Skip the key check for
+`generated: true` files, which the layout rewrites on every build (recommended, built). (b) Also
+accept the panel's expanded row tags (the check then needs the substation's tagging). (c) Store
+the plan on each row, a `port_plan` field on `DeviceInstance` (a model and schema change; the
+golden plans would move).
+
+**Q96 — Rows of one part with no tag or the same tag** (M96). *Open; (a) built.* Two rows of one
+part in a panel that have no tag of their own, or the same written tag, cannot be told apart, so
+they still share the merged plan. (a) Keep them merged, a rare case (recommended, built). (b)
+Report it as a layout issue.
+
+**Q97 — One device with two rows in a panel on the Ports tab** (M96). *Open; (a) built.* After a
+move override one device can have two rows in a panel, each with its own plan. (a) Each section's
+heading shows the row's BOM tag; the edit table shows only in the device's first section, the
+second reads "Edited above" with its own engine lines (recommended, built). (b) Two sections
+with the same heading and the edit table twice. (c) Merge the rows into one section showing the
+combined plan.
+
+**Q98 — The FGR-60F Moxa high tier** (M93). *Open; nothing changed.* `FGR-60F.MOXA-MID` and
+`-HIGH` are the same hardware (EDR-G9010-VPN-2MGSFP-HV-T); HIGH adds only the MXsecurity licence,
+which its ordering code leaves out (finding 33). (a) Keep it and add the licence,
+`+ LIC-MXsecurity-NEW-XN-SR`, to its code (recommended by the research; the IPS licence SKU is
+not confirmed). (b) Retire it with successor `FGR-60F.MOXA-MID`, as Q80 (a) reads.
+
+**Q99 — The make name of the RUGGEDCOM family** (M93). *Open; nothing changed.* Five originals
+say `Ruggedcom` (RST2228-L2, RST2228-L1-24MM and the three SFPs), thirty other parts `Siemens`;
+the data sheets name Siemens as maker (finding 33). (a) `Siemens` everywhere, RUGGEDCOM kept in
+the model (recommended by the research; the example library, the golden values in
+`tests/golden/expected_groups_a_d.py` and a UI test change together, so it needs an ADR).
+(b) `Ruggedcom` for the whole family. (c) Leave it.
+
+**Q100 — The equipment role on a generated panel row** (M96). *Open; (a) built.* The panel row
+has no role, so the cable suggestions take an L2 plan to be an L2 part's or any plan with L3
+uplinks; only `l3_uplinks_per_l2: 0` with an L1 part on the L2 row misreads it. (a) Not now
+(recommended, built). (b) The layout writes a role on each `DeviceInstance` (a model change).

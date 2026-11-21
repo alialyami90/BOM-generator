@@ -2,6 +2,7 @@
 
 import json
 import shutil
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -10,7 +11,10 @@ import pytest
 from typer.testing import CliRunner
 
 from bomgen.app import api
+from bomgen.app.parts import _sfp_needs
 from bomgen.cli import app as cli
+from bomgen.engine.layout import layout_preview
+from bomgen.io.loader import load_substation
 
 EXAMPLES = Path(__file__).parents[3] / "examples"
 runner = CliRunner()
@@ -144,3 +148,75 @@ def test_api_generate_panels_makes_the_board_editable(
     assert reply["issues"] == []
     assert reply["page"]["generated"] is True
     assert ok(app.substation_layout(str(project), "gis01"))["generated"] is True
+
+
+# --- One port plan per row (plan M96) --------------------------------------------------
+
+L2_ROW = "{ id: l2, part_id: RST2228-L2,"
+
+
+def _l1_part_on_the_l2_row(substation: Path) -> None:
+    text = substation.read_text()
+    assert L2_ROW in text
+    substation.write_text(text.replace(L2_ROW, "{ id: l2, part_id: RST2228-L1-24MM,"))
+
+
+def test_r3_generated_panels_whose_rows_share_a_part_load_back(substation: Path) -> None:
+    _l1_part_on_the_l2_row(substation)
+    result = runner.invoke(cli, ["layout", "--substation", str(substation), "--force"])
+    assert result.exit_code == 0, result.output
+
+    loaded = load_substation(substation)
+
+    assert [p.id for p in loaded.panels][:2] == ["psa1", "psa2"]
+
+
+def _page_needs(substation: Path) -> dict[str, Any]:
+    """The Parts page's SFP links per switch entry, read from freshly generated panels."""
+    loaded = load_substation(substation)
+    result = layout_preview(loaded)
+    return _sfp_needs(replace(loaded, panels=tuple(result.panels)), result)
+
+
+def test_r3_the_parts_page_counts_each_switch_rows_own_sfp_links(substation: Path) -> None:
+    before = _page_needs(substation)
+    _l1_part_on_the_l2_row(substation)
+
+    after = _page_needs(substation)
+
+    assert (after["l1"], after["l2"]) == (before["l1"], before["l2"])
+
+
+EXT_ROW = "{ id: ext-esw, part_id: SEL-2730M-EXT,"
+NETWORK = "network:\n"
+
+
+def test_r3_the_parts_page_leaves_an_ext_row_of_the_l2_part_out_of_the_l2_links(
+    substation: Path,
+) -> None:
+    text = substation.read_text()
+    assert EXT_ROW in text
+    assert NETWORK in text
+    # a link that lands on the external switch gives its row a port plan of its own
+    text = text.replace(NETWORK, NETWORK + "  external_links: [{ name: pcc, lands_on: ext }]\n")
+    substation.write_text(text)
+    before = _page_needs(substation)
+    substation.write_text(text.replace(EXT_ROW, "{ id: ext-esw, part_id: RST2228-L2,"))
+
+    after = _page_needs(substation)
+
+    assert after["l2"] == before["l2"]
+
+
+def test_r3_a_manual_panel_beside_generated_ones_gives_the_switch_rows_of_its_part(
+    substation: Path,
+) -> None:
+    loaded = load_substation(substation)  # the example's hand-written panels
+    manual = loaded.panels[0].model_copy(update={"id": "man1", "cabinet_name": "Manual"})
+    assert "RST2228-L2" in manual.port_plans
+    result = layout_preview(loaded)
+    built = replace(loaded, panels=(*result.panels, manual), manual_panel_ids=frozenset({"man1"}))
+
+    needs = _sfp_needs(built, result)
+
+    assert ("Manual", 2, 0) in needs["l2"][("1G", "SM")]

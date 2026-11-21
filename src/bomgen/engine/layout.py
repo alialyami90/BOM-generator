@@ -8,6 +8,7 @@ after. Units are named by equipment id and unit number, never by tag.
 
 import re
 import shutil
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
@@ -37,6 +38,7 @@ from bomgen.engine.sizing import (
     switch_ports,
 )
 from bomgen.engine.tags import ROLE_TYPES, first_number
+from bomgen.engine.units import expand_devices
 from bomgen.io.derived import effective_part_id
 from bomgen.io.loader import LoadedSubstation, load_substation
 from bomgen.io.references import NETWORK_DEVICES
@@ -942,6 +944,19 @@ def _merge(allocations: Iterable[PortAllocation]) -> list[PortAllocation]:
     return list(merged.values())
 
 
+def _row_keys(rows: Sequence[list[Unit]], tags: Sequence[str | None]) -> dict[Unit, str]:
+    """Each unit's port-plan key: its part id, or its row's tag when another row of the
+    panel has the same part, so each row reads only its own plan (plan M96). Rows that
+    share a part and have no tag of their own keep the part id."""
+    parts = Counter(run[0].part_id for run in rows)
+    repeated = Counter(tags)
+    keys: dict[Unit, str] = {}
+    for run, tag in zip(rows, tags, strict=True):
+        own = tag if parts[run[0].part_id] > 1 and repeated[tag] == 1 else None
+        keys.update(dict.fromkeys(run, own or run[0].part_id))
+    return keys
+
+
 def _port_plans(
     panel: PanelFill,
     fills: Sequence[PanelFill],
@@ -949,24 +964,35 @@ def _port_plans(
     plan: NetworkPlan,
     net: NetworkInputs,
     sides: dict[Side, _SidePorts],
+    tags: Sequence[str | None],
 ) -> dict[str, PortPlan]:
+    """The port plan of each of the panel's rows (R3), keyed as ``_row_keys`` says."""
     entries = {e.id: e for e in loaded.substation.equipment}
+    rows = runs(panel)
+    key = _row_keys(rows, tags)
     plans: dict[str, list[PortPlan]] = {}
-    l1_units = [x for x in panel.units if entries[x.device].role is EquipmentRole.L1_SWITCH]
-    if l1_units:
-        count = len(l1_units) * l1_reserved_ports(net)
-        spare = loaded.spares.sfp_per_l1 * len({x.side for x in l1_units})
-        uplink = PortAllocation(count=count, speed=PortSpeed.G1, media=Media.MM, spare=spare)
-        plans.setdefault(plan.l1_part_id, []).append(
-            PortPlan(uplinks=[uplink], downlinks=_l1_downlinks(panel, fills, loaded, net, sides))
+    opened: set[Side] = set()  # the side's first L1 row in the panel takes its spare
+    for run in rows:
+        if entries[run[0].device].role is not EquipmentRole.L1_SWITCH:
+            continue
+        side = run[0].side
+        first = side not in opened
+        opened.add(side)
+        uplink = PortAllocation(
+            count=len(run) * l1_reserved_ports(net),
+            speed=PortSpeed.G1,
+            media=Media.MM,
+            spare=loaded.spares.sfp_per_l1 if first else 0,
         )
+        downlinks = _l1_downlinks(panel, fills, loaded, net, sides, side) if first else []
+        plans.setdefault(key[run[0]], []).append(PortPlan(uplinks=[uplink], downlinks=downlinks))
     for side in (Side.A, Side.B):
-        l2_units = [
-            x
-            for x in panel.units
-            if entries[x.device].role is EquipmentRole.L2_SWITCH and x.side is side
+        l2_runs = [
+            run
+            for run in rows
+            if entries[run[0].device].role is EquipmentRole.L2_SWITCH and run[0].side is side
         ]
-        if not l2_units:
+        if not l2_runs:
             continue
         side_plan = l2_port_plan(
             replace(plan, l1_links_per_side=sides[side].l1_links), net, sides[side].links
@@ -974,19 +1000,21 @@ def _port_plans(
         first_home = next(
             p for p in fills if any(x in p.units for x in _all_l2(fills, entries, side))
         )
-        uplinks = [
-            a.model_copy(update={"count": net.l3_uplinks_per_l2 * len(l2_units)})
-            for a in side_plan.uplinks_l3
-        ]
-        downlinks = side_plan.downlinks if first_home is panel else []
-        external = _allocations(sides[side].external) if first_home is panel else []
-        plans.setdefault(plan.l2_part_id, []).append(
-            PortPlan(uplinks_l3=uplinks, uplinks=external, downlinks=downlinks)
-        )
+        for n, run in enumerate(l2_runs):
+            uplinks = [
+                a.model_copy(update={"count": net.l3_uplinks_per_l2 * len(run)})
+                for a in side_plan.uplinks_l3
+            ]
+            home = first_home is panel and n == 0
+            downlinks = side_plan.downlinks if home else []
+            external = _allocations(sides[side].external) if home else []
+            plans.setdefault(key[run[0]], []).append(
+                PortPlan(uplinks_l3=uplinks, uplinks=external, downlinks=downlinks)
+            )
     for unit in panel.units:
         extra = entries[unit.device].port_plan
         if extra is not None:
-            plans.setdefault(unit.part_id, []).append(extra)
+            plans.setdefault(key[unit], []).append(extra)
     for unit in _ext_homes(panel, fills, entries):
         links = [
             x
@@ -996,7 +1024,7 @@ def _port_plans(
         ]
         if links:
             uplinks = _allocations(L2Link(x.name, x.count, x.speed, x.media) for x in links)
-            plans.setdefault(unit.part_id, []).append(PortPlan(uplinks=uplinks))
+            plans.setdefault(key[unit], []).append(PortPlan(uplinks=uplinks))
     return {
         part: PortPlan(
             uplinks_l3=_merge(a for p in parts for a in p.uplinks_l3),
@@ -1014,32 +1042,30 @@ def _l1_downlinks(
     loaded: LoadedSubstation,
     net: NetworkInputs,
     sides: dict[Side, _SidePorts],
+    side: Side,
 ) -> list[PortAllocation]:
-    """The scheduled IED ports on the L1 switches' SFP slots, in the first panel holding
-    each side's L1 switches (ADR 0034, item 3); the quick count has none."""
-    if net.ied_ports_per_side is None:
+    """The scheduled IED ports on ``side``'s L1 switches' SFP slots, in the first panel
+    holding that side's L1 switches (ADR 0034, item 3); the quick count has none."""
+    if net.ied_ports_per_side is None or side not in (Side.A, Side.B):
         return []
     entries = {e.id: e for e in loaded.substation.equipment}
     devices = {d.part_id: d for d in loaded.library.devices}
-    allocations = []
-    for side in (Side.A, Side.B):
-        l1 = [
-            x
-            for p in fills
-            for x in p.units
-            if entries[x.device].role is EquipmentRole.L1_SWITCH and x.side is side
-        ]
-        home = next((p for p in fills if any(x in p.units for x in l1)), None)
-        if home is not panel:
-            continue
-        demand = net.ied_ports_per_side.get(side.value, {})
-        part = switch_ports(devices[l1[0].part_id])
-        slots = l1_slot_downlinks(part, sides[side].l1_switches, demand)
-        allocations += [
-            PortAllocation(count=count, speed=speed, media=media)
-            for (speed, media), count in slots.items()
-        ]
-    return allocations
+    l1 = [
+        x
+        for p in fills
+        for x in p.units
+        if entries[x.device].role is EquipmentRole.L1_SWITCH and x.side is side
+    ]
+    home = next((p for p in fills if any(x in p.units for x in l1)), None)
+    if home is not panel:
+        return []
+    demand = net.ied_ports_per_side.get(side.value, {})
+    part = switch_ports(devices[l1[0].part_id])
+    slots = l1_slot_downlinks(part, sides[side].l1_switches, demand)
+    return [
+        PortAllocation(count=count, speed=speed, media=media)
+        for (speed, media), count in slots.items()
+    ]
 
 
 def _allocations(links: Iterable[L2Link]) -> list[PortAllocation]:
@@ -1077,7 +1103,7 @@ def _panel(
     assert spec is not None  # the model requires it whenever equipment is listed
     n = fill.number
     options = spec.options | spec.options_by_panel.get(n, {})
-    return Panel(
+    panel = Panel(
         id=spec.id.format(n=n),
         cabinet_number=spec.cabinet_number.format(n=n),
         cabinet_name=spec.cabinet_name.format(n=n),
@@ -1087,12 +1113,22 @@ def _panel(
         kind=spec.kind_by_panel.get(n, spec.kind),
         enclosure=spec.enclosure_by_panel.get(n, spec.enclosure),
         devices=_rows(fill, loaded),
-        port_plans=_port_plans(fill, fills, loaded, plan, net, sides),
         options=PanelOptions.model_validate(options),
         document=spec.document,
         generated=True,
         notes=spec.notes_by_panel.get(n),
     )
+    plans = _port_plans(fill, fills, loaded, plan, net, sides, _row_tags(panel, loaded))
+    return panel.model_copy(update={"port_plans": plans})
+
+
+def _row_tags(panel: Panel, loaded: LoadedSubstation) -> list[str | None]:
+    """The tag each of the panel's rows prints in the BOM; none at all when a row's first
+    number cannot be used, which the build reports."""
+    try:
+        return [r.tag for r in expand_devices(panel, loaded.library, tagging=loaded.tagging)]
+    except EngineError:
+        return [None] * len(panel.devices)
 
 
 def layout_preview(loaded: LoadedSubstation, overrides: LayoutInputs | None = None) -> LayoutResult:

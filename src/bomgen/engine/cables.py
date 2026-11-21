@@ -15,11 +15,12 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from bomgen.engine.layout import network_inputs
+from bomgen.engine.network import port_plan
 from bomgen.engine.sizing import NetworkInputs, l1_links
+from bomgen.engine.units import DeviceRow, expand_devices
 from bomgen.io.loader import LoadedSubstation
-from bomgen.models.bom import BuildResult
 from bomgen.models.library import Category, Media, PortSpeed, PurdueLevel
-from bomgen.models.panel import DeviceInstance, Panel, PortAllocation
+from bomgen.models.panel import Panel, PortAllocation, PortPlan
 from bomgen.models.substation import CableDefaults, Topology
 
 LengthClass = Literal["in_cabinet", "inter_cabinet", "external"]
@@ -61,7 +62,7 @@ class _Cord:
     length_m: float | None = None  # set: an external link's own length
 
 
-def suggest_cables(loaded: LoadedSubstation, result: BuildResult) -> CableSuggestions:
+def suggest_cables(loaded: LoadedSubstation) -> CableSuggestions:
     basis = loaded.substation.design_basis
     defaults = (basis.cables if basis else None) or CableDefaults()
     lengths: dict[LengthClass, float | None] = {
@@ -73,7 +74,7 @@ def suggest_cables(loaded: LoadedSubstation, result: BuildResult) -> CableSugges
     cables = [d for d in loaded.library.devices if d.category is Category.CABLE]
     rows: list[CableSuggestion] = []
     missing: dict[tuple[Media | None, float | None], int] = {}
-    for cord in _cords(loaded, result):
+    for cord in _cords(loaded):
         if (cord.from_tag, cord.to_tag, cord.media, cord.speed) in taken:
             continue
         length = cord.length_m if cord.length_m is not None else lengths[cord.length_class]
@@ -137,23 +138,17 @@ def _kind(media: Media | None, length: float | None) -> str:
     return " ".join(parts)
 
 
-def _cords(loaded: LoadedSubstation, result: BuildResult) -> Iterator[_Cord]:
+def _cords(loaded: LoadedSubstation) -> Iterator[_Cord]:
     net = network_inputs(loaded)
-    levels = {d.part_id: d.purdue_level for d in loaded.library.devices}
-    tags = {
-        (p.panel_id, line.part_id): line.tag
-        for p in result.panels
-        for line in reversed(p.lines)
-        if line.part_id and line.tag
-    }
     panels = loaded.panels
+    rows = {p.id: expand_devices(p, loaded.library, tagging=loaded.tagging) for p in panels}
     for panel in panels:
-        l1 = [d for d in panel.devices if levels.get(d.part_id) is PurdueLevel.L1]
-        l1_media = _l1_link(panel, l1[0].part_id) if l1 else None
-        for part_id, plan in panel.port_plans.items():
-            if levels.get(part_id) is not PurdueLevel.L2:
-                continue
-            upper = tags.get((panel.id, part_id), part_id)
+        plans = _plans(panel, rows[panel.id])
+        switches = [(row, plan) for row, plan in plans if _is_l2(row, plan)]
+        l1 = _l1_rows(panel, rows[panel.id])
+        l1_media = _l1_link(panel, l1[0]) if l1 else None
+        for row, plan in switches:
+            upper = _tag(row)
             for alloc in plan.downlinks:
                 left = alloc.count
                 served: list[tuple[str, int, str]] = []
@@ -161,18 +156,18 @@ def _cords(loaded: LoadedSubstation, result: BuildResult) -> Iterator[_Cord]:
                     if l1_media == (alloc.speed, alloc.media):
                         served.append(
                             (
-                                tags.get((panel.id, device.part_id), device.part_id),
-                                l1_links(device.qty, net),
+                                _tag(device),
+                                l1_links(device.instance.qty, net),
                                 "L2 downlinks to the L1 switches in the cabinet",
                             )
                         )
-                for other, other_plan in panel.port_plans.items():
-                    if other == part_id or levels.get(other) in (PurdueLevel.L1, PurdueLevel.L2):
+                for other, other_plan in plans:
+                    if other.device.purdue_level is PurdueLevel.L1 or _is_l2(other, other_plan):
                         continue
                     n = sum(_same(a, alloc) for a in other_plan.downlinks)
                     if n:
                         rule = "L2 downlinks to a device in the cabinet"
-                        served.append((tags.get((panel.id, other), other), n, rule))
+                        served.append((_tag(other), n, rule))
                 for to_tag, n, rule in served:
                     n = min(n, left)
                     if n:
@@ -188,18 +183,49 @@ def _cords(loaded: LoadedSubstation, result: BuildResult) -> Iterator[_Cord]:
                 yield _Cord(
                     upper, L3_NETWORK, alloc.count, alloc.speed, alloc.media, "external", rule
                 )
-            yield from _external(loaded, panel, upper)
+        if switches:
+            yield from _external(loaded, panel, _tag(switches[0][0]))
         if l1:
-            yield from _l1_links(panels, panel, l1, net, tags, l1_media)
+            yield from _l1_links(panels, panel, l1, net, rows, l1_media)
+
+
+def _plans(panel: Panel, rows: Sequence[DeviceRow]) -> list[tuple[DeviceRow, PortPlan]]:
+    """Each port plan of the panel once, with the first row that reads it: a row that
+    shares its part has a plan of its own (M96), rows keyed by one part id share one."""
+    found: dict[int, tuple[DeviceRow, PortPlan]] = {}
+    for row in rows:
+        plan = port_plan(panel, row)
+        if plan is not None:
+            found.setdefault(id(plan), (row, plan))
+    return list(found.values())
+
+
+def _is_l2(row: DeviceRow, plan: PortPlan) -> bool:
+    """An L2 switch's plan: an L2 part's, or one with L3 uplinks (an L1 part on the L2 row)."""
+    return row.device.purdue_level is PurdueLevel.L2 or bool(plan.uplinks_l3)
+
+
+def _l1_rows(panel: Panel, rows: Sequence[DeviceRow]) -> list[DeviceRow]:
+    """The panel's L1 switch rows: the rows of an L1 part, but for one on the L2 row."""
+    return [
+        row
+        for row in rows
+        if row.device.purdue_level is PurdueLevel.L1
+        and not ((plan := port_plan(panel, row)) and _is_l2(row, plan))
+    ]
+
+
+def _tag(row: DeviceRow) -> str:
+    return row.tag or row.device.part_id
 
 
 def _same(a: PortAllocation, b: PortAllocation) -> int:
     return a.count if (a.speed, a.media) == (b.speed, b.media) else 0
 
 
-def _l1_link(panel: Panel, part_id: str) -> tuple[PortSpeed, Media | None]:
+def _l1_link(panel: Panel, row: DeviceRow) -> tuple[PortSpeed, Media | None]:
     """The speed and media of an L1 switch's uplinks: its port plan's, else 1G MM."""
-    plan = panel.port_plans.get(part_id)
+    plan = port_plan(panel, row)
     if plan and plan.uplinks:
         return plan.uplinks[0].speed, plan.uplinks[0].media
     return PortSpeed.G1, Media.MM
@@ -224,34 +250,23 @@ def _external(loaded: LoadedSubstation, panel: Panel, upper: str) -> Iterator[_C
 def _l1_links(
     panels: Sequence[Panel],
     panel: Panel,
-    l1: list[DeviceInstance],
+    l1: list[DeviceRow],
     net: NetworkInputs,
-    tags: dict[tuple[str, str], str],
+    rows: dict[str, tuple[DeviceRow, ...]],
     media: tuple[PortSpeed, Media | None] | None,
 ) -> Iterator[_Cord]:
     speed, kind = media or (PortSpeed.G1, Media.MM)
     if net.topology is Topology.RING:
         for device in l1:
-            tag = tags.get((panel.id, device.part_id), device.part_id)
-            n = device.qty - math.ceil(device.qty / net.ring_max_switches)
+            tag, qty = _tag(device), device.instance.qty
+            n = qty - math.ceil(qty / net.ring_max_switches)
             if n:
                 yield _Cord(tag, tag, n, speed, kind, "in_cabinet", "L1 ring links")
         return
     if not net.l1_interlink or panel.lan != "A":
         return
-    others = [
-        (p, d)
-        for p in panels
-        if p.lan == "B"
-        for d in p.devices
-        if any(d.part_id == x.part_id for x in l1)
-    ]
+    others = [row for p in panels if p.lan == "B" for row in _l1_rows(p, rows[p.id])]
     for index, device in enumerate(l1):
-        tag = tags.get((panel.id, device.part_id), device.part_id)
-        if index < len(others):
-            other_panel, other = others[index]
-            to_tag = tags.get((other_panel.id, other.part_id), other.part_id)
-        else:
-            to_tag = "Side B L1 switches"
+        to_tag = _tag(others[index]) if index < len(others) else "Side B L1 switches"
         rule = "L1 A-B interlinks, counted from side A"
-        yield _Cord(tag, to_tag, device.qty, speed, kind, "inter_cabinet", rule)
+        yield _Cord(_tag(device), to_tag, device.instance.qty, speed, kind, "inter_cabinet", rule)

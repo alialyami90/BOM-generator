@@ -7,6 +7,18 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Two rows of one part in a generated panel (an L1 switch part on the L2 row, an L2 part on the
+  external switch row, or two other rows of one part) each keep their own port plan (M96). The
+  BOM no longer orders both rows' SFPs and serial cables twice (the example with the L1 part on
+  the L2 row ordered 80 SFPs instead of 42); the Parts page counts each switch row's own links;
+  the panel editor's Ports tab shows each row its own plan, headed by its BOM tag, and a
+  device's second row in a panel reads "Edited above" (Q97); the cable suggestions read each
+  row's plan, so an L2 row on another part keeps its cords, the L1 A-B interlinks are listed
+  once and an external link is suggested once per side. A generated panel file keyed this way
+  loads back (Q95).
+
 ### Added
 
 - Library parts carry an optional operating temperature (`operating_temp_c`, min and max in °C;

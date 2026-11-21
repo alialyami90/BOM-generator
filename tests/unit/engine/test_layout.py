@@ -8,6 +8,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
+from bomgen.engine.cables import suggest_cables
 from bomgen.engine.errors import EngineError
 from bomgen.engine.layout import (
     Layout,
@@ -28,12 +29,13 @@ from bomgen.engine.layout import (
     waist_u,
     with_layout,
 )
-from bomgen.engine.network import accessories
+from bomgen.engine.network import accessories, port_plan
 from bomgen.engine.pipeline import build
 from bomgen.engine.sizing import SizingError
 from bomgen.engine.units import expand_devices
 from bomgen.io.derived import derive_parts
 from bomgen.io.loader import LoadedSubstation, load_substation
+from bomgen.models.bom import Group, QtySum
 from bomgen.models.library import Category, Media, PortSpeed, PurdueLevel
 from bomgen.models.panel import Panel, PanelKind, PortAllocation, PortPlan
 from bomgen.models.project import LayoutDefaults
@@ -440,6 +442,89 @@ def test_r3_port_plans_sit_with_their_switches(example: LoadedSubstation) -> Non
             PortAllocation(count=7, speed="1G", media="MM"),
             PortAllocation(count=1, speed="100M", media="MM"),
         ]
+
+
+def _row_plans(loaded: LoadedSubstation, result: LayoutResult) -> list[list[PortPlan | None]]:
+    """Per panel, the port plan each generated row reads, as the BOM reads it."""
+    return [
+        [port_plan(p, r) for r in expand_devices(p, loaded.library, tagging=loaded.tagging)]
+        for p in result.panels
+    ]
+
+
+def _sfp_total(loaded: LoadedSubstation) -> int:
+    """The SFPs the BOM of ``loaded``'s generated panels orders."""
+    built = build(replace(loaded, panels=tuple(layout_substation(loaded).panels)))
+    return sum(
+        sum(x.qty.parts) if isinstance(x.qty, QtySum) else int(x.qty)
+        for panel in built.panels
+        for x in panel.lines
+        if x.group is Group.C and " SFP (" in f" {x.tag}"
+    )
+
+
+@pytest.mark.parametrize(
+    ("device", "part_id"),
+    [("l2", "RST2228-L1-24MM"), ("ext-esw", "RST2228-L2")],
+    ids=["l1-part-on-the-l2-row", "l2-part-on-the-ext-row"],
+)
+def test_r3_a_row_sharing_its_switch_part_orders_only_its_own_sfps(
+    example: LoadedSubstation, device: str, part_id: str
+) -> None:
+    """M96: two rows of one part each read their own port plan, not the two merged."""
+    loaded = with_entry(example, device, part_id=part_id)
+    assert _sfp_total(loaded) == _sfp_total(example) == 42
+
+
+def test_r3_the_l2_row_on_the_l1_part_reads_the_l2_plan(example: LoadedSubstation) -> None:
+    loaded = with_entry(example, "l2", part_id="RST2228-L1-24MM")
+    for plans in _row_plans(loaded, layout_substation(loaded)):
+        l2, l1 = [p for p in plans if p is not None and (p.uplinks_l3 or p.uplinks)][:2]
+        assert l2.uplinks_l3 == [PortAllocation(count=2, speed="1G", media="SM")]
+        assert l2.uplinks == []
+        assert l1.uplinks == [PortAllocation(count=6, speed="1G", media="MM", spare=3)]
+        assert l1.uplinks_l3 == []
+
+
+def test_r3_two_other_rows_of_one_part_keep_their_own_port_plans(
+    example: LoadedSubstation,
+) -> None:
+    # the gateway on the RTAC part: only the rtac row has 6 serial ports
+    loaded = with_entry(example, "gw", part_id="SEL-3555-RTAC")
+    second = _row_plans(loaded, layout_substation(loaded))[1]
+    assert sum(p.serial_ports for p in second if p is not None) == 6
+
+
+def test_r3_a_unit_moved_to_the_other_sides_panel_reads_its_own_plan(
+    example: LoadedSubstation,
+) -> None:
+    # L1 B unit 1 moved into panel 1: two L1 rows of one part there
+    moved = LayoutInputs(overrides=[DeviceMove(device="l1", unit=1, side="b", panel=1)])
+    result = layout_preview(example, moved)
+    first = _row_plans(example, result)[0]
+    uplinks = [a for p in first if p is not None for a in p.uplinks]
+    assert sum(a.count for a in uplinks) == 4 * 2  # 2 reserved ports on each of 4 units
+    assert sum(a.spare for a in uplinks) == 3 * 2  # 3 spare per side's L1 row
+
+
+def test_r3_the_l2_row_suggests_its_cords_when_the_ext_row_shares_its_part(
+    example: LoadedSubstation,
+) -> None:
+    loaded = with_entry(example, "ext-esw", part_id="RST2228-L2")
+    generated = replace(loaded, panels=tuple(layout_substation(loaded).panels))
+    rows = suggest_cables(generated).rows
+    uplinks = [(x.from_tag, x.qty) for x in rows if x.rule == "L2 uplinks to L3"]
+    assert uplinks == [("PSA1-L2-ESW-A01", 2), ("PSA2-L2-ESW-B01", 2)]
+
+
+def test_r3_a_first_number_the_rows_cannot_take_is_left_to_the_build(
+    example: LoadedSubstation,
+) -> None:
+    # the layout tags its rows to key their port plans; the BOM reports the bad number
+    loaded = with_entry(example, "l1", first_nn=1)  # L1 numbers start at 11
+    assert layout_preview(loaded).panels
+    with pytest.raises(EngineError, match="below 11"):
+        build(replace(loaded, panels=tuple(layout_substation(loaded).panels)))
 
 
 def test_r4_generated_files_never_mention_ieds(example: LoadedSubstation) -> None:

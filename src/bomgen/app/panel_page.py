@@ -24,12 +24,12 @@ from bomgen.engine.housekeeping import (
     NATURAL_FILTERS,
     NATURAL_THERMOSTATS,
 )
-from bomgen.engine.layout import layout_preview
+from bomgen.engine.layout import PanelFill, layout_preview, runs
 from bomgen.engine.mcb import has_branch_mcb
-from bomgen.engine.network import cable_managers
+from bomgen.engine.network import cable_managers, port_plan
 from bomgen.engine.pipeline import build
 from bomgen.engine.rules_text import cable_manager_rule, grounding_rule
-from bomgen.engine.units import expand_devices
+from bomgen.engine.units import DeviceRow, expand_devices
 from bomgen.io.edit import panel_options
 from bomgen.io.loader import LoadedSubstation
 from bomgen.io.parts_edit import has_l2_link
@@ -61,20 +61,26 @@ def _qty(line: BomLine) -> str:
 
 
 def _ports(
-    loaded: LoadedSubstation, panel: Panel, units: list[dict[str, Any]], lines: Sequence[BomLine]
+    loaded: LoadedSubstation, panel: Panel, fill: PanelFill, lines: Sequence[BomLine]
 ) -> list[Any]:
-    """Each device's port plan: its own (editable unless sized), the panel's, the engine's lines.
+    """Each row's port plan: its device's own (editable unless sized), the one the row reads
+    (plan M96), the engine's lines.
 
     A device is offered an allocation only when it has a link to the L2 switch or a port plan
     written (plan M89): a monitor or a plain KVM has neither."""
     equipment = loaded.substation.equipment
+    try:
+        tagged: Sequence[DeviceRow] = expand_devices(panel, loaded.library, tagging=loaded.tagging)
+    except EngineError:  # a first number that cannot be used: the build says so
+        tagged = ()
     rows = []
-    for device in dict.fromkeys(u["device"] for u in units):
+    for n, run in enumerate(runs(fill)):
+        device, part_id = run[0].device, run[0].part_id
         index, entry = next((i, e) for i, e in enumerate(equipment) if e.id == device)
-        part_id = next(u["part_id"] for u in units if u["device"] == device)
-        tag = next((x.tag for x in lines if x.group is Group.B and x.part_id == part_id), None)
+        row = tagged[n] if tagged else None
+        tag = row.tag if row else None
         short = (tag or "").removeprefix(f"{panel.tag_prefix}-")
-        used = panel.port_plans.get(tag or "") or panel.port_plans.get(part_id)
+        used = port_plan(panel, row) if row else panel.port_plans.get(part_id)
         base = loaded.library.get(entry.part_id) if entry.part_id else None  # not a derived id
         linked = has_l2_link(entry, base)
         rows.append(
@@ -82,6 +88,7 @@ def _ports(
                 "device": device,
                 "role": entry.role.value,
                 "part_id": part_id,
+                "tag": tag,  # the row's BOM tag, which tells two rows of a device apart
                 "editable": entry.role not in SIZED,
                 "offered": entry.role not in SIZED and (linked or entry.port_plan is not None),
                 "equipment": index,
@@ -174,11 +181,11 @@ def panel_page(
     if panel is None:
         raise PanelNotFoundError(panel_id)
     file = loaded.panel_files[panel.id]
-    board = (
-        next(
-            b for b in _board(loaded, layout_preview(found.source or loaded)) if b["id"] == panel.id
-        )
-        if panel.generated
+    layout = layout_preview(found.source or loaded) if panel.generated else None
+    board = next(b for b in _board(loaded, layout) if b["id"] == panel.id) if layout else None
+    fill = (
+        next(f for p, f in zip(layout.panels, layout.fills, strict=True) if p.id == panel.id)
+        if layout
         else None
     )
     units = board["units"] if board else []
@@ -341,7 +348,7 @@ def panel_page(
             },
             "branches": [{"tag": b.tag, "load": b.load, "key": b.key} for b in kit],
         },
-        "ports": _ports(loaded, panel, units, lines) if board else [],
+        "ports": _ports(loaded, panel, fill, lines) if fill else [],
         "parts": [] if board else part_list(loaded),
         "yaml": file.read_text(encoding="utf-8"),
     }
