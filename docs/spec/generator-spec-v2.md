@@ -474,7 +474,7 @@ Build one BOM sheet per cabinet with the HWIO column hidden, and let the calcula
 0. Resolve the substation's catalogues: for each kind, the brand `catalogue_choice` names (substation over project, unset means the library's default); the DC set is `mcb_dc`, else the `mcb` choice. Then add a derived part per equipment entry that sets `ordering_code`, `overrides` or `sfp`: the library part with those values, id `<part_id>+<equipment id>`, used by the layout and every later step; the library itself is not changed (ADR 0024).
 1. Expand each panel's device instances into units and build tags from prefix, level, type code, LAN and number.
 2. Add each device's child kit rows and loose items.
-3. Size network accessories from each switch's port plan: SFPs by speed and media (the switch's SFP choice for that speed and media, else the switch's make's extended-temperature SFP, else the first matching SFP of its make, else the first in the library), FOPP pigtails = cores, cable managers.
+3. Size network accessories from each switch's port plan: SFPs by speed and media (the switch's SFP choice for that speed and media, else the switch's make's extended-temperature SFP (its lowest tier rated down to -40 °C, else its mid tier), else the first matching SFP of its make, else the first in the library), FOPP pigtails = cores, cable managers.
 4. Compute device power, then run the heat checks and choose ventilation (fans + 3 thermostats, or filters + 1).
 5. Add the housekeeping kit (lamp, ventilation parts, IPR kit, socket, change-over diodes if any single-supply DC loads).
 6. Build AC distribution: CINC, branches in fixed order, one branch per AC-powered unit, spare, aux contacts.

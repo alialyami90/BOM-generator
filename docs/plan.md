@@ -1560,7 +1560,8 @@ One PR each, test first, golden values unchanged. Each entry names the agent tha
   `automatic_sfp`: among the host make's SFPs that serve the link, the lowest tier whose
   `operating_temp_c.min` ≤ -40 °C, then the M97 rule (mid tier, then the make's first, then
   library order). Cisco 1G SX moves to GLC-SX-MM-RGD. Spec step 3 and ADR 0014 item 1 follow.
-  Golden values unchanged. Size S.
+  Golden values unchanged. Size S. *Built* by the lead (a small change) after Ali accepted ADR
+  0042 on 2026-11-21.
 - **M94 — Desk parts stay out of the cabinets.** *`panel-layout`; Q81.* Point 6. Reported by
   reading, to confirm first: a monitor or keyboard (0 U, "on the workstation desk") is placed as a
   0 U unit in a generated PSA cabinet and its row offers a rack priority and a panel. Size S.

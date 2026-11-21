@@ -1,6 +1,6 @@
 # 0042. Operating temperature on library parts
 
-- Status: Proposed
+- Status: Accepted (Ali, 2026-11-21)
 - Date: 2026-11-19
 - Spec sections: Inputs the tool needs → 1. Device library; Generation steps (step 3, the SFPs a
   switch takes)

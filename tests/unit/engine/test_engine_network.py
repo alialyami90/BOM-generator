@@ -328,8 +328,8 @@ SHIPPED = Path(__file__).resolve().parents[3] / "data" / "library" / "psa-device
     ("make", "expected"),
     [
         (
-            "Cisco",  # GLC-LX-SM-RGD, SFP-GE-S, GLC-FE-100FX-RGD
-            ["SFP-1G-LX-SM.CISCO-MID", "SFP-1G-SX-MM.CISCO-MID", "SFP-100M-FX-MM.CISCO-MID"],
+            "Cisco",  # GLC-LX-SM-RGD, GLC-SX-MM-RGD (M99), GLC-FE-100FX-RGD
+            ["SFP-1G-LX-SM.CISCO-MID", "SFP-1G-SX-MM.CISCO-HIGH", "SFP-100M-FX-MM.CISCO-MID"],
         ),
         (
             "Moxa",  # the -T parts; Moxa's one 100M MM SFP, SFP-1FEMLC-T, is its low tier
@@ -348,3 +348,76 @@ def test_shipped_library_switch_takes_its_make_extended_temperature_sfp(
     picks = [automatic_sfp(host, speed, media, lib) for speed, media in links]
 
     assert [p.part_id if p is not None else None for p in picks] == expected
+
+
+# plan M99, ADR 0042 item 7: among the switch's own make, the lowest tier rated down to
+# -40 °C; a part with no figure does not count, and with none rated the M97 rule picks
+def rated(part_id: str, make: str, tier: str | None, low: float | None) -> dict[str, Any]:
+    record = sfp(part_id, "1G", "MM", make=make)
+    if tier is not None:
+        record |= {"alt_group": "SFP-SX", "tier": tier}
+    if low is not None:
+        record["operating_temp_c"] = {"min": low, "max": 85}
+    return record
+
+
+def rated_pick(*sfps: dict[str, Any], host_make: str = "Cisco") -> str | None:
+    lib = library(switch("SW", "L1", make=host_make), *sfps)
+    host = lib.get("SW")
+    assert host is not None
+    picked = automatic_sfp(host, PortSpeed.G1, Media.MM, lib)
+    return picked.part_id if picked is not None else None
+
+
+def test_m99_the_make_tier_rated_to_minus_40_wins_over_the_mid_tier() -> None:
+    assert (
+        rated_pick(
+            rated("LOW", "Cisco", "low", -5),
+            rated("MID", "Cisco", "mid", -5),
+            rated("HIGH", "Cisco", "high", -40),
+        )
+        == "HIGH"
+    )
+
+
+def test_m99_the_lowest_rated_tier_wins() -> None:
+    assert (
+        rated_pick(
+            rated("HIGH", "Cisco", "high", -40),
+            rated("MID", "Cisco", "mid", -40),
+            rated("LOW", "Cisco", "low", -40),
+        )
+        == "LOW"
+    )
+
+
+def test_m99_a_part_rated_to_exactly_minus_40_counts() -> None:
+    assert rated_pick(rated("MID", "Cisco", "mid", -5), rated("LOW", "Cisco", "low", -40)) == "LOW"
+
+
+def test_m99_a_part_without_a_tier_comes_after_the_tiers() -> None:
+    assert (
+        rated_pick(rated("PLAIN", "Cisco", None, -40), rated("HIGH", "Cisco", "high", -40))
+        == "HIGH"
+    )
+    assert rated_pick(rated("MID", "Cisco", "mid", -5), rated("PLAIN", "Cisco", None, -40)) == (
+        "PLAIN"
+    )
+
+
+def test_m99_a_part_without_a_figure_does_not_count() -> None:
+    assert rated_pick(rated("LOW", "Cisco", "low", None), rated("MID", "Cisco", "mid", -5)) == (
+        "MID"
+    )
+
+
+def test_m99_with_no_part_of_the_make_rated_the_m97_rule_picks() -> None:
+    assert (
+        rated_pick(
+            rated("OTHER", "Ruggedcom", None, -40),
+            rated("LOW", "Moxa", "low", 0),
+            rated("HIGH", "Moxa", "high", -20),
+            host_make="Moxa",
+        )
+        == "LOW"
+    )
