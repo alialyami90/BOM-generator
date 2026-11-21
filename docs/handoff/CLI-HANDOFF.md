@@ -42,7 +42,7 @@ list owned files instead of finished milestones, and their state is kept here.
 | `panel-detailing` | W3 Panel notes, misc rows and labels | M96 Ports tab (Q97) and the socket pick list (#438) done; nothing open |
 | `panel-layout` | New: the layout engine, Panels board and Device preview | M96 done (#425); M94 in draft #427 (R5, waits for Ali); ALI-8 hand test pending |
 | `parts-network` | W4 Parts and network | M83, M86, M87, M89, M90, M91, M97 done (M99 done by the lead, #421); M96 Parts half done (#425); next M88 after ADR 0041 |
-| `setup-design-basis` | W5 Setup and design basis | M95's two app faults done (#406); nothing open |
+| `setup-design-basis` | W5 Setup and design basis | RedBox and media converter nameplate patterns (#441) done; nothing open |
 | `ui-design` | New: design in `docs/ui/`, audits and polish | M83, M84, M96, M97, M99 recorded in `docs/ui/` (#433) |
 | `bom-workflow-reviewer` | Review BOM workflow for missing user inputs | Done |
 

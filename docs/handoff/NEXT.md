@@ -138,8 +138,7 @@ path exists before relying on it.
 7. **Release:** M97 to M100 and the night's work are on main, unreleased (psa-devices 1.22.0).
    Recommend a release (v0.7.0) once the drafts above are settled.
 
-Still open, no decision needed: the nameplate patterns of the RedBox and media converter in the
-Design basis (`setup-design-basis`, dispatched); "Low-tier" vs "Low tier" in the picker and Library sub-lines; `pdf.py`
+Still open, no decision needed: "Low-tier" vs "Low tier" in the picker and Library sub-lines; `pdf.py`
 `_Sheet` crashes on a sheet with no print area (unreachable today, a one-word fix). Ali must import
 the next release's `default.bomlib`, since an upgrade keeps the installed library. Ali's field
 tests of v0.5.0 (PDF export with Excel, drag and drop) stay open.
