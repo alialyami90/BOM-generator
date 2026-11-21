@@ -35,6 +35,12 @@ EXPECTED_CATALOGUE_IDS = {
 }  # fmt: skip
 
 
+# ADR 0038: records for the `redbox` and `media_converter` categories, researched before the
+# library has the parts (data/device-db/redbox-media-converter.yaml). The library-parts PR that
+# adds them empties this set.
+NOT_YET_IN_LIBRARY = {"RBX-PT-G503-PHR-PTP-HV", "MC-RMC41-HI-MC"}
+
+
 def _originals() -> list[dict[str, Any]]:
     # The parts the device database describes; the alternatives made from its tiers
     # (M14) carry a `tier` and are not records of their own.
@@ -87,7 +93,8 @@ def test_part_ids_are_unique() -> None:
 
 def test_device_records_match_the_example_library_parts_both_ways() -> None:
     devices = {r["part_id"] for r in RECORDS if r["kind"] == "device"}
-    assert devices == _library_device_ids()
+    assert devices - NOT_YET_IN_LIBRARY == _library_device_ids()
+    assert devices >= NOT_YET_IN_LIBRARY
 
 
 def test_catalogue_records_cover_every_library_catalogue_entry() -> None:
