@@ -3,6 +3,17 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-11-21: ADR 0042 accepted, M99 built (Lead)
+
+- **Base:** main after #420. **PR #421 (M99)**: Ali accepted ADR 0042; `automatic_sfp` takes the
+  host make's lowest tier with `operating_temp_c.min` ≤ -40 °C, else the M97 rule. Cisco 1G SX
+  moves from SFP-GE-S to GLC-SX-MM-RGD; golden values unchanged. Spec step 3 and ADR 0014 item 1
+  amended. Local gate on the PC: 3698 passed, 7 skipped.
+- **Not done:** nothing of M97 to M99 seen on screen; the three Siemens SFP ranges are still
+  assumed from the family; Ali's PC checks (Use Excel, ALI-8, importing `default.bomlib`).
+- **Next:** M96 (`panel-layout`, then `parts-network`'s half), M92 to M94, M88 after ADR 0041;
+  a release of M97 to M99 when Ali wants one.
+
 ## 2026-11-19, paused: M97 and M98 on main; M99 waits for ADR 0042 (Lead)
 
 - **Base:** main after #419. No open PR. `[Unreleased]` holds M97 and M98; psa-devices 1.19.0.

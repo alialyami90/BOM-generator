@@ -633,3 +633,7 @@ The rules are in ADR 0013 and the design spec (R1–R10).
   change first, or tell the research agent where to put them.
 - A psa-devices bump touches `release.yml` (version, notes, first-start check), `examples/project.yaml`,
   README and `tests/unit/app/test_app_library_edit.py`'s version literal.
+- **Lead, 2026-11-21 (M99).** mypy refuses `dict[str, int].get(device.tier)` because `tier` is
+  `Literal[...] | None`; key the order map `dict[str | None, int]` with a `None` entry instead.
+  A size-S rule change in an agent's file (here `engine/network.py`) went faster done by the
+  lead than dispatched (CLAUDE.md "Agents": a small change needs no agent).
