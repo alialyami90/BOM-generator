@@ -21,6 +21,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Library psa-devices 1.20.0 (M93, from finding 33): the SICAM tiers that are a pair of modules
+  order `2 x` the module, the LMR-400 antenna cable tiers carry their 25 ft or 50 ft length in
+  the code, and the RTAC, SFP, GPS clock and IO chassis tags are in capitals.
 - Library parts carry an optional operating temperature (`operating_temp_c`, min and max in °C;
   M98, ADR 0042). The shipped library fills it from the device database for every SFP and the
   original parts whose data sheet gives one; the CSV export and import carry it as two columns,

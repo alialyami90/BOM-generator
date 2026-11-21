@@ -314,7 +314,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Gps clock"
+      - "GPS clock"
     sources:
       unit_power_w:
         kind: assumed
@@ -357,7 +357,7 @@ devices:
       min: -40
       max: 75
     tags:
-      - "Rtac"
+      - "RTAC"
     sources:
       unit_power_w:
         kind: assumed
@@ -400,7 +400,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Io chassis"
+      - "IO chassis"
     sources:
       unit_power_w:
         kind: assumed
@@ -607,7 +607,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       ports:
@@ -629,7 +629,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       ports:
@@ -649,7 +649,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       ports:
@@ -669,7 +669,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       ports:
@@ -2816,7 +2816,7 @@ devices:
     alt_group: SEL-2488
     tier: low
     tags:
-      - "Gps clock"
+      - "GPS clock"
     sources:
       unit_power_w:
         kind: datasheet
@@ -2857,7 +2857,7 @@ devices:
     alt_group: SEL-2488
     tier: mid
     tags:
-      - "Gps clock"
+      - "GPS clock"
     sources:
       unit_power_w:
         kind: datasheet
@@ -2898,7 +2898,7 @@ devices:
     alt_group: SEL-2488
     tier: high
     tags:
-      - "Gps clock"
+      - "GPS clock"
     sources:
       unit_power_w:
         kind: datasheet
@@ -2942,7 +2942,7 @@ devices:
     alt_group: SEL-2488
     tier: low
     tags:
-      - "Gps clock"
+      - "GPS clock"
     sources:
       unit_power_w:
         kind: datasheet
@@ -2986,7 +2986,7 @@ devices:
     alt_group: SEL-2488
     tier: high
     tags:
-      - "Gps clock"
+      - "GPS clock"
     sources:
       unit_power_w:
         kind: datasheet
@@ -3023,7 +3023,7 @@ devices:
     alt_group: SEL-3555-RTAC
     tier: low
     tags:
-      - "Rtac"
+      - "RTAC"
     sources:
       unit_power_w:
         kind: assumed
@@ -3060,7 +3060,7 @@ devices:
     alt_group: SEL-3555-RTAC
     tier: mid
     tags:
-      - "Rtac"
+      - "RTAC"
     sources:
       unit_power_w:
         kind: assumed
@@ -3097,7 +3097,7 @@ devices:
     alt_group: SEL-3555-RTAC
     tier: high
     tags:
-      - "Rtac"
+      - "RTAC"
     sources:
       unit_power_w:
         kind: assumed
@@ -3140,7 +3140,7 @@ devices:
     alt_group: SEL-3555-RTAC
     tier: mid
     tags:
-      - "Rtac"
+      - "RTAC"
       - "2-port"
     sources:
       unit_power_w:
@@ -3184,7 +3184,7 @@ devices:
     alt_group: SEL-2240
     tier: low
     tags:
-      - "Io chassis"
+      - "IO chassis"
     sources:
       unit_power_w:
         kind: assumed
@@ -3224,7 +3224,7 @@ devices:
     alt_group: SEL-2240
     tier: mid
     tags:
-      - "Io chassis"
+      - "IO chassis"
     sources:
       unit_power_w:
         kind: assumed
@@ -3264,7 +3264,7 @@ devices:
     alt_group: SEL-2240
     tier: high
     tags:
-      - "Io chassis"
+      - "IO chassis"
     sources:
       unit_power_w:
         kind: assumed
@@ -3303,7 +3303,7 @@ devices:
     alt_group: SEL-2240
     tier: mid
     tags:
-      - "Io chassis"
+      - "IO chassis"
     sources:
       unit_power_w:
         kind: assumed
@@ -3409,7 +3409,7 @@ devices:
     height_u: 0
     make: Siemens
     model: SICAM A8000 CP-8050 (redundant pair)
-    ordering_code: 6MF2805-0AA00
+    ordering_code: 2 x 6MF2805-0AA00
     description_template: RTAC
     alt_group: SEL-2241
     tier: high
@@ -3588,7 +3588,7 @@ devices:
     height_u: 0
     make: Siemens
     model: SICAM A8000 DI-8112 (16 DI, 110 VDC) x2
-    ordering_code: 6MF2811-2AA00
+    ordering_code: 2 x 6MF2811-2AA00
     description_template: "Digital Input Module-32DI (110V DC)"  # override (data/library/additions.yaml)
     di_inputs: 32  # override (data/library/additions.yaml)
     terminals:
@@ -3611,7 +3611,7 @@ devices:
     height_u: 0
     make: Siemens
     model: SICAM A8000 DI-8113 (16 DI, 220 VDC) x2
-    ordering_code: 6MF2811-3AA00
+    ordering_code: 2 x 6MF2811-3AA00
     description_template: "Digital Input Module-32DI (220V DC)"  # override (data/library/additions.yaml)
     di_inputs: 32  # override (data/library/additions.yaml)
     terminals:
@@ -4072,7 +4072,7 @@ devices:
       min: -5
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4097,7 +4097,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4122,7 +4122,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4147,7 +4147,7 @@ devices:
       min: 0
       max: 60
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4172,7 +4172,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4197,7 +4197,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4222,7 +4222,7 @@ devices:
       min: -5
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4247,7 +4247,7 @@ devices:
       min: -5
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4272,7 +4272,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4297,7 +4297,7 @@ devices:
       min: 0
       max: 60
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4322,7 +4322,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4347,7 +4347,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4372,7 +4372,7 @@ devices:
       min: -5
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4397,7 +4397,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4420,7 +4420,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
     sources:
       height_u:
         kind: datasheet
@@ -4441,7 +4441,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4464,7 +4464,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
     sources:
       height_u:
         kind: datasheet
@@ -4485,7 +4485,7 @@ devices:
       min: -5
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4510,7 +4510,7 @@ devices:
       min: -5
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4535,7 +4535,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4560,7 +4560,7 @@ devices:
       min: 0
       max: 60
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4585,7 +4585,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4610,7 +4610,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -6653,7 +6653,7 @@ devices:
     height_u: 0
     make: Times Microwave Systems
     model: LMR-400 cable assembly with TNC male connectors, 50 ft
-    ordering_code: LMR-400 + 2 x TC-400-TM-X
+    ordering_code: LMR-400 (50 ft) + 2 x TC-400-TM-X
     description_template: 50 ft (15 Meters) LMR-400 cable
     alt_group: SEL-C961-050
     tier: mid
@@ -6669,7 +6669,7 @@ devices:
     height_u: 0
     make: Times Microwave Systems
     model: LMR-400-FR cable assembly with TNC male connectors, 50 ft
-    ordering_code: LMR-400-FR + 2 x TC-400-TM-X
+    ordering_code: LMR-400-FR (50 ft) + 2 x TC-400-TM-X
     description_template: 50 ft (15 Meters) LMR-400 cable
     alt_group: SEL-C961-050
     tier: high
@@ -6822,7 +6822,7 @@ devices:
     height_u: 0
     make: Times Microwave Systems
     model: LMR-400 cable assembly with TNC male connectors, 25 ft
-    ordering_code: LMR-400 + 2 x TC-400-TM-X
+    ordering_code: LMR-400 (25 ft) + 2 x TC-400-TM-X
     description_template: 25 ft (7 Meters) LMR-400 cable
     alt_group: SEL-C961-025
     tier: mid
@@ -6838,7 +6838,7 @@ devices:
     height_u: 0
     make: Times Microwave Systems
     model: LMR-400-FR cable assembly with TNC male connectors, 25 ft
-    ordering_code: LMR-400-FR + 2 x TC-400-TM-X
+    ordering_code: LMR-400-FR (25 ft) + 2 x TC-400-TM-X
     description_template: 25 ft (7 Meters) LMR-400 cable
     alt_group: SEL-C961-025
     tier: high
@@ -7798,7 +7798,7 @@ devices:
     input_v_min: 85
     input_v_max: 300
     tags:
-      - "Rtac"
+      - "RTAC"
     sources:
       unit_power_w:
         kind: contractor
@@ -7836,7 +7836,7 @@ devices:
     input_v_min: 85
     input_v_max: 300
     tags:
-      - "Rtac"
+      - "RTAC"
     sources:
       unit_power_w:
         kind: contractor
@@ -7874,7 +7874,7 @@ devices:
     input_v_min: 100
     input_v_max: 300
     tags:
-      - "Rtac"
+      - "RTAC"
     sources:
       unit_power_w:
         kind: contractor
@@ -7947,7 +7947,7 @@ devices:
     input_v_min: 100
     input_v_max: 300
     tags:
-      - "Rtac"
+      - "RTAC"
     sources:
       unit_power_w:
         kind: contractor
@@ -7983,7 +7983,7 @@ devices:
     input_v_min: 100
     input_v_max: 300
     tags:
-      - "Rtac"
+      - "RTAC"
     sources:
       unit_power_w:
         kind: contractor
@@ -8018,7 +8018,7 @@ devices:
     input_v_min: 18
     input_v_max: 300
     tags:
-      - "Gps clock"
+      - "GPS clock"
     sources:
       unit_power_w:
         kind: contractor
@@ -8660,7 +8660,7 @@ devices:
     alt_group: SEL-2488
     tier: mid
     tags:
-      - "Gps clock"
+      - "GPS clock"
     sources:
       unit_power_w:
         kind: contractor

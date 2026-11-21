@@ -437,6 +437,26 @@ def test_the_shipped_library_is_all_released(shipped: Library) -> None:
     assert {part.state for part in shipped.devices} == {"released"}
 
 
+def test_m93_a_tier_of_two_modules_orders_two(shipped: Library) -> None:
+    codes = {
+        "SEL-2241.SIEMENS-HIGH": "2 x 6MF2805-0AA00",
+        "SEL-2244-2.SIEMENS-MID": "2 x 6MF2811-2AA00",
+        "SEL-2244-2.SIEMENS-HIGH": "2 x 6MF2811-3AA00",
+    }
+    for part_id, code in codes.items():
+        part = shipped.get(part_id)
+        assert part is not None
+        assert part.ordering_code == code, part_id
+
+
+def test_m93_an_antenna_cable_code_carries_its_length(shipped: Library) -> None:
+    for base, feet in (("SEL-C961-025", 25), ("SEL-C961-050", 50)):
+        for tier, cable in (("MID", "LMR-400"), ("HIGH", "LMR-400-FR")):
+            part = shipped.get(f"{base}.TIMES-MICROWAVE-SYSTEMS-{tier}")
+            assert part is not None
+            assert part.ordering_code == f"{cable} ({feet} ft) + 2 x TC-400-TM-X", part.part_id
+
+
 def test_a_figure_the_datasheet_gives_is_sourced_to_it(shipped: Library) -> None:
     switch = shipped.get("RST2228-L1-24MM")
     assert switch is not None
@@ -498,6 +518,13 @@ def test_m81_a_part_without_ports_has_no_port_tag(shipped: Library) -> None:
     fan = next(p for p in shipped.devices if p.category.value == "fan")
 
     assert fan.tags == ["Fan"]
+
+
+def test_m93_an_acronym_in_a_category_tag_is_in_capitals(shipped: Library) -> None:
+    expected = {"rtac": "RTAC", "sfp": "SFP", "gps_clock": "GPS clock", "io_chassis": "IO chassis"}
+    found = {(p.category.value, p.tags[0]) for p in shipped.devices if p.category in expected}
+
+    assert found == set(expected.items())
 
 
 # plan M85: an SFP is matched to a link by its port's speed and media
