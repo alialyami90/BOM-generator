@@ -124,7 +124,7 @@ rather than copy it.
   the UI polish pass from [`docs/ui/polish-v02.md`](../ui/polish-v02.md) (items 1–16, #205–#208) plus
   #194, #198–#201.
 - **Numbers (2026-11-04, after v0.5.0).** ADRs 0001–0027 and 0029–0040 are Accepted and 0028
-  is Rejected. The next free ADR is **0043**, the next free question **Q108** and the next
+  is Rejected. The next free ADR is **0043**, the next free question **Q110** and the next
   milestone **M101** (2026-11-21) (M70–M81 are done; Q72 "only above", Q73 "both, built-in by default").
   M82–M96 are planned (2026-11-11), ADR 0041 is reserved for M88 and Q74–Q84 belong to them
   (Q75, Q82 and Q85 answered, Q78 partly; Q86–Q92 came out of the work). M82–M87, M89, M90,
@@ -134,9 +134,10 @@ rather than copy it.
   On 2026-11-21 (night, Ali asleep): M96 (#425), M92 in part (#426), M93 research and fixes
   (#424, #428, psa-devices 1.20.0), M100 (#431), the Library detail pane's tags (#432), the
   design docs (#433), findings 30 and 31 (#435, #436, #437, psa-devices 1.21.0) and the socket
-  pick list (#438) merged. Drafts waiting for Ali: M94 (#427, R5), the M93 retirement (#430,
+  pick list (#438), the RedBox and media converter (#439 records, then the parts, psa-devices
+  1.22.0) merged. Drafts waiting for Ali: M94 (#427, R5), the M93 retirement (#430,
   ADR 0037, Q80) and the PDF header logo (#434, ADR 0039). ADR 0041 (M88) is Proposed (#423).
-  Q95–Q107 came out of the night's work (plan §6). Q51 (annunciator) and Q55 (categories for the contractor's other part types) are open.
+  Q95–Q109 came out of the night's work (plan §6). Q51 (annunciator) and Q55 (categories for the contractor's other part types) are open.
 - **Changelog** has a `[0.6.0]` section; `[Unreleased]` holds M92 (part), M93 (fixes), M96 to
   M100, the Library tags, findings 30 and 31 and the socket pick list.
 - **Next work:** the rest of M82–M96, Ali's six points on v0.5.0 of 2026-11-11 (`plan.md`
@@ -148,9 +149,9 @@ rather than copy it.
   waiting on Ali: try *Use Excel* in PDF export on Windows (NEXT §3), his hand test of drag
   and drop on Windows (ALI-8), and his answers on the v0.3.4 review list (keyboard nameplate, a
   DC supply-voltage check, Q51, Q55, reviewer mode, Q11/Q23). Open ends the workstreams left:
-  psa-devices has no RedBox or media converter part and no nameplate pattern for them (records
-  researched 2026-11-21, finding 34; the library parts are the next `library-parts` PR); the built-in PDF renderer's header logo is built in
-  draft #434. The Library tags (#432) and the socket pick list (#438) are done.
+  the built-in PDF renderer's header logo is built in draft #434. The RedBox and media
+  converter parts shipped in psa-devices 1.22.0 (finding 34); their nameplate patterns in the
+  Design basis are with `setup-design-basis`. The Library tags (#432) and the socket pick list (#438) are done.
 
 ### Verification (`f2234f7`, after #227)
 

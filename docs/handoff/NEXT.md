@@ -74,7 +74,7 @@ path exists before relying on it.
   either. Don't move golden values without an ADR. Only Ali marks ADRs Accepted. Don't commit `.xlsx`.
   Don't force-push (LESSONS "Branch restart"). Don't bump the version outside a release PR (on main it
   publishes at once). Don't push tags.
-- Next free numbers: ADR 0043, Q108, milestone M101. Handed out for M82–M94 (2026-11-11): ADR 0041
+- Next free numbers: ADR 0043, Q110, milestone M101. Handed out for M82–M94 (2026-11-11): ADR 0041
   to `parts-network` for M88, Q74–Q81 as `plan.md` section 6 lists them. Handed out for M70–M81
   (2026-11-04): ADR 0038 to
   W4 for M73, ADR 0039 and Q73 to W2 for M78, ADR 0040 to the lead for M77, Q72 to W4 for M72;
@@ -127,20 +127,19 @@ path exists before relying on it.
    generated panel, `desk-part` warning) and Q102 (a). Then mark it ready, add the dated R5
    amendment to ADR 0013 and the spec's "Which panel", merge.
 3. **M93 retirement, draft #430:** Q80 (a) and an ADR 0037 item 1 amendment ("a shipped library
-   is all released, but for retired duplicates with a successor"). It needs psa-devices 1.22.0
-   before merging (1.21.0 went to finding 30, #437): renumber in `release.yml`, README,
+   is all released, but for retired duplicates with a successor"). It needs psa-devices 1.23.0
+   before merging (1.21.0 went to finding 30, #437, and 1.22.0 to the RedBox and media converter): renumber in `release.yml`, README,
    `examples/project.yaml` and the test literal.
 4. **PDF header logo, draft #434:** accept the ADR 0039 Decision 2 amendment in the PR body.
 5. **Q98, Q99** (M93 data: the FGR-60F Moxa high tier, the RUGGEDCOM make) and **Q101** (a
    firewall's cable manager in a hand-written panel; (a) keeps the golden values).
-6. The questions built on their recommended answer, to confirm: Q95–Q97, Q100, Q103–Q105;
-   and Q106, Q107 (alternatives' sources, nothing built).
-7. **Release:** M97 to M100 and the night's work are on main, unreleased (psa-devices 1.21.0).
+6. The questions built on their recommended answer, to confirm: Q95–Q97, Q100, Q103–Q105, Q108;
+   and Q106, Q107, Q109 (nothing built).
+7. **Release:** M97 to M100 and the night's work are on main, unreleased (psa-devices 1.22.0).
    Recommend a release (v0.7.0) once the drafts above are settled.
 
-Still open, no decision needed: the RedBox and media converter library parts (`library-parts`,
-from finding 34: Moxa PT-G503-PHR-PTP-HV and RUGGEDCOM RMC41 HI; empty `NOT_YET_IN_LIBRARY` in
-`tests/unit/test_device_db.py`; their nameplate pattern); "Low-tier" vs "Low tier" in the picker and Library sub-lines; `pdf.py`
+Still open, no decision needed: the nameplate patterns of the RedBox and media converter in the
+Design basis (`setup-design-basis`, dispatched); "Low-tier" vs "Low tier" in the picker and Library sub-lines; `pdf.py`
 `_Sheet` crashes on a sheet with no print area (unreachable today, a one-word fix). Ali must import
 the next release's `default.bomlib`, since an upgrade keeps the installed library. Ali's field
 tests of v0.5.0 (PDF export with Excel, drag and drop) stay open.

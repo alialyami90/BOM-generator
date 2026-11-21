@@ -37,7 +37,7 @@ list owned files instead of finished milestones, and their state is kept here.
 |---|---|---|
 | Main session (lead) | Lead: Deliver the engineering workflow plan | Owns review, merges, releases, relays and the core modules; v0.6.0 released; 2026-11-21 night: M96, M92 (part), M93 fixes, M100 and open ends merged; drafts #427, #430, #434 and ADR 0041 wait for Ali |
 | `issue-outputs` | W2 Issue outputs and revisions | M96 cables, M100 (#431) done; PDF header logo in draft #434 (ADR 0039); Use Excel test still Ali's |
-| `library-parts` | W1 Library parts, review and function tags | M93 fixes (#428), Library tags (#432), finding 30 parts (#437) done; M93 retirement in draft #430 (Q80, ADR 0037); next the RedBox and media converter parts after the research |
+| `library-parts` | W1 Library parts, review and function tags | M93 fixes (#428), Library tags (#432), finding 30 parts (#437) done; M93 retirement in draft #430 (Q80, ADR 0037); RedBox and media converter parts (psa-devices 1.22.0) done |
 | `device-research` | New: datasheet research for `data/device-db/` | M93 research (#424), findings 30 and 31 (#435, #436) done; a RedBox and a media converter researched (finding 34) |
 | `panel-detailing` | W3 Panel notes, misc rows and labels | M96 Ports tab (Q97) and the socket pick list (#438) done; nothing open |
 | `panel-layout` | New: the layout engine, Panels board and Device preview | M96 done (#425); M94 in draft #427 (R5, waits for Ali); ALI-8 hand test pending |
