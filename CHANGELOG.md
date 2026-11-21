@@ -37,6 +37,8 @@ project uses [Semantic Versioning](https://semver.org/).
   make's lowest tier rated down to -40 °C wins, else the mid tier as in M97. Cisco 1G SX moves
   from SFP-GE-S (-5 to 85 °C) to GLC-SX-MM-RGD (-40 to 85 °C); every other pick and the example
   project are unchanged.
+- One definition of a network device (M92): the Parts page and the rack stack order read the
+  loader's set. No BOM changes.
 
 ## [0.6.0] - 2026-11-19
 
