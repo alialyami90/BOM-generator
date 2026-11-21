@@ -2307,6 +2307,14 @@ alternative's power cites its tier's `url`, usually a shop or product page, not 
 30). *Open; nothing changed.* It is shown as assumed. (a) Cite inrush by `inrush_basis`, as
 power is by `power_basis` (recommended). (b) Keep `verified` as the gate.
 
+**Q108 — The Purdue level of the RedBox and media converter parts** (finding 34). *Open; (a)
+built.* It sets the tag (`PSA1-L2-MC-A01`). (a) L2: they link to the L2 switches, like the
+gateway (recommended, built). (b) No level (`PSA1-RBX`). (c) L1 for the media converter.
+
+**Q109 — The default L2 speed of a media converter row** (finding 34). *Open; nothing changed.*
+ADR 0038 starts the row at 1G MM; the shipped RMC41 is 100M. (a) Take it from the part's fibre
+port (`io/parts_edit.py`; recommended). (b) Keep 1G, set by hand.
+
 **Q101 — A firewall's cable manager in a hand-written panel** (M92). *Open; nothing changed.* A
 generated panel gives a firewall a 1U cable manager (`engine/layout.py` `CABLE_MANAGED`, spec
 "Automatic panel layout"); a hand-written panel does not (`engine/network.py` `CABLE_MANAGED`,

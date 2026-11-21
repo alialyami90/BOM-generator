@@ -35,10 +35,15 @@ EXPECTED_CATALOGUE_IDS = {
 }  # fmt: skip
 
 
-# ADR 0038: records for the `redbox` and `media_converter` categories, researched before the
-# library has the parts (data/device-db/redbox-media-converter.yaml). The library-parts PR that
-# adds them empties this set.
-NOT_YET_IN_LIBRARY = {"RBX-PT-G503-PHR-PTP-HV", "MC-RMC41-HI-MC"}
+# Originals only the shipped library has (plan Q38): the contractor's parts and those researched
+# in data/device-db, such as the RedBox and media converter of ADR 0038 (finding 34)
+SHIPPED_ONLY = {
+    d["part_id"]
+    for d in yaml.safe_load(
+        (REPO / "data" / "library" / "additions.yaml").read_text(encoding="utf-8")
+    )["devices"]
+    if "tier" not in d
+}
 
 
 def _originals() -> list[dict[str, Any]]:
@@ -93,8 +98,7 @@ def test_part_ids_are_unique() -> None:
 
 def test_device_records_match_the_example_library_parts_both_ways() -> None:
     devices = {r["part_id"] for r in RECORDS if r["kind"] == "device"}
-    assert devices - NOT_YET_IN_LIBRARY == _library_device_ids()
-    assert devices >= NOT_YET_IN_LIBRARY
+    assert devices - SHIPPED_ONLY == _library_device_ids()
 
 
 def test_catalogue_records_cover_every_library_catalogue_entry() -> None:

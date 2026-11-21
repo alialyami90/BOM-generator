@@ -1,6 +1,6 @@
 # Device database: A PRP/HSR RedBox and a copper-to-fibre media converter (ADR 0038, finding 34).
-# Parts for the `redbox` and `media_converter` library categories. Neither is in
-# examples/library.yaml or the shipped library yet; a later library-parts PR adds them.
+# Parts for the `redbox` and `media_converter` library categories. The shipped library has
+# them (data/library/additions.yaml, psa-devices 1.22.0); examples/library.yaml does not (Q38).
 # Format and field meanings: data/device-db/README.md
 schema_version: 1
 area: network

@@ -89,11 +89,21 @@ def test_a_powered_tier_without_a_power_figure_is_skipped(tool: ModuleType) -> N
 def test_the_shipped_library_has_every_powered_alternative_but_the_unpowered_figures(
     tool: ModuleType,
 ) -> None:
-    # Finding 30: the six Hitachi tiers that publish no figure are the only ones left out.
+    # Finding 30: the six Hitachi tiers that publish no figure; finding 34: the Siemens RSG909R
+    # and RSG907R, the Moxa PTC-101 pair and the ComNet RLMCSFP-HV
     parts, skipped = tool.alternative_parts(*tool.inputs(ROOT))
 
     assert parts == []
-    assert len(skipped) == 6
+    assert len(skipped) == 11
+
+
+def test_an_original_only_the_shipped_library_has_gets_its_alternatives(
+    tool: ModuleType,
+) -> None:
+    originals, _, existing = tool.inputs(ROOT)
+
+    assert "RBX-PT-G503-PHR-PTP-HV" in {o["part_id"] for o in originals}  # finding 34
+    assert "RBX-PT-G503-PHR-PTP-HV.HIRSCHMANN-LOW" in existing
 
 
 def test_the_generator_reproduces_the_examples_alternatives(tool: ModuleType) -> None:
