@@ -33,7 +33,7 @@
   const PORT = { count: 'int', speed: 'choice', media: 'choice', spare: 'int' };
   const TERM = { t: 'terminal_overrides', tb: 'terminal_block_overrides' };  // t.<all|panel>.<strip>, tb.… (ADR 0033)
   /* hk.<all|panel>.<field>[.<load>]: the housekeeping kit (ADR 0032); a panel's own kit replaces the shared one. */
-  const HK = { lamps: 'int', fans: 'int', thermostats_forced: 'int', thermostats_natural: 'int', filters: 'int', heater: 'choice', hygrostat: 'choice', branch_ratings: 'int' };
+  const HK = { lamps: 'int', fans: 'int', thermostats_forced: 'int', thermostats_natural: 'int', filters: 'int', heater: 'choice', hygrostat: 'choice', socket: 'choice', branch_ratings: 'int' };
   const dig = (o, path) => path.reduce((x, k) => (x == null ? x : x[k]), o);
   function spec(key) {  // [path in substation.yaml, kind]
     const [k, a, ...r] = key.split('.');
@@ -519,12 +519,15 @@
     const extras = [['heater', 'Heater'], ['hygrostat', 'Hygrostat']].map(([f, label]) => { const key = `hk.${pre}${f}`;
       if (!hk.roles[f]) return field(esc(label), `<span class="muted small">The library has no ${f} part. Add one under Library › Catalogues › Housekeeping.</span>`);
       return edit(key, esc(label), choice(key, [['', `${own && !o.own ? 'Shared' : 'Default'}: ${shownBool(inh([f]) || false)}`], ['true', 'Yes'], ['false', 'No']]), f === 'heater' ? 'Adds its row, its own breaker and its strips.' : ''); }).join('');
+    /* the socket from the library's sockets (the page's list); empty is the catalogue's */
+    const sk = `hk.${pre}socket`, sockLabel = (id) => (hk.sockets.find((s) => s.part_id === id) || { label: id }).label;
+    const socket = edit(sk, 'Socket', choice(sk, [['', `${own && !o.own ? 'Shared' : 'Default'}: ${sockLabel(inh(['socket']) || hk.socket_default)}`], ...hk.sockets.map((s) => [s.part_id, s.label])]), 'Fitted when the panel has an auxiliary socket (Options above).');
     const ratings = Object.keys(LOADS).filter((k) => hk.ratings[k]).map((k) => { const key = `hk.${pre}branch_ratings.${k}`;
       return edit(key, LOADS[k], stripQty(key, hk.ratings[k], inh(['branch_ratings', k]), 'Rating', 'A', `housekeeping.${k}`), 'Click the rating to type your own.'); }).join('');
     const note = !p.panel.generated ? '' : own && o.own ? ` ${badge('info', 'Own value')} Once this panel has its own kit, the shared one no longer reaches it.` : !own && o.own ? ' <span class="muted small">This panel has its own kit.</span>' : '';
     return `<section class="section" style="margin-top:var(--space-5)"><h3>Cabinet housekeeping</h3>
       <p class="lede">Empty counts use the spec's kit. Fans or filters follow the ventilation.${note}</p>
-      <div class="form form--3">${counts}${extras}</div><div class="form form--2" style="margin-top:var(--space-3)">${ratings}</div></section>`;
+      <div class="form form--3">${counts}${extras}${socket}</div><div class="form form--2" style="margin-top:var(--space-3)">${ratings}</div></section>`;
   }
 
   /* ---------- Miscellaneous rows (plan M70): free text, each printed last in group H as 1 Lot ---------- */

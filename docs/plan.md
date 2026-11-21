@@ -486,6 +486,7 @@ options:
     heater: false                      # adds the library's heater part, its C branch, its strips
     hygrostat: false
     branch_ratings: {}                 # lamp | fan | thermostat | heater -> A
+    socket: null                       # a library socket part; null = the catalogue's
   change_over_diodes: auto             # auto | true | false
   ventilation: auto                    # auto | forced | natural
   dc_spare_branches_per_feed: 3        # default 1
@@ -1200,7 +1201,10 @@ above records how M48–M81 were delivered. From M82 on, an agent does not edit 
   heater or hygrostat brings its part's own strips. **M56b** (#345): the panel editor's
   *Cabinet housekeeping* section under Options (counts, heater, hygrostat, each load's breaker as a
   derived value) and the heater, hygrostat and smoke detector roles in Library › Catalogues. The
-  socket stays a rating; a pick list from the library's sockets is left for later.
+  socket stays a rating; a pick list from the library's sockets is left for later. *Pick list
+  built (2026-11-21):* `options.housekeeping.socket` chooses a library socket (default the
+  catalogue's); the row, the Aux PS breaker (from the part's AC watts, never below
+  `aux_socket_a`) and its strips follow it (Q104, Q105).
 - **M57 — Terminals tab.** *W3; ADR 0033.* Done (#336). `spares.terminals_fraction` and
   `PanelOptions.terminal_block_overrides`; `BuildResult.strips` carries each strip's rule; the panel
   editor's Terminals tab replaces the read-only terminal overrides of Options.
@@ -2283,6 +2287,16 @@ uplinks; only `l3_uplinks_per_l2: 0` with an L1 part on the L2 row misreads it. 
 built.* (a) No change: the suggestion stays switch to outside, the firewall's own cords come
 from its port plan (recommended). (b) Two cords: switch to firewall in the cabinet, firewall to
 outside at the link's length. (c) The cord starts from the firewall.
+
+**Q104 — A rule and an override for the socket's breaker** (socket pick list). *Open; (a)
+built.* The Aux PS breaker is `aux_socket_a` unless a chosen socket part with AC watts needs
+more. (a) Not now: no shipped socket gives watts (recommended). (b) A `socket` entry in the
+breaker ratings with its rule, registered in `engine/overrides.py`.
+
+**Q105 — Does choosing a socket fit one?** (socket pick list). *Open; (a) built.* (a) No:
+`aux_socket_a` still decides whether a panel has a socket, so a choice shared by all generated
+panels adds none (recommended). (b) Yes: a chosen socket implies one, its rating from a
+catalogue entry naming the part.
 
 **Q101 — A firewall's cable manager in a hand-written panel** (M92). *Open; nothing changed.* A
 generated panel gives a firewall a 1U cable manager (`engine/layout.py` `CABLE_MANAGED`, spec

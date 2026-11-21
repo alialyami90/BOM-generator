@@ -192,6 +192,39 @@ def test_housekeeping_counts_and_ratings_round_trip(app: api.Api, project: Path)
     assert page["housekeeping"]["ratings"]["fan"]["override"] is None
 
 
+def test_the_housekeeping_section_offers_the_librarys_sockets(app: api.Api, project: Path) -> None:
+    """Unset, the panel's socket is the catalogue's; the pick list is the library's sockets."""
+    kit = ok(app.panel_page(str(project), "gis01", "psa1"))["housekeeping"]
+
+    sockets = {s["part_id"]: s["label"] for s in kit["sockets"]}
+    assert sockets["SOCKET-730076"] == "Legrand 730076"
+    assert "SOCKET-730076.SCHNEIDER-ELECTRIC-MID" in sockets
+    assert "NAP-K55" not in sockets
+    assert kit["socket_default"] == "SOCKET-730076"
+
+
+def test_a_chosen_socket_is_the_panels_socket_row(app: api.Api, project: Path) -> None:
+    chosen = "SOCKET-730076.SCHNEIDER-ELECTRIC-MID"
+    socket: list[str | int] = ["options", "housekeeping", "socket"]
+    ok(app.set_panel_field(str(project), "gis01", "psa1", ["options", "aux_socket_a"], 10))
+    ok(app.set_panel_field(str(project), "gis01", "psa1", socket, chosen))
+
+    sheet = ok(app.preview_substation(str(project), "gis01"))["panels"][0]
+    row = next(r for r in sheet["rows"] if r["tag"] == "PSA1-AUX PS")
+    assert (row["make"], row["model"]) == (
+        "Schneider Electric",
+        "Lisse 2 gang 13 A single pole switched socket, white",
+    )
+
+
+def test_a_part_that_is_no_socket_is_refused_naming_the_field(app: api.Api, project: Path) -> None:
+    path: list[str | int] = ["options", "housekeeping", "socket"]
+    message = ok(app.check_panel_field(str(project), "gis01", "psa1", path, "NAP-K55"))
+    assert message == "part 'NAP-K55' is not a socket (its category is annunciator)"
+    shared: list[str | int] = ["generated_panels", "options", "housekeeping", "socket"]
+    assert ok(app.check_substation_field(str(project), "gis01", shared, "NOPE"))
+
+
 def test_generated_panels_share_a_housekeeping_count(app: api.Api, generated: Path) -> None:
     path: list[str | int] = ["generated_panels", "options", "housekeeping", "lamps"]
     ok(app.set_substation_field(str(generated), "gis01", path, 2))

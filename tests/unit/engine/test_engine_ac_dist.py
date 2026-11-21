@@ -3,7 +3,7 @@ Breaker part numbers; Data model and generation order, step 6)."""
 
 from typing import Any
 
-from engine_factories import library, panel, powered
+from engine_factories import device, library, panel, powered
 
 from bomgen.engine.ac_dist import AcCircuits, ac_distribution
 from bomgen.engine.items import flatten
@@ -241,6 +241,46 @@ def test_heater_branch_follows_the_thermostats_and_is_sized_from_its_watts() -> 
     branches = kit_branches(lib, housekeeping={"heater": True})
     assert branches[-1][:2] == ("PSA1-C5", "Heater")
     assert branches[-1][2] >= 2
+
+
+def socket_circuits(socket: dict[str, Any], aux_socket_a: int) -> tuple[str, str]:
+    """CINC's and the socket branch's descriptions for a panel that chose ``socket``."""
+    lib = library(SWITCH, socket, mcb={"ratings_a": [1, 2, 6, 10, 16, 20]})
+    options = {"aux_socket_a": aux_socket_a, "housekeeping": {"socket": socket["part_id"]}}
+    lines = flatten(ac(panel([{"part_id": "SW"}], options=options), lib, Ventilation.FORCED).items)
+    return lines[0].description, lines[5].description
+
+
+VAC = {"supply_type": "VAC", "voltage_v": None, "power_supplies": 0}
+
+
+def test_socket_branch_is_sized_from_the_chosen_parts_watts() -> None:
+    """ADR 0032 item 4 for the socket; CINC stays above it."""
+    hot = powered("SOCKET-13", "socket", **VAC, unit_power_w=2500)
+    assert socket_circuits(hot, 10) == (
+        "20A, 2P MCB For Main Auxiliary AC Supply",
+        "16A, 2P MCB For Aux PS",
+    )
+
+
+def test_socket_branch_is_never_below_aux_socket_a() -> None:
+    """The panel's aux_socket_a is the spec's socket rating."""
+    cold = powered("SOCKET-13", "socket", **VAC, unit_power_w=200)
+    assert socket_circuits(cold, 10)[1] == "10A, 2P MCB For Aux PS"
+    plain = device("SOCKET-13", "socket", tag_type="AUX PS")
+    assert socket_circuits(plain, 10) == (
+        "16A, 2P MCB For Main Auxiliary AC Supply",
+        "10A, 2P MCB For Aux PS",
+    )
+
+
+def test_socket_branch_is_the_catalogue_rating_at_least_aux_socket_a() -> None:
+    """A 13 A socket from the library gets the next breaker the AC set has."""
+    plain = device("SOCKET-13", "socket", tag_type="AUX PS")
+    assert socket_circuits(plain, 13) == (
+        "20A, 2P MCB For Main Auxiliary AC Supply",
+        "16A, 2P MCB For Aux PS",
+    )
 
 
 def test_branch_ratings_option_wins_and_keeps_the_rule() -> None:

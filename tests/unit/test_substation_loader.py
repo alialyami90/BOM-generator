@@ -454,6 +454,17 @@ def test_generated_panel_busbars_are_checked(tmp_path: Path) -> None:
     ]
 
 
+def test_generated_panel_chosen_socket_is_checked(tmp_path: Path) -> None:
+    substation = with_equipment(default_substation())
+    substation["generated_panels"]["options_by_panel"] = {2: {"housekeeping": {"socket": "nope"}}}
+    issues = issues_for(
+        write_project(tmp_path, library=library_with_heights(), substation=substation)
+    )
+    assert [i.location for i in issues] == [
+        "generated_panels.options_by_panel[2].housekeeping.socket"
+    ]
+
+
 def test_bad_document_key_of_an_unresolved_mirror_is_still_reported(tmp_path: Path) -> None:
     p2 = default_p2() | {"mirror_of": "zz", "document": "nokey"}
     issues = issues_for(write_project(tmp_path, panels={"p2.yaml": p2}))
