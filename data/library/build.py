@@ -61,6 +61,9 @@ CONTRACTOR_DELIVERY = "contractor delivery 2026-10-31"
 # (data/device-db/network.yaml). They take no port until the database settles them.
 OTHER_MEDIA = frozenset({"SFP-100M-FX-MM.CISCO-HIGH", "SFP-100M-FX-MM.MOXA-HIGH"})
 
+# Plan M93: a category's first word that its tag writes in capitals
+ACRONYMS = {"gps": "GPS", "io": "IO", "kvm": "KVM", "rtac": "RTAC", "sfp": "SFP"}
+
 
 def datasheets(device_db: Path = DEVICE_DB) -> dict[str, dict[str, Any]]:
     """Each original part's datasheet figures and make that the library carries, by part id."""
@@ -196,7 +199,8 @@ def _temperatures(records: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any
 def _tags(device: Any) -> CommentedSeq:
     """Function tags to find the part by (plan M81): its category, a switch's level and
     the size of its largest port group."""
-    tags = [str(device["category"]).replace("_", " ").capitalize()]
+    first, *rest = str(device["category"]).split("_")
+    tags = [" ".join([ACRONYMS.get(first, first.capitalize()), *rest])]
     if device["category"] == "network_switch" and device.get("purdue_level"):
         tags.append(f"{device['purdue_level']} switch")
     if ports := max((group["count"] for group in device.get("ports") or []), default=0):

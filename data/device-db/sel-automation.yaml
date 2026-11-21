@@ -1265,11 +1265,11 @@ records:
         supply_type: none
       high:
         model: SICAM A8000 CP-8050 (redundant pair)
-        ordering_code: 6MF2805-0AA00
+        ordering_code: 2 x 6MF2805-0AA00
         description: Redundant CPUs
         url: https://www.siemens.com/ja-jp/products/sicam/a8000-cp8050/
-        notes: 'M93 - the code is one CP-8050 (6MF2805-0AA00, Siemens mall: CP-8050 Master Module, active)
-          for a tier described as a pair; it should read 2 x (library-parts and examples/library.yaml carry the code). Siemens lists a separate CP-8050 device
+        notes: 'M93 - the code was one CP-8050 (6MF2805-0AA00, Siemens mall: CP-8050 Master Module, active)
+          for a tier described as a pair; it now reads 2 x. Siemens lists a separate CP-8050 device
           redundancy runtime licence, 6MF2750-0RE00 (2 licences A/B; Phase Out Started, successor
           6MF2750-2RE00); it is not in the code because the redundancy configuration is still not
           verified (Siemens page for the licence not readable, found through search).'
@@ -1472,10 +1472,10 @@ records:
         - https://uk.rs-online.com/web/p/plc-io-modules/2751773
       mid:
         model: SICAM A8000 DI-8112 (16 DI, 110 VDC) x2
-        ordering_code: 6MF2811-2AA00
+        ordering_code: 2 x 6MF2811-2AA00
         description: Two modules for 32 inputs, at least the 24 needed, the like-for-like point count
         url: https://uk.rs-online.com/web/p/plc-io-modules/2751773
-        notes: M93 - the code is one module's; the tier is two, so it should read 2 x. Same module as low (one 6MF2811-2AA00 is one module of 16 inputs, RS 275-1773); see its
+        notes: M93 - the code was one module's; the tier is two, so it now reads 2 x. Same module as low (one 6MF2811-2AA00 is one module of 16 inputs, RS 275-1773); see its
           note.
         verified: true
         mounting_kind: plug_in
@@ -1486,11 +1486,11 @@ records:
         - https://uk.rs-online.com/web/p/plc-io-modules/2751773
       high:
         model: SICAM A8000 DI-8113 (16 DI, 220 VDC) x2
-        ordering_code: 6MF2811-3AA00
+        ordering_code: 2 x 6MF2811-3AA00
         description: 220 VDC variant for 220/250 VDC batteries; not for 125 VDC
         url: https://www.rowse-automation.co.uk/siemens-6mf2811-3aa00
         notes: The order number exists; RS lists the 220 VDC module. Listed only to complete the voltage
-          range; use DI-8112 for 125 VDC. M93 - the tier is two modules, so the code should read 2 x.
+          range; use DI-8112 for 125 VDC. M93 - the tier is two modules, so the code now reads 2 x.
         verified: true
         mounting_kind: plug_in
         height_u: 0
@@ -2023,18 +2023,18 @@ records:
         supply_type: none
       mid:
         model: LMR-400 cable assembly with TNC male connectors, 50 ft
-        ordering_code: LMR-400 + 2 x TC-400-TM-X
+        ordering_code: LMR-400 (50 ft) + 2 x TC-400-TM-X
         description: Like-for-like (SEL-C961 is LMR-400)
         url: https://timesmicrowave.com/connectors/tc-400-tm-x-coax-connectors
         notes: Built from bulk LMR-400 and two Times TC-400-TM-X TNC male crimp connectors (connector
-          confirmed on the Times page); no ready-made assembly part number was researched. M93 - the code gives no length; it should carry the 50 ft run (cable length and 2 connectors).
+          confirmed on the Times page); no ready-made assembly part number was researched. M93 - the code gave no length; it now carries the 50 ft run.
         verified: true
         mounting_kind: external
         height_u: 0
         supply_type: none
       high:
         model: LMR-400-FR cable assembly with TNC male connectors, 50 ft
-        ordering_code: LMR-400-FR + 2 x TC-400-TM-X
+        ordering_code: LMR-400-FR (50 ft) + 2 x TC-400-TM-X
         description: Fire-retardant jacket for indoor runs
         url: https://www.l-com.com/TNC-Male-Connector-Crimp-Solder-Attachment-for-LMR-400-LMR-400-DB-LMR-400-FR-400-Series-Cable-TC-400-TM-X
         notes: TC-400-TM-X is listed for LMR-400, LMR-400-DB and LMR-400-FR cable. No ready-made assembly
@@ -2113,18 +2113,18 @@ records:
         supply_type: none
       mid:
         model: LMR-400 cable assembly with TNC male connectors, 25 ft
-        ordering_code: LMR-400 + 2 x TC-400-TM-X
+        ordering_code: LMR-400 (25 ft) + 2 x TC-400-TM-X
         description: Like-for-like
         url: https://timesmicrowave.com/connectors/tc-400-tm-x-coax-connectors
         notes: Built from bulk LMR-400 and two Times TC-400-TM-X TNC male crimp connectors (connector
-          confirmed on the Times page); no ready-made assembly number researched. M93 - the code gives no length; it should carry the 25 ft run (cable length and 2 connectors).
+          confirmed on the Times page); no ready-made assembly number researched. M93 - the code gave no length; it now carries the 25 ft run.
         verified: true
         mounting_kind: external
         height_u: 0
         supply_type: none
       high:
         model: LMR-400-FR cable assembly with TNC male connectors, 25 ft
-        ordering_code: LMR-400-FR + 2 x TC-400-TM-X
+        ordering_code: LMR-400-FR (25 ft) + 2 x TC-400-TM-X
         description: Fire-retardant jacket
         url: https://www.l-com.com/TNC-Male-Connector-Crimp-Solder-Attachment-for-LMR-400-LMR-400-DB-LMR-400-FR-400-Series-Cable-TC-400-TM-X
         notes: TC-400-TM-X fits LMR-400-FR. No ready-made assembly number researched.
