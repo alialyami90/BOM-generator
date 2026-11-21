@@ -2283,6 +2283,17 @@ has no role, so the cable suggestions take an L2 plan to be an L2 part's or any 
 uplinks; only `l3_uplinks_per_l2: 0` with an L1 part on the L2 row misreads it. (a) Not now
 (recommended, built). (b) The layout writes a role on each `DeviceInstance` (a model change).
 
+**Q101 — A firewall's cable manager in a hand-written panel** (M92). *Open; nothing changed.* A
+generated panel gives a firewall a 1U cable manager (`engine/layout.py` `CABLE_MANAGED`, spec
+"Automatic panel layout"); a hand-written panel does not (`engine/network.py` `CABLE_MANAGED`,
+spec "Cable managers: 9 per network cabinet"). The example's psa1 and psa2 are hand-written and
+hold a firewall. (a) One rule, the layout's, everywhere; the example's firewall rows set
+`cable_manager: false` so the workbook's 9 stand (recommended: one rule, golden values kept,
+spec "Automatic panel layout" already allows `cable_manager` on a firewall row; a user's
+hand-written panel with a firewall gains a cable manager). (b) Keep the two rules and say so in
+the spec. (c) The layout's rule drops the firewall too (generated panels lose one cable manager
+per firewall).
+
 **Q103 — An external link through the firewall in the cable suggestions** (M100). *Open; (a)
 built.* (a) No change: the suggestion stays switch to outside, the firewall's own cords come
 from its port plan (recommended). (b) Two cords: switch to firewall in the cabinet, firewall to
@@ -2314,14 +2325,3 @@ gateway (recommended, built). (b) No level (`PSA1-RBX`). (c) L1 for the media co
 **Q109 — The default L2 speed of a media converter row** (finding 34). *Open; nothing changed.*
 ADR 0038 starts the row at 1G MM; the shipped RMC41 is 100M. (a) Take it from the part's fibre
 port (`io/parts_edit.py`; recommended). (b) Keep 1G, set by hand.
-
-**Q101 — A firewall's cable manager in a hand-written panel** (M92). *Open; nothing changed.* A
-generated panel gives a firewall a 1U cable manager (`engine/layout.py` `CABLE_MANAGED`, spec
-"Automatic panel layout"); a hand-written panel does not (`engine/network.py` `CABLE_MANAGED`,
-spec "Cable managers: 9 per network cabinet"). The example's psa1 and psa2 are hand-written and
-hold a firewall. (a) One rule, the layout's, everywhere; the example's firewall rows set
-`cable_manager: false` so the workbook's 9 stand (recommended: one rule, golden values kept,
-spec "Automatic panel layout" already allows `cable_manager` on a firewall row; a user's
-hand-written panel with a firewall gains a cable manager). (b) Keep the two rules and say so in
-the spec. (c) The layout's rule drops the firewall too (generated panels lose one cable manager
-per firewall).
