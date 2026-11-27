@@ -119,6 +119,21 @@ path exists before relying on it.
    being an IP KVM (Q78, partly answered). Each open question has a recommended answer that its
    milestone assumes until Ali answers.
 
+**Start here (2026-11-28): the gap-closure list.**
+[`2026-11-28-gap-closure`](../superpowers/plans/2026-11-28-gap-closure.md) is the one list to
+follow. It folds the audit, the workflow review, the library expansion plan and the UI critique
+of 2026-11-27 (a [Claude Doc](https://claude.ai/artifact/1L2BJcDufh9zQxz3eKbJ5i), 46 items) into
+20 must-do items (G1 to G20), 20 next and 12 later, with the conflicts between them and 15
+decisions for Ali. Nothing in it is started: Ali said he will delegate the work later. The PR
+that closes an item ticks its box in that file.
+
+**Answered on 2026-11-27, not recorded yet.** Ali answered items 1 to 7 below in another session
+on his PC, all on the recommended option: ADR 0041 accepted with (i)(a) and (ii)(a); M94's R5
+amendment and Q102 (a); Q80 (a) and the ADR 0037 amendment; the ADR 0039 Decision 2 amendment;
+Q98 (a), Q99 (a), Q101 (a); Q95–Q97, Q100, Q103–Q105 and Q108 confirmed, Q106, Q107 and Q109 to
+be built; v0.7.0 after all the decided work. None of it is in `plan.md`, the ADRs or the three
+drafts yet (gap closure, section 4 step 0). Confirm with Ali if in doubt, then record them.
+
 **Next work: Ali's decisions (2026-11-21 night).** Everything that needed no decision is merged
 (STATE.md §1). Ask Ali, one card each, recommendation first:
 

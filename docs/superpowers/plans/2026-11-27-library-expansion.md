@@ -2,7 +2,9 @@
 
 Written by the lead on 2026-11-27 from the [repo audit](../specs/2026-11-27-repo-audit.md)
 (section 4) and the [workflow review](../specs/2026-11-27-workflow-review-after-v0.6.md)
-(findings 13 to 20). Base: `main` at `92a0115`, psa-devices 1.22.0.
+(findings 13 to 20). Base: `main` at `92a0115`, psa-devices 1.22.0. Amended 2026-11-28 for three
+decisions Ali gave on 2026-11-27 ([gap closure](2026-11-28-gap-closure.md), C11 to C13): the make
+name, retired duplicates, and where a rack-mount monitor goes.
 
 **Goal.** A SCADA or SAS engineer finds the parts a PSA cabinet needs in the shipped library, and
 every feature the app offers has library data behind it.
@@ -31,7 +33,10 @@ M101 and M102 touch different files and can run together, each in its own worktr
   `python data/library/build.py` and commit its output.
 - Every sized figure of a new part has its `sources` entry (ADR 0037). A part whose power,
   height or ports could not be sourced is not added: list it in the report.
-- A shipped library is all `released` (ADR 0037 item 1). A part that is not ready stays a
+- A RUGGEDCOM part takes the make `Siemens`, with RUGGEDCOM in the model (Q99 (a), 2026-11-27).
+  Where a table below says "Siemens RUGGEDCOM" it names the product line to look at.
+- A shipped library is all `released`, or retired with a successor once draft #430 and its
+  ADR 0037 amendment merge (ADR 0037 item 1). A part that is not ready stays a
   device-db record.
 - Each milestone that changes `psa-devices.yaml` takes the next free psa-devices version when it
   merges. Report it; the lead changes `examples/project.yaml`, `release.yml`, `README.md` and the
@@ -144,12 +149,12 @@ with redundant supplies where one exists.
 
 | # | Class (library category) | Start with |
 | --- | --- | --- |
-| 1 | KVM switch and 1U rack console drawer (`kvm`, `console`) | makes with a DC or wide-range supply; say the supply plainly |
+| 1 | KVM switch, 1U rack console drawer and rack-mount monitor (`kvm`, `console`) | makes with a DC or wide-range supply; say the supply plainly |
 | 2 | Serial device server or port server (`gateway`) | SEL (SEL-3610), Moxa (NPort, HV models), Siemens RUGGEDCOM (RS416) |
 | 3 | Substation gateway or RTU of a second family, as a part of its own (`gateway`, `rtac`) | Hitachi Energy RTU500 series, GE Vernova (G500), Siemens SICAM A8000 |
 | 4 | Grandmaster clock with PTP, and IRIG-B or PTP distribution (`gps_clock`, `component`) | Meinberg, GE Vernova (Reason RT430), Tekron, SEL |
 | 5 | Rack server and substation-rated computer (`workstation`) | SEL (SEL-3350, SEL-3360), Advantech (ECU-4784), Siemens (IPC847E) |
-| 6 | Rack-mount and desk monitor (`monitor`), printer (`peripheral`) | makes the library has; a printer states printing and ready watts |
+| 6 | Desk monitor (`monitor`), printer (`peripheral`). M94 keeps both categories out of the generated cabinets, so a rack-mount monitor is in class 1 | makes the library has; a printer states printing and ready watts |
 | 7 | Second and third RedBox and media converter (`redbox`, `media_converter`) | Siemens RUGGEDCOM, Hirschmann, Moxa |
 | 8 | Copper patch panel, 24 port, 1U (`patch_panel`), and RJ45 patch cords 2 m and 5 m (`cable`) | Panduit, Corning, Hubbell |
 | 9 | Station router or layer 3 switch (`network_switch`) | Siemens RUGGEDCOM (RX1500), Cisco (IR8340), Hirschmann, Moxa |
