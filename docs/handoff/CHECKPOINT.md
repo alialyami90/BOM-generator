@@ -3,6 +3,27 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-11-27: deep audit, workflow review and the library expansion plan (Lead)
+
+- **Base:** main at `92a0115`. Ali asked for a deep audit of the code, the documents and the
+  library, with proof, and a task for the library builder. No code changed.
+- **Written:** `docs/superpowers/specs/2026-11-27-repo-audit.md` (the lead),
+  `…/2026-11-27-workflow-review-after-v0.6.md` (`bom-workflow-reviewer`),
+  `docs/superpowers/plans/2026-11-27-library-expansion.md` (M101–M105 for `device-research` and
+  `library-parts`), `plan.md` "M101–M105" and Q110–Q113.
+- **Found, each reproduced on a copy of `examples/` with the shipped library:** an MCB rating
+  the set lacks passes `validate`, crashes `build` and locks the panel editor, Checks, Preview
+  and Spares; a 6 A DC main over a 6 A branch passes `dc_main`; a 24 V part on the 125 V bus
+  warns at most; a SEL switch gets RUGGEDCOM SFPs; the vendor-list and state checks see 21 of 51
+  BOM parts; heater, hygrostat and supplied smoke detector stop the build; a 13 A socket cannot
+  be built; libyaml is installed and unused (0.71 s against 0.084 s); the Library calls parse the
+  device database every time (0.45 s each).
+- **Gate:** `pytest -x` exited 0 on Ali's PC (run with `-qq`, so no count); ruff and mypy not
+  run.
+- **Not done:** no fix, no dispatch, nothing seen on screen.
+- **Next:** Ali picks from the audit's section 5 and answers Q110–Q113 and the review's eight
+  questions; M101 and M102 can start on the defaults.
+
 ## 2026-11-21, night: everything without a decision merged; four items wait for Ali (Lead)
 
 - **Base:** main after the RedBox research PR and this docs PR. Ali asked to keep going until
