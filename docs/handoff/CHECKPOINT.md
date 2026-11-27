@@ -3,6 +3,24 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-11-28: the gap-closure list, audit and UI critique folded into one (Lead)
+
+- **Base:** main at `685f891`. Ali asked to read the UI critique made with the impeccable skill,
+  check it against the audit's actions, and put every must-do action of both in one document.
+  No code changed.
+- **Written:** `docs/superpowers/plans/2026-11-28-gap-closure.md`: 13 conflicts and their
+  resolutions, 15 decisions for Ali, 20 must-do items (G1 to G20), 20 next, 12 later, and a
+  table that places all 46 UI items and every audit and review finding.
+- **The UI critique is a Claude Doc**, not a repo file
+  (<https://claude.ai/artifact/1L2BJcDufh9zQxz3eKbJ5i>); the gap-closure list carries its 46
+  titles. Ali's rule for it: nothing changes until he delegates.
+- **Found on the way:** Ali answered the seven waiting items of 2026-11-21 in another session on
+  2026-11-27, all on the recommended option, and nothing recorded them. They are listed in
+  NEXT.md and in the list's step 0. Three of them changed the library expansion plan (make
+  `Siemens`, retired duplicates, a rack-mount monitor under `console`), which is amended.
+- **Measured for the list:** `run_checks` takes 0.018 s on the example and 0.031 s with 400
+  IEDs, so the checks can run again after every save.
+
 ## 2026-11-27: deep audit, workflow review and the library expansion plan (Lead)
 
 - **Base:** main at `92a0115`. Ali asked for a deep audit of the code, the documents and the

@@ -1642,6 +1642,14 @@ running the tests, so the suite had never run on the one system the app ships fo
   with its reason. Then a `windows-latest` pytest job joins `ci.yml` and `ci-status`'s `needs`
   (ADR 0006). Size M.
 
+### Gap closure (2026-11-28)
+
+[`2026-11-28-gap-closure`](superpowers/plans/2026-11-28-gap-closure.md) orders all the open work
+from the audit, the workflow review, the library expansion below and the UI critique of
+2026-11-27: 20 must-do items (G1 to G20), then "Next" and "Later". *Proposed; nothing is
+dispatched until Ali picks items.* An item gets its milestone number (M106 on) when he does, and
+each of its decisions (D1 to D15) becomes a section 6 question when he answers.
+
 ### M101–M105 — Library expansion (audit of 2026-11-27)
 
 Ali asked on 2026-11-27 for a deep audit and a task for the library builder. The audit is
