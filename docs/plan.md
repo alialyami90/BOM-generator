@@ -1642,6 +1642,36 @@ running the tests, so the suite had never run on the one system the app ships fo
   with its reason. Then a `windows-latest` pytest job joins `ci.yml` and `ci-status`'s `needs`
   (ADR 0006). Size M.
 
+### M101–M105 — Library expansion (audit of 2026-11-27)
+
+Ali asked on 2026-11-27 for a deep audit and a task for the library builder. The audit is
+[`2026-11-27-repo-audit`](superpowers/specs/2026-11-27-repo-audit.md), with the workflow review
+[`2026-11-27-workflow-review-after-v0.6`](superpowers/specs/2026-11-27-workflow-review-after-v0.6.md)
+beside it; the tasks, with what each one does and how it is checked, are in
+[`2026-11-27-library-expansion`](superpowers/plans/2026-11-27-library-expansion.md). **Proposed;
+nothing is dispatched until Ali says go.** Golden values unchanged; new parts go in
+`data/library/additions.yaml`. Q110–Q113 are on their recommended answers until Ali answers.
+
+- **M101 — Function tags from what a part already states.** *`library-parts`.* Ports by speed and
+  medium, the total port count, the supply voltage, dual supply, the -40 °C class and rack
+  mounting, written by `data/library/build.py`. No research, no model change.
+- **M102 — Records for the parts that complete features.** *`device-research`; Q111, Q112.* Patch
+  cords with a medium and a length, the heater, hygrostat, smoke detector and door switch, SEL
+  SFPs, 10G and 100M single-mode SFPs, MCB ratings above 16 A, the Hubbell shelves' fibre counts
+  and two alternatives' ports.
+- **M103 — Those records as library parts.** *`library-parts`; after M102.* With guards in
+  `tests/unit/test_shipped_library.py` and five builds that failed in the audit and must pass.
+- **M104 — Records for new device classes.** *`device-research`; Q113.* KVM and console, serial
+  servers, a second gateway family, clocks and time distribution, servers, monitors and
+  printers, more RedBoxes and media converters, copper patching, station routers; converters as
+  records only.
+- **M105 — Those records as library parts.** *`library-parts`; after M104.*
+
+The audit's other findings (its section 5, rows 1 to 6 and 10 to 12) have no number yet: an MCB
+rating the set lacks crashing the build and the panel editor, the supply check without a design
+basis, checks that read the built BOM, the SFP of another make, the DC main against its
+branches, libyaml and the device-db cache. Each gets its milestone when Ali picks it.
+
 ## 5. Testing strategy
 
 - **Unit (TDD):** one test per rule, named after it, in `tests/unit/`.
@@ -2325,3 +2355,25 @@ gateway (recommended, built). (b) No level (`PSA1-RBX`). (c) L1 for the media co
 **Q109 — The default L2 speed of a media converter row** (finding 34). *Open; nothing changed.*
 ADR 0038 starts the row at 1G MM; the shipped RMC41 is 100M. (a) Take it from the part's fibre
 port (`io/parts_edit.py`; recommended). (b) Keep 1G, set by hand.
+
+**Q110 — The DC main and its largest branch** (audit 2026-11-27, 2.2). *Open; nothing changed.*
+With the shipped library `psa3` and `ws` build with a 6 A main over a 6 A branch, and `dc_main`
+passes. (a) Warn in `dc_main` when a main is not above its largest branch; ratings unchanged
+(recommended). (b) Raise the main above the largest branch, as CINC is (ADR 0019 amendment; those
+two mains go to 10 A). (c) Leave it.
+
+**Q111 — MCB ratings to add to the shipped sets** (audit 2.7, M102). *Open; nothing changed.*
+Every set stops at 16 A, so a 13 A or 16 A socket cannot be built. (a) Only above 16 A: 20, 25
+and 32 A, and 40 and 63 A where the family has them; nothing sized today changes (recommended).
+(b) The full series, 3, 4 and 13 A too; the 6 A branches set by inrush drop to 3 A. (c) None.
+
+**Q112 — Alternatives for a new device-db record** (audit 4.3, M102, M104). *Open; nothing
+changed.* The database asks for two other brands with three tiers each on every record. (a) A new
+record may have none, one or two brands, and a tier only where a distinct part exists; the rule
+stays for the example's parts (recommended). (b) Keep the rule for every record. (c) No
+alternatives on new records.
+
+**Q113 — Makes for the new device classes** (M104). *Open; nothing changed.* (a) The makes the
+library already has, another only where none of them builds the device; Ali strikes or adds makes
+in the M104 table first (recommended). (b) Ali gives the approved vendor list first. (c) The
+researcher's choice.

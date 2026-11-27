@@ -74,7 +74,8 @@ path exists before relying on it.
   either. Don't move golden values without an ADR. Only Ali marks ADRs Accepted. Don't commit `.xlsx`.
   Don't force-push (LESSONS "Branch restart"). Don't bump the version outside a release PR (on main it
   publishes at once). Don't push tags.
-- Next free numbers: ADR 0043, Q110, milestone M101. Handed out for M82–M94 (2026-11-11): ADR 0041
+- Next free numbers: ADR 0043, Q114, milestone M106. Handed out on 2026-11-27 for the library
+  expansion: M101–M105 and Q110–Q113 (`plan.md` "M101–M105"). Handed out for M82–M94 (2026-11-11): ADR 0041
   to `parts-network` for M88, Q74–Q81 as `plan.md` section 6 lists them. Handed out for M70–M81
   (2026-11-04): ADR 0038 to
   W4 for M73, ADR 0039 and Q73 to W2 for M78, ADR 0040 to the lead for M77, Q72 to W4 for M72;
@@ -137,6 +138,16 @@ path exists before relying on it.
    and Q106, Q107, Q109 (nothing built).
 7. **Release:** M97 to M100 and the night's work are on main, unreleased (psa-devices 1.22.0).
    Recommend a release (v0.7.0) once the drafts above are settled.
+
+**Audit of 2026-11-27.** Ali asked for a deep audit and a task for the library builder. Read
+[`2026-11-27-repo-audit`](../superpowers/specs/2026-11-27-repo-audit.md) (section 5 ranks the
+work, section 6 has Q110–Q113), the
+[workflow review](../superpowers/specs/2026-11-27-workflow-review-after-v0.6.md) (20 findings,
+eight questions) and the
+[library expansion plan](../superpowers/plans/2026-11-27-library-expansion.md) (M101–M105, with a
+dispatch prompt). Nothing is dispatched: ask Ali which to start. M101 and M102 can start at once
+on the questions' defaults. The audit's first fix needs no decision: an MCB rating the catalogue
+lacks (`main_mcb_override_a: 7`) passes `validate`, crashes `build` and locks the panel editor.
 
 Still open, no decision needed: "Low-tier" vs "Low tier" in the picker and Library sub-lines; `pdf.py`
 `_Sheet` crashes on a sheet with no print area (unreachable today, a one-word fix). Ali must import

@@ -124,8 +124,9 @@ rather than copy it.
   the UI polish pass from [`docs/ui/polish-v02.md`](../ui/polish-v02.md) (items 1–16, #205–#208) plus
   #194, #198–#201.
 - **Numbers (2026-11-04, after v0.5.0).** ADRs 0001–0027 and 0029–0040 are Accepted and 0028
-  is Rejected. The next free ADR is **0043**, the next free question **Q110** and the next
-  milestone **M101** (2026-11-21) (M70–M81 are done; Q72 "only above", Q73 "both, built-in by default").
+  is Rejected. The next free ADR is **0043**, the next free question **Q114** and the next
+  milestone **M106** (2026-11-27; M101–M105 and Q110–Q113 are the proposed library expansion,
+  `plan.md` "M101–M105", from the audit of 2026-11-27) (M70–M81 are done; Q72 "only above", Q73 "both, built-in by default").
   M82–M96 are planned (2026-11-11), ADR 0041 is reserved for M88 and Q74–Q84 belong to them
   (Q75, Q82 and Q85 answered, Q78 partly; Q86–Q92 came out of the work). M82–M87, M89, M90,
   M91 and M95 shipped in v0.6.0. On main, not released: M97 (#417, Q83 (a)) and M98 (#418,
