@@ -259,9 +259,15 @@ inside a card.
 
 ### Toast
 Bottom right, navy, 3.6 s, for confirmations of a completed action ("Saved
-project.yaml", "Deleted GIS Substation 02. Backup saved."). Not used for errors or anything the user must act on. Announced
+project.yaml", "Deleted GIS Substation 02. Backup saved."). Announced
 politely in a live region. A toast for an undoable action carries an **Undo** link
-button and stays 8 s ("Pinned Gateway (pair) to panels 3 and 4").
+button and stays 8 s ("Pinned Gateway (pair) to panels 3 and 4"). The time left is kept
+while the pointer is over a toast or the focus is on its Undo. The toasts come first in the
+tab order, so after a removal redraws the page the next Tab is Undo.
+
+An **error** toast (a refused save, a call that failed) does not go by itself: it stays until
+its **Dismiss** button (the `x` icon) closes it, and it is announced as an alert (plan G3).
+Anything the user must act on in place still belongs in a banner or on the field.
 
 ### Dialog
 Modal, 520 px wide, 4 px radius, scrim over the window. Used only when the task
