@@ -80,7 +80,7 @@ def test_unknown_part_id_reports_file_path_and_line(tmp_path: Path) -> None:
     line = line_of(panel_file, "NOPE")
     assert texts(project_file) == [
         f"{panel_file.as_posix()}:{line}: devices[1].part_id: "
-        "unknown part_id 'NOPE' (not in library.yaml)"
+        '"NOPE" is not in library.yaml. Pick another part.'
     ]
 
 
@@ -127,7 +127,10 @@ def test_duplicate_library_part_id(tmp_path: Path) -> None:
     library["devices"].append(dict(library["devices"][1]))
     issues = issues_for(write_project(tmp_path, library=library))
     assert [(i.location, i.message) for i in issues] == [
-        ("devices[11].part_id", "duplicate part_id 'SFP-1G-SM' (first at devices[1])")
+        (
+            "devices[11].part_id",
+            '"SFP-1G-SM" is already used by Acme SFP-1G-SM. Give each part its own Part ID.',
+        )
     ]
 
 
@@ -140,18 +143,22 @@ def test_unknown_child_and_terminal_block(tmp_path: Path) -> None:
     library["catalogues"]["housekeeping"]["lamp"]["part_id"] = "NO-LAMP"
     issues = issues_for(write_project(tmp_path, library=library))
     assert [(i.location, i.message) for i in issues] == [
-        ("devices[0].children[0].part_id", "unknown part_id 'GHOST-CHILD' (not in library.yaml)"),
+        (
+            "devices[0].children[0].part_id",
+            '"GHOST-CHILD" is not in this library. Pick another part.',
+        ),
         (
             "devices[0].loose_items[0].part_id",
-            "unknown part_id 'GHOST-LOOSE' (not in library.yaml)",
+            '"GHOST-LOOSE" is not in this library. Pick another part.',
         ),
         (
             "devices[0].terminals[0].block",
-            "unknown terminal block 'NO-BLOCK' (not in catalogues.terminal_blocks)",
+            '"NO-BLOCK" is not in the library\'s terminal blocks. '
+            "Pick a terminal block from the catalogue.",
         ),
         (
             "catalogues.housekeeping.lamp.part_id",
-            "unknown part_id 'NO-LAMP' (not in library.yaml)",
+            '"NO-LAMP" is not in this library. Pick another part.',
         ),
     ]
     assert all(issue.line is not None for issue in issues)
@@ -164,7 +171,7 @@ def test_unknown_change_over_diode_part_is_reported(tmp_path: Path) -> None:
     assert [(i.location, i.message) for i in issues] == [
         (
             "catalogues.housekeeping.change_over_diodes.positive",
-            "unknown part_id 'NO-COD' (not in library.yaml)",
+            '"NO-COD" is not in this library. Pick another part.',
         )
     ]
 
@@ -175,7 +182,12 @@ def test_port_plan_key_must_match_a_device(tmp_path: Path) -> None:
     p1["port_plans"]["NO-SUCH"] = {"serial_ports": 1}
     issues = issues_for(write_project(tmp_path, panels={"p1.yaml": p1}))
     assert [(i.file.name, i.location, i.message) for i in issues] == [
-        ("p1.yaml", "port_plans.NO-SUCH", "no device in this panel has part_id or tag 'NO-SUCH'")
+        (
+            "p1.yaml",
+            "port_plans.NO-SUCH",
+            'No device in this panel has the part or tag "NO-SUCH". '
+            "Use the part or the tag of one of its devices.",
+        )
     ]
 
 
@@ -195,7 +207,7 @@ def test_unknown_grounding_busbar(tmp_path: Path) -> None:
         (
             "p1.yaml",
             "options.grounding_busbars[1]",
-            "unknown busbar 'nope' (not in catalogues.busbars)",
+            '"nope" is not one of the library\'s busbars. Choose the busbars from the list.',
         )
     ]
 
@@ -207,15 +219,19 @@ def test_mirror_unknown_grounding_busbar_is_reported_in_mirror_file(tmp_path: Pa
     panel_file = tmp_path / SUBSTATION_DIR / "panels" / "p2.yaml"
     assert texts(project_file) == [
         f"{panel_file.as_posix()}:{line_of(panel_file, 'nope')}: options.grounding_busbars[1]: "
-        "unknown busbar 'nope' (not in catalogues.busbars)"
+        '"nope" is not one of the library\'s busbars. Choose the busbars from the list.'
     ]
 
 
 @pytest.mark.parametrize(
     ("part_id", "message"),
     [
-        ("NOPE", "unknown part_id 'NOPE' (not in the library)"),
-        ("RST2228-L2", "part 'RST2228-L2' is not a socket (its category is network_switch)"),
+        ("NOPE", '"NOPE" is not in the library. Pick a socket from the list.'),
+        (
+            "RST2228-L2",
+            '"RST2228-L2" is not a socket (its category is network switch). '
+            "Pick a socket from the list.",
+        ),
     ],
 )
 def test_the_chosen_socket_must_be_a_library_socket(
@@ -293,14 +309,14 @@ def test_duplicate_tag_prefix(tmp_path: Path) -> None:
     p2["tag_prefix"] = "P1"
     issues = issues_for(write_project(tmp_path, panels={"p2.yaml": p2}))
     assert [(i.file.name, i.location) for i in issues] == [("p2.yaml", "tag_prefix")]
-    assert "duplicate tag_prefix 'P1'" in issues[0].message
+    assert '"P1" is already used by panel Cabinet 1' in issues[0].message
 
 
 def test_duplicate_panel_id(tmp_path: Path) -> None:
     p3 = default_p1() | {"tag_prefix": "P3", "sheet_name": "3"}
     issues = issues_for(with_third_panel(tmp_path, p3))
     assert [(i.file.name, i.location) for i in issues] == [("p3.yaml", "id")]
-    assert "duplicate panel id 'p1'" in issues[0].message
+    assert '"p1" is already used by panel Cabinet 1' in issues[0].message
 
 
 def test_same_panel_file_listed_twice(tmp_path: Path) -> None:
@@ -404,13 +420,19 @@ def test_loose_material_references_are_checked(tmp_path: Path) -> None:
     issues = issues_for(project_file)
     assert all(issue.file == tmp_path / SUBSTATION_DIR / "substation.yaml" for issue in issues)
     assert [(i.location, i.message) for i in issues] == [
-        ("loose_material.host_panel", "host_panel 'zz' is not a panel id in this substation"),
-        ("loose_material.items[0].part_id", "unknown part_id 'GHOST' (not in library.yaml)"),
+        (
+            "loose_material.host_panel",
+            '"zz" is not one of this substation\'s panels. Pick a panel from the list.',
+        ),
+        ("loose_material.items[0].part_id", '"GHOST" is not in library.yaml. Pick another part.'),
         (
             "loose_material.items[0].children[1]",
-            "unknown part_id 'GHOST-KID' (not in library.yaml)",
+            '"GHOST-KID" is not in library.yaml. Pick another part.',
         ),
-        ("loose_material.items[0].fed_from", "fed_from 'yy' is not a panel id in this substation"),
+        (
+            "loose_material.items[0].fed_from",
+            '"yy" is not one of this substation\'s panels. Pick a panel from the list.',
+        ),
     ]
 
 
@@ -445,7 +467,11 @@ def test_load_library_reports_duplicate_part_id(tmp_path: Path) -> None:
     with pytest.raises(InputError) as caught:
         load_library(path)
     assert [(i.file, i.location, i.message) for i in caught.value.issues] == [
-        (path, "devices[11].part_id", "duplicate part_id 'SFP-1G-SM' (first at devices[1])")
+        (
+            path,
+            "devices[11].part_id",
+            '"SFP-1G-SM" is already used by Acme SFP-1G-SM. Give each part its own Part ID.',
+        )
     ]
 
 
@@ -477,5 +503,5 @@ def test_successor_names_a_part_of_the_library(tmp_path: Path) -> None:
     with pytest.raises(InputError) as caught:
         load_library(library_file_for(tmp_path, data))
     assert [(i.location, i.message) for i in caught.value.issues] == [
-        ("devices[0].successor", "unknown part_id 'NOT-THERE' (not in library.yaml)")
+        ("devices[0].successor", '"NOT-THERE" is not in this library. Pick another part.')
     ]

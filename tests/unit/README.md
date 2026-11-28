@@ -120,6 +120,7 @@ A milestone with several modules may group them in a subfolder,
 | `app/test_app_design_basis_fields.py` | M123 | the spares policy and the cord lengths on Settings › Design basis (G18): each field set, changed and cleared back to the default byte for byte; the defaults an empty field shows; a bad percentage or length refused in words before anything is written |
 | `test_housekeeping_role_not_in_library.py` | M124 | a heater, hygrostat or supplied smoke detector the library has no part for, asked for in a panel file, a mirror or the generated panels' shared or own options: refused by `bomgen validate` and the panel editor's field check with "This library has no … part", one located line from `bomgen build`, a file that asks still opens in the panel editor with the message on the field; with a library that has the parts, each can be chosen and builds |
 | `engine/test_names.py` | M146 | the names of Parts rows below the app (Q156 (1)): role or category label, rows that share a label all numbered, each row's name by id; the engine imports no app module |
+| `test_reference_messages.py` | M158 | the loader's reference messages in the engineer's words (polish-v07 N11.11): the value as typed, what exists instead, the first of a pair by name, one thing to do; no key or list index |
 
 `builders.py`, `engine/engine_factories.py`, `project_store/project_builders.py`
 and `writer/writer_helpers.py` hold the small builders those tests share.
