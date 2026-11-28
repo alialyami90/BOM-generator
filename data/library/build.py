@@ -22,6 +22,7 @@ import re
 import sys
 from pathlib import Path
 from typing import Any, NamedTuple
+from urllib.parse import urlsplit
 
 import yaml
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
@@ -283,14 +284,46 @@ def _tier_source(record: dict[str, Any], part_id: str, name: str) -> dict[str, A
             if name == "unit_power_w":
                 basis = tier.get("power_basis")
                 if basis in ("datasheet_max", "datasheet_typical"):
-                    return {"kind": "datasheet", "ref": ref}
+                    return {"kind": "datasheet", "ref": _power_document(tier, part_id, ref)}
                 if basis == "computed":
                     return {"kind": "datasheet", "ref": f"computed: {tier['power_note']}"}
                 return {"kind": "assumed", "ref": tier.get("power_note") or "no datasheet figure"}
+            if name == "inrush_a":  # plan Q107: by its basis, as power is
+                if tier.get("inrush_basis") == "datasheet":
+                    document = _named(tier.get("sources") or [], tier.get("inrush_note"))
+                    return {
+                        "kind": "datasheet",
+                        "ref": document or _power_document(tier, part_id, ref),
+                    }
+                return {"kind": "assumed", "ref": tier.get("inrush_note") or "no datasheet figure"}
             if tier["verified"]:
                 return {"kind": "datasheet", "ref": ref}
             return {"kind": "assumed", "ref": "alternative not checked against its datasheet"}
     return {"kind": "assumed", "ref": WORKBOOK}
+
+
+def _power_document(tier: dict[str, Any], part_id: str, url: str) -> str:
+    """The tier's source its power_note reads (plan Q106): its ``power_source``, else the
+    first of its sources on a site the note names, else ``url``."""
+    sources = tier.get("sources") or []
+    if chosen := tier.get("power_source"):
+        if chosen not in sources:
+            raise ValueError(f"{part_id}: power_source {chosen} is not one of its sources")
+        return str(chosen)
+    return _named(sources, tier.get("power_note")) or url
+
+
+def _named(sources: list[str], note: str | None) -> str | None:
+    """The first of ``sources`` on a site ``note`` names as a word: "RS" names
+    uk.rs-online.com, "Bürklin" buerklin.com."""
+    folded = (note or "").lower().translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue"}))
+    words = set(re.findall(r"[a-z0-9]+", folded))
+    for url in sources:
+        labels = (urlsplit(url).hostname or "").split(".")
+        site = labels[-3] if len(labels) > 2 and labels[-2] in ("co", "com") else labels[-2]
+        if words & set(site.split("-")):
+            return url
+    return None
 
 
 def _datasheet_source(record: dict[str, Any], name: str, value: Any) -> dict[str, Any]:
