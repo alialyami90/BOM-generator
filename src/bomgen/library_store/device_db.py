@@ -26,6 +26,7 @@ from pydantic import (
     model_validator,
 )
 
+from bomgen.io.yaml_source import load_yaml
 from bomgen.library_store.errors import LibraryPackageError, RefusalKind
 from bomgen.models.library import PortKind, PortSpeed, PortUse
 
@@ -226,7 +227,7 @@ def parse_device_records(
         if path.parts[:1] != (DEVICE_DB_DIR,) or path.suffix not in (".yaml", ".yml"):
             continue
         try:
-            document = yaml.safe_load(files[name].decode("utf-8"))
+            document = load_yaml(files[name].decode("utf-8"))
             parsed = DeviceFile.model_validate(document)
         except (UnicodeDecodeError, yaml.YAMLError) as exc:
             raise LibraryPackageError(f"{name} is not valid YAML: {exc}", kind) from exc

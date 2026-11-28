@@ -211,3 +211,36 @@ def test_the_same_text_in_another_file_is_not_parsed_again(
     assert read_yaml(tmp_path / "a.yaml").path == tmp_path / "a.yaml"
     assert read_yaml(tmp_path / "b.yaml").path == tmp_path / "b.yaml"
     assert len(calls) == 1
+
+
+# Gap closure N3 (audit 3.2): libyaml parses the library and the device records about eight
+# times faster than the pure-Python loader, with the same result and the same line numbers.
+REPO = Path(__file__).resolve().parents[2]
+SHIPPED_FILES = [
+    REPO / "data" / "library" / "psa-devices.yaml",
+    *sorted((REPO / "data" / "device-db").glob("*.yaml")),
+]
+
+
+def test_the_input_loader_parses_with_libyaml_when_pyyaml_has_it() -> None:
+    from bomgen.io import yaml_source
+
+    expected = yaml.CSafeLoader if yaml.__with_libyaml__ else yaml.SafeLoader
+    assert issubclass(yaml_source._InputLoader, expected)
+    assert yaml_source.SAFE_LOADER is expected
+
+
+@pytest.mark.parametrize("path", SHIPPED_FILES, ids=lambda path: path.name)
+def test_the_fast_loader_reads_a_shipped_file_as_the_plain_loader_does(path: Path) -> None:
+    from bomgen.io.yaml_source import load_yaml
+
+    text = path.read_text(encoding="utf-8")
+    assert load_yaml(text) == yaml.safe_load(text)
+
+
+def test_the_library_store_reads_its_files_with_the_fast_loader() -> None:
+    store = REPO / "src" / "bomgen" / "library_store"
+    for name in ("device_db.py", "records.py", "diff.py", "health.py"):
+        source = (store / name).read_text(encoding="utf-8")
+        assert "yaml.safe_load(" not in source, name
+        assert "load_yaml(" in source, name
