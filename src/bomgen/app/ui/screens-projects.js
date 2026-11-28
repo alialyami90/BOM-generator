@@ -265,29 +265,13 @@
         <td><div class="row-actions"><button class="btn btn--secondary btn--sm" data-action="open-sub" data-id="${esc(s.id)}">Open</button>${rowMenu(s)}</div></td></tr>`).join('')}</tbody></table>
       <div class="table-foot"><span>${count(p.substations.length, 'substation')}</span></div></div>`;
   ACTIONS['open-sub'] = (el, e) => { if (e && ((e.target.closest('button') && e.target.closest('button') !== el) || e.target.closest('[role="menu"]'))) return; S.sub = el.dataset.id; S.dirty = false; go('#/panels'); };
-  /* polish-v07 N17.11, components.md "Row menu": Open stays in the row, the rest is behind "⋯". ↑ ↓ move, Enter acts,
-     Esc closes and gives the focus back to the button; any other click closes it. One menu is open at a time. */
-  const SM = { open: null };  // the substation id whose menu is open
-  const rowMenu = (s) => `<div class="prow-menu-wrap"><button class="btn btn--ghost btn--icon btn--sm" id="sm-more-${esc(s.id)}" data-action="sm-menu" data-id="${esc(s.id)}" aria-haspopup="menu" aria-expanded="${SM.open === s.id}" aria-label="More for ${esc(s.name)}">${icon('dots')}</button>
-    ${SM.open === s.id ? `<div class="menu prow-menu" role="menu" aria-label="More for ${esc(s.name)}"><button role="menuitem" id="sm-item-0" data-action="rename-substation" data-id="${esc(s.id)}">Rename…</button><button role="menuitem" id="sm-item-1" data-action="new-substation" data-from="${esc(s.id)}">${icon('copy')}Create from this…</button><hr><button role="menuitem" id="sm-item-2" class="danger" data-action="delete-substation" data-id="${esc(s.id)}">${icon('trash')}Delete…</button></div>` : ''}</div>`;
-  const SM_ITEMS = 3;
-  const smClose = (focus) => { const id = SM.open; SM.open = null; App.render(); if (focus) { const b = document.getElementById(`sm-more-${id}`); if (b) b.focus(); } };
-  ACTIONS['sm-menu'] = (el) => {
-    if (SM.open === el.dataset.id) return smClose(true);
-    SM.open = el.dataset.id; App.render();
-    const first = document.getElementById('sm-item-0'); if (first) first.focus();
-  };
-  document.addEventListener('click', (e) => { if (SM.open && !(e.target.closest && e.target.closest('[data-action="sm-menu"]'))) queueMicrotask(() => smClose(false)); });
-  document.addEventListener('keydown', (e) => {
-    const at = /^sm-item-(\d)$/.exec((e.target && e.target.id) || '');
-    if (!SM.open || !at) return;
-    if (e.key === 'Escape') { e.preventDefault(); smClose(true); return; }
-    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-    if (!step) return;
-    e.preventDefault();
-    const next = document.getElementById(`sm-item-${(Number(at[1]) + step + SM_ITEMS) % SM_ITEMS}`); if (next) next.focus();
-  });
-  window.addEventListener('hashchange', () => { SM.open = null; });
+  /* polish-v07 N17.11, components.md "Row menu": Open stays in the row, the rest is behind "⋯" (the shell's App.rowMenu, N17.12). */
+  const rowMenu = (s) => App.rowMenu(`sm-more-${s.id}`, `More for ${s.name}`, [
+    { text: 'Rename…', action: 'rename-substation', data: { id: s.id } },
+    { text: 'Create from this…', icon: 'copy', action: 'new-substation', data: { from: s.id } },
+    '-',
+    { text: 'Delete…', icon: 'trash', danger: true, action: 'delete-substation', data: { id: s.id } }
+  ]);
 
   /* ---------- Documents: the register, edited in place (docs/ui/editing.md, Project › Documents) ---------- */
   const RG_FIELDS = ['doc_no', 'rev', 'issue_date', 'title', 'prepared', 'checked', 'approved'];

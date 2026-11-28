@@ -168,7 +168,7 @@ def assert_generated_refused(
     # the generated panel's editor opens, with the message on the field and no engine stop
     page = ok(app.panel_page(str(project), "gis01", "psa1"))
     assert page["panel"]["generated"] is True
-    assert page["engine_error"] is None
+    assert page["detail"] is None
     assert page["refused"] == [{"path": list(path), "value": 7, "message": message}]
     options = {o["key"]: o for o in page["options"]}
     shared = path[1] == "options"

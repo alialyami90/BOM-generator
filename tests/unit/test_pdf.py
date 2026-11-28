@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pypdf
 import pytest
+from openpyxl import Workbook
 from PIL import Image
 from pypdf.generic import ContentStream
 
@@ -208,3 +209,16 @@ def test_an_excel_failure_is_reported(workbook: Path, tmp_path: Path) -> None:
 
     with pytest.raises(pdf.PdfError, match="Excel did not write the PDF: Exception calling Open"):
         pdf.excel_pdf(workbook, tmp_path / "x.pdf", ["1"], run=failed)
+
+
+def test_a_sheet_with_no_print_area_is_laid_out_over_its_used_cells() -> None:
+    """Gap closure L11: openpyxl gives "" for a sheet with no print area, and the layout took
+    that for a range. Every sheet the writers make has one, so this could not happen yet."""
+    sheet = Workbook().active
+    assert sheet is not None
+    sheet["A1"], sheet["B2"] = "x", "y"
+    assert sheet.print_area == ""
+
+    laid_out = pdf._Sheet(sheet, {})
+
+    assert (laid_out.cols, laid_out.rows) == ([1, 2], [1, 2])

@@ -165,7 +165,7 @@ def test_an_engine_error_still_gives_the_panel_and_says_why(app: api.Api, genera
 
     page = ok(app.panel_page(str(generated), "gis01", "psa2"))
     assert page["panel"]["id"] == "psa2"
-    assert "aux_socket_a is 16 A" in page["engine_error"]
+    assert "aux_socket_a is 16 A" in page["detail"]
     assert all(p["lines"] == [] for p in page["ports"])
 
 
@@ -854,3 +854,90 @@ def test_m147_the_devices_tab_and_port_headings_print_the_name_and_still_say_the
     js = (UI / "screens-panel-editor.js").read_text(encoding="utf-8")
     assert "devName" not in js
     assert "const ROLES" not in js
+
+
+# -- M160: the panel editor's follow-ups (Q166 (2), Q167 (3)) --
+
+_M160_STOPPED = (
+    "The automatic values for this substation stopped inside the app. Nothing was changed."
+)
+
+
+def _m160_stopped_page(app: api.Api, generated: Path) -> Any:
+    """psa2 with an aux socket the engine refuses: the page loads and the engine stops."""
+    ok(app.set_panel_option(str(generated), "gis01", "aux_socket_a", 16, 2))
+    return ok(app.panel_page(str(generated), "gis01", "psa2"))
+
+
+def test_an_engine_stop_in_the_panel_editor_gives_the_sentence_and_the_engines_text(
+    app: api.Api, generated: Path
+) -> None:
+    """docs/ui/states.md 7.1: the reply carries ``reason``, the sentence in words from
+    ``output.stopped``, and ``detail``, the engine's own text, as Spares and Checks do."""
+    page = _m160_stopped_page(app, generated)
+
+    assert page["panel"]["id"] == "psa2"
+    assert page["reason"] == _M160_STOPPED
+    assert "aux_socket_a is 16 A" in page["detail"]
+    assert "engine_error" not in page
+
+
+def test_a_panel_the_engine_runs_on_has_no_stop(app: api.Api, generated: Path) -> None:
+    page = ok(app.panel_page(str(generated), "gis01", "psa1"))
+
+    assert (page["reason"], page["detail"]) == (None, None)
+
+
+def test_an_engine_stop_in_the_panel_editor_says_so_in_words_and_keeps_the_engines_text(
+    app: api.Api, generated: Path, tmp_path: Path
+) -> None:
+    """The banner reads as on every other page: the sentence in words, the engine's own text
+    under it as a muted line, Open checks and Copy details, which copies both lines; the panel
+    under it still shows and can still be edited."""
+    page = _m160_stopped_page(app, generated)
+    steps = (
+        "Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {\n"
+        "  clipboard: { writeText: (t) => { said.push(['copy', t]); return Promise.resolve(); } }\n"
+        "} });\n"
+        "const html = await view('psa2', 'enclosure');\n"
+        "ACTIONS['pe-copy'](); await tick();\n"
+        "out([html, said]);"
+    )
+    html, said = _editor_run({"psa2": page}, steps, tmp_path)
+
+    detail = page["detail"]
+    assert f'<b>{_M160_STOPPED}</b><div class="small muted">{detail}</div>' in html
+    assert "The engine stopped" not in html
+    assert (
+        '<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>'
+        '<button class="btn btn--ghost btn--sm" data-action="pe-copy">Copy details</button>'
+    ) in html
+    assert 'class="banner banner--warn" role="status"' in html  # not a page that failed
+    assert "Cabinet name" in html
+    assert ["copy", f"{_M160_STOPPED}\n{detail}"] in said
+    assert ["toast", "Copied"] in said
+
+
+def test_a_panel_the_engine_runs_on_shows_no_stop_banner(
+    app: api.Api, generated: Path, tmp_path: Path
+) -> None:
+    page = ok(app.panel_page(str(generated), "gis01", "psa1"))
+    html = _editor_run({"psa1": page}, "out(await view('psa1', 'enclosure'));", tmp_path)
+
+    assert "stopped inside the app" not in html
+    assert "pe-copy" not in html
+
+
+def test_q166_show_on_panel_layout_names_its_unit(
+    app: api.Api, generated: Path, tmp_path: Path
+) -> None:
+    """Each row's button says which unit it shows, the visible words first, for a screen
+    reader that reads the button alone."""
+    page = ok(app.panel_page(str(generated), "gis01", "psa1"))
+    html = _editor_run({"psa1": page}, "out(await view('psa1', 'devices'));", tmp_path)
+
+    labels = re.findall(r'aria-label="([^"]*)" data-action="pe-show"', html)
+    assert "Show on Panel layout, L1 switch (2 of 3)" in labels
+    assert "Show on Panel layout, Gateway" in labels
+    assert len(labels) == len(page["devices"]) == len(set(labels))
+    assert "Show on Panel layout</button>" in html

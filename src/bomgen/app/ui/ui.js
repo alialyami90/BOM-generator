@@ -105,16 +105,25 @@
     first && first.focus();
   }
   function closeDialog() { const ov = $('#overlay'); ov.innerHTML = ''; delete ov.dataset.typed; $$(BEHIND).forEach((el) => { el.inert = false; }); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+  /* The toasts' lane (polish-v07 L1.13): at most three at once, the oldest that is not an error going first; and
+     the end of the page scrolls clear of them, as #main is padded by what the stack covers of it. */
+  function toastLane() {
+    const box = $('#toasts'), main = $('#main'), all = [...box.querySelectorAll('.toast')];
+    if (all.length > 3) (all.find((x) => x.getAttribute('role') !== 'alert') || all[0]).remove();
+    const over = box.querySelectorAll('.toast').length ? main.getBoundingClientRect().bottom - box.getBoundingClientRect().top : 0;
+    main.style.paddingBottom = over > 0 ? `${Math.ceil(over) + 24}px` : '';
+  }
   function toast(text, ic = 'check', undo = null) {
     const sticky = ic === 'error';  // an error stays until it is dismissed (plan G3)
     const t = document.createElement('div'); t.className = 'toast'; if (sticky) t.setAttribute('role', 'alert');
     t.innerHTML = `${icon(ic)}<span>${esc(text)}</span>${undo ? '<button class="toast-btn" data-toast-undo>Undo</button>' : ''}${sticky ? `<button class="toast-btn toast-btn--close" data-toast-close aria-label="Dismiss">${icon('x')}</button>` : ''}`;
-    if (undo) t.querySelector('[data-toast-undo]').addEventListener('click', () => { undo(); t.remove(); });
-    $('#toasts').appendChild(t);
-    if (sticky) { t.querySelector('[data-toast-close]').addEventListener('click', () => t.remove()); return; }
+    const gone = () => { t.remove(); toastLane(); };
+    if (undo) t.querySelector('[data-toast-undo]').addEventListener('click', () => { undo(); gone(); });
+    $('#toasts').appendChild(t); toastLane();
+    if (sticky) { t.querySelector('[data-toast-close]').addEventListener('click', gone); return; }
     // the others go by themselves; the time left is kept while the pointer or the focus is on the toast
     let left = undo ? 8000 : 3600, since = 0, timer = null;
-    const run = () => { if (timer === null) { since = Date.now(); timer = setTimeout(() => t.remove(), left); } };
+    const run = () => { if (timer === null) { since = Date.now(); timer = setTimeout(gone, left); } };
     const hold = () => { if (timer !== null) { clearTimeout(timer); timer = null; left -= Date.now() - since; } };
     const free = (e) => { if (!t.matches(':hover') && !t.contains(e.type === 'focusout' ? e.relatedTarget : document.activeElement)) run(); };
     t.addEventListener('mouseenter', hold); t.addEventListener('focusin', hold);
@@ -136,7 +145,7 @@
   function renderBar() {
     const p = curProject(), s = curSub();
     $('#bar').innerHTML = `
-      <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>BOM Generator</div>
+      <div class="brand"><span class="brand-mark" aria-hidden="true">${"<i></i>".repeat(6)}</span>BOM Generator</div>
       ${hasProject() ? `<span class="bar-divider"></span><div class="bar-project"><b title="${esc(p.name)}">${esc(p.name)}</b><span>${s ? esc(s.name) : 'No substation open'}</span></div>` : ''}
       <div class="bar-spacer"></div>
       <a class="bar-btn" href="#/library" aria-label="Device library ${S.backend !== 'yes' ? 'unknown' : S.firstRun ? 'not installed' : noActive() ? 'needs attention' : esc(lib().name + ' ' + lib().version)}">
@@ -171,12 +180,12 @@
       ${np ? `<div class="nav-group">Project</div>
       ${navItem('#/project', 'project', esc(p.name), projTail, p.status === 'bad' ? 'bad' : p.status === 'warn' ? 'warn' : 'ok', false, r === 'project', '', '', p.name)}
       <div class="nav-group">Substation</div>${switcher}${off ? '<div class="nav-why" id="nav-why">Choose a substation to open these pages.</div>' : ''}
-      ${navItem('#/settings', 'file', 'Settings', '', 'ok', off, r === 'settings')}
+      ${navItem('#/settings', 'sliders', 'Settings', '', 'ok', off, r === 'settings')}
       ${navItem('#/parts', 'parts', 'Parts', partsTail, partsTail ? (noParts() ? 'warn' : 'bad') : 'ok', off, r === 'parts')}
       ${navItem('#/device-preview', 'elevation', 'Panel layout', ns && noParts() ? 'Needs parts' : '', '', off || noParts(), r === 'device-preview')}
       ${navItem('#/panels', 'panels', 'Panels', ns ? esc(App.panelCount && App.panelCount() != null ? App.panelCount() : curSub().panels) : '', '', off, r === 'panels')}
       ${navItem('#/loose', 'pkg', 'Loose material', App.looseCount && App.looseCount() != null ? String(App.looseCount()) : '', '', off, r === 'loose')}
-      ${navItem('#/spares', 'shield', 'Spares', '', '', off, r === 'spares')}
+      ${navItem('#/spares', 'spares', 'Spares', '', '', off, r === 'spares')}
       <div class="nav-group">Verify and issue</div>
       ${navItem('#/checks', 'checks', 'Checks', rd ? `${mark(cic)}${cword}` : '', ccls || '', off, r === 'checks', checksTip, moved ? `${cword}. ${MOVED}` : checksTip)}
       ${navItem('#/preview', 'preview', 'Workbook preview', '', '', off, r === 'preview')}
@@ -289,6 +298,53 @@
 
   ACTIONS.tab = (el) => { S.tab[el.dataset.group] = el.dataset.value; if (el.dataset.group === 'project') history.replaceState(null, '', '#/project/' + el.dataset.value); if (el.dataset.group === 'settings') history.replaceState(null, '', '#/settings/' + el.dataset.value); if (el.dataset.group === 'panel') history.replaceState(null, '', '#/panels/' + route().b + '/' + el.dataset.value); const keep = $('#main').scrollTop; renderMain(); $('#main').scrollTop = keep; const nt = document.getElementById(el.id); nt && nt.focus(); };
   ACTIONS.goto = (el) => go(el.dataset.to);
+
+  /* ---------- row menu (components.md "Row menu", polish-v07 N17.12) ----------
+     A "⋯" button and its menu, drawn open while its id is the open one; one is open at a time. Opening puts the focus
+     on the first item that is on; ↑ ↓ move (and wrap), Home and End jump, Enter or Space act (the items are buttons),
+     Esc closes and gives the focus back to the button. A click elsewhere, a scroll of the page or leaving the screen
+     closes it. Each listener returns at once while no menu is open, so it never acts on another screen.
+     items: { text, action, data, icon, danger, disabled: true or the reason } or '-' for a rule; off: why the button is off. */
+  const RM = { open: null, at: '' };  // the open menu's button id; where the page was scrolled once it was in view
+  const rmScroll = () => `${$('#main').scrollTop} ${window.scrollY}`;
+  function rowMenu(id, label, items, off) {
+    let n = 0;
+    const item = (it) => {
+      if (it === '-') return '<hr>';
+      const why = typeof it.disabled === 'string' ? it.disabled : '';
+      const data = Object.entries(it.data || {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
+      return `<button role="menuitem" id="${esc(id)}-item-${n++}"${it.danger ? ' class="danger"' : ''} data-action="${it.action}"${data}${it.disabled ? ` disabled${why ? ` title="${esc(why)}"` : ''}` : ''}>${it.icon ? icon(it.icon) : ''}${esc(it.text)}${why ? `<span class="muted small">${esc(why)}</span>` : ''}</button>`;
+    };
+    if (off && RM.open === id) RM.open = null;  // a button that is off has no menu open
+    const open = RM.open === id;
+    return `<div class="prow-menu-wrap"><button class="btn btn--ghost btn--icon btn--sm" id="${esc(id)}" data-action="row-menu" aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(label)}"${off ? ` disabled title="${esc(off)}"` : ''}>${icon('dots')}</button>${open ? `<div class="menu prow-menu" role="menu" id="${esc(id)}-menu" aria-label="${esc(label)}">${items.map(item).join('')}</div>` : ''}</div>`;
+  }
+  const rmItems = () => { const on = []; for (let n = 0, el; (el = document.getElementById(`${RM.open}-item-${n}`)); n++) if (!el.disabled) on.push(el); return on; };
+  const rmDraw = () => { const m = $('#main'), y = m.scrollTop; render(); m.scrollTop = y; };
+  const rmFocus = (el) => { if (el) { el.focus({ preventScroll: true }); RM.at = rmScroll(); } };
+  function rmClose(back) {
+    const id = RM.open; RM.open = null; rmDraw();
+    if (back) { const b = document.getElementById(id); if (b) b.focus(); }
+  }
+  ACTIONS['row-menu'] = (el) => {
+    if (RM.open === el.id) { rmClose(true); return; }
+    RM.open = el.id; rmDraw();
+    const menu = document.getElementById(`${el.id}-menu`); if (menu) menu.scrollIntoView({ block: 'nearest' });
+    RM.at = rmScroll(); rmFocus(rmItems()[0]);
+  };
+  document.addEventListener('keydown', (e) => {
+    if (!RM.open) return;
+    const at = (e.target && e.target.id) || '', inMenu = at.startsWith(`${RM.open}-item-`);
+    if (!inMenu && at !== RM.open) return;
+    if (e.key === 'Escape') { e.preventDefault(); rmClose(true); return; }
+    const on = inMenu ? rmItems() : [], i = on.findIndex((x) => x.id === at);
+    const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: on.length - 1 }[e.key];
+    if (to === undefined || !on.length) return;
+    e.preventDefault(); rmFocus(on[(to + on.length) % on.length]);
+  });
+  document.addEventListener('click', (e) => { if (RM.open && !(e.target.closest && e.target.closest('[data-action="row-menu"]'))) queueMicrotask(() => { if (RM.open) rmClose(false); }); });
+  document.addEventListener('scroll', () => { if (RM.open && rmScroll() !== RM.at) rmClose(false); }, true);
+  window.addEventListener('hashchange', () => { RM.open = null; });  // before the render's listener below
 
   /* ---------- where to fix a located problem (APP-7; the M32 design brief) ---------- */
   /* One action per problem: its label, the page that holds the value, and the control to focus there. */
@@ -656,5 +712,5 @@
     return D;
   }
 
-  window.App = { onDiskChange, $, $$, esc, S, ACTIONS, SCREENS, badge, verified, banner, tabs, field, input, select, pageHead, dialog, closeDialog, toast, go, render, setAppInfo, checkList, route, hasProject, hasSub, curProject, curSub, renderStatus, draftForm, derived, changedField, changedCell, fixLine, whereToFix, fix, fixButtons, failure, checks, readiness, recheck, checked, problemText };
+  window.App = { onDiskChange, $, $$, esc, S, ACTIONS, SCREENS, badge, verified, banner, tabs, field, input, select, pageHead, dialog, closeDialog, toast, go, render, setAppInfo, checkList, route, hasProject, hasSub, curProject, curSub, renderStatus, draftForm, rowMenu, derived, changedField, changedCell, fixLine, whereToFix, fix, fixButtons, failure, checks, readiness, recheck, checked, problemText };
 })();
