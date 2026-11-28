@@ -9,6 +9,15 @@ rather than copy it.
 
 ## 1. Overview (2026-11-04)
 
+- **2026-11-28: main is ahead of v0.6.0 by the unreleased M96 to M100 and the gap closure's
+  work** (#445 to #480, CHECKPOINT.md has the list; `CHANGELOG.md` `[Unreleased]` has every
+  entry). psa-devices is 1.26.0, written once in `data/library/VERSION` with its notes in
+  `data/library/NOTES.md` (N5). New since v0.6.0, in short: the checks `supply`, `sfp_make`,
+  `sfp_choice` and `ac_main`, and `dc_main`'s branch warning; `App.failure` (the failure block),
+  focus kept across a redraw and the 960 x 480 page floor in `ui.js` and `styles.css`; an issue
+  record's `inputs_sha256`; `io/yaml_source.py` on libyaml; the screens named Panel layout and
+  Workbook preview (routes and files keep their names); `docs/ui/states.md` and
+  `docs/ui/polish-v07.md`. The sections below are not rewritten for these yet.
 - Repo `alialyami90/BOM-generator`, default branch `main`, at `6bc9721` (#392, the v0.5.0
   release). Check open PRs with `list_pull_requests` before starting.
 - **Where work runs (2026-11-10):** Claude cloud sessions and GitHub Actions, with Ali's Windows

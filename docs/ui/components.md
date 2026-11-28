@@ -83,6 +83,12 @@ Icon + label, or icon-only (square, needs `aria-label` and tooltip).
 
 One primary button per screen area. A destructive action is never primary.
 
+**Row delete.** One style for the delete or remove of a table row or list row: an icon-only ghost button
+(`btn--ghost btn--icon btn--sm btn--del`) with the trash icon, `textMuted`, `danger` on hover, an
+`aria-label` ("Remove PSA1-GPS-01") and a tooltip. A row whose delete needs a word keeps the word, in the
+same muted style. A row with several actions puts Delete… last in its Row menu, in danger colour. Never an
+`actionText` trash icon.
+
 ### Link and link-button
 `actionText`, underlined, 2 px offset. Used for in-sentence navigation. A
 button that looks like a link (`link-btn`) is for actions inside a sentence.
@@ -107,6 +113,12 @@ stated in words ("Optional" in the placeholder), not with asterisks.
 
 ### Text input
 32 px, 1 px `borderControl` (3:1), 2 px radius, 13.5 px text.
+
+**Placeholder.** An instruction or an example, never data. An example starts "e.g." ("e.g. 1x100M MM");
+a value that stands in for an empty field starts with a word ("Default 125", "Automatic: PSA1-L2-GPS-A01",
+"Library 15 W"); a bare number, tag or name is never a placeholder. Italic, in `textMuted`, contrast kept at
+4.5:1, so it cannot be read as an entered value. A confirmation that asks for a name prints the name in
+its label ("Type North Gas Plant to confirm"), not in the field.
 
 | State | Appearance |
 | --- | --- |
@@ -190,7 +202,10 @@ Enter or Space opens the picker.
 Horizontal text tabs with a 1 px rule under the list. Selected: semibold heading
 colour with a 2 px cobalt underline. `role="tablist"`, roving tabindex, ← →
 move and select, Home/End jump (Home/End are not in the prototype). A tab can carry a small error badge when its
-panel has a problem. Tab panels are labelled by their tab. Used for sections of
+panel has a problem. A tab whose form holds unsaved changes carries the **Changed marker** (a 6 px `warning`
+dot after the label, "(2 unsaved)" for screen readers, and a `title` "2 unsaved changes in Overview"); a
+refused value turns the dot red ("(1 to fix)"). Every page with several tabs and one save bar does this
+(Project, Settings, the panel editor). Tab panels are labelled by their tab. Used for sections of
 a record (Panel: Enclosure, Devices, Port plans, Options, Document, YAML) and
 for workbook sheets in Preview.
 
@@ -361,7 +376,10 @@ project.yaml", "Deleted GIS Substation 02. Backup saved."). Announced
 politely in a live region. A toast for an undoable action carries an **Undo** link
 button and stays 8 s ("Pinned Gateway (pair) to panels 3 and 4"). The time left is kept
 while the pointer is over a toast or the focus is on its Undo. The toasts come first in the
-tab order, so after a removal redraws the page the next Tab is Undo.
+tab order, so after a removal redraws the page the next Tab is Undo. **A toast never hides what the page
+holds:** while one is showing, the content gets bottom padding equal to the stack's height, so the end of the
+page scrolls clear of it; the stack docks above the status bar, at most 560 px wide, at most three toasts
+(the oldest that is not an error goes first).
 
 An **error** toast (a refused save, a call that failed) does not go by itself: it stays until
 its **Dismiss** button (the `x` icon) closes it, and it is announced as an alert (plan G3).
@@ -725,7 +743,7 @@ supply and load type) with Enter to keep and Esc to cancel.
 
 | State | Appearance |
 | --- | --- |
-| Library value | Muted label, text-colour value, no border until hover (control border on hover, focus ring on focus). |
+| Library value | Muted label, text-colour value, a dotted 1 px `borderControl` underline at rest so it reads as editable (control border and sunken fill on hover, focus ring on focus). The Result card's two switch counts also show the `edit` icon after the value; a Parts row gets no icon (no new always-visible control on a row). |
 | Overridden | Value in `actionText` with a 6 px cobalt dot before it, the library value beside it in muted 12 px ("Library 15 W"), and a 20 px reset icon button ("Reset power to the library's 15 W"). The accessible name says "overridden". |
 | Invalid | Input with the danger border and the error under the strip ("Enter watts as a number, for example 25."). |
 | Equal to the library | Not an override: entering the library value shows it as a library value, and saving writes nothing for it. |

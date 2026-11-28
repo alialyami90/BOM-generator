@@ -162,7 +162,7 @@ No decision needed for any of these.
     returns the message before anything is written, and `build` prints one line with no
     traceback. A file that already holds such a value still opens the panel editor, with the
     message on the field. One test per field, named after the rule.
-- [ ] **G2. A failed load is never a dead end.** (UI 5, with A2.1)
+- [x] **G2. A failed load is never a dead end.** (UI 5, with A2.1) *M107, #477.*
   - **Proof:** Substation, Checks, Preview, Panels, Loose material and Device preview mark a
     failed load as loaded and show a muted line or "Generating…" for good.
   - **Fix:** one shared failure block: the message, Retry, a link to Checks, and a link to the
@@ -194,7 +194,7 @@ No decision needed for any of these.
   - **Owner:** `setup-design-basis`.
   - **Done when:** removing a list a substation uses asks first and names the substations, and
     every removal offers Undo.
-- [ ] **G7. The window works below 1280 × 720.** (UI 10)
+- [x] **G7. The window works below 1280 × 720.** (UI 10) *M112, #471.*
   - **Proof:** `styles.css:10-14`: `min-width`, `min-height: 720px` and `overflow: hidden` on
     `body`; at 1100 px the right edge is cut off and cannot be reached. 1920 × 1080 at 150 % is
     1280 × 720; 1366 × 768 at 125 % is about 1093 px.
@@ -253,7 +253,8 @@ No decision needed for any of these.
   - **Owner:** lead (`checks.py`), `issue-outputs` (Checks page).
   - **Done when:** with no design basis Checks lists "Design basis not stated: N checks skipped"
     as Skipped, and readiness is not "Clear".
-- [ ] **G14. A part for another supply voltage is flagged.** (A2.3, W3) **Needs D3.**
+- [x] **G14. A part for another supply voltage is flagged.** (A2.3, W3) **Needs D3.**
+      *M119, #468, on D3 (a).*
   - **Proof:** `FGR-60F.MOXA-LOW` (9.6 to 60 V DC) on the 125 V bus gets one float warning;
     `NAP-F23.ADVANTECH-MID` (24 V DC) gets nothing. Ten shipped parts are 24 or 48 V DC only, and
     ten alternatives of a 125 V DC part are 230 V AC. The picker shows "DC" and the watts, no
@@ -271,7 +272,7 @@ No decision needed for any of these.
   - **Owner:** `panel-detailing`, lead (`checks.py:268`). After G17.
   - **Done when:** both panels get a `dc_main` warning naming the branch; no rating and no golden
     value moves; an AC branch override at or above CINC warns the same way.
-- [ ] **G16. An automatic SFP of another make is flagged.** (A2.4)
+- [x] **G16. An automatic SFP of another make is flagged.** (A2.4) *M121, #478.*
   - **Proof:** `SEL-2743` as the L1 switch gets `6GK6000-8FG51-0AA0` SFPs with no message
     (`engine/network.py:130`).
   - **Owner:** lead (`checks.py`), `parts-network`. After Q99 is built (C12).
@@ -299,7 +300,8 @@ No decision needed for any of these.
 
 This step uses other agents than steps 1 and 2, so it can run beside them from the start.
 
-- [ ] **G19. The parts that complete features: M102, then M103.** (A2.6, A2.7, A4.2) **On the
+- [x] **G19. The parts that complete features: M102, then M103.** *#450, then #480 as
+      psa-devices 1.26.0.* (A2.6, A2.7, A4.2) **On the
       defaults of D5 and D6 (Q111, Q112).**
   - **Proof:** heater, hygrostat and supplied smoke detector each stop the build; a 13 A socket
     cannot be built (every MCB set stops at 16 A); all 44 suggested patch cords are free text; a
@@ -352,11 +354,11 @@ cheap. In rough order of value.
 | --- | --- | --- | --- | --- |
 | N1 | M101: function tags from what a part already states (speed, medium, supply, temperature class, rack) | A4.4 item 2, W14 | `library-parts` | nothing; can start now |
 | N2 | Library list: search the ordering code and description; filters for level, supply, voltage, temperature, mounting, speed and medium; sortable columns | W13, W15, UI 31 | `library-parts` | after N1; fixes the list's field set (C3) |
-| N3 | Use the C YAML loader: 0.71 s becomes 0.084 s for the library files, same result | A3.2 | lead | check the frozen app carries `yaml._yaml` |
+| N3 | **Done (#472).** Use the C YAML loader: 0.71 s becomes 0.084 s for the library files, same result | A3.2 | lead | check the frozen app carries `yaml._yaml` |
 | N4 | Cache the device records: Library calls go from 0.45 s to about 0.05 s; trim the 1.1 MB overview after N2 | A3.3 | `library-parts` | |
-| N5 | One version file and one notes file for psa-devices, in place of four hand edits per version | A3.5, A4.4 item 7 | lead | pays most before M103 and the step 0 library PRs merge |
+| N5 | **Done (#473).** One version file and one notes file for psa-devices, in place of four hand edits per version | A3.5, A4.4 item 7 | lead | pays most before M103 and the step 0 library PRs merge |
 | N6 | Say which library a project uses and when the installed one is older; the Home banner compares versions and offers the import | UI 13, UI 39 (C4) | lead, `library-parts`, `setup-design-basis` | |
-| N7 | I/O capacity: the failed check names the shortfall in modules and where to add them. Today it reads "N DIs for M HWIO points; too few DIs" (`checks.py:473-479`) | W4 | lead | D10 |
+| N7 | **Done (#476, M128).** I/O capacity: the failed check names the shortfall in modules and where to add them. Today it reads "N DIs for M HWIO points; too few DIs" (`checks.py:473-479`) | W4 | lead | D10 |
 | N8 | New substation: the setup asks for the design basis; prefilled values are marked "Assumed"; a two-step dialog | W2, UI 34 (C1) | `ui-design`, `setup-design-basis` | D8 |
 | N9 | One rack component and one key map for Panels board and Panel layout | UI 14 (decided) | `ui-design`, `panel-layout` | after G17 |
 | N10 | Parts: the details strip opens only for the focused row; structural actions work with an unsaved draft | UI 17, UI 18 (C2) | `ui-design`, `parts-network` | before or with M88 |
