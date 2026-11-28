@@ -76,6 +76,16 @@ def _library_catalogue_refs() -> set[str]:
     return refs
 
 
+# Files of records added by plan M102 under Q112 (a): parts the example library does not have, with
+# none, one or two alternative brands and a tier only where a distinct part exists. library-parts
+# turns them into shipped-library parts (M103); the example library never gets them (Q38).
+FEATURE_FILES = {
+    "fibre-feature-parts.yaml",
+    "housekeeping-feature-parts.yaml",
+    "mcb-ratings.yaml",
+}
+
+
 def _load_records() -> list[dict[str, Any]]:
     records: list[dict[str, Any]] = []
     for path in sorted(DB_DIR.glob("*.yaml")):
@@ -85,6 +95,14 @@ def _load_records() -> list[dict[str, Any]]:
 
 
 RECORDS = _load_records()
+FEATURE_RECORDS = [
+    record
+    for name in sorted(FEATURE_FILES)
+    for record in yaml.safe_load((DB_DIR / name).read_text(encoding="utf-8"))["records"]
+]
+FEATURE_IDS = {r["part_id"] for r in FEATURE_RECORDS}
+FEATURE_CATALOGUE_IDS = {r["part_id"] for r in FEATURE_RECORDS if r["kind"] == "catalogue"}
+FEATURE_REFS = {ref for r in FEATURE_RECORDS for ref in r.get("library_refs", [])}
 
 
 def _ids(records: list[dict[str, Any]]) -> list[str]:
@@ -98,15 +116,15 @@ def test_part_ids_are_unique() -> None:
 
 def test_device_records_match_the_example_library_parts_both_ways() -> None:
     devices = {r["part_id"] for r in RECORDS if r["kind"] == "device"}
-    assert devices - SHIPPED_ONLY == _library_device_ids()
+    assert devices - SHIPPED_ONLY - FEATURE_IDS == _library_device_ids()
 
 
 def test_catalogue_records_cover_every_library_catalogue_entry() -> None:
     catalogues = [r for r in RECORDS if r["kind"] == "catalogue"]
-    assert {r["part_id"] for r in catalogues} == EXPECTED_CATALOGUE_IDS
+    assert {r["part_id"] for r in catalogues} == EXPECTED_CATALOGUE_IDS | FEATURE_CATALOGUE_IDS
     refs = [ref for r in catalogues for ref in r.get("library_refs", [])]
     assert len(refs) == len(set(refs))
-    assert set(refs) == _library_catalogue_refs()
+    assert set(refs) == _library_catalogue_refs() | FEATURE_REFS
 
 
 @pytest.mark.parametrize("record", RECORDS, ids=_ids(RECORDS))
@@ -131,7 +149,10 @@ def test_record_cites_at_least_one_source_url(record: dict[str, Any]) -> None:
 @pytest.mark.parametrize("record", RECORDS, ids=_ids(RECORDS))
 def test_two_alternative_brands_each_with_low_mid_high_part(record: dict[str, Any]) -> None:
     alternatives = record["alternatives"]
-    assert len(alternatives) == 2
+    if record["part_id"] in FEATURE_IDS:  # Q112 (a): none, one or two brands
+        assert len(alternatives) <= 2
+    else:
+        assert len(alternatives) == 2
     for alt in alternatives:
         assert alt["make"]
         assert tuple(alt["tiers"]) == TIERS
@@ -160,7 +181,9 @@ def test_a_tier_repeats_a_lower_tier_part_only_when_marked_same_as(
 @pytest.mark.parametrize("record", RECORDS, ids=_ids(RECORDS))
 def test_alternative_brands_differ_from_original_and_each_other(record: dict[str, Any]) -> None:
     makes = [str(alt["make"]).casefold() for alt in record["alternatives"]]
-    assert len(set(makes)) == 2
+    assert len(set(makes)) == len(makes)
+    if record["part_id"] not in FEATURE_IDS:
+        assert len(makes) == 2
     original = str(record.get("make") or "").casefold()
     if original:
         assert not any(original in make or make in original for make in makes)
@@ -321,3 +344,120 @@ def test_ali_9_a_powered_tier_without_inrush_says_none_is_published(
     for tier in _tiers(record):
         if tier["supply_type"] != "none" and "inrush_a" not in tier:
             assert tier.get("inrush_basis") == "not_given", tier["model"]
+
+
+# --- Plan M102: records for the parts that complete features (Q111, Q112) ---------------------
+
+SHIPPED = yaml.safe_load(
+    (REPO / "data" / "library" / "psa-devices.yaml").read_text(encoding="utf-8")
+)
+SHIPPED_IDS = {d["part_id"] for d in SHIPPED["devices"]}
+FEATURE_BY_ID = {r["part_id"]: r for r in FEATURE_RECORDS}
+
+
+def test_m102_a_patch_cord_gives_fibre_connector_and_length_in_metres() -> None:
+    cords = {pid: r for pid, r in FEATURE_BY_ID.items() if pid.startswith("PATCH-LC-")}
+    assert set(cords) == {"PATCH-LC-MM-2M", "PATCH-LC-MM-5M", "PATCH-LC-SM-2M", "PATCH-LC-SM-5M"}
+    for pid, record in cords.items():
+        ratings = record["datasheet"]["ratings"]
+        assert ratings["length_m"] == int(pid.removesuffix("M").rsplit("-", 1)[1])
+        assert ratings["fibre_type"].startswith("OM3" if "-MM-" in pid else "OS2")
+        assert ratings["connector"] == "LC duplex to LC duplex"
+        code = record["datasheet"]["ordering_code_decoded"]["ordering_code"]
+        assert code.endswith(f"NM00{ratings['length_m']}")
+
+
+def test_m102_the_heater_states_its_ac_watts_supply_mounting_and_temperature() -> None:
+    heater = FEATURE_BY_ID["SK3105-HEATER"]["datasheet"]
+    assert heater["power"]["max_w"] == 100
+    assert "230 V AC" in heater["power"]["input"]
+    assert heater["mounting_kind"] == "din_rail"
+    assert heater["operating_temp_c"] == {"min": -33, "max": 65}
+    assert heater["inrush_basis"] == "datasheet"
+
+
+def test_m102_a_part_without_a_published_power_figure_records_none() -> None:
+    # The hygrostat and the door switch are contacts: no consumption is given, so none is invented.
+    for pid in ("SK3118-HYGROSTAT", "SZ4127-DOORSWITCH"):
+        power = FEATURE_BY_ID[pid]["datasheet"]["power"]
+        assert "typical_w" not in power
+        assert "max_w" not in power
+
+
+SFP_HOST_RECORDS = [
+    r for r in FEATURE_RECORDS if "library_hosts" in r["datasheet"].get("ratings", {})
+]
+
+
+@pytest.mark.parametrize("record", SFP_HOST_RECORDS, ids=_ids(SFP_HOST_RECORDS))
+def test_m102_an_sfp_names_its_library_hosts_by_part_id(record: dict[str, Any]) -> None:
+    hosts = record["datasheet"]["ratings"]["library_hosts"]
+    assert hosts
+    assert set(hosts) <= SHIPPED_IDS
+    assert record["datasheet"]["mounting_kind"] == "plug_in"
+
+
+def test_m102_the_sel_sfps_are_listed_for_the_sel_switches_only() -> None:
+    sel = [r for pid, r in FEATURE_BY_ID.items() if pid.startswith("SEL-81")]
+    assert len(sel) == 6
+    for record in sel:
+        hosts = record["datasheet"]["ratings"]["library_hosts"]
+        assert set(hosts) <= {"SEL-2730M-EXT", "SEL-2743", "SEL-2744"}
+        assert record["make"] == "SEL"
+
+
+def test_m102_a_ruggedcom_part_takes_the_make_siemens() -> None:
+    # Q99 (a), ADR 0043: Siemens as the make, RUGGEDCOM in the model
+    for pid in ("SFP-100M-LX-SM", "SFP-10G-LR-SM"):
+        record = FEATURE_BY_ID[pid]
+        assert record["make"] == "Siemens"
+        assert "RUGGEDCOM" in record["datasheet"]["full_name"]
+
+
+def test_m102_mcb_ratings_are_above_16_a_and_cover_all_six_shipped_sets() -> None:
+    mcbs = sorted(pid for pid in FEATURE_BY_ID if pid.startswith("MCB-"))
+    assert mcbs == [f"MCB-A9F742{n}" for n in (20, 25, 32, 40, 63)]
+    for pid in mcbs:
+        n = int(pid[-2:])
+        record = FEATURE_BY_ID[pid]
+        ratings = record["datasheet"]["ratings"]
+        assert record["library_refs"] == [f"mcb.{n}"]
+        assert ratings["rated_current_a"] == n > 16
+        assert {"same_brand_dc_range", "hager_mcn", "hager_ncn"} <= ratings.keys()
+        assert ratings["hager_mcn"]["ordering_code"] == f"MCN2{n:02d}"
+        assert ratings["hager_ncn"]["ordering_code"] == f"NCN2{n:02d}A"
+        abb = next(a for a in record["alternatives"] if a["make"] == "ABB")["tiers"]["low"]
+        siemens = next(a for a in record["alternatives"] if a["make"] == "Siemens")["tiers"]["low"]
+        assert abb["ordering_code"] == f"2CDS272061R0{n:02d}4"
+        assert siemens["ordering_code"] == f"5SY52{n:02d}-7"
+
+
+def test_m102_a_code_built_from_a_pattern_is_not_marked_verified() -> None:
+    record = FEATURE_BY_ID["MCB-A9F74232"]
+    abb = next(a for a in record["alternatives"] if a["make"] == "ABB")
+    assert abb["tiers"]["low"]["verified"] is False
+    assert record["datasheet"]["ratings"]["same_brand_dc_range"]["available"] is False
+
+
+def test_m102_hubbell_cores_cover_the_twenty_loaded_feur_shelves() -> None:
+    cores = FEATURE_BY_ID["HUBBELL-FEUR-SHELVES"]["datasheet"]["ratings"]["cores_by_part_id"]
+    additions = yaml.safe_load(
+        (REPO / "data" / "library" / "additions.yaml").read_text(encoding="utf-8")
+    )["devices"]
+    shelves = {d["part_id"] for d in additions if d["part_id"].startswith("HUBBELL-FEUR")}
+    assert set(cores) == shelves - {"HUBBELL-FEURFSPD"}
+    for pid, count in cores.items():
+        assert count in (12, 24, 48)
+        assert pid.startswith(f"HUBBELL-FEUR{count}")
+
+
+def test_m102_the_redbox_and_converter_alternatives_list_port_groups() -> None:
+    rspe35 = _tier("RBX-PT-G503-PHR-PTP-HV", "Hirschmann", "low")["port_groups"]
+    comnet = _tier("MC-RMC41-HI-MC", "ComNet", "low")["port_groups"]
+    assert sum(g["count"] for g in rspe35) == 12
+    assert sum(g["count"] for g in comnet) == 2
+    for group in [*rspe35, *comnet]:
+        assert group.keys() >= PORT_GROUP_KEYS
+        assert group["speed"] in PORT_SPEEDS
+        assert group["kind"] in PORT_KINDS
+        assert group["usable_for"] in PORT_ROLES
