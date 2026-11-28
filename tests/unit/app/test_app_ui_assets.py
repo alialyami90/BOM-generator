@@ -706,7 +706,8 @@ const tick = async () => {
 };
 const snap = (step) => snaps.push({ step, html: T.els.main.innerHTML, focus: T.focused.splice(0),
   live: (T.els['failure-live'] || {}).textContent || '', toasts: T.toasts.splice(0),
-  calls: T.calls.splice(0), copied: T.copied.splice(0), hash: location.hash });
+  calls: T.calls.splice(0), copied: T.copied.splice(0), hash: location.hash,
+  nav: T.els.nav.innerHTML, status: T.els.status.innerHTML });
 const visit = (hash) => { location.hash = hash; (T.winL.hashchange || []).forEach((f) => f()); };
 const STEPS = {
   open: async () => { visit(ROUTE); snap('loading'); await tick(); snap('open'); },
@@ -716,9 +717,22 @@ const STEPS = {
   leave: async () => { visit('#/home'); await tick(); snap('left'); },
   copy: async () => { App.ACTIONS['failure-copy'](); await tick(); snap('copy'); },
   go: async () => { App.ACTIONS['failure-go'](); await tick(); snap('go'); },
+  // plan G9: any endpoint, as a screen's save calls it; real time passing; the window losing and
+  // getting back the focus
+  call: async (name) => { await Bridge.call(name).catch(() => {}); await tick(); snap('call'); },
+  wait: async (ms) => { await new Promise((r) => setTimeout(r, +ms)); await tick(); snap('wait'); },
+  blur: async () => { (T.winL.blur || []).forEach((f) => f()); await tick(); snap('blur'); },
+  focus: async () => { (T.winL.focus || []).forEach((f) => f()); await tick(); snap('focus'); },
+  draft: async (n) => {  // n unsaved changes in a draft form on the page
+    T.draft ||= App.draftForm({ prefix: 'g9-', screen: App.route().a, file: 'substation.yaml',
+      label: 'Save', spec: (k) => [[k], 'text'], saved: () => '',
+      check: () => Promise.resolve(null), write: () => Promise.resolve(null), done() {} });
+    T.draft.reset(); for (let i = 0; i < +n; i++) T.draft.set('k' + i, 'v');
+    App.renderStatus(); await tick(); snap('draft');
+  },
 };
 (async () => {
-  for (const s of STEP_LIST) await STEPS[s]();
+  for (const s of STEP_LIST) { const [k, arg] = s.split(':'); await STEPS[k](arg); }
   console.log(JSON.stringify(snaps));
   process.exit(0);
 })();
@@ -733,8 +747,10 @@ def _failed_load(
     steps: tuple[str, ...] = ("open",),
 ) -> dict[str, dict[str, Any]]:
     """Runs bridge.js, icons.js, ui.js and a page's `scripts` in node, with each endpoint
-    answering the envelopes in `replies` in turn (the last one repeats). Returns a snapshot per
-    step, by name: `loading` and `open` for "open", `retrying` and `retried` for "retry"."""
+    answering the envelopes in `replies` in turn (the last one repeats; one with a `delay`
+    answers that many ms later). Returns a snapshot per step, by name: `loading` and `open` for
+    "open", `retrying` and `retried` for "retry"; "call:<endpoint>", "wait:<ms>", "blur" and
+    "focus" snap as `call`, `wait`, `blur` and `focus`."""
     node = shutil.which("node")
     if node is None:
         pytest.skip("node is not installed")
@@ -746,7 +762,9 @@ def _failed_load(
         + f"const REPLIES = {json.dumps(replies)};\n"
         + "globalThis.pywebview = { api: new Proxy({}, { get: (_, name) => () => {\n"
         + "  T.calls.push(name); const r = REPLIES[name] || [{ ok: true, data: null }];\n"
-        + "  return Promise.resolve(r.length > 1 ? r.shift() : r[0]); } }) };\n"
+        + "  const e = r.length > 1 ? r.shift() : r[0];\n"
+        + "  return e.delay ? new Promise((ok) => setTimeout(() => ok(e), e.delay))"
+        + " : Promise.resolve(e); } }) };\n"
         + "\n".join(sources)
         + f"\nconst ROUTE = {json.dumps(route)}, STEP_LIST = {json.dumps(list(steps))};\n"
         + _DRIVER,
@@ -790,8 +808,23 @@ LOCATED: dict[str, Any] = {
 }
 CHECKS_PAGE: dict[str, Any] = {
     "ok": True,
-    "data": {"problems": [], "engine": {"run": True, "items": [], "failed": False}, "unused": []},
+    "data": {
+        "problems": [],
+        "engine": {"run": True, "items": [], "failed": False},
+        "unused": [],
+        "readiness": {
+            "state": "ready",
+            "counts": {"errors": 0, "failed": 0, "warnings": 0, "skipped": 0},
+        },
+    },
 }
+# plan G9: the shell reads the file stamps after a call and runs the checks itself
+SHELL_CALLS = {"file_stamps", "run_checks"}
+
+
+def _page_calls(calls: list[str], endpoint: str) -> list[str]:
+    """The calls a page made: the shell's own background calls left out."""
+    return [c for c in calls if c == endpoint or c not in SHELL_CALLS]
 
 
 def _block(html: str) -> str:
@@ -803,12 +836,12 @@ def _block(html: str) -> str:
 def _shows_the_block(snaps: dict[str, dict[str, Any]], endpoint: str, title: str) -> str:
     """Plan G2: the page shows the block when its endpoint fails, and Retry calls it again."""
     assert 'class="failure"' not in snaps["loading"]["html"]  # Loading is the page's own line
-    assert set(snaps["open"]["calls"]) == {endpoint}  # Build asks twice on arrival (plan G11)
+    assert _page_calls(snaps["open"]["calls"], endpoint) == [endpoint]  # once (Build: plan G9)
     block = _block(snaps["open"]["html"])
     assert '<h2 class="failure-title" id="failure-title"><svg class="i ' in block
     assert f"<span>{title}</span></h2>" in block
     assert 'class="failure"' in snaps["retrying"]["html"]  # the block stays while it retries
-    assert snaps["retried"]["calls"] == [endpoint]
+    assert _page_calls(snaps["retried"]["calls"], endpoint) == [endpoint]
     return block
 
 
@@ -956,9 +989,257 @@ def test_g2_leaving_the_page_and_coming_back_loads_again(tmp_path: Path) -> None
         ("open", "leave", "open"),
     )
     back = snaps["loading-last"]
-    assert snaps["open-last"]["calls"] == ["parts_page"]
+    assert _page_calls(snaps["open-last"]["calls"], "parts_page") == ["parts_page"]
     assert 'class="failure"' not in back["html"]
     assert "A file could not be read" in _block(snaps["open-last"]["html"])
+
+
+# -- G9: readiness on the rail and the status bar (docs/ui/states.md 4, 5.2, 5.3) ---------------
+
+
+def _g9_checks(state: str, delay: int = 0, **counts: int) -> dict[str, Any]:
+    """A run_checks reply whose engine readiness is `state` with `counts`."""
+    zero = {"errors": 0, "failed": 0, "warnings": 0, "skipped": 0}
+    data = {**CHECKS_PAGE["data"], "readiness": {"state": state, "counts": {**zero, **counts}}}
+    return {"ok": True, "data": data, **({"delay": delay} if delay else {})}
+
+
+def _g9_icon(name: str) -> str:
+    """The drawing of icon `name`, to tell which icon a tail carries."""
+    icons = (UI_DIR / "icons.js").read_text(encoding="utf-8")
+    found = re.search(rf"^  {name}: '([^']*)'", icons, re.M)
+    assert found, name
+    return found.group(1)
+
+
+def _g9_tail(nav: str, href: str) -> dict[str, str]:
+    """A rail item's tail: its words, class, tooltip, the item's accessible name and HTML."""
+    item = re.search(rf'<a href="{href}"([^>]*)>(.*?)</a>', nav, re.S)
+    assert item, href
+    name = re.search(r'aria-label="([^"]*)"', item.group(1))
+    tail = re.search(r'<span class="tail([^"]*)"(?: title="([^"]*)")?>(.*)</span>$', item.group(2))
+    if tail is None:
+        return {"text": "", "cls": "", "tip": "", "name": "", "html": ""}
+    return {
+        "text": re.sub(r"<[^>]+>", "", tail.group(3)),
+        "cls": tail.group(1).strip(),
+        "tip": tail.group(2) or "",
+        "name": name.group(1) if name else "",
+        "html": tail.group(3),
+    }
+
+
+def _g9_status(status: str) -> dict[str, str]:
+    """The status bar's Checks button: its words, accessible name, tooltip and HTML."""
+    link = re.search(r'<a class="status-checks" href="#/checks"([^>]*)>(.*?)</a>', status, re.S)
+    if link is None:
+        return {"text": "", "name": "", "tip": "", "html": ""}
+    name = re.search(r'aria-label="([^"]*)"', link.group(1))
+    tip = re.search(r'title="([^"]*)"', link.group(1))
+    return {
+        "text": re.sub(r"<[^>]+>", "", link.group(2)),
+        "name": name.group(1) if name else "",
+        "tip": tip.group(1) if tip else "",
+        "html": link.group(2),
+    }
+
+
+def _g9_shell(tmp_path: Path, replies: dict[str, Any], steps: tuple[str, ...]) -> Any:
+    """Opens the substation on Home (no Checks page loaded) and runs `steps`."""
+    return _failed_load(tmp_path, (), "#/home", replies, ("open", *steps))
+
+
+STAMPS_1 = {"ok": True, "data": {"gis01/substation.yaml": 1}}
+STAMPS_2 = {"ok": True, "data": {"gis01/substation.yaml": 2}}
+
+
+def test_g9_before_the_first_run_the_rail_and_status_bar_say_not_checked(tmp_path: Path) -> None:
+    """States.md 4: the checks run once the substation opens. Not checked until they answer,
+    Checking… once the run lasts 300 ms, then the engine's word."""
+    snaps = _g9_shell(
+        tmp_path,
+        {"run_checks": [_g9_checks("ready", delay=1000)]},
+        ("wait:400", "wait:900"),
+    )
+    first, slow, done = snaps["loading"], snaps["wait"], snaps["wait-last"]
+    assert "run_checks" in snaps["open"]["calls"]  # at once, without opening Checks
+    assert _g9_tail(snaps["open"]["nav"], "#/build")["text"] == "Not checked"  # not answered yet
+    assert _g9_tail(first["nav"], "#/checks")["text"] == "Not checked"
+    assert _g9_icon("help") in _g9_tail(first["nav"], "#/checks")["html"]
+    assert _g9_tail(first["nav"], "#/build")["text"] == "Not checked"
+    assert _g9_status(first["status"])["text"] == "Not checked"
+    assert _g9_status(first["status"])["name"] == "Checks: Not checked. Open Checks."
+    assert _g9_tail(slow["nav"], "#/checks")["text"] == "Checking…"
+    assert _g9_tail(slow["nav"], "#/build")["text"] == "Checking…"
+    assert '<span class="spinner"' in _g9_tail(slow["nav"], "#/build")["html"]
+    assert _g9_status(slow["status"])["text"] == "Checking…"
+    assert '<span class="spinner"' in _g9_status(slow["status"])["html"]
+    assert _g9_tail(done["nav"], "#/checks")["text"] == "Passed"
+    assert _g9_tail(done["nav"], "#/build") | {"html": ""} == {
+        "text": "Ready",
+        "cls": "ok tail--wrap",
+        "tip": "Ready",
+        "name": "Build: Ready",
+        "html": "",
+    }
+    assert _g9_status(done["status"])["text"] == "Ready"
+    assert done["html"] == '<div class="page"><h1>Home</h1></div>'  # the page is not redrawn
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "set_equipment_part",  # Parts
+        "set_substation_field",  # Settings, Spares, the Build switches
+        "set_project_field",  # Project
+        "set_layout_overrides",  # Panels
+        "set_panel_field",  # the panel editor
+        "set_loose_item",  # Loose material
+    ],
+)
+def test_g9_a_save_on_any_screen_updates_the_rail_and_status_bar_without_opening_checks(
+    tmp_path: Path, endpoint: str
+) -> None:
+    """Decision D1 (a): a save is a call after which the files changed; the shell then runs the
+    checks again. Only the rail and the status bar change (conflict C8)."""
+    snaps = _g9_shell(
+        tmp_path,
+        {
+            "file_stamps": [STAMPS_1, STAMPS_2],
+            "run_checks": [
+                _g9_checks("ready"),
+                _g9_checks("blocked", errors=2, failed=3, warnings=4),
+            ],
+        },
+        (f"call:{endpoint}",),
+    )
+    assert _g9_tail(snaps["open"]["nav"], "#/build")["text"] == "Ready"
+    saved = snaps["call"]
+    assert "run_checks" in saved["calls"]
+    build, checks = _g9_tail(saved["nav"], "#/build"), _g9_tail(saved["nav"], "#/checks")
+    assert (build["text"], build["cls"]) == ("Blocked", "bad tail--wrap")
+    assert build["name"] == "Build: Blocked, 2 errors, 3 failed, 4 warnings"
+    assert (checks["text"], checks["cls"]) == ("2 errors", "bad")
+    assert (
+        checks["tip"] == checks["name"].removeprefix("Checks: ") == "2 errors, 3 failed, 4 warnings"
+    )
+    assert _g9_icon("error") in checks["html"]
+    status = _g9_status(saved["status"])
+    assert status["text"] == "2 errors · 3 failed · 4 warnings"
+    assert status["name"] == "Checks: 2 errors, 3 failed, 4 warnings. Open Checks."
+    assert _g9_icon("error") in status["html"]
+    assert saved["html"] == '<div class="page"><h1>Home</h1></div>'
+
+
+def test_g9_a_call_that_writes_nothing_leaves_the_readiness(tmp_path: Path) -> None:
+    """A field check (an unsaved draft) changes no file, so the checks do not run again."""
+    snaps = _g9_shell(
+        tmp_path,
+        {"file_stamps": [STAMPS_1], "run_checks": [_g9_checks("ready"), _g9_checks("blocked")]},
+        ("call:check_substation_field",),
+    )
+    assert snaps["call"]["calls"] == ["check_substation_field", "file_stamps"]
+    assert _g9_tail(snaps["call"]["nav"], "#/build")["text"] == "Ready"
+
+
+def test_g9_an_unsaved_draft_says_the_checks_ran_on_the_saved_files(tmp_path: Path) -> None:
+    snaps = _g9_shell(
+        tmp_path, {"run_checks": [_g9_checks("ready", warnings=2)]}, ("draft:2", "draft:1")
+    )
+    two, one = snaps["draft"], snaps["draft-last"]
+    assert _g9_status(two["status"])["text"] == "Ready · 2 warnings"
+    assert _g9_status(two["status"])["tip"] == (
+        "These checks ran on the saved files. 2 changes are not saved."
+    )
+    assert _g9_status(one["status"])["tip"] == (
+        "These checks ran on the saved files. 1 change is not saved."
+    )
+    assert "run_checks" not in two["calls"]
+    assert _g9_status(snaps["open"]["status"])["tip"] == ""
+
+
+def test_g9_a_failed_run_reads_checks_could_not_run_and_drops_the_old_counts(
+    tmp_path: Path,
+) -> None:
+    snaps = _g9_shell(
+        tmp_path,
+        {
+            "file_stamps": [STAMPS_1, STAMPS_2],
+            "run_checks": [_g9_checks("do_not_issue", failed=3), INTERNAL],
+        },
+        ("call:set_substation_field",),
+    )
+    assert _g9_tail(snaps["open"]["nav"], "#/checks")["text"] == "3 failed"
+    failed = snaps["call"]
+    build, checks = _g9_tail(failed["nav"], "#/build"), _g9_tail(failed["nav"], "#/checks")
+    assert (build["text"], build["cls"]) == ("Checks could not run", "bad tail--wrap")
+    assert (checks["text"], checks["cls"]) == ("Could not run", "bad")
+    assert _g9_status(failed["status"])["text"] == "Checks could not run"
+    assert "3 failed" not in failed["nav"] + failed["status"]
+    assert "KeyError" not in failed["nav"] + failed["status"] + "".join(failed["toasts"])
+
+
+def test_g9_a_change_on_disk_reads_not_checked_until_the_checks_ran_again(tmp_path: Path) -> None:
+    """States.md 4: the files changed behind the app; Not checked, with its tooltip, until
+    the run that follows has answered."""
+    snaps = _g9_shell(
+        tmp_path,
+        {
+            "file_stamps": [STAMPS_1, STAMPS_1, STAMPS_2],
+            "run_checks": [_g9_checks("ready"), _g9_checks("blocked", delay=1000, errors=1)],
+        },
+        ("blur", "focus", "wait:1200"),
+    )
+    moved = _g9_tail(snaps["focus"]["nav"], "#/build")
+    assert moved["text"] == "Not checked"
+    assert moved["tip"] == "The files changed. The checks run again."
+    assert moved["name"] == "Build: Not checked. The files changed. The checks run again."
+    assert _g9_status(snaps["focus"]["status"])["tip"] == "The files changed. The checks run again."
+    assert _g9_tail(snaps["wait"]["nav"], "#/build")["text"] == "Blocked"
+    assert _g9_tail(snaps["wait"]["nav"], "#/build")["tip"] == "Blocked, 1 error"
+
+
+def test_g9_a_skipped_check_reads_partly_checked_never_ready(tmp_path: Path) -> None:
+    """Plan G13 adds `skipped`; the shell shows the engine's word and the count."""
+    snaps = _g9_shell(tmp_path, {"run_checks": [_g9_checks("partly_checked", skipped=5)]}, ())
+    nav = snaps["open"]["nav"]
+    assert _g9_tail(nav, "#/build")["text"] == "Partly checked"
+    assert _g9_icon("info") in _g9_tail(nav, "#/build")["html"]
+    assert _g9_tail(nav, "#/checks")["text"] == "5 skipped"
+    assert _g9_status(snaps["open"]["status"])["text"] == "5 skipped"
+    assert "Ready" not in nav + snaps["open"]["status"]
+
+
+def test_g9_no_substation_no_checks_button() -> None:
+    ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    status = ui[ui.index("  function renderStatus() {") : ui.index("  /* No bridge:")]
+    assert "ns ? `${saveState()}" in status
+    assert status.count("checksButton()") == 1  # only on the substation's line
+
+
+def test_g9_the_rail_never_says_clear_or_failed() -> None:
+    """States.md 3: the rail's old words are gone; "Ready" only as section 4 defines it."""
+    ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    assert "Clear`" not in ui
+    assert "}Failed`" not in ui
+    assert "S.verify" not in ui
+    for name in ("screens-verify.js",):
+        assert "S.verify" not in (UI_DIR / name).read_text(encoding="utf-8"), name
+
+
+def test_g9_the_status_bar_button_uses_tokens_and_no_small_text() -> None:
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    rule = next(line for line in css.splitlines() if line.startswith(".status .status-checks {"))
+    assert "min-height: 24px;" in rule
+    assert "font-size: 12px;" in rule
+    assert "white-space: nowrap;" in rule
+    assert "#" not in rule  # colours are tokens
+    assert ".nav .tail.tail--wrap { white-space: normal;" in css
+    # the rail item line this item changed keeps no inline style (gap closure rule 5)
+    ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    item = ui[ui.index("  function navItem(") : ui.index("  function renderNav()")]
+    assert 'style="' not in item
+    assert '.nav a[aria-disabled="true"] { opacity: .45; pointer-events: none; }' in css
 
 
 def test_g2_the_offline_engine_page_keeps_its_own_page() -> None:
@@ -2078,6 +2359,85 @@ def test_g2_checks_shows_the_failure_block_without_a_link_to_itself(tmp_path: Pa
     assert "Open Checks" not in block
 
 
+@pytest.mark.parametrize(
+    ("reply", "banner"),
+    [
+        (
+            _g9_checks("blocked", errors=2),
+            '<div class="banner banner--bad" role="alert"><svg class="i " viewBox="0 0 24 24"'
+            ' aria-hidden="true" focusable="false">'
+            + _g9_icon("error")
+            + '</svg><div class="grow"><b>2 errors block the build.</b> Fix them below; the'
+            " checks run again when you save.</div></div>",
+        ),
+        (
+            _g9_checks("blocked", errors=1),
+            "<b>1 error blocks the build.</b> Fix it below; the checks run again when you save.",
+        ),
+        (
+            _g9_checks("do_not_issue", failed=3, warnings=2),
+            "<b>3 checks failed. Do not issue.</b> You can still build a draft.</div>"
+            '<a class="btn btn--secondary btn--sm" href="#/build">Go to Build</a>',
+        ),
+        (
+            _g9_checks("partly_checked", skipped=4),
+            '<div class="banner banner--info" role="status">',
+        ),
+        (
+            _g9_checks("partly_checked", skipped=4),
+            "<b>4 checks skipped.</b> The others passed or are listed below. A skipped check"
+            " says what it needs.</div></div>",
+        ),
+        (
+            _g9_checks("ready", warnings=2),
+            "<b>Ready.</b> No errors, no failed checks. 2 warnings to read first.</div>"
+            '<a class="btn btn--primary btn--sm" href="#/build">Go to Build</a>',
+        ),
+        (
+            _g9_checks("ready"),
+            "<b>Ready.</b> No errors, no failed checks.</div>",
+        ),
+    ],
+)
+def test_g9_the_checks_banner_reads_the_engines_readiness(
+    tmp_path: Path, reply: dict[str, Any], banner: str
+) -> None:
+    """States.md 5.1, exactly; the rail reads the same answer, from one run."""
+    snaps = _failed_load(tmp_path, ("screens-verify.js",), "#/checks", {"run_checks": [reply]})
+    html = snaps["open"]["html"]
+    assert banner in html
+    assert "engine flag" not in html
+    assert _page_calls(snaps["open"]["calls"], "run_checks").count("run_checks") == 1
+    state = reply["data"]["readiness"]["state"]
+    word = {
+        "blocked": "Blocked",
+        "do_not_issue": "Do not issue",
+        "partly_checked": "Partly checked",
+    }
+    assert _g9_tail(snaps["open"]["nav"], "#/build")["text"] == word.get(state, "Ready")
+
+
+def test_g9_checks_keeps_its_page_while_a_long_run_is_busy(tmp_path: Path) -> None:
+    """States.md 5.1 Checking: the page keeps its content, the Run button is busy."""
+    snaps = _failed_load(
+        tmp_path,
+        ("screens-verify.js",),
+        "#/checks",
+        {
+            "file_stamps": [STAMPS_1, STAMPS_2],
+            "run_checks": [_g9_checks("ready"), _g9_checks("blocked", delay=1000, errors=1)],
+        },
+        ("open", "call:accept_warning", "wait:400"),
+    )
+    busy = snaps["wait"]["html"]
+    assert "<b>Ready.</b>" in busy  # the last answer stays until the new one arrives
+    assert (
+        'data-action="checks-rerun" aria-busy="true" disabled>'
+        '<span class="spinner"></span>Checking…' in busy
+    )
+    assert _g9_tail(snaps["wait"]["nav"], "#/build")["text"] == "Checking…"
+
+
 def test_spares_page_and_preview_tab() -> None:
     # plan M64: a Spares page under Loose material and a Spare Parts Preview tab.
     ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
@@ -2441,7 +2801,8 @@ def test_g11_a_save_anywhere_or_a_change_on_disk_reads_the_inputs_again() -> Non
     assert "App.onDiskChange(() => { B.recheck = true; });" in verify
     assert (
         "window.addEventListener('hashchange', () => { if (App.route().a === 'build' && "
-        "cache.target) { B.recheck = true; reload('target'); App.render(); } });"
+        "cache.target && cache.target.state === 'loaded') { B.recheck = true; reload('target');"
+        " App.render(); } });"
     ) in verify  # coming back from a screen that saved
     assert "shown = settle(c)" in verify
     assert "if (B.state === 'done' && shown) result = done(B.result);" in verify
@@ -2457,6 +2818,123 @@ def test_g2_build_shows_the_failure_block_when_the_substation_cannot_be_read(
     )
     block = _shows_the_block(snaps, "build_target", "Could not read the substation for the build")
     assert 'href="#/checks">Open Checks</a>' in block
+
+
+BUILD_TARGET: dict[str, Any] = {
+    "ok": True,
+    "data": {
+        "file_name": "Rev02.xlsx",
+        "folder": "C:/p/gis01/out",
+        "exists": False,
+        "sheets": [{"name": "PSA1", "cabinet": "PSA Cabinet - 001"}],
+        "library": {"name": "psa-devices", "version": "1.0.0"},
+        "revision": "02",
+        "flags": 0,
+        "include": [],
+        "issue": {"refusal": None, "record": None, "issued": None, "last": None, "edited": None},
+        "inputs": "abc",
+        "problems": [],
+    },
+}
+OPEN_CHECKS = '<a class="btn btn--secondary btn--sm" href="#/checks">Open Checks</a>'
+
+
+@pytest.mark.parametrize(
+    ("reply", "line", "disabled"),
+    [
+        (
+            _g9_checks("blocked", errors=2),
+            '<div class="banner banner--bad" role="alert">',
+            2,
+        ),
+        (
+            _g9_checks("blocked", errors=2),
+            "<b>2 errors block the build.</b> Fix them under Checks, then come back.</div>"
+            + OPEN_CHECKS,
+            2,
+        ),
+        (
+            _g9_checks("do_not_issue", failed=3),
+            "<b>3 checks failed. Do not issue.</b> You can build a draft; Build as issued… will"
+            " refuse.</div>" + OPEN_CHECKS,
+            0,
+        ),
+        (
+            _g9_checks("partly_checked", skipped=4),
+            '<div class="banner banner--info" role="status">',
+            0,
+        ),
+        (
+            _g9_checks("partly_checked", skipped=4),
+            "<b>4 checks skipped.</b> Build a draft to read the full report.</div>" + OPEN_CHECKS,
+            0,
+        ),
+        (
+            _g9_checks("blocked", delay=1000, errors=2),
+            "<b>Not checked yet.</b> The build runs its own check report.</div>" + OPEN_CHECKS,
+            0,
+        ),
+    ],
+)
+def test_g9_the_build_line_and_buttons_read_the_same_readiness(
+    tmp_path: Path, reply: dict[str, Any], line: str, disabled: int
+) -> None:
+    """States.md 5.5: Blocked disables both buttons; Do not issue keeps the draft (G10, G11);
+    Not checked never disables Build a draft."""
+    snaps = _failed_load(
+        tmp_path,
+        ("screens-verify.js",),
+        "#/build",
+        {"build_target": [BUILD_TARGET], "run_checks": [reply]},
+    )
+    html = snaps["open"]["html"]
+    assert line in html
+    actions = html[html.index('<div class="build-actions">') :]
+    assert actions.count(" disabled") == disabled
+    if disabled:
+        assert "Unavailable until the 2 errors are fixed." in actions
+
+
+def test_g9_a_ready_build_has_no_readiness_line(tmp_path: Path) -> None:
+    snaps = _failed_load(
+        tmp_path,
+        ("screens-verify.js",),
+        "#/build",
+        {"build_target": [BUILD_TARGET], "run_checks": [_g9_checks("ready", warnings=2)]},
+    )
+    html = snaps["open"]["html"]
+    head = html[: html.index('<div class="build-grid')]
+    assert "banner" not in head
+    assert 'class="build-grid"' in html  # no gap above the form without a line
+
+
+def test_g9_build_shows_checks_could_not_run_with_retry(tmp_path: Path) -> None:
+    snaps = _failed_load(
+        tmp_path,
+        ("screens-verify.js",),
+        "#/build",
+        {"build_target": [BUILD_TARGET], "run_checks": [INTERNAL, CHECKS_PAGE]},
+        ("open", "retry"),
+    )
+    block = _block(snaps["open"]["html"])
+    assert "<span>Checks could not run</span></h2>" in block
+    assert 'id="failure-retry" data-action="failure-retry"' in block
+    assert 'data-action="build-run"' in snaps["open"]["html"]  # the form stays below the block
+    assert _page_calls(snaps["retried"]["calls"], "run_checks") == ["run_checks"]
+    assert 'class="failure"' not in snaps["retried"]["html"]
+
+
+def test_g9_build_reads_its_target_once_on_arrival(tmp_path: Path) -> None:
+    """Plan G2's open end: the arrival reloads the target only when it was already loaded."""
+    snaps = _failed_load(
+        tmp_path,
+        ("screens-verify.js",),
+        "#/build",
+        {"build_target": [BUILD_TARGET], "run_checks": [CHECKS_PAGE]},
+        ("open", "leave", "open"),
+    )
+    assert snaps["open"]["calls"].count("build_target") == 1
+    assert snaps["open-last"]["calls"].count("build_target") == 1  # back: read again, once
 
 
 def _actions_run(tag: str, action: str, event: str, tmp_path: Path) -> list[str]:

@@ -714,6 +714,16 @@ h3 .pe-head-sub { font-weight: 400; font-size: 13px; }
 .failure-title > svg { color: var(--color-danger-text); }
 .failure-msg { max-width: 70ch; }
 .failure-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+/* Readiness (docs/ui/states.md 5.2, 5.3; plan G9): the status bar's last item is a link to Checks; the Build tail wraps, never clips */
+.status .status-checks { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 8px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); color: var(--color-text); text-decoration: none; font-size: 12px; white-space: nowrap; flex: none; }
+.status .status-checks:hover { background: var(--color-selection); color: var(--color-text); }
+.status-checks-mark { display: inline-flex; }
+.status-checks-mark svg.i, .status-checks-mark .spinner { width: 14px; height: 14px; }
+.nav .tail.tail--wrap { white-space: normal; text-align: right; }
+.nav a[aria-disabled="true"] { opacity: .45; pointer-events: none; }
+/* Build (plan G9): the form and its aside, below the readiness line when there is one */
+.build-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--space-6); align-items: start; }
+.build-grid--after { margin-top: var(--space-5); }
 /* Home and Project: the library the app ships and the one a project names (plan M129) */
 .home-banner { margin-bottom: var(--space-4); }
 .lib-uses { margin-top: var(--space-2); color: var(--color-warning); }
