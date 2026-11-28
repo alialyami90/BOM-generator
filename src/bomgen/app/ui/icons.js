@@ -48,6 +48,8 @@ window.ICONS = {
   grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>',
   sort: '<path d="M8 5v14M5 16l3 3 3-3M16 19V5M13 8l3-3 3 3"/>',
   shield: '<path d="M12 3.5 19 6v5.5c0 4.2-2.8 7.4-7 9-4.2-1.6-7-4.8-7-9V6z"/><path d="m9 12 2.2 2.2L15.5 10"/>',
+  spares: '<rect x="4.5" y="4" width="15" height="7.5" rx="1"/><rect x="4.5" y="14" width="15" height="6" rx="1" stroke-dasharray="2.5 2"/>',
+  sliders: '<path d="M4 7h3M11 7h9M4 12h9M17 12h3M4 17h2M10 17h10"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="17" r="2"/>',
   waist: '<path d="M2.5 12h4.5M9.75 12h4.5M17 12h4.5"/>'
 };
 window.icon = (name, cls = '') =>
