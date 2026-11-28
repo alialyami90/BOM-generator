@@ -919,12 +919,13 @@ def test_g2_retrying_keeps_the_block_and_failing_again_returns_the_focus_to_retr
     ) in busy
     assert "Something went wrong inside the app" in busy  # the message stays while it retries
     assert 'role="alert"' not in busy  # each redraw inserts the block again; it is announced once
-    assert snaps["retrying"]["focus"] == ["failure-retry"]
+    # the redraw first gives the focus back where it was (G5), then the block moves it to Retry
+    assert snaps["retrying"]["focus"][-1] == "failure-retry"
     assert snaps["retrying"]["live"] == "Trying again."
     again = _block(snaps["retried"]["html"])
     assert "A file could not be read while reading the substation." in again
     assert 'aria-busy="true"' not in again
-    assert snaps["retried"]["focus"] == ["failure-retry"]
+    assert snaps["retried"]["focus"][-1] == "failure-retry"
     assert snaps["retried"]["live"] == "Still could not read the substation."
     assert snaps["retried"]["toasts"] == []
 
