@@ -4095,7 +4095,7 @@ _M133_UNNAMED = {
     "file": "C:/p/gis01/substation.yaml",
     "line": 142,
     "location": "not_a_field",
-    "message": "unknown key (check spelling)",
+    "message": "This setting is not known. Check the spelling.",
     "label": None,
     "where": "substation.yaml, line 142",
     "panel_name": None,
@@ -4113,7 +4113,7 @@ def test_n11_13_a_problem_with_no_field_names_its_key_and_its_file_and_line(
 
     assert _m133_rows(html)[0].split(" | ")[1:3] == [
         "substation.yaml, line 142",
-        "not_a_field: unknown key (check spelling)",
+        "not_a_field: This setting is not known. Check the spelling.",
     ]
     assert 'aria-label="Show the line: substation.yaml, line 142"' in html
 
@@ -4141,10 +4141,8 @@ def test_n11_13_the_failure_block_names_an_unknown_key_and_its_file_and_line(
     )
     block = _block(snaps["open"]["html"])
 
-    assert (
-        '<p class="failure-msg" id="failure-msg">not_a_field: unknown key (check spelling)</p>'
-        in block
-    )
+    said = "not_a_field: This setting is not known. Check the spelling."
+    assert f'<p class="failure-msg" id="failure-msg">{said}</p>' in block
     assert 'aria-label="Show the line: substation.yaml, line 142"' in block
 
 

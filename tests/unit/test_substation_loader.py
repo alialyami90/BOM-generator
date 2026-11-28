@@ -335,7 +335,7 @@ def test_generated_panel_options_are_checked_per_panel(tmp_path: Path) -> None:
         (
             "substation.yaml",
             "generated_panels.options_by_panel[2].bogus",
-            "unknown key (check spelling)",
+            "This setting is not known. Check the spelling.",
         )
     ]
 

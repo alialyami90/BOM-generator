@@ -1,5 +1,24 @@
 # v0.7 polish: the fix list for N11, N17 and L1
 
+## Status, 2026-11-29
+
+The rows below were handed to their owners and are merged on `main`, except those under "Left". The rows themselves are unchanged and
+still read as the audit of `4cb0fee`.
+
+- **Merged, by owner.** The agents' rows: `parts-network` (M130, #485), `panel-detailing` (M131, #486; M142, #503), `panel-layout`
+  (M132, #488; M139, #500), `issue-outputs` (M133, #498; M143, #507; M148, #512), `setup-design-basis` (M141, #505), `library-parts`
+  (M149, #511). The lead's rows: the problems' labels and places (M133's API), the shell (M137, #496), Loose material (M144, #501), M145 (#508: the fix button's
+  name, the import checklist's words, no Help stub, shared spacing classes, the dotted line of a derived value), one name for a row
+  (M146, #509) and the readiness call for the lists (M150, #513).
+- **Left.** L1.13 (the toast lane), L1.8 (selection against focus on the racks), L1.15 to L1.17 (the mark and two icons), N17.12 (one row
+  menu helper), N11.11 and N11.12 (the loader's messages in `io/references.py` and `io/errors.py`), and the engine's own check
+  messages, which wait for Ali because the golden check report pins their words.
+- **Found open on `main` by counting, not on the lead's list:** L1.25 (Project and Settings). `screens-projects.js` and
+  `screens-substation.js` still hold about 60 static `style` attributes between them; the test that counts them covers the other screens.
+- **Words now written in the design** from rows that merged: the blocked build's buttons (L1.11, `states.md` 5.5), Build's two groups of
+  switches (N17.8), an engine stop (N11.14, `states.md` 7.1), a label that carries its subject (M142, `states.md` 7.2), one name for a row
+  (`components.md` "Names of rows"), the shell (L1.14, L1.19, `components.md` "Top bar" and "Navigation rail").
+
 The impeccable audit of the built screens against `docs/ui`, for three items of
 [`docs/superpowers/plans/2026-11-28-gap-closure.md`](../superpowers/plans/2026-11-28-gap-closure.md):
 **N11** (internal names off the screens, the Checks table in G8's words), **N17** (layout and wording)
