@@ -65,7 +65,7 @@ def check_report(loaded: LoadedSubstation, result: BuildResult) -> CheckReport:
     items += dc_float_checks(tables, result.mains, loaded.library, loaded.constants)
     if result.heat is not None:
         items += ventilation_checks(result.heat)
-    di = di_capacity_check(result.panels, loaded.library)
+    di = di_capacity_check(result.panels, loaded.library, loaded.panels)
     if di is not None:
         items.append(di)
     items += part_number_checks(loaded.substation.equipment, loaded.library)
@@ -460,33 +460,82 @@ def ventilation_checks(heat: HeatResult) -> list[CheckItem]:
     return items
 
 
-def di_capacity_check(panels: Sequence[PanelBom], library: Library) -> CheckItem | None:
+def di_capacity_check(
+    panels: Sequence[PanelBom], library: Library, sources: Sequence[Panel]
+) -> CheckItem | None:
     """The hardwired DIs of every row and kit child against the substation's HWIO
-    total; None when there is neither."""
+    total; None when there is neither. A shortfall counts the modules of the first DI
+    module in BOM order and says where to add them (plan M128, D10 (a))."""
     hwio = sum(line.hwio for panel in panels for line in panel.lines)
     inputs = 0
+    first: tuple[str, str | None, DeviceType] | None = None  # panel, chassis tag, module
     for panel in panels:
         for line in panel.lines:
             device = library.get(line.part_id) if line.part_id else None
-            if device is not None and device.di_inputs:
-                qty = line.qty.value if isinstance(line.qty, QtySum) else line.qty
-                inputs += device.di_inputs * (qty if isinstance(qty, int) else 1)
+            qty = line.qty.value if isinstance(line.qty, QtySum) else line.qty
+            units = qty if isinstance(qty, int) else 1
+            if device is not None and device.di_inputs and units:
+                inputs += device.di_inputs * units
+                if first is None:
+                    chassis = panel.lines[line.parent].tag if line.parent is not None else None
+                    first = (panel.panel_id, chassis, device)
     if not hwio and not inputs:
         return None
+    by_id = {source.id: source for source in sources}
     message = f"{inputs} DIs for {hwio} HWIO points"
-    if not inputs:
+    values: dict[str, int | float | str] = {"di_inputs": inputs, "hwio": hwio}
+    if first is None:
         status = CheckStatus.WARN
-        message += "; the library lists no DI inputs, so the capacity cannot be checked"
+        message += _no_di_inputs(panels, library, by_id)
     elif inputs < hwio:
         status = CheckStatus.FAIL
-        message += "; too few DIs"
+        panel_id, tag, module = first
+        short = hwio - inputs
+        more = -(-short // module.di_inputs)
+        source = by_id[panel_id]
+        where = (
+            f"Add an I/O rack that carries them under {_app_path(*ADD_IO_RACK)}."
+            if source.generated
+            else f"Add them under {_app_path('Panels', source.cabinet_name, *ADD_TO_PANEL)}."
+        )
+        message += (
+            f"; too few DIs: {short} more point{'s' if short > 1 else ''}, {more} more"
+            f" {_part_name(module)} module{'s' if more > 1 else ''}"
+            f" ({module.di_inputs} DIs each){f' on {tag}' if tag else ''}"
+            f" in {source.cabinet_name}. {where}"
+        )
+        values |= {"shortfall": short, "modules_to_add": more}
     else:
         status = CheckStatus.PASS
-    return CheckItem(
-        check="di_capacity",
-        status=status,
-        message=message,
-        values={"di_inputs": inputs, "hwio": hwio},
+    return CheckItem(check="di_capacity", status=status, message=message, values=values)
+
+
+ADD_IO_RACK = ("Parts", "Add a device", "I/O rack")  # the Parts page's menu (plan M91)
+ADD_TO_PANEL = ("Devices", "Add device")  # a hand-written panel's tab and button
+
+
+def _app_path(*steps: str) -> str:
+    """Where a control is in the app, its screens' own names joined as the UI joins them."""
+    return " \u203a ".join(steps)
+
+
+def _no_di_inputs(panels: Sequence[PanelBom], library: Library, by_id: Mapping[str, Panel]) -> str:
+    """Why the DI capacity cannot be counted: an I/O rack whose modules list no
+    digital inputs, or no rack and no part with them at all (plan M128)."""
+    for table in panels:
+        for line in table.lines:
+            rack = library.get(line.part_id) if line.part_id else None
+            if rack is not None and rack.category is Category.IO_CHASSIS:
+                name = f"{line.tag} ({_part_name(rack)})" if line.tag else _part_name(rack)
+                return (
+                    f"; the library gives no digital inputs for the modules of {name}"
+                    f" in {by_id[table.panel_id].cabinet_name}, so the shortfall cannot be"
+                    " counted. Set Digital inputs on its DI module in the Library."
+                )
+    return (
+        "; no panel has an I/O rack or a part with digital inputs, so the capacity cannot"
+        f" be checked. Add an I/O rack under {_app_path(*ADD_IO_RACK)} or under a panel's"
+        f" {_app_path(*ADD_TO_PANEL)}, or set Digital inputs on the DI module in the Library."
     )
 
 

@@ -321,6 +321,8 @@ def test_ventilation_checks_use_the_chosen_ventilation() -> None:
 
 
 DI_CARD = device("DI-24", di_inputs=24)
+RACK = device("RACK", "io_chassis")
+CABINET = panel([{"part_id": "RACK"}], id="p1")  # "PSA Cabinet - 001", hand-written
 
 
 def bom(*lines: BomLine) -> PanelBom:
@@ -334,27 +336,91 @@ def di_lines(cards: int, hwio: int) -> PanelBom:
     )
 
 
+def rack_lines(cards: int, hwio: int) -> PanelBom:
+    """An I/O rack tagged PSA1-HWIO whose kit carries ``cards`` DI cards."""
+    return bom(
+        BomLine(group=Group.B, tag="PSA1-HWIO", description="Rack", qty=1, part_id="RACK"),
+        BomLine(group=Group.B, description="DI card", qty=cards, part_id="DI-24", parent=0),
+        BomLine(group=Group.B, tag="IED", description="IED", qty=1, hwio=hwio),
+    )
+
+
 def test_di_capacity_covers_the_hwio_total() -> None:
-    item = di_capacity_check([di_lines(2, 30), di_lines(0, 18)], library(DI_CARD))
+    item = di_capacity_check([di_lines(2, 30), di_lines(0, 18)], library(DI_CARD), [CABINET])
     assert item is not None
     assert (item.check, item.status) == ("di_capacity", CheckStatus.PASS)
     assert item.values == {"di_inputs": 48, "hwio": 48}
+    assert item.message == "48 DIs for 48 HWIO points"
 
 
 def test_di_capacity_below_the_hwio_total_fails() -> None:
-    item = di_capacity_check([di_lines(2, 49)], library(DI_CARD))
+    item = di_capacity_check([di_lines(2, 49)], library(DI_CARD), [CABINET])
     assert item is not None
     assert item.status is CheckStatus.FAIL
 
 
+def test_di_shortfall_names_the_modules_the_chassis_carries_and_the_panel_editor() -> None:
+    # 48 DIs for 73 points: 25 short, two more 24 DI cards on the rack (plan M128, D10 (a))
+    item = di_capacity_check([rack_lines(2, 73)], library(DI_CARD, RACK), [CABINET])
+    assert item is not None
+    assert item.status is CheckStatus.FAIL
+    assert item.message == (
+        "48 DIs for 73 HWIO points; too few DIs: 25 more points, 2 more Acme DI-24 modules"
+        " (24 DIs each) on PSA1-HWIO in PSA Cabinet - 001. Add them under"
+        " Panels \u203a PSA Cabinet - 001 \u203a Devices \u203a Add device."
+    )
+
+
+def test_di_shortfall_values_carry_the_points_and_the_modules_to_add() -> None:
+    item = di_capacity_check([rack_lines(2, 49)], library(DI_CARD, RACK), [CABINET])
+    assert item is not None
+    assert item.values == {"di_inputs": 48, "hwio": 49, "shortfall": 1, "modules_to_add": 1}
+    assert "too few DIs: 1 more point, 1 more Acme DI-24 module (24 DIs each)" in item.message
+
+
+def test_di_shortfall_in_a_layout_panel_points_to_an_io_rack_on_parts() -> None:
+    laid_out = CABINET.model_copy(update={"generated": True})
+    item = di_capacity_check([rack_lines(2, 73)], library(DI_CARD, RACK), [laid_out])
+    assert item is not None
+    assert item.message.endswith(
+        "on PSA1-HWIO in PSA Cabinet - 001."
+        " Add an I/O rack that carries them under Parts \u203a Add a device \u203a I/O rack."
+    )
+
+
+def test_di_shortfall_of_a_module_row_without_a_chassis_names_only_the_panel() -> None:
+    item = di_capacity_check([di_lines(2, 49)], library(DI_CARD), [CABINET])
+    assert item is not None
+    assert "(24 DIs each) in PSA Cabinet - 001. Add them under" in item.message
+
+
 def test_hwio_without_di_inputs_in_the_library_is_a_warning() -> None:
-    item = di_capacity_check([di_lines(2, 10)], library(device("DI-24")))
+    item = di_capacity_check([di_lines(2, 10)], library(device("DI-24")), [CABINET])
     assert item is not None
     assert item.status is CheckStatus.WARN
+    assert item.message == (
+        "0 DIs for 10 HWIO points; no panel has an I/O rack or a part with digital inputs,"
+        " so the capacity cannot be checked. Add an I/O rack under Parts \u203a Add a device"
+        " \u203a I/O rack or under a panel's Devices \u203a Add device, or set Digital inputs"
+        " on the DI module in the Library."
+    )
+
+
+def test_hwio_on_a_chassis_whose_modules_list_no_inputs_names_the_chassis() -> None:
+    lib = library(device("DI-24"), RACK)
+    item = di_capacity_check([rack_lines(2, 10)], lib, [CABINET])
+    assert item is not None
+    assert item.status is CheckStatus.WARN
+    assert item.message == (
+        "0 DIs for 10 HWIO points; the library gives no digital inputs for the modules of"
+        " PSA1-HWIO (Acme RACK) in PSA Cabinet - 001, so the shortfall cannot be counted."
+        " Set Digital inputs on its DI module in the Library."
+    )
+    assert item.values == {"di_inputs": 0, "hwio": 10}
 
 
 def test_no_hwio_and_no_di_inputs_is_not_checked() -> None:
-    assert di_capacity_check([di_lines(0, 0)], library(DI_CARD)) is None
+    assert di_capacity_check([di_lines(0, 0)], library(DI_CARD), [CABINET]) is None
 
 
 def test_library_version_mismatch_is_a_warning() -> None:
