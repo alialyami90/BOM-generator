@@ -1170,9 +1170,31 @@ def test_max_panels_caps_fill() -> None:
     assert kinds(layout) == ["panel-limit"]
     assert layout.issues[0].subject == "sw#17"
     assert layout.issues[0].message == (
-        "SW (unit 17) does not fit in 2 panels: it is 1 U short. "
+        "SW (17 of 17) does not fit in 2 panels: it is 1 U short. "
         "Raise Most panels on Parts, or remove a device."
     )
+
+
+def test_r7_m135_ruling_4_a_sentence_names_a_unit_of_a_row_with_several_n_of_count() -> None:
+    """Design ruling 4 of M135: "(2 of 3, side A)", not "(unit 2, side A)", which reads as
+    the row's number; a unit the row no longer has keeps "unit 4"; a row with one unit a
+    side adds no count."""
+    units = [*pair("l1", 1), *pair("l1", 2), *pair("l1", 3), u("rtac", 1, NONE, h=2)]
+    layout = auto_layout(
+        units,
+        RULES,
+        moves=[
+            DeviceMove(device="l1", unit=2, side="a", panel=9),
+            DeviceMove(device="l1", unit=4, side="a", panel=1),
+            DeviceMove(device="rtac", unit=1, panel=9),
+        ],
+    )
+    assert [i.message for i in layout.issues] == [
+        "L1 (2 of 3, side A) cannot go to panel 9: the layout has 2 panels. Pin it in one of them.",
+        "A pin on the Panels board names L1 (unit 4, side A), which this substation no "
+        "longer has. Unpin it on the Panels board to clear this.",
+        "RTAC cannot go to panel 9: the layout has 2 panels. Pin it in one of them.",
+    ]
 
 
 def test_max_panels_takes_a_common_device_in_the_last_panel() -> None:

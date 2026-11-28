@@ -321,3 +321,54 @@ def test_r5_a_desk_part_row_offers_no_panel_or_rack_priority(
     rows = parts_page(project, "gis01", LibraryStore(tmp_path / "libraries"))["parts"]["rows"]
     desk = {r["id"]: r["placement"] for r in rows if r["id"] in ("mon", "kbd")}
     assert desk == {"mon": None, "kbd": None}
+
+
+# Design ruling 4 of M135 (M139): rows that share a label are numbered as Parts numbers
+# them, and a unit of a row with several reads "(1 of 3)" (docs/ui/components.md "Names
+# of rows")
+
+
+def _m139_second_io_rack(substation: Path) -> None:
+    row = "  - { id: hwio, part_id: SEL-2240, role: other }"
+    edit(substation, row, row + "\n  - { id: hwio-2, part_id: SEL-2240, role: other }")
+
+
+def _m139_units(found: Any) -> list[Any]:
+    return [u for p in found["panels"] for u in p["units"]]
+
+
+def test_m135_ruling_4_the_board_numbers_shared_labels_as_parts_does(
+    tmp_path: Path, app: api.Api, project: Path, substation: Path
+) -> None:
+    _m139_second_io_rack(substation)
+    rows = parts_page(project, "gis01", LibraryStore(tmp_path / "libraries"))["parts"]["rows"]
+    parts = {r["id"]: r["label"] for r in rows}
+    units = _m139_units(page(app, project))
+    assert (parts["hwio"], parts["hwio-2"]) == ("I/O rack 1", "I/O rack 2")
+    assert {u["device"]: u["row"] for u in units} == {
+        u["device"]: parts[u["device"]] for u in units
+    }
+    names = {u["device"]: u["name"] for u in units}
+    assert (names["hwio"], names["hwio-2"], names["rtac"]) == ("I/O rack 1", "I/O rack 2", "RTAC")
+
+
+def test_m135_ruling_4_a_unit_of_a_row_with_several_reads_n_of_count(
+    app: api.Api, project: Path
+) -> None:
+    """The count is per side, as the side is in the badge: "L1 switch (2 of 3)" on side A
+    and on side B; a row with one unit a side adds nothing."""
+    units = _m139_units(page(app, project))
+    l1 = sorted((u["side"], u["n"], u["name"]) for u in units if u["device"] == "l1")
+    assert l1 == [(s, n, f"L1 switch ({n} of 3)") for s in "AB" for n in (1, 2, 3)]
+    assert {u["name"] for u in units if u["device"] == "l2"} == {"L2 switch"}
+
+
+def test_m135_ruling_4_a_deleted_unit_does_not_renumber_the_others(
+    app: api.Api, project: Path, substation: Path
+) -> None:
+    edit(substation, "  removed: []", "  removed: [{ device: l1, unit: 2 }]")
+    units = [u for u in _m139_units(page(app, project)) if u["device"] == "l1"]
+    assert sorted({(u["n"], u["of"], u["name"]) for u in units}) == [
+        (1, 3, "L1 switch (1 of 3)"),
+        (3, 3, "L1 switch (3 of 3)"),
+    ]

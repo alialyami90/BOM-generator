@@ -61,8 +61,7 @@
 
   /* ---------- Panels ---------- */
   let selected = '';  // `${panel}:${key}:${side}` of the selected unit
-  const ROLES = { fopp: 'Fibre patch panel', l2_switch: 'L2 switch', l1_switch: 'L1 switch', ext_switch: 'External switch', firewall: 'Firewall' };
-  const name = (u) => (ROLES[u.role] ? `${ROLES[u.role]}${u.of > 1 ? ' ' + u.n : ''}` : u.label);
+  const name = (u) => u.name;  // its row's name as Parts gives it, "(2 of 3)" on a row with several (design ruling 4, M135)
   const part = (u) => (name(u).startsWith(u.part_name) ? '' : u.part_name);  // make and model (polish N11.39)
   const uid = (p, u) => `${p.number}:${u.key}:${u.side || ''}`;
   let showIssues = false;
@@ -169,7 +168,7 @@
     rack.forEach((u) => {
       const id = uid(p, u), isSel = id === selected, isPartner = partner && `${u.key}:${u.side}` === partner;
       cards.push(`<div class="dev ${u.cable_manager_u ? 'has-cm' : ''} ${isSel ? 'is-sel' : ''} ${isPartner ? 'is-partner' : ''} ${u.pinned ? 'is-pinned' : ''} ${movable ? 'is-movable' : ''}" tabindex="0" role="button" aria-pressed="${isSel}"${movable ? ' aria-describedby="pv-keys"' : ''} data-action="pv-select-dev" data-uid="${esc(id)}" style="height:${u.block_u * U}px"
-        aria-label="${esc(name(u))}${u.side ? ', side ' + u.side : ', common'}, ${u.block_u} U${u.cable_manager_u ? ' including a 1 U cable manager' : ''}${u.pinned ? ', pinned by an override' : ''}" title="${esc(u.label)}">
+        aria-label="${esc(name(u))}${part(u) ? ', ' + esc(part(u)) : ''}${u.side ? ', side ' + u.side : ', common'}, ${u.block_u} U${u.cable_manager_u ? ' including a 1 U cable manager' : ''}${u.pinned ? ', pinned by an override' : ''}${isSel ? ', selected' : ''}" title="${esc(u.label)}">
         <span class="dev-row" style="height:${u.height_u * U - 2}px">${movable ? `<span class="dev-grip">${icon('grip')}</span>` : ''}${isSel ? `<span class="dev-sel">${icon('check')}</span>` : ''}<span class="dev-main"><b>${esc(name(u))}</b>${u.height_u >= 2 && part(u) ? `<span class="dev-part">${esc(part(u))}</span>` : ''}</span>${u.pinned ? `<span class="dev-flag" title="Pinned by an override: stays here when the network changes">${icon('pin')}</span>` : ''}<span class="dev-u">${u.height_u} U</span></span>${u.cable_manager_u ? `<span class="dev-cm">Cable manager<span class="dev-u">${u.cable_manager_u} U</span></span>` : ''}</div>`);
       if (u.plate_below_u) cards.push(`<div class="plate" style="height:${u.plate_below_u * U}px" title="Blank plate (not in the BOM)"></div>`);
     });
@@ -195,9 +194,13 @@
   const history = [];  // {overrides, removed} before each write, for Undo
   const unitOf = (id) => { for (const p of LAY.data.panels) for (const u of p.units) if (uid(p, u) === id) return { p, u }; return null; };
   const seen = {};  // device id -> {name, of}, kept so a deleted device still has its name
-  const learn = (d) => d.panels.forEach((p) => p.units.forEach((u) => { seen[u.device] = { name: ROLES[u.role] || u.label, of: u.of }; }));
-  const deviceName = (device) => (seen[device] ? seen[device].name : device);
-  const nth = (device, unit) => (unit && (!seen[device] || seen[device].of > 1) ? ' ' + unit : '');
+  const learn = (d) => d.panels.forEach((p) => p.units.forEach((u) => { seen[u.device] = { name: u.row, of: u.of }; }));
+  /* A unit a pin or deletion names: "L1 switch (2 of 3, side A)", as the layout's sentences name it; "unit 4" when the row has no such unit. */
+  const named = (device, unit, ...more) => {
+    const s = seen[device], count = !unit ? '' : s && unit <= s.of ? (s.of > 1 ? `${unit} of ${s.of}` : '') : `unit ${unit}`;
+    const bits = [count, ...more].filter(Boolean);
+    return `${s ? s.name : device}${bits.length ? ` (${bits.join(', ')})` : ''}`;
+  };
   const lower = (side) => (side ? side.toLowerCase() : null);
   /* An override that places this unit: its pair move, or a move of the unit itself. */
   const places = (o, u, alone) => (o.pair === u.device && (o.unit == null || o.unit === u.n) && !alone)
@@ -209,11 +212,11 @@
     : { device: u.device, unit: u.n, side: alone ? lower(u.side) : null, panel: n, position });
   const describe = (o) => {
     const at = o.position ? `, position ${o.position}` : '';
-    return o.pair ? `${deviceName(o.pair)}${nth(o.pair, o.unit)} (pair) to panels ${o.panel[0]} and ${o.panel[1]}${at}`
-      : `${deviceName(o.device)}${nth(o.device, o.unit)}${o.side ? ' side ' + o.side.toUpperCase() : ''} to panel ${o.panel}${at}`;
+    return o.pair ? `${named(o.pair, o.unit, 'pair')} to panels ${o.panel[0]} and ${o.panel[1]}${at}`
+      : `${named(o.device, o.unit, o.side ? 'side ' + o.side.toUpperCase() : '')} to panel ${o.panel}${at}`;
   };
   const sentence = (t) => { const x = String(t).replace(/^./, (m) => m.toUpperCase()); return /[.!?]$/.test(x) ? x : x + '.'; };
-  const unitName = (r) => `${deviceName(r.device)}${nth(r.device, r.unit)}${r.side ? ' side ' + r.side.toUpperCase() : ''}`;
+  const unitName = (r) => named(r.device, r.unit, r.side ? 'side ' + r.side.toUpperCase() : '');
 
   /* Write overrides and/or removed; the bridge refuses what the layout cannot take. */
   function write(change, said, undoable = true, ic = 'pin') {
@@ -263,9 +266,9 @@
     const u = sel.u, r = { device: u.device, unit: u.n };
     const rack = sel.p.units.filter((x) => x.block_u > 0), i = rack.indexOf(u);
     const near = [u, ...rack.slice(i + 1), ...rack.slice(0, i).reverse()].map((x) => uid(sel.p, x));  // u first: a refused delete keeps it
-    const what = [part(u), u.side ? 'both units' : ''].filter(Boolean).join(', ');
+    const what = [u.of > 1 ? `${u.n} of ${u.of}` : '', part(u), u.side ? 'both units' : ''].filter(Boolean).join(', ');
     selected = '';
-    write({ removed: [...LAY.data.removed, r], overrides: LAY.data.overrides.filter((x) => !places(x, u, false)) }, `Deleted ${name(u)}${what ? ` (${what})` : ''} from the BOM. Press Ctrl+Z to undo.`, true, 'trash').then(() => {
+    write({ removed: [...LAY.data.removed, r], overrides: LAY.data.overrides.filter((x) => !places(x, u, false)) }, `Deleted ${u.row}${what ? ` (${what})` : ''} from the BOM. Press Ctrl+Z to undo.`, true, 'trash').then(() => {
       const id = near.find((x) => unitOf(x)), el = $(id ? `[data-uid="${CSS.escape(id)}"]` : `.bcol[data-panel="${sel.p.number}"] .bcol-name`);
       if (el) el.focus();
     });

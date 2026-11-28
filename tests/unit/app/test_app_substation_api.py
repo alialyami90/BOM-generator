@@ -135,6 +135,70 @@ def test_a_substation_with_errors_still_opens_with_located_problems(
     assert "ied_count" in page["yaml"]
 
 
+def test_n11_13_settings_and_parts_get_each_problem_s_label_and_place(
+    app: api.Api, project: Path
+) -> None:
+    """polish-v07 N11.13 for N11.22: the page that opens with problems names each one."""
+    edit(project.parent / SUBSTATION, "ied_count: 40", "ied_count: lots")
+
+    for page in (
+        ok(app.open_substation(str(project), "gis01")),
+        ok(app.parts_page(str(project), "gis01")),
+    ):
+        (found,) = [p for p in page["problems"] if p["location"] == "network.ied_count"]
+        assert (found["label"], found["where"]) == ("Field IEDs", "Parts")
+
+
+def test_n11_13_settings_and_parts_name_an_unknown_key_by_its_file_and_line(
+    app: api.Api, project: Path
+) -> None:
+    file = project.parent / SUBSTATION
+    file.write_text(file.read_text(encoding="utf-8") + "not_a_field: 1\n", encoding="utf-8")
+    line = len(file.read_text(encoding="utf-8").splitlines())
+
+    for page in (
+        ok(app.open_substation(str(project), "gis01")),
+        ok(app.parts_page(str(project), "gis01")),
+    ):
+        (found,) = [p for p in page["problems"] if p["location"] == "not_a_field"]
+        assert (found["label"], found["where"]) == (None, f"substation.yaml, line {line}")
+
+
+@pytest.mark.parametrize(
+    ("location", "label", "where", "panel"),
+    [
+        (
+            "layout: loose_material.items[0].fed_from",
+            "Panel layout",
+            "Loose material, item 1 (Ultraview NAP-K55)",
+            None,
+        ),
+        ("layout: panel 2", "Panel layout", "PSA Cabinet - 002", "PSA Cabinet - 002"),
+        ("layout: psa3", "Panel layout", "PSA Cabinet - 003", "PSA Cabinet - 003"),
+        ("layout: gw#1/A", "Panel layout", "Parts, SEL SEL-3555", None),
+        ("design_basis.time_sync", "Time synchronisation", "Settings, Design basis", None),
+        ("constants.dc_float_v", "Battery float voltage", "Settings, Design constants", None),
+        ("generated_panels.options_by_panel[2].ventilation", "Ventilation", "PSA Cabinet - 002",
+         "PSA Cabinet - 002"),
+        ("generated_panels.options.main_mcb_override_a", "Main MCB rating",
+         "All generated panels", None),
+    ],
+)  # fmt: skip
+def test_n11_13_each_kind_of_place_is_named_as_the_screens_name_it(
+    project: Path, location: str, label: str, where: str, panel: str | None
+) -> None:
+    from bomgen.app.substations import described, places
+    from bomgen.io.loader import load_substation
+
+    file = project.parent / SUBSTATION
+    loaded = load_substation(file)
+    at = places(project, file, loaded, loaded.library)
+
+    found = described({"file": file, "location": location, "message": "m"}, at)
+
+    assert (found["label"], found["where"], found["panel_name"]) == (label, where, panel)
+
+
 def test_an_unknown_substation_is_refused(app: api.Api, project: Path) -> None:
     envelope = app.open_substation(str(project), "nope")
 
@@ -173,6 +237,26 @@ def test_a_project_that_cannot_be_read_gives_its_own_problems(
     assert envelope["ok"] is False
     assert envelope["error"]["kind"] == "project_invalid"  # type: ignore[index]
     assert "project.yaml" in envelope["error"]["message"]  # type: ignore[index]
+
+
+def test_q140_a_page_that_fails_on_the_project_s_problems_carries_them_located(
+    app: api.Api, project: Path
+) -> None:
+    """Plan Q140 (1): the failure block's Go to the field needs the problems themselves."""
+    edit(project, "\nlibrary:", "\nlibary:")
+
+    envelope = app.open_substation(str(project), "gis01")
+
+    error: dict[str, Any] = envelope["error"]  # type: ignore[assignment]
+    assert error["kind"] == "project_invalid"
+    (problem,) = [p for p in error["problems"] if p["location"] == "libary"]
+    assert problem["level"] == "error"
+    assert problem["file"].endswith("project.yaml")
+    assert problem["message"]
+    assert problem["line"]
+    # an unknown key has no field in words: its file and line say where (polish-v07 N11.13)
+    assert (problem["label"], problem["where"]) == (None, f"project.yaml, line {problem['line']}")
+    json.dumps(envelope)
 
 
 def test_a_library_that_is_not_installed_is_a_problem(app: api.Api, project: Path) -> None:

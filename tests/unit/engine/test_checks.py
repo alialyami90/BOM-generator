@@ -240,6 +240,26 @@ def test_m121_check_report_flags_the_siemens_sfps_of_a_sel_l1_switch(tmp_path: A
     )
 
 
+def test_n11_10_every_item_on_a_panel_carries_the_panels_name() -> None:
+    """polish-v07 N11.10: the screens print the name; the id stays to navigate."""
+    from pathlib import Path
+
+    from bomgen.checks import check_report
+    from bomgen.engine.pipeline import build
+    from bomgen.io.loader import load_substation
+
+    repo = Path(__file__).resolve().parents[3]
+    loaded = load_substation(repo / "examples" / "substations" / "gis01" / "substation.yaml")
+    names = {p.id: p.cabinet_name for p in loaded.panels}
+
+    items = check_report(loaded, build(loaded)).items
+
+    assert {i.panel_name for i in items if i.panel_id is None} == {None}
+    on_panels = [i for i in items if i.panel_id is not None]
+    assert on_panels
+    assert all(i.panel_name == names[i.panel_id or ""] for i in on_panels)
+
+
 def test_main_below_design_current_fails() -> None:
     (item,) = dc_main_checks(
         [DcMains(panel_id="p", design_current_a=7.1, rating_a=6, rule_rating_a=6)]
