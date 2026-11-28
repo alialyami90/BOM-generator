@@ -153,10 +153,17 @@ records:
         model: RSPE35
         ordering_code: RSPE35-24044O7T99SK9V999HHPE2S
         description: Managed DIN-rail switch, 4 Gigabit combo + 8 Fast Ethernet TX, PRP and HSR, 60-250 VDC / 110-230 VAC
-        unit_power_w: 18
+        unit_power_w: 36
         url: https://ipd.com.au/managed-din-rail-switch-rspe35-24044o7t99sk9v999hhpe2s-942-084-999-005
-        notes: 'Weaker fit: the distributor page (Hirschmann 942 084-999-005) lists PRP and HSR but not RedBox mode, and
-          the temperature is 0 to +60 C, not -40. The 18 W is the page''s "rated power". A larger part than the
+        notes: 'Weaker fit: the distributor page (Hirschmann 942 084-999-005) lists PRP and HSR but not RedBox mode.
+          Power and temperature are from the maker''s RSPE brochure (Belden, Hirschmann RSPE Modular Managed
+          Industrial DIN Rail Switches, 2020-07), whose RSPE35/37 column gives "Maximum 36 W plus PoE" (the
+          RSPE30/32 column gives 34 W). The brochure gives the operating range as -40 to +70 C for the extended
+          (EEC) models and 0 to +60 C for the standard model. This code starts its second block with S, which
+          the RSP order-code key (seen only in a search-result summary, document not opened) reads as standard
+          (T is extended, E extended with conformal coating); the RSPE35 code key itself was not read (the manual was refused), so the 0 to +60 C rests on that
+          letter and on the distributor page (0 to +60 C for this code). The -40 to +70 C figures belong to
+          the EEC codes (T), for example RSPE30-8TX/4C-EEC-2HV-3S, not to this one. A larger part than the
           original (12 ports, two media-module slots). Hirschmann''s RED25 (7 W, 12-48 VDC) was rejected: no 125 VDC input.'
         verified: true
         height_u: 0
@@ -168,8 +175,10 @@ records:
         supply_option: 1 x 60-250 VDC (48-320 VDC) and 110-230 VAC (88-265 VAC), one supply
         supply_ok: true
         power_supplies: 1
-        power_basis: datasheet_typical
-        power_note: The distributor page gives "Rated power 18 W" and no separate consumption figure.
+        power_basis: datasheet_max
+        power_note: 'Hirschmann RSPE brochure (Belden, 2020-07), RSPE35/RSPE37 column: maximum 36 W plus PoE
+          (this code has no PoE). The 18 W of the distributor page ("Rated power") was replaced.'
+        power_source: https://assets.belden.com/m/3fda572a24156070/original/RSPE-Modular-Managed-Industrial-DIN-Rail-Switches-Hirschmann-2020-07.pdf
         inrush_basis: not_given
         operating_temp_c:
           min: 0
@@ -183,6 +192,7 @@ records:
           weight_kg: 2.2
         sources:
         - https://ipd.com.au/managed-din-rail-switch-rspe35-24044o7t99sk9v999hhpe2s-942-084-999-005
+        - https://assets.belden.com/m/3fda572a24156070/original/RSPE-Modular-Managed-Industrial-DIN-Rail-Switches-Hirschmann-2020-07.pdf
       mid:
         model: RSPE35
         ordering_code: RSPE35-24044O7T99SK9V999HHPE2S
@@ -193,8 +203,8 @@ records:
         mounting_kind: din_rail
         supply_type: VDC
         voltage_v: 125
-        unit_power_w: 18
-        power_basis: datasheet_typical
+        unit_power_w: 36
+        power_basis: datasheet_max
         power_note: Same part as low.
         inrush_basis: not_given
       high:
@@ -207,8 +217,8 @@ records:
         mounting_kind: din_rail
         supply_type: VDC
         voltage_v: 125
-        unit_power_w: 18
-        power_basis: datasheet_typical
+        unit_power_w: 36
+        power_basis: datasheet_max
         power_note: Same part as low.
         inrush_basis: not_given
   sources:
