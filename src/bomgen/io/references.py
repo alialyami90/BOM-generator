@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
+from bomgen.engine.mcb import amps_list
 from bomgen.io.errors import Issue, Loc, format_location
 from bomgen.io.yaml_source import YamlSource
 from bomgen.models.library import (
@@ -171,10 +172,57 @@ def _housekeeping_refs(base: Loc, housekeeping: Housekeeping) -> list[tuple[Loc,
     return refs
 
 
+# The MCB rating fields of a panel's options, by label as the panel editor shows them, and
+# whether the DC set sizes them (ADR 0023); every other rating is on the AC set.
+RATING_FIELDS: dict[str, tuple[str, bool]] = {
+    "main_mcb_override_a": ("Main MCB rating", True),
+    "dc_spare_rating_a": ("DC spare rating", True),
+    "ac_spare_rating_a": ("AC spare rating", False),
+}
+BRANCH_LABELS: dict[str, str] = {
+    "lamp": "Lamp breaker rating",
+    "fan": "Fan and thermostat breaker rating",
+    "thermostat": "Thermostat breaker rating",
+    "heater": "Heater breaker rating",
+}
+
+
+def rating_issues(
+    source: YamlSource, name: str, options: Mapping[str, object], library: Library
+) -> list[Issue]:
+    """Each MCB rating in ``options`` that its catalogue set lacks (plan M106), in the
+    engineer's words: the panel's name, the field's label and the set's ratings."""
+    catalogues = library.catalogues
+    found: list[tuple[Loc, str, bool, object]] = [
+        (("options", key), label, dc, options.get(key))
+        for key, (label, dc) in RATING_FIELDS.items()
+    ]
+    housekeeping = options.get("housekeeping")
+    branches = housekeeping.get("branch_ratings") if isinstance(housekeeping, Mapping) else None
+    if isinstance(branches, Mapping):
+        for load, label in BRANCH_LABELS.items():
+            loc: Loc = ("options", "housekeeping", "branch_ratings", load)
+            found.append((loc, label, False, branches.get(load)))
+    issues: list[Issue] = []
+    for loc, label, dc, rating in found:
+        mcb = catalogues.dc_mcb if dc else catalogues.mcb
+        if not isinstance(rating, int) or isinstance(rating, bool) or rating < 1:
+            continue  # absent, or refused by the model (a mirror's options are raw)
+        if rating in mcb.ratings_a:
+            continue
+        message = (
+            f"{name}, {label}: {rating} A is not in the {'DC' if dc else 'AC'} MCB set "
+            f"({mcb.family}); it has {amps_list(mcb)}"
+        )
+        issues.append(_issue(source, loc, message))
+    return issues
+
+
 def panel_issues(
     panel: Panel, source: YamlSource, library: Library, library_name: str
 ) -> list[Issue]:
-    """Unknown parts, port-plan keys matching no device, and unknown grounding busbars."""
+    """Unknown parts, port-plan keys matching no device, unknown grounding busbars, and MCB
+    ratings the catalogue set lacks."""
     issues: list[Issue] = []
     known_parts = set(library.part_ids())
     for index, device in enumerate(panel.devices):
@@ -198,6 +246,8 @@ def panel_issues(
             issues.append(_unknown_busbar(source, ("options", "grounding_busbars", index), busbar))
     socket_loc: Loc = ("options", "housekeeping", "socket")
     issues += socket_issues(source, socket_loc, panel.options.housekeeping.socket, library)
+    options = panel.options.model_dump(include=set(RATING_FIELDS) | {"housekeeping"})
+    issues += rating_issues(source, panel.cabinet_name, options, library)
     return issues
 
 
@@ -205,12 +255,13 @@ def mirror_issues(mirror: PanelMirror, source: YamlSource, library: Library) -> 
     """Unknown grounding busbars named in the mirror file's own ``options``.
 
     A mirror inherits the busbars of the panel it mirrors, which ``panel_issues`` already
-    checked there; only a list the mirror file sets itself is checked here. So is a chosen
-    socket.
+    checked there; only a list the mirror file sets itself is checked here. So are a chosen
+    socket and the MCB ratings.
     """
     housekeeping = mirror.options.get("housekeeping")
     socket = housekeeping.get("socket") if isinstance(housekeeping, dict) else None
     issues = socket_issues(source, ("options", "housekeeping", "socket"), socket, library)
+    issues += rating_issues(source, mirror.cabinet_name, mirror.options, library)
     busbars = mirror.options.get("grounding_busbars")
     if not isinstance(busbars, list):
         return issues

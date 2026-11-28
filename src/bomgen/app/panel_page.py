@@ -12,9 +12,11 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from ruamel.yaml.comments import CommentedMap
+
 from bomgen.app.network import _board
 from bomgen.app.output import problems_of
-from bomgen.app.substations import resolve
+from bomgen.app.substations import Resolved, resolve
 from bomgen.checks import duplicate_tag_checks
 from bomgen.engine.errors import EngineError
 from bomgen.engine.housekeeping import (
@@ -31,9 +33,12 @@ from bomgen.engine.pipeline import build
 from bomgen.engine.rules_text import cable_manager_rule, grounding_rule
 from bomgen.engine.units import DeviceRow, expand_devices
 from bomgen.io.edit import panel_options
+from bomgen.io.errors import Issue, Loc
 from bomgen.io.loader import LoadedSubstation
 from bomgen.io.parts_edit import has_l2_link
-from bomgen.io.yaml_source import read_yaml
+from bomgen.io.references import RATING_FIELDS
+from bomgen.io.round_trip import dump_text, load_text, remove_entry
+from bomgen.io.yaml_source import pending_texts, read_yaml
 from bomgen.library_store.store import LibraryStore
 from bomgen.models.bom import BomLine, Group, QtySum, StripRow
 from bomgen.models.calc import DcMains, FanChoice, HousekeepingBranch, SpareRatings
@@ -162,6 +167,66 @@ def part_list(loaded: LoadedSubstation) -> list[dict[str, str]]:
     ]
 
 
+def _rating_path(location: str) -> Loc | None:
+    """The path of a panel file's MCB rating field at ``location``, else None."""
+    path = tuple(location.split("."))
+    if path[:1] != ("options",):
+        return None
+    if len(path) == 2 and path[1] in RATING_FIELDS:
+        return path
+    if len(path) == 4 and path[1:3] == ("housekeeping", "branch_ratings"):
+        return path
+    return None
+
+
+def _without_refused_ratings(
+    project_file: Path, substation_id: str, found: Resolved, store: LibraryStore
+) -> tuple[Resolved, list[tuple[Issue, Loc]]]:
+    """When the only problems are refused MCB ratings in panel files (plan M106), the
+    substation loaded as if those values were not written, and the refusals; else ``found``
+    as it is. So the editor still opens on a file that holds such a value."""
+    refused = [(i, path) for i in found.problems if (path := _rating_path(i.location))]
+    if found.loaded is not None or not refused or len(refused) != len(found.problems):
+        return found, []
+    texts: dict[Path, CommentedMap] = {}
+    for issue, path in refused:
+        file = issue.file.resolve()
+        if file not in texts:
+            texts[file] = load_text(file.read_text(encoding="utf-8-sig"))
+        node: Any = texts[file]
+        for key in path[:-1]:
+            node = node[key]
+        remove_entry(node, path[-1])
+    with pending_texts({file: dump_text(data) for file, data in texts.items()}):
+        again = resolve(project_file, substation_id, store)
+    return (again, refused) if again.loaded is not None else (found, [])
+
+
+def _written_ratings(
+    options: list[dict[str, Any]], refused: list[tuple[Issue, Loc]], file: Path
+) -> list[dict[str, Any]]:
+    """This panel's refused ratings with their messages; ``options`` show them as written."""
+    data = read_yaml(file).data
+    rows = {o["key"]: o for o in options}
+    found = []
+    for issue, path in refused:
+        if issue.file.resolve() != file.resolve():
+            continue
+        value: Any = data
+        for key in path:
+            value = value[key]
+        found.append({"path": list(path), "value": value, "message": issue.message})
+        row = rows.get(path[1])
+        if row is None:
+            continue
+        row["own"] = True
+        if len(path) == 2:
+            row["value"] = value
+        else:
+            row["value"].setdefault(path[2], {})[path[3]] = value
+    return found
+
+
 def panel_page(
     project_file: Path, substation_id: str, panel_id: str, store: LibraryStore
 ) -> dict[str, Any]:
@@ -172,7 +237,9 @@ def panel_page(
         "reason": None,
         "engine_error": None,
         "panel": None,
+        "refused": [],  # refused MCB ratings in the panel's file, on their fields (plan M106)
     }
+    found, refused = _without_refused_ratings(project_file, substation_id, found, store)
     loaded = found.loaded
     if loaded is None:
         count = len(found.problems)
@@ -360,6 +427,8 @@ def panel_page(
         "parts": [] if board else part_list(loaded),
         "yaml": file.read_text(encoding="utf-8"),
     }
+    if refused:  # a generated panel's options are the substation's, so only the message
+        page["refused"] = _written_ratings([] if board else page["options"], refused, file)
     return page
 
 

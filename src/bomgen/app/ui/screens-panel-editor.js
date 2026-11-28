@@ -17,7 +17,7 @@
       PE.state = 'loading';
       const current = () => PE.key === key;
       Bridge.call('panel_page', S.project.file, S.sub, id)
-        .then((p) => { if (current()) PE.page = p; }).catch((err) => { if (current()) PE.error = err; })
+        .then((p) => { if (current()) { PE.page = p; seedRefused(p); } }).catch((err) => { if (current()) PE.error = err; })
         .then(() => { if (current()) { PE.state = 'loaded'; App.render(); } });
     }
     return PE.state === 'loaded' ? PE : null;
@@ -128,6 +128,18 @@
     write: (path, value) => Bridge.call('set_panel_field', S.project.file, S.sub, hPanel, path, typed(path, value)),
     done: changed
   });
+  /* A rating the panel's file holds that its MCB set lacks (plan M106): the page opens with the value
+     as written and the message on its field, until a value the set has is saved. */
+  let seeded = [];
+  function seedRefused(p) {
+    seeded.forEach((k) => { if (!(k in HD.draft)) delete HD.errors[k]; });
+    seeded = [];
+    if (!p.panel || p.panel.generated || (HD.dirty() && hPanel !== p.panel.id)) return;
+    p.refused.forEach((r) => {
+      const k = r.path[1] === 'housekeeping' ? `hk.${r.path.slice(2).join('.')}` : `o.${r.path[1]}`;
+      HD.errors[k] = r.message; seeded.push(k);
+    });
+  }
   App.sub.resets.push(() => { PD.reset(); HD.reset(); });
   /* The form of the panel on screen: the generated panels' (PD, pe-) or a hand-written one's (HD, ph-). */
   let F = PD, PFX = 'pe-';

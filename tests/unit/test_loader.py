@@ -245,6 +245,18 @@ def test_mirror_chosen_socket_is_reported_in_mirror_file(tmp_path: Path) -> None
     ]
 
 
+def test_a_mirror_own_rating_the_set_lacks_is_reported_in_the_mirror_file(tmp_path: Path) -> None:
+    p2 = default_p2()
+    p2["options"] = {"main_mcb_override_a": 7}
+    issues = issues_for(write_project(tmp_path, panels={"p2.yaml": p2}))
+    assert [(i.file.name, i.location) for i in issues] == [
+        ("p2.yaml", "options.main_mcb_override_a")
+    ]
+    assert issues[0].message.endswith(
+        "7 A is not in the DC MCB set (Acti9 iC60N); it has 1, 2, 6, 10 and 16 A"
+    )
+
+
 def test_duplicate_sheet_names_ignore_case(tmp_path: Path) -> None:
     p1 = default_p1()
     p1["sheet_name"] = "power consumption"

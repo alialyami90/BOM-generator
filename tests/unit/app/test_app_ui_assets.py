@@ -1679,3 +1679,12 @@ def test_design_basis_sets_the_nameplate_text_of_a_redbox_and_a_media_converter(
         ("media_converter", "Media converters"),
     ]
     assert Tagging.model_validate({"nameplate_pattern": dict.fromkeys(keys, "{tag}")})
+
+
+def test_a_refused_mcb_rating_is_shown_on_its_field_when_the_panel_opens() -> None:
+    """Plan M106: the page's refused ratings become the hand-written form's field messages,
+    keyed as the form keys the option and the housekeeping branch rating."""
+    editor = (UI_DIR / "screens-panel-editor.js").read_text(encoding="utf-8")
+    assert "PE.page = p; seedRefused(p);" in editor
+    assert "`hk.${r.path.slice(2).join('.')}` : `o.${r.path[1]}`" in editor
+    assert "HD.errors[k] = r.message" in editor
