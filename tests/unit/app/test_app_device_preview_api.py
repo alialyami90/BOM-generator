@@ -120,6 +120,34 @@ def test_an_issue_about_an_equipment_row_can_go_to_that_row(tmp_path: Path, proj
     assert no_number["message"] == "I/O rack: no part number; the BOM prints the library model"
 
 
+def test_a_layout_sentence_that_names_its_device_is_not_prefixed_with_the_row_label(
+    tmp_path: Path, project: Path
+) -> None:
+    """Polish N11.15: the layout names the device by make and model itself; the row is still
+    the place Go to the row opens."""
+    substation = project.parent / "substations" / "gis01" / "substation.yaml"
+    row = "  - { id: hwio, part_id: SEL-2240, role: other }"
+    text = substation.read_text(encoding="utf-8")
+    assert row in text
+    monitor = "\n  - { id: mon, part_id: NAP-F23.ADVANTECH-LOW, role: other }"
+    substation.write_text(text.replace(row, row + monitor, 1), encoding="utf-8")
+
+    page = device_preview_page(project, "gis01", LibraryStore(tmp_path / "libraries"))
+
+    issue = next(i for i in page["issues"] if i["kind"] == "desk-part")
+    assert issue["device"] == "mon"
+    assert " sits on the workstation desk" in issue["message"]
+    assert not issue["message"].startswith("Monitor")
+
+
+def test_preview_units_carry_their_part_by_make_and_model(tmp_path: Path, project: Path) -> None:
+    """Polish N11.39: the Part column prints make and model with the part id under it."""
+    page = device_preview_page(project, "gis01", LibraryStore(tmp_path / "libraries"))
+
+    gps = unit(page, "PSA1-L2-GPS-A01")
+    assert (gps["part_name"], gps["library_part_id"]) == ("SEL SEL-2488", "SEL-2488")
+
+
 def test_an_ac_unit_shows_its_ac_branch_mcb(tmp_path: Path, project: Path) -> None:
     """ADR 0025: each VAC unit gets its own AC branch MCB, shown as its PS1."""
     yaml = project.parent / "substations" / "gis01" / "substation.yaml"

@@ -440,6 +440,26 @@ body.is-dragging-dev { user-select: none; }
 .dev-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
 .dev.has-cm { flex-direction: column; align-items: stretch; gap: 0; padding: 0 6px; }
 .dev-cm { flex: none; height: 17px; display: flex; align-items: center; justify-content: space-between; gap: 6px; border-top: 1px dashed var(--color-border-control); font-size: 11.5px; color: var(--color-text-muted); margin: 0 -6px; padding: 0 6px; }
+/* Polish v0.7 (M132, docs/ui/polish-v07.md), the board and the Result card */
+.dev-u, .freeu, .reserve, .dev-cm { font-size: var(--type-small-size); }  /* L1.1: no text under 12 px */
+.dev-main .dev-part { font-size: var(--type-small-size); color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }  /* N11.39 */
+.dev-sel { display: inline-flex; color: var(--color-action-text); }  /* L1.9: the selected block's mark */
+.dev-sel svg.i { width: 12px; height: 12px; }
+/* L1.6: where a dragged device drops, in words; a refused column is hatched, so it differs without colour */
+.drag-say { min-height: 20px; display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); font-size: var(--type-small-size); color: var(--color-text-muted); }
+.drag-say svg.i { width: 14px; height: 14px; flex: none; }
+.drag-say.is-ok svg.i { color: var(--color-success); }
+.drag-say.is-bad { color: var(--color-danger-text); }
+/* L1.28: the static inline styles of screens-panels.js and screens-device-preview.js, as they were */
+.pv-mt-2 { margin-top: var(--space-2); }
+.pv-mt-3 { margin-top: var(--space-3); }
+.pv-mt-4 { margin-top: var(--space-4); }
+.pv-mb-3 { margin-bottom: var(--space-3); }
+.pv-lede { margin: var(--space-1) 0 var(--space-3); }
+.pv-issues { margin: 6px 0 0; padding-left: 18px; }
+.pv-issues-head { margin-top: 6px; }
+.pv-empty { max-width: 640px; }
+.pv-name { font-weight: 500; }
 
 /* Loose material (docs/ui/editing.md, Loose material v0.2) */
 .lm-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); align-items: start; }
@@ -628,6 +648,19 @@ body.is-dragging-dev { user-select: none; }
 .dp-bar { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; padding: var(--space-2) var(--space-3); margin-bottom: var(--space-3); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
 .dp-bar > span:first-child { margin-right: auto; }
 .dp-pn { min-width: 160px; max-width: 260px; overflow-wrap: anywhere; }  /* long ordering codes wrap; the rest of the row stays on one line */
+/* Polish v0.7 (M132, docs/ui/polish-v07.md), Panel layout */
+.eu, .elev-ruler, .elev-base, .elev-ghost, .pin-tag, .eu-cm { font-size: var(--type-small-size); }  /* L1.1: no text under 12 px */
+.eu-cm { line-height: 1; }  /* one line in the 16 px band (polish open question 5 (a)) */
+.eu-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }  /* N11.39: the tag, then make and model */
+.eu-main .eu-tag { flex: none; }
+.eu-part { font-family: var(--font-sans); color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eu-sel { display: inline-flex; color: var(--color-action-text); }  /* L1.9: the selected block's mark */
+.eu-sel svg.i { width: 12px; height: 12px; }
+/* L1.6, L1.7: a refused column or front view is hatched (after .elev.drop-bad, whose background would clear it) */
+.bcol.drop-bad, .elev.drop-bad { border-style: dashed; background-image: repeating-linear-gradient(-45deg, transparent 0 6px, var(--color-surface) 6px 9px); }
+/* L1.7: a refused ghost says why, on a hatched fill */
+.elev-ghost.is-bad { display: block; padding: 0 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font-family: var(--font-sans); border-color: var(--color-danger); color: var(--color-danger-text); background: repeating-linear-gradient(-45deg, var(--color-danger-soft) 0 6px, var(--color-surface) 6px 9px); }
+.dp-empty-lede { margin: 4px 0 12px; }  /* L1.28 */
 
 /* ---------- Panel editor (polish-v07 L1.27): the screen's former inline styles, each as it looked ---------- */
 .pe-mt-3 { margin-top: var(--space-3); }

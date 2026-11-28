@@ -9,13 +9,16 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 from bomgen.app.output import problems_of
 from bomgen.app.parts import row_label
 from bomgen.app.substations import resolve
+from bomgen.engine.layout import IssueKind
 from bomgen.engine.preview import device_preview
 from bomgen.library_store.store import LibraryStore
+
+LAYOUT_KINDS = frozenset(get_args(IssueKind))
 
 
 def device_preview_page(
@@ -42,7 +45,8 @@ def device_preview_page(
     for issue in preview["issues"]:  # a check about an equipment row names it as its subject
         if issue["device"] is None and issue["subject"] in labels:
             issue["device"] = issue["subject"]
-            issue["message"] = f"{labels[issue['subject']]}: {issue['message']}"
+            if issue["kind"] not in LAYOUT_KINDS:  # the layout's own sentence names the device
+                issue["message"] = f"{labels[issue['subject']]}: {issue['message']}"
     layout = loaded.substation.layout.model_dump(mode="json", exclude_none=True)
     generated = any(p.generated for p in loaded.panels)  # pins reach only generated panels
     extra = {

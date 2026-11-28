@@ -106,6 +106,13 @@ def test_preview_marks_overridden_values_and_the_part_number(example: LoadedSubs
     assert (gps.bom_code, gps.has_part_number, gps.overridden) == (None, False, ())
 
 
+def test_preview_names_each_units_part_by_make_and_model(example: LoadedSubstation) -> None:
+    """Polish N11.39: Panel layout's Part column and blocks print this, not the part id."""
+    preview = device_preview(example)
+    assert unit(preview, "gps").part_name == "SEL SEL-2488"
+    assert unit(preview, "l1", "a").part_name == "Siemens RST-2228"
+
+
 def test_preview_lists_the_unit_strips(example: LoadedSubstation) -> None:
     preview = device_preview(example)
     assert unit(preview, "hwio").strips == ("XDIPD", "XDIPE", "XDIPF", "XDIPG")  # its DI slots
@@ -122,7 +129,13 @@ def test_a_kvm_pinned_away_from_waist_height_is_a_warning(example: LoadedSubstat
     assert (gps.top_u, gps.pinned, gps.away_from_waist) == (30, True, True)
     warnings = [i for i in preview.issues if i.kind == "pinned-away-from-waist"]
     assert [(i.severity, i.message, i.device, i.panel) for i in warnings] == [
-        ("warning", "gps#1 is pinned at U30, away from waist height (U18)", "gps", 1)
+        (
+            "warning",
+            f"SEL SEL-2488 ({gps.tag}) is pinned at U30, away from waist height (U18). "
+            "Unpin it to place it at waist height.",
+            "gps",
+            1,
+        )
     ]
 
 
