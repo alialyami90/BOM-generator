@@ -185,7 +185,8 @@ class _Sheet:
         self.ws = ws
         self.pictures = pictures
         area = ws.print_area
-        ref = area.split("!")[-1] if isinstance(area, str) else ws.dimensions
+        # with no print area openpyxl gives "": the sheet is then its used cells (gap closure L11)
+        ref = area.split("!")[-1] if isinstance(area, str) and area else ws.dimensions
         first_col, first_row, last_col, last_row = range_boundaries(ref.replace("$", ""))
         assert first_col is not None
         assert first_row is not None
