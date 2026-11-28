@@ -102,6 +102,12 @@ R1–R10 are in the design document named in ADR 0012.
   in a generated panel, which took the manager's U but got no BOM row. Hand-written
   panels keep the M2 count (switches and patch panels) unless a row sets the flag.
 
+  *Amended (Ali, 2026-11-27, M92, Q101 (a)):* one rule for every panel. A hand-written
+  panel counts its cable managers as a generated one does: one under each switch,
+  firewall or patch panel unless the row's `cable_manager` says otherwise. The
+  example's firewall row sets `cable_manager: false`, so its 9 per network cabinet
+  stand. A hand-written panel of a project that holds a firewall gains one.
+
   *Amended (2026-10-31, M24, the Device preview's drag):* `DeviceMove` and `PairMove`
   also take `top_u`, the rack U the top of the unit's block (manager included) sits
   on, counted from 1 at the bottom (the same U in both panels of a pair). It is
