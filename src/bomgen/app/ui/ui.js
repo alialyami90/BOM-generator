@@ -164,7 +164,7 @@
     const [cic, cword, ccls] = !rd ? [] : counts.length ? [counts[0].ic, counts[0].text, counts[0].cls] : ran ? ['check', 'Passed', 'ok']
       : rd.state === 'could_not_run' ? ['error', 'Could not run', 'bad'] : READY[rd.state];
     const checksTip = !rd ? '' : moved ? MOVED : line || cword;
-    const projTail = !np ? '' : p.status === 'bad' ? `${icon('error')}${p.statusText}` : p.status === 'warn' ? `${icon('warn')}1` : `${icon('check')}`;
+    const projTail = !np ? '' : p.status === 'ok' ? `${icon('check')}<span class="sr-only">${esc(p.statusText)}</span>` : `${icon(p.status === 'bad' ? 'error' : 'warn')}${esc(p.statusText)}`;  // states.md 5.2: the count in words; the tick is named
     const switcher = np ? `<div class="nav-switch"><label class="sr-only" for="sub-switch">Substation</label><select class="select" id="sub-switch" data-action="sub-switch">${S.sub ? '' : '<option value="">Choose a substation…</option>'}${p.substations.map((x) => `<option value="${x.id}" ${x.id === S.sub ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : '';
     $('#nav').innerHTML = `
       ${navItem('#/home', 'home', 'Home', '', '', false, r === 'home')}

@@ -3910,6 +3910,28 @@ def test_n16_greyed_rail_items_say_why(tmp_path: Path) -> None:
     assert "Needs parts" not in out["ready"]
 
 
+def test_g9_the_rails_project_item_says_its_count_in_words(tmp_path: Path) -> None:
+    """Gap closure G9 (states.md 5.2): the Project item's tail reads "1 warning" or "2 errors",
+    not a bare number, and its tick is named for a screen reader."""
+    steps = """
+      const tail = () => /<a href="#\\/project"[^>]*>.*?<span class="tail[^>]*>(.*?)<\\/span><\\/a>/
+        .exec(T.els.nav.innerHTML)[1].replace(/<svg.*?<\\/svg>/g, '');
+      const show = (status, statusText) => {
+        open('gis01'); Object.assign(App.S.project, { status, statusText }); App.render();
+        return tail();
+      };
+      out.warn = show('warn', '1 warning');
+      out.bad = show('bad', '2 errors');
+      out.ok = show('ok', 'No errors');
+    """
+
+    assert _m137_shell(steps, tmp_path) == {
+        "warn": "1 warning",
+        "bad": "2 errors",
+        "ok": '<span class="sr-only">No errors</span>',
+    }
+
+
 def test_n16_a_screen_change_names_the_page_in_the_title_and_focuses_its_heading(
     tmp_path: Path,
 ) -> None:
