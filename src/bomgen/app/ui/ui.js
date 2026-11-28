@@ -97,9 +97,20 @@
   }
   function closeDialog() { $('#overlay').innerHTML = ''; if (lastFocus && lastFocus.focus) lastFocus.focus(); }
   function toast(text, ic = 'check', undo = null) {
-    const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = `${icon(ic)}<span>${esc(text)}</span>${undo ? '<button class="toast-btn" data-toast-undo>Undo</button>' : ''}`;
+    const sticky = ic === 'error';  // an error stays until it is dismissed (plan G3)
+    const t = document.createElement('div'); t.className = 'toast'; if (sticky) t.setAttribute('role', 'alert');
+    t.innerHTML = `${icon(ic)}<span>${esc(text)}</span>${undo ? '<button class="toast-btn" data-toast-undo>Undo</button>' : ''}${sticky ? `<button class="toast-btn toast-btn--close" data-toast-close aria-label="Dismiss">${icon('x')}</button>` : ''}`;
     if (undo) t.querySelector('[data-toast-undo]').addEventListener('click', () => { undo(); t.remove(); });
-    $('#toasts').appendChild(t); setTimeout(() => t.remove(), undo ? 8000 : 3600);
+    $('#toasts').appendChild(t);
+    if (sticky) { t.querySelector('[data-toast-close]').addEventListener('click', () => t.remove()); return; }
+    // the others go by themselves; the time left is kept while the pointer or the focus is on the toast
+    let left = undo ? 8000 : 3600, since = 0, timer = null;
+    const run = () => { if (timer === null) { since = Date.now(); timer = setTimeout(() => t.remove(), left); } };
+    const hold = () => { if (timer !== null) { clearTimeout(timer); timer = null; left -= Date.now() - since; } };
+    const free = (e) => { if (!t.matches(':hover') && !t.contains(e.type === 'focusout' ? e.relatedTarget : document.activeElement)) run(); };
+    t.addEventListener('mouseenter', hold); t.addEventListener('focusin', hold);
+    t.addEventListener('mouseleave', free); t.addEventListener('focusout', free);
+    run();
   }
 
   /* ---------- shell ---------- */
