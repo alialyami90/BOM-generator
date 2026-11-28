@@ -1,4 +1,4 @@
-/* Screen: Device preview (plan M24; docs/ui/screens.md "Device preview", components.md "Parts and Device preview").
+/* Screen: Panel layout (plan M24; docs/ui/screens.md "Panel layout", components.md "Parts and Panel layout").
    Each generated unit with its panel, rack position and MCBs, and a front view of each panel, before the
    workbook is built. The engine places and sizes everything (device_preview); this only draws it, turning a
    unit's top U into pixels. Dragging or stepping a unit pins it through set_layout_overrides, as the Panels
@@ -94,7 +94,7 @@
     return `<section class="elev${DP.filter === p.number ? ' is-filtered' : ''}" data-panel="${p.number}" aria-label="${esc(p.name)}${side ? `, side ${side}` : ''}, ${need} of ${n} U used">
       <header><button class="link-btn elev-name" data-action="dp-filter" data-n="${p.number}" aria-pressed="${DP.filter === p.number}" title="Show only this panel's devices">${esc(p.name)}</button>${side ? `<span class="badge badge--plain">Side ${side}</span>` : ''}</header>
       <div class="elev-meta muted small"><span${p.overflow_u ? ' class="elev-need"' : ''}><b>${need}</b> of ${n} U used</span> · <span class="elev-key">waist ${d.waist_height_mm} mm</span></div>
-      ${anyErr ? `<div class="elev-meta small">${errs ? `<span class="elev-err">${icon('error')}${plural(errs, 'error')}, see above</span>` : '<span class="muted">No errors</span>'}</div>` : ''}
+      ${anyErr ? `<div class="elev-meta small">${errs ? `<span class="elev-problems">${icon('info')}${plural(errs, 'problem')}, see above</span>` : '<span class="muted">No problems</span>'}</div>` : ''}
       <div class="elev-body">
         <div class="elev-ruler" aria-hidden="true" style="height:${n * PX}px">${ruler}</div>
         <div class="elev-frame" style="height:${n * PX}px">${units}<div class="elev-waist" style="bottom:${(w - 1) * PX}px" aria-hidden="true"></div></div>
@@ -136,18 +136,22 @@
       ${pin && u.pinned ? `<button class="btn btn--ghost btn--sm" data-action="dp-unpin">${icon('x')}Unpin</button>` : ''}${pin ? '<span class="muted small">Or drag it on the front view.</span>' : ''}</div>`;
   }
   SCREENS['device-preview'] = () => {
-    const head = pageHead('Device preview', 'Where each device goes and what feeds it, before the workbook is built. Drag a device on a front view to pin it.', '<a class="btn btn--secondary" href="#/parts">Back to Parts</a>');
+    const head = pageHead('Panel layout', 'Where each device goes and what feeds it, before the workbook is built. Drag a device on a front view to pin it.', '<a class="btn btn--secondary" href="#/parts">Back to Parts</a>');
     if (!real()) return `<div class="page page--wide">${head}<div class="empty"><b>Open a substation first.</b></div></div>`;
-    const d = load(); if (!d) return `<div class="page page--wide">${head}<p class="muted" aria-busy="true">Generating the preview…</p></div>`;
+    const d = load(); if (!d) return `<div class="page page--wide">${head}<p class="muted" aria-busy="true">Laying out the panels…</p></div>`;
     if (d.blank) return `<div class="page page--wide">${head}<div class="empty" style="max-width:640px"><b>No parts yet</b><div class="muted small" style="margin:4px 0 12px">Pick this substation's parts first; the preview then draws its panels.</div><a class="btn btn--primary" href="#/parts">Go to Parts</a></div></div>`;
-    if (d.reason) return `<div class="page page--wide">${head}${banner('bad', `<b>No preview.</b> ${esc(d.reason)}. Checks lists them.`, App.fixButtons(d.problems))}</div>`;
+    if (d.reason) return `<div class="page page--wide">${head}${banner('bad', `<b>No panel layout.</b> ${esc(d.reason)}. Checks lists them.`, App.fixButtons(d.problems))}</div>`;
     const errs = issuesOf('error'), warns = issuesOf('warning');
     const goto = (i) => (i.device ? `<button class="link-btn small" data-action="dp-goto" data-device="${esc(i.device)}">Go to the row</button>` : '');
+    /* The trial layout's issues (docs/ui/states.md 6.4): not the checks, so no alert and no colour, and nothing outside this page counts them. */
+    const row = (i, what) => `<li>${icon('info')}<span>Would be ${what}: ${esc(sentence(i.message))}</span>${goto(i)}</li>`;
+    const trial = errs.length || warns.length ? `<section class="dp-trial" aria-labelledby="dp-trial-title"><h2 id="dp-trial-title">If the panels were laid out automatically</h2>
+      <p class="dp-trial-lede">A trial layout built from Parts, not your panels. ${d.generated ? 'The panels are generated from Parts, so Checks lists what the layout would write.' : 'The Checks screen covers the panels as they are saved.'}</p>
+      <ul class="dp-trial-rows">${errs.map((i) => row(i, 'an error')).join('')}${warns.map((i) => row(i, 'a warning')).join('')}</ul></section>` : '';
     return `<div class="page page--wide">${head}
       ${d.generated ? '' : !d.panel_files ? `<div style="margin-bottom:var(--space-3)">${banner('info', '<b>No panels laid out yet.</b> This shows where the layout would place each device. Lay out the panels to pin devices here and to build the workbook.', `<button class="btn btn--primary btn--sm" data-action="dp-generate" ${DP.busy ? 'disabled' : ''}>${icon('panels')}Lay out panels</button>`)}</div>` : `<div style="margin-bottom:var(--space-3)">${banner('info', '<b>Hand-written panels.</b> This shows what <span class="mono">bomgen layout</span> would place; Build uses your panel files. Lay out the panels from the equipment on Panels to pin devices here.', '<a class="btn btn--secondary btn--sm" href="#/panels">Open Panels</a>')}</div>`}
       ${DP.refusal ? `<div style="margin-bottom:var(--space-3)">${banner('bad', `<b>Not moved.</b> ${esc(DP.refusal)} Nothing was changed.`, `<button class="btn btn--ghost btn--icon btn--sm" data-action="dp-refusal-close" aria-label="Close">${icon('x')}</button>`)}</div>` : ''}
-      ${errs.length ? `<div style="margin-bottom:var(--space-3)">${banner('bad', errs.length === 1 ? `${esc(sentence(errs[0].message))} ${goto(errs[0])}` : `<b>${plural(errs.length, 'error')}.</b><ul class="dp-issues">${errs.map((i) => `<li><span>${esc(sentence(i.message))}</span>${goto(i)}</li>`).join('')}</ul>`)}</div>` : ''}
-      ${warns.length ? `<div style="margin-bottom:var(--space-4)">${banner('warn', `<b>${plural(warns.length, 'warning')} from the checks.</b><ul class="dp-issues">${warns.map((i) => `<li><span>${esc(sentence(i.message))}</span>${goto(i)}</li>`).join('')}</ul>`)}</div>` : ''}
+      ${trial}
       <div class="elev-strip" role="group" aria-label="Front view of each panel">${d.panels.map(elevation).join('')}</div>
       ${actionBar()}
       <div class="row dp-filter" role="group" aria-label="Show the devices of"><button class="chip" data-action="dp-filter" data-n="0" aria-pressed="${!DP.filter}">All panels</button>${d.panels.map((p) => `<button class="chip" data-action="dp-filter" data-n="${p.number}" aria-pressed="${DP.filter === p.number}">Panel ${p.number}<span class="count">${p.units.length}</span></button>`).join('')}</div>
@@ -233,7 +237,7 @@
     }).catch((err) => toast(err.message, 'error')).then(() => { DP.busy = false; App.render(); });
   };
   /* Parts saves change the units: the next visit generates the preview again. */
-  /* select: the unit to show when the page opens, as uid() names it (the panel editor's Show on Device preview). */
+  /* select: the unit to show when the page opens, as uid() names it (the panel editor's Show on Panel layout). */
   const select = (id) => { const key = `${S.project.file}#${S.sub}`; if (DP.key !== key) Object.assign(DP, { key, state: 'idle', data: null, filter: 0, refusal: '', steps: null }); DP.sel = id; };
   App.devicePreview = { reload, select };
 })();

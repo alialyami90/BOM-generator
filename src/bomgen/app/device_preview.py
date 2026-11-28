@@ -1,4 +1,4 @@
-"""The Device preview page (plan M24; docs/ui/screens.md "Device preview").
+"""The Panel layout page (plan M24; docs/ui/screens.md "Panel layout").
 
 The engine's ``device_preview`` as the screen reads it, with each unit named as Parts names
 its row. Pins are written through the board's ``set_layout_overrides``, so the page also

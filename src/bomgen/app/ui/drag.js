@@ -1,4 +1,4 @@
-/* One pointer drag for the Panels board and Device preview (plan M24; part picking design §6).
+/* One pointer drag for the Panels board and Panel layout (plan M24; part picking design §6).
    Pointer events, not HTML5 drag-and-drop, which never reaches the page in the installed app (WebView2).
    A press on a handle becomes a drag after 4 px, so a click without movement still selects. Esc,
    pointercancel and a lost pointer capture cancel; the click that follows a drag is swallowed.

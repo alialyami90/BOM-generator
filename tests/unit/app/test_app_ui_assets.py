@@ -542,7 +542,7 @@ def test_generate_preview_is_disabled_while_parts_has_changes() -> None:
         'PF.dirty() ? `<button class="btn btn--secondary" disabled title="Save your changes first."'
         in js
     )
-    assert "href=\"#/device-preview\">${icon('elevation')}Generate preview</a>" in js
+    assert "href=\"#/device-preview\">${icon('elevation')}Show panel layout</a>" in js
 
 
 def test_an_empty_category_shows_a_line_not_an_empty_dropdown() -> None:
@@ -569,7 +569,7 @@ def test_network_rows_have_a_cable_manager_switch_written_through_its_endpoint()
     assert "${r.cable_manager ? " in js  # network rows only
 
 
-# -- Device preview (plan M24; docs/ui/screens.md "Device preview") ---------------------------
+# -- Panel layout (plan M24; docs/ui/screens.md "Panel layout") -------------------------------
 
 
 def test_board_and_preview_load_the_shared_drag_helper() -> None:
@@ -602,7 +602,7 @@ def test_device_preview_draws_only_what_the_engine_gives() -> None:
 def test_device_preview_rail_item_follows_parts() -> None:
     ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
     parts = ui.index("navItem('#/parts'")
-    preview = ui.index("navItem('#/device-preview', 'elevation', 'Device preview'")
+    preview = ui.index("navItem('#/device-preview', 'elevation', 'Panel layout'")
     assert parts < preview < ui.index("navItem('#/panels'")
     assert "!ns || noParts()" in ui
     index = (UI_DIR / "index.html").read_text(encoding="utf-8")
@@ -635,6 +635,194 @@ def test_device_preview_shows_the_ac_branch_mcb_like_any_other() -> None:
     """ADR 0025: AC units have their own branch MCB, so no AC-only dash."""
     js = (UI_DIR / "screens-device-preview.js").read_text(encoding="utf-8")
     assert "AC devices have no branch MCB" not in js
+
+
+def _layout_page(generated: bool, issues: list[dict[str, object]]) -> dict[str, object]:
+    """A device_preview reply with two empty panels, as the bridge returns it."""
+    panel: dict[str, object] = {"used_u": 20, "overflow_u": 0, "base_frame_mm": None, "units": []}
+    return {
+        "problems": [],
+        "reason": None,
+        "generated": generated,
+        "panel_files": 2,
+        "overrides": [],
+        "removed": [],
+        "waist_u": 15,
+        "waist_height_mm": 1000,
+        "rack_start_mm": 100,
+        "capacity_u": 32,
+        "enclosure_u": 42,
+        "panels": [
+            panel | {"panel_id": "psa1", "name": "PSA Cabinet - 001", "number": 1, "side": "a"},
+            panel | {"panel_id": "psa2", "name": "PSA Cabinet - 002", "number": 2, "side": "b"},
+        ],
+        "issues": issues,
+    }
+
+
+def _layout_screen(page: dict[str, object], tmp_path: Path) -> str:
+    """Draws the Panel layout screen in node for one device_preview reply."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    script = tmp_path / "layout.js"
+    script.write_text(
+        "const document = { addEventListener: () => {} }, SCREENS = {}, ACTIONS = {};\n"
+        'const icon = (n) => `<svg data-icon="${n}"></svg>`;\n'
+        "const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')"
+        ".replace(/\"/g, '&quot;');\n"
+        "const S = { backend: 'yes', project: { file: 'p.yaml', real: true }, sub: 'gis01' };\n"
+        "const App = { esc, S, ACTIONS, SCREENS, toast: () => {}, go: () => {},\n"
+        "  $: () => null, $$: () => [], onDiskChange: () => {}, pointerDrag: () => {},\n"
+        "  fixButtons: () => '', render: () => {}, network: { reload: () => {} },\n"
+        "  route: () => ({ a: 'device-preview' }),\n"
+        "  banner: (k, html, act) =>\n"
+        "    `<div class=\"banner banner--${k}\">${html}${act || ''}</div>`,\n"
+        "  pageHead: (t, lede, act) => `<h1>${t}</h1><p>${lede}</p>${act || ''}` };\n"
+        f"const Bridge = {{ call: () => Promise.resolve({json.dumps(page)}) }};\n"
+        f"{DEVICE_PREVIEW.read_text(encoding='utf-8')}\n"
+        "SCREENS['device-preview']();\n"
+        "setTimeout(() => console.log(JSON.stringify(SCREENS['device-preview']())), 0);\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    return json.loads(run.stdout)  # type: ignore[no-any-return]
+
+
+OVERFLOW: dict[str, object] = {
+    "severity": "error",
+    "kind": "capacity",
+    "message": "panel 1 needs 35 U and has 32 U",
+    "panel": 1,
+}
+WARNING: dict[str, object] = {
+    "severity": "warning",
+    "kind": "check",
+    "message": "L1 switch: SEL SEL-2730M takes 7.05 A",
+    "device": "l1",
+}
+
+
+def test_g17_the_layout_box_is_titled_if_the_panels_were_laid_out_automatically(
+    tmp_path: Path,
+) -> None:
+    """states.md 6.4: a bordered section with an h2, not a banner, not an alert."""
+    html = _layout_screen(_layout_page(False, [OVERFLOW, WARNING]), tmp_path)
+    box = html[html.index('<section class="dp-trial"') : html.index("</section>")]
+    assert 'aria-labelledby="dp-trial-title"' in box
+    assert '<h2 id="dp-trial-title">If the panels were laid out automatically</h2>' in box
+    assert (
+        '<p class="dp-trial-lede">A trial layout built from Parts, not your panels.'
+        " The Checks screen covers the panels as they are saved.</p>"
+    ) in box
+    for absent in ("banner", 'role="alert"', "the checks", "check report", 'error"></svg>'):
+        assert absent not in box, absent
+    for absent in ("banner--bad", "banner--warn", "from the checks"):
+        assert absent not in html, absent
+
+
+def test_g17_the_box_rows_read_would_be_an_error_and_would_be_a_warning(
+    tmp_path: Path,
+) -> None:
+    """states.md 6.4: the info icon, no colour, the engine's sentence, then Go to the row."""
+    html = _layout_screen(_layout_page(False, [OVERFLOW, WARNING]), tmp_path)
+    box = html[html.index('<section class="dp-trial"') : html.index("</section>")]
+    rows = re.findall(r"<li>(.*?)</li>", box)
+    assert len(rows) == 2
+    assert rows[0].startswith('<svg data-icon="info"></svg><span>Would be an error: Panel 1')
+    assert "needs 35 U and has 32 U.</span>" in rows[0]
+    assert rows[1].startswith(
+        '<svg data-icon="info"></svg><span>Would be a warning: L1 switch: SEL SEL-2730M'
+    )
+    assert 'data-action="dp-goto" data-device="l1">Go to the row</button>' in rows[1]
+
+
+def test_g17_with_generated_panels_the_box_says_checks_lists_what_the_layout_writes(
+    tmp_path: Path,
+) -> None:
+    html = _layout_screen(_layout_page(True, [WARNING]), tmp_path)
+    assert (
+        '<p class="dp-trial-lede">A trial layout built from Parts, not your panels.'
+        " The panels are generated from Parts, so Checks lists what the layout would write.</p>"
+    ) in html
+
+
+def test_g17_no_box_when_the_trial_layout_has_no_problems(tmp_path: Path) -> None:
+    html = _layout_screen(_layout_page(False, []), tmp_path)
+    assert "dp-trial" not in html
+    assert "problem" not in html
+
+
+def test_g17_panel_headers_read_n_problems_see_above_or_no_problems(tmp_path: Path) -> None:
+    """states.md 6.4 and 8: the second line keeps the frames aligned."""
+    html = _layout_screen(_layout_page(False, [OVERFLOW, WARNING]), tmp_path)
+    first, second = html.split('data-panel="1"')[1].split('data-panel="2"')
+    assert '<svg data-icon="info"></svg>1 problem, see above' in first
+    assert '<span class="muted">No problems</span>' in second
+    assert "No errors" not in html
+    assert "error, see above" not in html
+
+
+def test_g17_the_box_feeds_nothing_into_the_rail_or_the_status_bar() -> None:
+    """states.md 6.4: no count outside the layout screen comes from the trial layout."""
+    for name in ("ui.js", "app.js", "screens-verify.js", "screens-projects.js"):
+        js = (UI_DIR / name).read_text(encoding="utf-8")
+        assert "App.devicePreview" not in js, name
+        assert "Bridge.call('device_preview'" not in js, name
+
+
+def test_g17_the_trial_box_is_a_hairline_section_on_surface() -> None:
+    """states.md 6.4: surface, hairline border, 4 px radius, no fill colour; text 12 px or more."""
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    box = re.search(r"^\.dp-trial \{([^}]*)\}", css, re.MULTILINE)
+    assert box is not None
+    rule = box.group(1)
+    assert "background: var(--color-surface);" in rule
+    assert "border: var(--border-hairline) solid var(--color-border);" in rule
+    assert "border-radius: var(--radius-md);" in rule
+    assert "danger" not in rule
+    assert "warning" not in rule
+
+
+def test_g17_the_screens_are_named_panel_layout_and_workbook_preview() -> None:
+    """states.md 8: the rail, titles, buttons and links; routes and icons keep their names."""
+    ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    assert "navItem('#/device-preview', 'elevation', 'Panel layout'," in ui
+    assert "navItem('#/preview', 'preview', 'Workbook preview'," in ui
+    layout = DEVICE_PREVIEW.read_text(encoding="utf-8")
+    assert "pageHead('Panel layout'," in layout
+    assert "Laying out the panels…" in layout
+    assert "<b>No panel layout.</b>" in layout
+    preview = (UI_DIR / "screens-preview.js").read_text(encoding="utf-8")
+    assert preview.count("pageHead('Workbook preview'") == 4
+    assert "<b>No workbook preview.</b>" in preview
+    editor = (UI_DIR / "screens-panel-editor.js").read_text(encoding="utf-8")
+    assert "${icon('preview')}Show in Workbook preview</a>" in editor
+    assert "where you place them on Panel layout or the board." in editor
+    assert 'href="#/device-preview">Open Panel layout</a>' in editor
+    assert "Move or pin them on Panel layout or the board." in editor
+    assert "${icon('elevation')}Show on Panel layout</button>" in editor
+    parts = PARTS.read_text(encoding="utf-8")
+    assert parts.count("${icon('elevation')}Show panel layout</") == 2
+    assert '<a href="#/preview">See it in Workbook preview</a>' in LOOSE.read_text(encoding="utf-8")
+    old = ("Device preview", "Generate preview", "Preview BOM", "Nothing to preview", "'Preview'")
+    for path in (UI_DIR / n for n in ("ui.js", "screens-device-preview.js", "screens-preview.js")):
+        text = path.read_text(encoding="utf-8")
+        assert [o for o in old if o in text] == [], path.name
+    for text in (editor, LOOSE.read_text(encoding="utf-8")):
+        assert "Device preview" not in text
+        assert "See it in Preview<" not in text
+    assert "Generate preview" not in parts
+
+
+def test_g17_the_readmes_use_the_new_screen_names() -> None:
+    readme = (REPO / "README.md").read_text(encoding="utf-8")
+    assert "Checks, Workbook preview and Build show" in readme
+    assert "Workbook preview tab" in readme
+    assert "the Panel layout page draws" in readme
+    assert "Device preview" not in readme
+    tests = (REPO / "tests" / "unit" / "README.md").read_text(encoding="utf-8")
+    assert "the panel layout: every generated unit" in tests
 
 
 def test_preview_shows_the_nameplates_sheet_after_loose_material() -> None:
@@ -865,7 +1053,7 @@ def test_the_panel_editor_writes_generated_panels_through_the_save_bar() -> None
     assert "Bridge.call('set_port_plan'" in editor
     assert "Bridge.call('panel_page'" in editor
     assert "Use the shared value" in editor
-    assert "Show on Device preview" in editor
+    assert "Show on Panel layout" in editor
     index = (UI_DIR / "index.html").read_text(encoding="utf-8")
     assert index.index('src="screens-panels.js"') < index.index('src="screens-panel-editor.js"')
 
