@@ -6,17 +6,17 @@
 (function () {
   const { esc, S, ACTIONS, SCREENS, banner, pageHead, toast, go, $, $$ } = App;
   const PX = 18;  // px per rack unit on the front view
-  const DP = { key: '', state: 'idle', data: null, sel: '', filter: 0, refusal: '', busy: false, steps: null };
+  const DP = { key: '', state: 'idle', data: null, error: null, sel: '', filter: 0, refusal: '', busy: false, steps: null };
   const real = () => S.backend === 'yes' && S.project && S.project.real && S.sub;
   const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
   function load() {
     const key = `${S.project.file}#${S.sub}`;
-    if (DP.key !== key) Object.assign(DP, { key, state: 'idle', data: null, sel: '', filter: 0, refusal: '', steps: null });
+    if (DP.key !== key) Object.assign(DP, { key, state: 'idle', data: null, error: null, sel: '', filter: 0, refusal: '', steps: null });
     if (DP.state === 'idle') {
       DP.state = 'loading';
       Bridge.call('device_preview', S.project.file, S.sub)
-        .then((d) => { if (DP.key === key) { DP.data = d; probeSteps(); } })
-        .catch((err) => { if (DP.key === key) toast(err.message, 'error'); })
+        .then((d) => { if (DP.key === key) { DP.data = d; DP.error = null; probeSteps(); } })
+        .catch((err) => { if (DP.key === key) { DP.error = err; if (DP.data) toast(err.message, 'error'); } })  // with no layout, the failure block says it (plan G2)
         .then(() => { if (DP.key === key) { DP.state = 'loaded'; App.render(); } });
     }
     return DP.state === 'loaded' ? DP.data : null;
@@ -138,7 +138,7 @@
   SCREENS['device-preview'] = () => {
     const head = pageHead('Panel layout', 'Where each device goes and what feeds it, before the workbook is built. Drag a device on a front view to pin it.', '<a class="btn btn--secondary" href="#/parts">Back to Parts</a>');
     if (!real()) return `<div class="page page--wide">${head}<div class="empty"><b>Open a substation first.</b></div></div>`;
-    const d = load(); if (!d) return `<div class="page page--wide">${head}<p class="muted" aria-busy="true">Laying out the panels…</p></div>`;
+    const d = load(); if (!d) return `<div class="page page--wide">${head}${DP.error ? App.failure({ title: 'Could not draw the panel layout', doing: 'drawing the panel layout', error: DP.error, cache: DP }) : '<p class="muted" aria-busy="true">Laying out the panels…</p>'}</div>`;
     if (d.blank) return `<div class="page page--wide">${head}<div class="empty pv-empty"><b>No parts yet</b><div class="muted small dp-empty-lede">Pick this substation's parts first; the preview then draws its panels.</div><a class="btn btn--primary" href="#/parts">Go to Parts</a></div></div>`;
     if (d.reason) return `<div class="page page--wide">${head}${banner('bad', `<b>No panel layout.</b> ${esc(d.reason)}. Checks lists them.`, App.fixButtons(d.problems))}</div>`;
     const errs = issuesOf('error'), warns = issuesOf('warning');
@@ -245,6 +245,6 @@
   };
   /* Parts saves change the units: the next visit generates the preview again. */
   /* select: the unit to show when the page opens, as uid() names it (the panel editor's Show on Panel layout). */
-  const select = (id) => { const key = `${S.project.file}#${S.sub}`; if (DP.key !== key) Object.assign(DP, { key, state: 'idle', data: null, filter: 0, refusal: '', steps: null }); DP.sel = id; };
+  const select = (id) => { const key = `${S.project.file}#${S.sub}`; if (DP.key !== key) Object.assign(DP, { key, state: 'idle', data: null, error: null, filter: 0, refusal: '', steps: null }); DP.sel = id; };
   App.devicePreview = { reload, select };
 })();

@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
 from bomgen.io import fields, parts_edit
 from bomgen.io.edit import EditError
@@ -431,8 +432,15 @@ def test_q109_a_redbox_keeps_its_100m_default_whatever_its_ports() -> None:
 
 @pytest.fixture
 def shipped(project: Path) -> Path:
-    """The example project on the shipped library, which carries both RMC41 records."""
-    shutil.copy(SHIPPED, project.parent / "library.yaml")
+    """The example project on the shipped library, which carries both RMC41 records. The
+    ComNet one is written with no ports here, so these tests keep a converter that states
+    none whatever the shipped library holds for it (M103 gave it its ports)."""
+    library = yaml.safe_load(SHIPPED.read_text(encoding="utf-8"))
+    bare = next(d for d in library["devices"] if d["part_id"] == MC_NO_PORTS)
+    bare.pop("ports", None)
+    bare.get("sources", {}).pop("ports", None)
+    text = yaml.safe_dump(library, sort_keys=False, allow_unicode=True)
+    (project.parent / "library.yaml").write_text(text, encoding="utf-8")
     return project
 
 

@@ -26,7 +26,7 @@
       P.state = 'loading';
       const current = () => P.key === key;
       Bridge.call('preview_substation', S.project.file, S.sub)
-        .then((d) => { if (current()) P.data = d; }).catch((err) => { if (current()) { P.error = err; toast(err.message, 'error'); } })
+        .then((d) => { if (current()) { P.data = d; P.error = null; } }).catch((err) => { if (current()) { P.error = err; if (P.data) toast(err.message, 'error'); } })  // with no preview, the failure block says it (plan G2)
         .then(() => { if (current()) { P.state = 'loaded'; App.render(); } });
     }
     return P.state === 'loaded' ? P : null;
@@ -36,7 +36,7 @@
   SCREENS.preview = () => {
     if (!real()) return `<div class="page">${pageHead('Workbook preview')}<div class="empty"><b>Open a substation first.</b></div></div>`;
     const p = page();
-    if (!p || !p.data) return `<div class="page">${pageHead('Workbook preview', p && p.error ? esc(p.error.message) : 'Running the engine…')}</div>`;
+    if (!p || !p.data) return `<div class="page">${pageHead('Workbook preview', P.error ? '' : 'Running the engine…')}${P.error ? App.failure({ title: 'Could not build the workbook preview', doing: 'building the workbook preview', error: P.error, cache: P }) : ''}</div>`;
     const d = p.data;
     if (viewKey !== p.key) { grp = 'all'; q = ''; viewKey = p.key; }  // each substation opens unfiltered
     const errors = d.problems.filter((x) => x.level === 'error').length;
