@@ -5,7 +5,7 @@
   const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   const S = {
-    theme: 'light',            // light | dark | system
+    theme: 'system',           // light | dark | system (follows Windows); the chosen one is in app_info
     firstRun: false,           // true: nothing installed yet, no projects
     launch: 'normal',          // normal | bomproj (app was started by double-clicking a .bomproj file)
     proj: null,                // open project id, or null
@@ -23,10 +23,16 @@
   };
   const ACTIONS = {};
   const SCREENS = {};
+  /* The theme is Windows' own until the engineer chooses one; the choice is kept in the app's settings (plan N16). */
+  const THEMES = { light: 'Light', dark: 'Dark', system: 'Follows Windows' };
+  const windowsDark = matchMedia('(prefers-color-scheme: dark)');
+  const shownTheme = () => (S.theme === 'system' ? (windowsDark.matches ? 'dark' : 'light') : S.theme);
+  windowsDark.addEventListener('change', () => { if (S.theme === 'system') render(); });
   /* Real state from bomgen.app.api.app_info. */
   function setAppInfo(info) {
     S.backend = 'yes';
     S.app = info;
+    if (info.theme) S.theme = info.theme;
     const active = info.libraries.find((l) => l.active);
     S.library = active ? { name: active.name, version: active.active } : null;
     S.firstRun = info.libraries.length === 0;  // installed but broken is not a first run
@@ -135,16 +141,16 @@
       <div class="bar-spacer"></div>
       <a class="bar-btn" href="#/library" style="text-decoration:none" aria-label="Device library ${S.backend !== 'yes' ? 'unknown' : S.firstRun ? 'not installed' : noActive() ? 'needs attention' : esc(lib().name + ' ' + lib().version)}">
         <span class="dot ${S.backend !== 'yes' || S.firstRun || noActive() ? 'dot--bad' : 'dot--ok'}" aria-hidden="true"></span>${S.backend !== 'yes' ? 'Library unknown' : S.firstRun ? 'No library installed' : noActive() ? 'No active library' : `${esc(lib().name)} ${esc(lib().version)}`}</a>
-      <button class="bar-btn bar-btn--icon" data-action="theme" aria-label="Theme: ${S.theme}. Change theme" title="Theme: ${S.theme}">${icon(S.theme === 'dark' ? 'moon' : 'sun')}</button>
+      <button class="bar-btn bar-btn--icon" data-action="theme" aria-label="Theme: ${THEMES[S.theme]}. Change theme" title="Theme: ${THEMES[S.theme]}">${icon(shownTheme() === 'dark' ? 'moon' : 'sun')}</button>
       <button class="bar-btn bar-btn--icon" data-action="help" aria-label="Help" title="Help">${icon('help')}</button>`;
   }
   /* tip: the tail's tooltip; name: what the item's accessible name adds after its label (plan G9) */
   function navItem(href, ic, label, tail = '', tailCls = '', disabled = false, cur = false, tip = '', name = '') {
-    return `<a href="${disabled ? '#' : href}"${name ? ` aria-label="${esc(label)}: ${esc(name)}"` : ''} ${cur ? 'aria-current="page"' : ''} ${disabled ? 'aria-disabled="true" tabindex="-1"' : ''}>${icon(ic)}<span>${label}</span>${tail ? `<span class="tail ${tailCls}"${tip ? ` title="${esc(tip)}"` : ''}>${tail}</span>` : ''}</a>`;
+    return `<a href="${disabled ? '#' : href}"${name ? ` aria-label="${esc(label)}: ${esc(name)}"` : ''} ${cur ? 'aria-current="page"' : ''} ${disabled ? `aria-disabled="true" tabindex="-1"${typeof disabled === 'string' ? ` aria-describedby="${disabled}"` : ''}` : ''}>${icon(ic)}<span>${label}</span>${tail ? `<span class="tail ${tailCls}"${tip ? ` title="${esc(tip)}"` : ''}>${tail}</span>` : ''}</a>`;
   }
   function renderNav() {
     const r = route().a, np = hasProject(), p = curProject();
-    const ns = hasSub();
+    const ns = hasSub(), off = !ns && 'nav-why';  // greyed with no substation: the line under the switcher says why (plan N16)
     const noParts = () => { const sp = App.sub && App.sub.peek(); return !!sp && !!sp.equipment && !sp.equipment.length; };  // Panel layout waits for the first parts
     /* APP-24: "Not set up" until the first parts; else a count of rows whose part the library lacks, as on Checks */
     const unknown = () => { const sp = App.sub && App.sub.peek(); return sp && sp.parts ? sp.parts.rows.filter((x) => x.part_id && !x.known).length : 0; };
@@ -158,24 +164,24 @@
     const [cic, cword, ccls] = !rd ? [] : counts.length ? [counts[0].ic, counts[0].text, counts[0].cls] : ran ? ['check', 'Passed', 'ok']
       : rd.state === 'could_not_run' ? ['error', 'Could not run', 'bad'] : READY[rd.state];
     const checksTip = !rd ? '' : moved ? MOVED : line || cword;
-    const projTail = !np ? '' : p.status === 'bad' ? `${icon('error')}${p.statusText}` : p.status === 'warn' ? `${icon('warn')}1` : `${icon('check')}`;
+    const projTail = !np ? '' : p.status === 'ok' ? `${icon('check')}<span class="sr-only">${esc(p.statusText)}</span>` : `${icon(p.status === 'bad' ? 'error' : 'warn')}${esc(p.statusText)}`;  // states.md 5.2: the count in words; the tick is named
     const switcher = np ? `<div class="nav-switch"><label class="sr-only" for="sub-switch">Substation</label><select class="select" id="sub-switch" data-action="sub-switch">${S.sub ? '' : '<option value="">Choose a substation…</option>'}${p.substations.map((x) => `<option value="${x.id}" ${x.id === S.sub ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : '';
     $('#nav').innerHTML = `
       ${navItem('#/home', 'home', 'Home', '', '', false, r === 'home')}
       ${navItem('#/library', 'library', 'Library', S.firstRun || noActive() ? '' : esc(lib().version), '', false, r === 'library')}
       ${np ? `<div class="nav-group">Project</div>
       ${navItem('#/project', 'project', esc(p.name), projTail, p.status === 'bad' ? 'bad' : p.status === 'warn' ? 'warn' : 'ok', false, r === 'project')}
-      <div class="nav-group">Substation</div>${switcher}
-      ${navItem('#/settings', 'file', 'Settings', '', 'ok', !ns, r === 'settings')}
-      ${navItem('#/parts', 'parts', 'Parts', partsTail, partsTail ? (noParts() ? 'warn' : 'bad') : 'ok', !ns, r === 'parts')}
-      ${navItem('#/device-preview', 'elevation', 'Panel layout', '', '', !ns || noParts(), r === 'device-preview')}
-      ${navItem('#/panels', 'panels', 'Panels', ns ? esc(App.panelCount && App.panelCount() != null ? App.panelCount() : curSub().panels) : '', '', !ns, r === 'panels')}
-      ${navItem('#/loose', 'pkg', 'Loose material', App.looseCount && App.looseCount() != null ? String(App.looseCount()) : '', '', !ns, r === 'loose')}
-      ${navItem('#/spares', 'shield', 'Spares', '', '', !ns, r === 'spares')}
+      <div class="nav-group">Substation</div>${switcher}${off ? '<div class="nav-why" id="nav-why">Choose a substation to open these pages.</div>' : ''}
+      ${navItem('#/settings', 'file', 'Settings', '', 'ok', off, r === 'settings')}
+      ${navItem('#/parts', 'parts', 'Parts', partsTail, partsTail ? (noParts() ? 'warn' : 'bad') : 'ok', off, r === 'parts')}
+      ${navItem('#/device-preview', 'elevation', 'Panel layout', ns && noParts() ? 'Needs parts' : '', '', off || noParts(), r === 'device-preview')}
+      ${navItem('#/panels', 'panels', 'Panels', ns ? esc(App.panelCount && App.panelCount() != null ? App.panelCount() : curSub().panels) : '', '', off, r === 'panels')}
+      ${navItem('#/loose', 'pkg', 'Loose material', App.looseCount && App.looseCount() != null ? String(App.looseCount()) : '', '', off, r === 'loose')}
+      ${navItem('#/spares', 'shield', 'Spares', '', '', off, r === 'spares')}
       <div class="nav-group">Verify and issue</div>
-      ${navItem('#/checks', 'checks', 'Checks', rd ? `${mark(cic)}${cword}` : '', ccls || '', !ns, r === 'checks', checksTip, moved ? `${cword}. ${MOVED}` : checksTip)}
-      ${navItem('#/preview', 'preview', 'Workbook preview', '', '', !ns, r === 'preview')}
-      ${navItem('#/build', 'build', 'Build', rd ? `${mark(bic)}${bword}` : '', `${bcls || ''} tail--wrap`, !ns, r === 'build', buildTip, moved ? `${bword}. ${MOVED}` : buildTip)}` : ''}
+      ${navItem('#/checks', 'checks', 'Checks', rd ? `${mark(cic)}${cword}` : '', ccls || '', off, r === 'checks', checksTip, moved ? `${cword}. ${MOVED}` : checksTip)}
+      ${navItem('#/preview', 'preview', 'Workbook preview', '', '', off, r === 'preview')}
+      ${navItem('#/build', 'build', 'Build', rd ? `${mark(bic)}${bword}` : '', `${bcls || ''} tail--wrap`, off, r === 'build', buildTip, moved ? `${bword}. ${MOVED}` : buildTip)}` : ''}
       <div class="nav-foot">App ${S.app ? esc(S.app.version) : ''}<br>Works offline. Nothing leaves this PC.</div>`;
   }
   const saveState = () => (unsaved() ? `<span class="warn">${icon('warn')} Unsaved changes</span>` : '');
@@ -215,6 +221,8 @@
   };
   document.addEventListener('pointerdown', () => { pointerDown = true; }, true);
   ['pointerup', 'pointercancel'].forEach((type) => document.addEventListener(type, () => { pointerDown = false; setTimeout(redraw, 0); }, true));
+  /* A screen's name in the window title, as the rail shows it (plan N16). */
+  const TITLES = { home: 'Home', library: 'Library', project: 'Project', settings: 'Settings', parts: 'Parts', 'device-preview': 'Panel layout', panels: 'Panels', loose: 'Loose material', spares: 'Spares', checks: 'Checks', preview: 'Workbook preview', build: 'Build' };
   function renderMain() {
     const { a } = route();
     if (a === 'network') { location.replace('#/parts'); return; }  // Network became Parts (M23)
@@ -222,9 +230,12 @@
     const key = ({ home: 'home', project: 'project', settings: 'settings', parts: 'parts', 'device-preview': 'device-preview', panels: 'panels', loose: 'loose', spares: 'spares', library: 'library', checks: 'checks', preview: 'preview', build: 'build' })[a] || 'home';
     const needsProject = key === 'project', needsSub = ['settings', 'parts', 'device-preview', 'panels', 'loose', 'spares', 'checks', 'preview', 'build'].includes(key);
     const m = $('#main'), held = holdFocus(m);
-    m.innerHTML = (needsProject && !hasProject()) || (needsSub && !hasSub()) ? SCREENS.home() : SCREENS[key]();
+    const home = (needsProject && !hasProject()) || (needsSub && !hasSub());
+    m.innerHTML = home ? SCREENS.home() : SCREENS[key]();
     if (SCREENS[key + 'After']) SCREENS[key + 'After']();
     if (disk) { const page = m.querySelector('.page'); if (page) page.insertAdjacentHTML('afterbegin', diskBanner()); }
+    const h1 = $('#main h1');  // a screen change puts the focus on the heading; its id lets a redraw keep it there
+    if (h1 && !h1.id) { h1.id = 'page-title'; h1.tabIndex = -1; }
     giveFocus(m, held);
     if (fixing) {  // the field a problem leads to, once its page has loaded
       if (fixing.screen !== a) fixing = null;
@@ -238,13 +249,12 @@
       else if (r.right > s.right) strip.scrollLeft += r.right - s.right;
     });
     settleFailure();
-    document.title = 'BOM Generator';
+    document.title = [TITLES[home ? 'home' : key], home ? '' : needsSub ? curSub().name : needsProject ? curProject().name : '', 'BOM Generator'].filter(Boolean).join(' · ');
   }
   function render() {
-    document.documentElement.dataset.theme = S.theme === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : S.theme;
+    document.documentElement.dataset.theme = shownTheme();
     document.documentElement.classList.toggle('comfort', S.density === 'comfort');
     renderBar(); renderNav(); renderStatus(); renderMain();
-    document.title = 'BOM Generator';
   }
 
   /* ---------- events ---------- */
@@ -380,7 +390,7 @@
       if (was && was.screen === route().a && was.key === was.cache.key && !was.cache.error) { const h = $('#main h1'); if (h) { h.tabIndex = -1; h.focus(); } }
       return;
     }
-    if (!was || was.screen !== now.screen || was.key !== now.key) { if (!$('#main').contains(document.activeElement)) focusOn('failure'); return; }  // Failed, on a page just opened
+    if (!was || was.screen !== now.screen || was.key !== now.key) { const at = document.activeElement; if (!$('#main').contains(at) || at === $('#main h1')) focusOn('failure'); return; }  // Failed, on a page just opened (its heading has the focus after a screen change)
     if (now.busy !== was.busy) { focusOn('failure-retry'); say(now.busy ? 'Trying again.' : `${still(now.title)}.`); return; }  // Retrying, Failed again
     if (now.held) focusOn(now.held);  // any other redraw keeps the focus in the block
   }
@@ -404,7 +414,10 @@
     if (leaving(() => switchTo(value))) return;
     switchTo(value);
   };
-  ACTIONS.theme = () => { S.theme = { light: 'dark', dark: 'system', system: 'light' }[S.theme]; render(); toast(`Theme: ${S.theme}`, 'info'); };
+  ACTIONS.theme = () => {
+    S.theme = { light: 'dark', dark: 'system', system: 'light' }[S.theme]; render(); toast(`Theme: ${THEMES[S.theme]}`, 'info');
+    Bridge.call('set_theme', S.theme).catch(() => {});  // kept for the next start; without Python it lasts this session
+  };
   ACTIONS.help = () => dialog({ title: 'Help', body: '<p>The user guide is not written yet.</p>', actions: '<button class="btn btn--primary" data-action="close">Close</button>' });
   ACTIONS.close = () => closeDialog();
   ACTIONS['retry-backend'] = () => { S.backend = 'unknown'; render(); Bridge.call('app_info').then(setAppInfo).catch((err) => { if (err.kind === 'no_backend') { S.backend = 'no'; render(); } else toast(`Could not read the app's state: ${err.message}`, 'error'); }); };
@@ -423,6 +436,9 @@
       leaving(() => go(to)); return;
     }
     closeDialog(); render(); $('#main').scrollTop = 0;
+    if (from !== route().a && !$('#main').contains(document.activeElement)) {  // another screen: a screen reader hears its heading (plan N16)
+      const h1 = $('#main h1'); if (h1) h1.focus({ preventScroll: true });
+    }
   });
 
   /* ---------- a file changed behind the app (docs/ui/editing.md "When the file changes behind the app", APP-25) ----------
