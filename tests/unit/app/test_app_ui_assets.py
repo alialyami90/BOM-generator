@@ -97,6 +97,31 @@ def bridge_calls() -> list[str]:
     return calls
 
 
+def test_the_window_works_below_1280_by_720() -> None:
+    """Gap closure G7 (M112): a 1366 x 768 screen at 125 % is about 1093 x 560, and a
+    1920 x 1080 one at 175 % about 1097 x 560. The page lays out down to a floor below that,
+    its areas scroll inside the window, and below the floor the window itself scrolls, so no
+    control is cut off with no way to reach it."""
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    body = css[css.index("\nbody {") : css.index("}", css.index("\nbody {"))]
+    width = re.search(r"min-width: (\d+)px", body)
+    height = re.search(r"min-height: (\d+)px", body)
+    assert width is not None
+    assert height is not None
+    assert int(width.group(1)) <= 1024
+    assert int(height.group(1)) <= 540
+    html = css[css.index("\nhtml {") : css.index("}", css.index("\nhtml {"))]
+    assert "overflow: auto" in html  # below the floor the window scrolls, nothing is clipped
+    assert "grid-template-columns: minmax(0, 1fr);" in body  # the rows shrink with the window
+    assert ".content { overflow: auto;" in css  # the page area scrolls inside the window
+    path = css[css.index(".status-path {") : css.index("}", css.index(".status-path {"))]
+    assert "text-overflow: ellipsis" in path  # one line, however long the path
+    assert "white-space: nowrap" in path
+    ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    assert ui.count('class="status-path') == 2  # the substation file and the project folder
+    assert "overflow-y: auto" in css[css.index("\n.nav {") : css.index("}", css.index("\n.nav {"))]
+
+
 def test_every_endpoint_the_screens_call_exists() -> None:
     calls = bridge_calls()
     names = {name for call in calls for name in re.findall(r"'([^']*)'", call)}
