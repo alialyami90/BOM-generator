@@ -290,6 +290,53 @@
   ACTIONS.tab = (el) => { S.tab[el.dataset.group] = el.dataset.value; if (el.dataset.group === 'project') history.replaceState(null, '', '#/project/' + el.dataset.value); if (el.dataset.group === 'settings') history.replaceState(null, '', '#/settings/' + el.dataset.value); if (el.dataset.group === 'panel') history.replaceState(null, '', '#/panels/' + route().b + '/' + el.dataset.value); const keep = $('#main').scrollTop; renderMain(); $('#main').scrollTop = keep; const nt = document.getElementById(el.id); nt && nt.focus(); };
   ACTIONS.goto = (el) => go(el.dataset.to);
 
+  /* ---------- row menu (components.md "Row menu", polish-v07 N17.12) ----------
+     A "⋯" button and its menu, drawn open while its id is the open one; one is open at a time. Opening puts the focus
+     on the first item that is on; ↑ ↓ move (and wrap), Home and End jump, Enter or Space act (the items are buttons),
+     Esc closes and gives the focus back to the button. A click elsewhere, a scroll of the page or leaving the screen
+     closes it. Each listener returns at once while no menu is open, so it never acts on another screen.
+     items: { text, action, data, icon, danger, disabled: true or the reason } or '-' for a rule; off: why the button is off. */
+  const RM = { open: null, at: '' };  // the open menu's button id; where the page was scrolled once it was in view
+  const rmScroll = () => `${$('#main').scrollTop} ${window.scrollY}`;
+  function rowMenu(id, label, items, off) {
+    let n = 0;
+    const item = (it) => {
+      if (it === '-') return '<hr>';
+      const why = typeof it.disabled === 'string' ? it.disabled : '';
+      const data = Object.entries(it.data || {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
+      return `<button role="menuitem" id="${esc(id)}-item-${n++}"${it.danger ? ' class="danger"' : ''} data-action="${it.action}"${data}${it.disabled ? ` disabled${why ? ` title="${esc(why)}"` : ''}` : ''}>${it.icon ? icon(it.icon) : ''}${esc(it.text)}${why ? `<span class="muted small">${esc(why)}</span>` : ''}</button>`;
+    };
+    if (off && RM.open === id) RM.open = null;  // a button that is off has no menu open
+    const open = RM.open === id;
+    return `<div class="prow-menu-wrap"><button class="btn btn--ghost btn--icon btn--sm" id="${esc(id)}" data-action="row-menu" aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(label)}"${off ? ` disabled title="${esc(off)}"` : ''}>${icon('dots')}</button>${open ? `<div class="menu prow-menu" role="menu" id="${esc(id)}-menu" aria-label="${esc(label)}">${items.map(item).join('')}</div>` : ''}</div>`;
+  }
+  const rmItems = () => { const on = []; for (let n = 0, el; (el = document.getElementById(`${RM.open}-item-${n}`)); n++) if (!el.disabled) on.push(el); return on; };
+  const rmDraw = () => { const m = $('#main'), y = m.scrollTop; render(); m.scrollTop = y; };
+  const rmFocus = (el) => { if (el) { el.focus({ preventScroll: true }); RM.at = rmScroll(); } };
+  function rmClose(back) {
+    const id = RM.open; RM.open = null; rmDraw();
+    if (back) { const b = document.getElementById(id); if (b) b.focus(); }
+  }
+  ACTIONS['row-menu'] = (el) => {
+    if (RM.open === el.id) { rmClose(true); return; }
+    RM.open = el.id; rmDraw();
+    const menu = document.getElementById(`${el.id}-menu`); if (menu) menu.scrollIntoView({ block: 'nearest' });
+    RM.at = rmScroll(); rmFocus(rmItems()[0]);
+  };
+  document.addEventListener('keydown', (e) => {
+    if (!RM.open) return;
+    const at = (e.target && e.target.id) || '', inMenu = at.startsWith(`${RM.open}-item-`);
+    if (!inMenu && at !== RM.open) return;
+    if (e.key === 'Escape') { e.preventDefault(); rmClose(true); return; }
+    const on = inMenu ? rmItems() : [], i = on.findIndex((x) => x.id === at);
+    const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: on.length - 1 }[e.key];
+    if (to === undefined || !on.length) return;
+    e.preventDefault(); rmFocus(on[(to + on.length) % on.length]);
+  });
+  document.addEventListener('click', (e) => { if (RM.open && !(e.target.closest && e.target.closest('[data-action="row-menu"]'))) queueMicrotask(() => { if (RM.open) rmClose(false); }); });
+  document.addEventListener('scroll', () => { if (RM.open && rmScroll() !== RM.at) rmClose(false); }, true);
+  window.addEventListener('hashchange', () => { RM.open = null; });  // before the render's listener below
+
   /* ---------- where to fix a located problem (APP-7; the M32 design brief) ---------- */
   /* One action per problem: its label, the page that holds the value, and the control to focus there. */
   let fixing = null;  // { screen, focus } until that page has drawn the control
@@ -656,5 +703,5 @@
     return D;
   }
 
-  window.App = { onDiskChange, $, $$, esc, S, ACTIONS, SCREENS, badge, verified, banner, tabs, field, input, select, pageHead, dialog, closeDialog, toast, go, render, setAppInfo, checkList, route, hasProject, hasSub, curProject, curSub, renderStatus, draftForm, derived, changedField, changedCell, fixLine, whereToFix, fix, fixButtons, failure, checks, readiness, recheck, checked, problemText };
+  window.App = { onDiskChange, $, $$, esc, S, ACTIONS, SCREENS, badge, verified, banner, tabs, field, input, select, pageHead, dialog, closeDialog, toast, go, render, setAppInfo, checkList, route, hasProject, hasSub, curProject, curSub, renderStatus, draftForm, rowMenu, derived, changedField, changedCell, fixLine, whereToFix, fix, fixButtons, failure, checks, readiness, recheck, checked, problemText };
 })();
