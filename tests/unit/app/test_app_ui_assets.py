@@ -995,7 +995,7 @@ def test_the_register_rows_are_two_lines() -> None:
     proj = (UI_DIR / "screens-projects.js").read_text(encoding="utf-8")
     assert 'after: `<span class="cell-sub mono">${esc(d.key)}</span>`' not in proj
     assert "The issue date${assumed === 1 ? '' : 's'} of ${count(assumed, 'document')}" in proj
-    assert ".replace(`${d.substation}: `, '')" in proj
+    assert "(u.startsWith(own) ? u.slice(own.length) : u)" in proj  # M150: by its name
 
 
 def test_loose_material_wording_from_the_146_review() -> None:
@@ -3531,6 +3531,39 @@ def test_n11_24_the_register_names_a_document_by_its_title_else_its_number(
     assert 'aria-label="Remove Power sheet"' in html
     assert "gis01-bom" not in re.sub(r'(data-[\w-]+|value|id|for)="[^"]*"', "", html)
     assert any("<span>Removed Power sheet</span>" in t for t in toasts)
+
+
+def _m150_used_by_cells(html: str) -> list[str]:
+    """The register's Used by cells, in row order (the cell before each row's Remove)."""
+    return re.findall(
+        r'<td class="small">(.*?)</td>\s*<td><button[^>]*data-action="rg-remove"', html
+    )
+
+
+def test_the_register_names_the_panels_and_sheets_that_use_a_document(tmp_path: Path) -> None:
+    """M150: Used by names the panels by name, without the substation its group names; a
+    document nothing uses reads Not used, and one whose users are not known reads Not known."""
+    page = _m141_project_page(tmp_path)
+    unused = {**page["register"][0], "index": 3, "key": "gis01-spare", "title": "Spare"}
+    unknown = {**unused, "index": 4, "key": "gis01-later", "title": "Later"}
+    page["register"] += [unused | {"used_by": [], "used_by_names": []}]
+    page["register"] += [unknown | {"used_by": None, "used_by_names": None}]
+
+    html = _m141_project(tmp_path, page, "out(await visit('#/project/documents'));")
+
+    assert _m150_used_by_cells(html) == [
+        "workbook, generated panels, PSA Cabinet - 001, PSA Cabinet - 002, PSA Cabinet - 003,"
+        " WS Console",
+        "power consumption sheet",
+        "heat dissipation sheet, heat calculations sheet",
+        '<span class="muted">Not used</span>',
+        '<span class="muted">Not known</span>',
+    ]
+    assert (
+        'title="Used by GIS Substation: power consumption sheet. Pick another document there'
+        ' first."'
+    ) in html
+    assert "panel psa1" not in html
 
 
 def test_n11_25_l1_4_a_vendor_list_reads_its_name_and_deletes_like_every_row(

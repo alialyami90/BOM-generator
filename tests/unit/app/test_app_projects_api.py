@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from bomgen.app import api, output, projects
+from bomgen.io.loader import load_project
 from bomgen.io.yaml_source import read_yaml
 from bomgen.library_store.package import pack
 
@@ -156,12 +157,54 @@ def test_g9_a_substation_whose_checks_cannot_run_reads_checks_could_not_run(
     def broken(*_: object) -> None:
         raise RuntimeError("the run failed")
 
-    monkeypatch.setattr(output, "checks_page", broken)
+    monkeypatch.setattr(output, "loaded_readiness", broken)
 
     (project,) = ok(app.list_projects())
 
     assert project["substations"][0]["readiness"] == {"state": "could_not_run", "counts": None}
     assert project["readiness"]["state"] == "could_not_run"
+
+
+def _m150_count_loads(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+    """Every project file loaded from now on: the list and Checks load through ``projects``."""
+    loads: list[Path] = []
+    real = load_project
+
+    def counting(project_file: Path, **kwargs: Any) -> Any:
+        loads.append(project_file)
+        return real(project_file, **kwargs)
+
+    monkeypatch.setattr(projects, "load_project", counting)
+    return loads
+
+
+def test_q149_the_list_loads_a_project_once_for_all_its_substations(
+    app: api.Api, example: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ok(app.create_substation(str(example), "GIS 02", "gis01"))
+    loads = _m150_count_loads(monkeypatch)
+
+    (project,) = ok(app.list_projects())
+    listed = list(loads)
+    loads.clear()
+    page = ok(app.open_project(str(example)))
+
+    assert len(project["substations"]) == len(page["substations"]) == 2
+    assert listed == [example]
+    assert loads == [example]
+
+
+def test_q149_a_project_that_does_not_load_is_not_loaded_again_for_its_readiness(
+    app: api.Api, example: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ok(app.create_substation(str(example), "GIS 02", "gis01"))
+    named_library(example)  # and none installed: an error in project.yaml
+    loads = _m150_count_loads(monkeypatch)
+
+    (project,) = ok(app.list_projects())
+
+    assert [s["readiness"]["state"] for s in project["substations"]] == ["blocked", "blocked"]
+    assert loads == [example]
 
 
 def test_g9_a_project_that_does_not_load_is_blocked_with_each_error_once(
