@@ -69,6 +69,14 @@ def test_each_distinct_tier_becomes_a_part_in_its_originals_group(tool: ModuleTy
     assert (power["inrush_a"], power["tag_type"], power["hwio_points"]) == (8, "ESW", 1)
 
 
+def test_m103_a_cable_alternative_takes_its_originals_media_and_length(tool: ModuleType) -> None:
+    cord = {**_original(), "category": "cable", "media": "SM", "length_m": 5}
+
+    parts, _ = tool.alternative_parts([cord], {"SW-1": _record(supply_type="none")}, set())
+
+    assert {(p["media"], p["length_m"]) for p in parts} == {("SM", 5)}
+
+
 def test_a_part_the_library_has_is_not_added_again(tool: ModuleType) -> None:
     parts, _ = tool.alternative_parts(
         [_original()], {"SW-1": _record(supply_type="none")}, {"SW-1.MAKER-CO-LOW"}

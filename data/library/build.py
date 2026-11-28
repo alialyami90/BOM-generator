@@ -3,8 +3,9 @@
 The shipped library is examples/library.yaml with each original part's datasheet inrush
 and input voltage range from data/device-db added (plan Q38), and its make as the device
 database records it, followed by the parts and MCB brand sets in
-data/library/additions.yaml, with that file's overrides applied to the example's parts and
-catalogues, and each SFP alternative given the port of the part it replaces (plan M85).
+data/library/additions.yaml, with that file's overrides applied to the example's parts,
+catalogues and MCB brand sets, and each SFP alternative given the port of the part it
+replaces (plan M85).
 Each part also takes the operating temperature its record gives: an original's datasheet
 range, an alternative's tier range (ADR 0042). The example library leaves them out so the
 golden values stay those of the spec's example workbook.
@@ -57,10 +58,6 @@ OVERRIDE = "override (data/library/additions.yaml)"
 SOURCED = ("unit_power_w", "inrush_a", "height_u", "input_v_max", "ports")
 WORKBOOK = "the spec's example workbook"  # plan Q69
 CONTRACTOR_DELIVERY = "contractor delivery 2026-10-31"
-
-# Plan M85: single-mode parts the device database lists in the 100M multimode group
-# (data/device-db/network.yaml). They take no port until the database settles them.
-OTHER_MEDIA = frozenset({"SFP-100M-FX-MM.CISCO-HIGH", "SFP-100M-FX-MM.MOXA-HIGH"})
 
 # Plan M93: a category's first word that its tag writes in capitals (RedBox: ADR 0038's name)
 ACRONYMS = {
@@ -133,6 +130,11 @@ def build(example: str, figures: dict[str, dict[str, Any]], additions: str, foun
             raise ValueError(f"the overrides name {part_id}, which the example lacks")
         _override(parts[part_id], changes)
     _override(data["catalogues"], overrides.get("catalogues") or {})
+    sets = {brand["id"]: brand for brand in data["catalogue_brands"]["mcb"]}
+    for brand_id, changes in ((overrides.get("catalogue_brands") or {}).get("mcb") or {}).items():
+        if brand_id not in sets:
+            raise ValueError(f"the overrides name the MCB set {brand_id}, which the example lacks")
+        _override(sets[brand_id], changes)
     data["devices"].extend(extra["devices"])
     data["catalogue_brands"]["mcb"].extend(extra["catalogue_brands"]["mcb"])
     # a tier is a device-db alternative the M14 generator appended, not a contractor part; nor
@@ -160,6 +162,7 @@ def build(example: str, figures: dict[str, dict[str, Any]], additions: str, foun
             record = found.records[device["part_id"]]
             if not record["datasheet"].get("port_groups"):  # its datasheet's ports, as text
                 sources["ports"] = {"kind": "datasheet", "ref": _datasheet_ref(record)}
+        sources.update(device.get("sources") or {})  # one the additions state says why
         if sources:
             set_entry(device, "sources", CommentedMap((k, _flow(v)) for k, v in sources.items()))
     text = re.sub(r"(\S) +# " + re.escape(OVERRIDE), r"\1  # " + OVERRIDE, dump_text(data))
@@ -171,16 +174,15 @@ def build(example: str, figures: dict[str, dict[str, Any]], additions: str, foun
 
 
 def _give_sfps_their_originals_port(devices: Any) -> dict[str, str]:
-    """Give each SFP alternative without ports the port of the part it replaces, its
+    """Give each SFP alternative that states no ports the port of the part it replaces, its
     alt_group's original: an SFP serves a link by its port's speed and media (plan M85).
-    The parts given one, each with its original's part id."""
+    One whose override sets ``ports``, even to none, keeps them (plan M103). The parts
+    given one, each with its original's part id."""
     originals = {device["part_id"]: device for device in devices if device.get("tier") is None}
     replaced: dict[str, str] = {}
     for device in devices:
         part_id = device["part_id"]
-        if device["category"] != "sfp" or device.get("tier") is None or device.get("ports"):
-            continue
-        if part_id in OTHER_MEDIA:
+        if device["category"] != "sfp" or device.get("tier") is None or "ports" in device:
             continue
         original = originals[device["alt_group"]]
         ports = CommentedSeq()
@@ -361,7 +363,9 @@ def _override(target: Any, changes: Any, owner: tuple[Any, str] | None = None) -
     """Set each of ``changes``' values in ``target``, nested mappings key by key. The
     override comment replaces the line's own: on the key, or on the block key ``owner``
     that holds a one-line mapping. A new key goes after the one ``changes`` names before
-    it, else after ``alt_group``."""
+    it, else after ``alt_group``, else at the end, above the comment lines that followed
+    the mapping's last key (the next section's heading)."""
+    last = list(target)[-1] if target else None
     previous = "alt_group"
     for key, value in changes.items():
         if isinstance(value, dict) and isinstance(target.get(key), dict):
@@ -378,6 +382,12 @@ def _override(target: Any, changes: Any, owner: tuple[Any, str] | None = None) -
         if at in mark.ca.items:
             mark.ca.items[at][2] = None  # the end-of-line comment only
         mark.yaml_add_eol_comment(OVERRIDE, at)
+    end = list(target)[-1] if target else None
+    old = target.ca.items.get(last, [None] * 3)[2] if last is not None else None
+    new = target.ca.items.get(end, [None] * 3)[2] if end is not None else None
+    if end != last and old is not None and new is not None:
+        own, _, heading = old.value.partition("\n")
+        old.value, new.value = own + "\n", new.value.rstrip("\n") + "\n" + heading
 
 
 def main() -> None:

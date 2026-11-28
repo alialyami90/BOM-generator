@@ -1392,7 +1392,7 @@ def test_the_library_table_opens_on_originals(tmp_path: Path) -> None:
 
     originals = [p["id"] for p in parts if not p["tier"]]
     assert _shown(rows) == [(i, 0) for i in originals]
-    assert len(rows) == 96  # 388 parts less 292 alternatives in psa-devices 1.22.0
+    assert len(rows) == 113  # 417 parts less 304 alternatives (plan M103)
     ext = next(r for r in rows if r["d"]["id"] == "SEL-2730M-EXT")
     assert (ext["kids"], ext["open"]) == (6, False)
 
