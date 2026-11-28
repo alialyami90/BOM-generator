@@ -18,7 +18,7 @@ from pydantic import ValidationError
 
 from bomgen.io.errors import InputError, Issue
 from bomgen.io.fields import assumed_fields, document_users
-from bomgen.io.lifecycle import project_id_for
+from bomgen.io.lifecycle import project_id_for, vendor_list_users
 from bomgen.io.loader import PROJECT_FILE, LoadedProject, load_project
 from bomgen.io.yaml_source import read_yaml
 from bomgen.library_store.errors import LibraryPackageError
@@ -312,19 +312,14 @@ def _project_info(info: ProjectInfo) -> dict[str, Any]:
 
 
 def _vendor_lists(project: Project | None, loaded: LoadedProject | None) -> list[dict[str, Any]]:
-    """The project's vendor lists, each with the substations whose design basis names it
-    (``None`` while the project has errors; plan M53b)."""
+    """The project's vendor lists, each with the names of the substations whose design basis
+    names it (``None`` while the project has errors; plan M53b)."""
     if project is None:
         return []
     rows = []
     for entry in project.vendor_lists:
         used_by = (
-            [
-                s.substation.substation.id
-                for s in loaded.substations
-                if s.substation.design_basis is not None
-                and s.substation.design_basis.vendor_list == entry.key
-            ]
+            [s.substation.name for s in vendor_list_users(loaded, entry.key)]
             if loaded is not None
             else None
         )

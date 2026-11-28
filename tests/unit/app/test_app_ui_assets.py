@@ -1679,3 +1679,24 @@ def test_design_basis_sets_the_nameplate_text_of_a_redbox_and_a_media_converter(
         ("media_converter", "Media converters"),
     ]
     assert Tagging.model_validate({"nameplate_pattern": dict.fromkeys(keys, "{tag}")})
+
+
+def test_removing_a_used_vendor_list_asks_first_and_every_removal_offers_undo() -> None:
+    """G6 (M111): a used list is removed only from a dialog naming its substations (the
+    page's ``used_by`` holds their names), Cancel first; every removal's toast has Undo."""
+    js = (UI_DIR / "screens-projects.js").read_text(encoding="utf-8")
+    block = js[js.index("  const removeList = ") : js.index("  const reregister = ")]
+    ask = block[block.index("  ACTIONS['vl-remove'] = ") :]
+    assert "if (!users.length) return removeList(i);" in ask
+    assert "dialog({ title: `Remove ${esc(v.name)}?`" in ask
+    assert "${esc(andList(users))}" in ask
+    cancel = ask.index('<button class="btn btn--secondary" data-action="close">Cancel</button>')
+    assert cancel < ask.index('<button class="btn btn--danger" data-action="vl-remove-do"')
+    assert "{ closeDialog(); removeList(Number(el.dataset.i)); }" in ask
+    remove = block[: block.index("  ACTIONS['vl-remove'] = ")]
+    assert "Bridge.call('remove_vendor_list', curProject().file, i).then((r) => {" in remove
+    assert (
+        "toast(`Removed ${v.name}`, 'trash', "
+        "() => Bridge.call('restore_vendor_list', file, r.removed)"
+    ) in remove
+    assert 'style="' not in block
