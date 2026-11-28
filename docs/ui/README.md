@@ -23,6 +23,7 @@ the app builds them in M23 and M24.
 | `editing.md` | v0.2 editing model: save bar, validation, create and delete rules, every editable field, library editing, loose material, back-end needs |
 | `states.md` | The six words for a check, readiness and what each screen shows for them, the words other items use, the screen renames (Panel layout, Workbook preview) |
 | `screens.md` | Screen map, flows, per-screen layout and states, what the app needs from the engine |
+| `polish-v07.md` | The fix list for plan items N11, N17 and L1: internal names off the screens, the Checks table in `states.md`'s words, layout and wording, the polish list. Each row has the screen, file and line, what is shown, what it should be, the owner and a size. Earlier pass: `polish-v02.md` |
 | `prototype/` | Clickable prototype (vanilla HTML/CSS/JS) |
 | `fonts/` | Hanken Grotesk and JetBrains Mono (variable, SIL OFL 1.1, licences included) |
 | `../decisions/0011-ui-design-language.md` | The ADR |

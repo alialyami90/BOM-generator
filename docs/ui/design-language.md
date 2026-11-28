@@ -81,6 +81,9 @@ product.
 - **JetBrains Mono** (variable, SIL OFL 1.1), bundled. Only for things that are
   code or data: part ids, ordering codes, tags, quantities in inputs, YAML,
   file paths. Never as decoration.
+- **No text under 12 px**, in the app or in a drawing (a rack block, a ruler, a
+  band). The smallest sizes are the 12 px label and small text; a thing too small
+  for 12 px is made larger, or its text moves out of it.
 - Numerals in tables are tabular so columns align. Numbers align right in
   tables and left in forms (right next to a unit suffix).
 - Uppercase is only for table column labels, navigation group labels and
