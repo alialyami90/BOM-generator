@@ -123,40 +123,46 @@ path exists before relying on it.
    being an IP KVM (Q78, partly answered). Each open question has a recommended answer that its
    milestone assumes until Ali answers.
 
-**Start here (2026-11-28, evening): the gap-closure list, 18 of its 20 must-do items merged.**
+**Start here (2026-11-28, night): the gap-closure list, 19 of its 20 must-do items merged.**
 [`2026-11-28-gap-closure`](../superpowers/plans/2026-11-28-gap-closure.md) is the one list to
 follow; its boxes are ticked with their PRs. Ali said "Start work on NEXT.md points" and "I want
 everything to be closed", so the lead works through it in order on the recommended answers.
-`plan.md` "Gap closure" has the milestone numbers (M106 to M133) and section 6 the questions the
-agents raised (Q114 to Q143), each on its recommended answer until Ali answers.
+`plan.md` "Gap closure" has the milestone numbers (M106 to M135) and section 6 the questions the
+agents raised (Q114 to Q148), each on its recommended answer until Ali answers.
 
-- **Step 0 is merged** but for the release: the 2026-11-27 answers (#445), drafts #427, #434 and
-  #430, M88 (#452), Q98 and Q99 with ADR 0043 as psa-devices 1.24.0 (#455), Q101 (#446), Q106
-  and Q107 as 1.25.0 (#462), Q109 (#459).
-- **Must-do merged:** G1 to G8, G10 to G12 and G14 to G20. **G13 is draft #475**: it adds the
-  Skipped check status with ADR 0044 (Proposed) and moves two golden values of the check report
-  (the count line gains "1 skipped"; 73 items become 74), so it waits for Ali. **G9** (readiness
-  never blank or stale) was being built by `issue-outputs` on branch `fix/m114-readiness`; the
-  Home and Project lists' half follows, by `setup-design-basis`, with the readiness function G9
-  names.
-- **"Next" list:** N3, N5 and N7 are merged. N8, N9 and N10 are designed with a prototype
-  (#470) and wait for Ali to look (Q135). `docs/ui/polish-v07.md` (#479) is the fix list for
-  N11, N17 and L1, 104 rows by owner; `parts-network`, `panel-detailing` and `panel-layout` were
-  on their rows (M130 to M132), `setup-design-basis` on N6 (M129), `library-parts` on
-  psa-devices 1.27.0 (the research open ends). M133 (a label and a panel name on every problem
-  and check, the error envelope's located problems, the Checks table in G8's words) goes to
-  `issue-outputs` after G9; many polish rows wait for it.
-- **Release:** one release, v0.7.0, once G9 is merged and G13 is decided, so Ali imports the
-  library once (it is at 1.26.0 on main; the release ships whatever `data/library/VERSION`
-  says). Follow section 5; the library version is no longer typed in `release.yml`.
+- **Step 0 is merged** but for the release (#445 to #462).
+- **Must-do:** G1 to G8, G10 to G12 and G14 to G20 are merged. **G9** is merged for the shell,
+  Checks and Build (#487); its box stays open until the Home and Project lists use the same
+  readiness (`setup-design-basis`, branch `fix/m114-lists-readiness`). **G13 is draft #475**: the
+  Skipped check status with ADR 0044 (Proposed) and two golden values of the check report (the
+  count line gains "1 skipped"; 73 items become 74). It waits for Ali.
+- **"Next" list:** N3, N5, N6 and N7 are merged. N8, N9 and N10 are designed with a prototype
+  (#470) and wait for Ali to look (Q135). Of the polish list (`docs/ui/polish-v07.md`, 104 rows)
+  the rows of `parts-network`, `panel-detailing` and `panel-layout` are merged (#485, #486,
+  #488). psa-devices is 1.27.0 (#483).
+- **In work when this was written** (one branch each, from main, not pushed until the lead
+  integrates): M133 `fix/m133-labels-on-problems` (`issue-outputs`); G9's lists
+  `fix/m114-lists-readiness` (`setup-design-basis`); M101 `feat/m101-function-tags`
+  (`library-parts`, psa-devices 1.28.0); M134 `feat/m134-cable-manager-role` (`parts-network`, N14,
+  with a proposed note in ADR 0017 for Ali); `data/research-mcb-codes` (`device-research`, Q138 and
+  Q145); M135 `docs/m135-library-detail-design` (`ui-design`, N19 and four rulings). If a session
+  ends before they report, look for these branches in `.claude/worktrees/` and for their commits.
+- **Held:** `panel-detailing` until M133 is merged (Q148 (1) and (3)); `panel-layout` for N16's
+  board part and the numbering of shared labels (Q146 (2)); the polish rows of
+  `setup-design-basis`, `issue-outputs`, `library-parts` and the lead's 31, most of which read
+  M133's label.
+- **Release:** one release, v0.7.0, held for Ali's answer on G13 (the lead said so to Ali). It
+  ships whatever `data/library/VERSION` says. Follow section 5.
 - **Waiting for Ali:** ADR 0044 and its golden values (#475); a read of `docs/ui/states.md`
   (G8's "done when"); a look at the prototype for N8, N9 and N10; the PC checks each merged PR
-  lists (the real WebView2 window was not seen; G5, G7 and G2 were seen in Edge, LESSONS
-  section 1); Q114 to Q143 if he wants another answer than the recommended one.
+  lists (nothing was seen in the WebView2 window; G5, G7, G2 and G9 were seen in Edge, LESSONS
+  section 1); Q114 to Q148 if he wants another answer than the recommended one; whether to
+  release before G13 is decided.
 
 How the day was run, to keep doing: a feature PR carries no `CHANGELOG.md`, `plan.md` or
-gap-closure edit; the lead records merged PRs in docs batches (#464, #474, #481). After a batch
-of merges run the whole suite on main (two green PRs turned main red once, #466).
+gap-closure edit; the lead records merged PRs in docs batches (#464, #474, #481, and the fourth).
+After a batch of merges run the whole suite on main: two green PRs turned main red twice (#466,
+#482).
 
 **Audit of 2026-11-27.** Ali asked for a deep audit and a task for the library builder. Read
 [`2026-11-27-repo-audit`](../superpowers/specs/2026-11-27-repo-audit.md) (section 5 ranks the

@@ -9,6 +9,26 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Readiness is never blank or out of date. The checks run when a substation opens, after every
+  save made on any screen and after a change on disk. The rail's Checks and Build items and a new
+  button in the status bar say "Not checked", "Checking…", "Checks could not run", or the
+  engine's Blocked, Do not issue, Partly checked or Ready with the counts. Checks, Build and the
+  build itself read the same answer, and Build is disabled with the reason while an error blocks
+  it (G9, M114). Seen in Edge: a save made on Parts, a file broken on disk and mended again. The
+  Home and Project lists follow.
+- Layout messages are in the engineer's words on the Panels board, Panel layout, Checks and the
+  command line: a panel by its name and a device by make and model, with no key or file path. For
+  example: Loose material, item 1 (Ultraview NAP-K55): Fed from is "PSA Cabinet - 003", which the
+  layout does not write. Pick one of PSA Cabinet - 001, PSA Cabinet - 002, WS Console. (M132)
+- Parts names parts as the engineer knows them: a row's title is its label without the row id,
+  and rows that share a label are numbered. The part-change, propose, Add a device and accessory
+  messages name the part by make and model. Placeholders read "Automatic: <tag>", "e.g. 1x100M
+  MM" and "Length in m". The IED and external-link rows use the muted row delete (M130).
+- The panel editor names things as the engineer knows them: the mirrored panel and the panel
+  with unsaved changes by name, devices by make and model with the part id under it, a mirror's
+  tabs as a list of label and value under the editable tabs' labels, the Reason dialog by the
+  field's label, the delete dialog by the panel's name, and the register document by its number.
+  Placeholders read Automatic, Default and Shared (M131).
 - A page whose data could not be read is no longer a dead end. Settings, Checks, Build, Workbook
   preview, Panels, Loose material and Panel layout show one failure block: it says in plain words
   what went wrong, with Retry, a link to Checks and Copy details for support. Error codes and
@@ -151,6 +171,23 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Home shows the library update banner only when the library the app comes with is newer than
+  the installed one: "This app comes with psa-devices 1.27.0. Installed: 1.15.0." *Import…* opens
+  the usual import review for that package and *Dismiss* hides it until another version comes
+  with the app. A project that names another library version than the active one says so on Home
+  and on its Overview ("Uses psa-devices 1.24.0; 1.27.0 is installed") (N6, M129).
+- The Result card, the Panels board and Panel layout show each switch and part by make and
+  model. While a device is dragged a caption says where it will drop or why it cannot, a refused
+  panel is hatched and Esc says "Move cancelled". A selected device carries a check mark, text
+  on the board and the front views is at least 12 px, and hand-written panels are explained
+  once, on the board (M132).
+- Library psa-devices 1.27.0: the Pfannenberg PF 65.000 fan alternative draws 100 W (its maker's
+  60 Hz figure, not 65 W) and its description gives 380 m3/h with its outlet filter; the
+  Hirschmann RSPE35 RedBox alternative draws 36 W (the maximum in its maker's brochure, not
+  18 W); the SCALANCE XR324-4M EEC and RST2228 alternatives cite Siemens' own data sheet and
+  installation manual, with their figures unchanged.
+- The Parts screen, the panel editor, the board and Panel layout carry no inline styles but the
+  sizes computed from rack units (M130 to M132).
 - Projects, the Library and every check open faster: the library and device files are parsed
   with libyaml, about eight times faster than before, with the same result (N3).
 - Build: the buttons read "Build a draft" and "Build as issued…", each with a line saying what it

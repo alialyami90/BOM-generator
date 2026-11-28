@@ -1698,7 +1698,10 @@ Milestone numbers for the must-do items (handed out 2026-11-28; G19 is M102 and 
   "Workbook preview" with the list of places to rename, and `components.md` has the failure
   block for G2. Ali still has to read the page (G8's "done when"); Q114 to Q118.
 - **M114** (G9) readiness is never blank or out of date. *Lead, `issue-outputs`,
-  `setup-design-basis`; D1.*
+  `setup-design-basis`; D1.* **The shell, Checks and Build are done (#487)** on D1 (a):
+  `bomgen.app.output.readiness` is the one meaning, and the shell runs the checks on
+  open, after every save and after a change on disk (seen in Edge). The Home and
+  Project lists follow, by `setup-design-basis`. Q147.
 - **M115** (G10) a build with a failed check is not shown as a success. *`issue-outputs`.*
   **Done (#453):** `build_workbook`'s reply carries `checks.failed_count`. Q122.
 - **M116** (G11) a draft and an issue cannot be confused. *`issue-outputs`; D2.* **Done
@@ -1731,11 +1734,16 @@ Milestone numbers handed out since, for the "Next" items: **M125** (N10), **M126
 and **M127** (N9) are designed in `docs/ui` with a prototype (#470); they are a proposal
 and no app code starts until Ali has seen them (Q135). **M128** (N7) the I/O capacity
 message, done (#476, Q139). N3 (libyaml, #472) and N5 (one library version file, #473) are
-done and carry no number. **M129** (N6) the library banner on Home. **M130**, **M131** and
-**M132** are the rows of [`docs/ui/polish-v07.md`](ui/polish-v07.md) (#479: 104 findings
-for N11, N17 and L1) owned by `parts-network`, `panel-detailing` and `panel-layout`.
-**M133** is the fix list's enabling rows (N11.9, N11.10, N11.13, N11.16): a label and a
-panel name on every problem and check, and the Checks table in G8's words; it follows G9.
+done and carry no number. **M129** (N6) the library banner on Home, done (#484, Q144).
+**M130**, **M131** and **M132** are the rows of
+[`docs/ui/polish-v07.md`](ui/polish-v07.md) (#479: 104 findings for N11, N17 and L1) owned
+by `parts-network`, `panel-detailing` and `panel-layout`, done (#485, #486, #488; Q146,
+Q148). **M133** is the fix list's enabling rows (N11.9, N11.10, N11.13, N11.16): a label
+and a panel name on every problem and check, the error envelope's located problems and
+the Checks table in G8's words; in work by `issue-outputs`. **M134** (N14) the cable
+manager and the serial cable as catalogue roles, in work by `parts-network`. **M135** the
+design of N19 (the Library detail pane, where used, one part picker) and four design
+rulings, in work by `ui-design`.
 
 ### M101–M105 — Library expansion (audit of 2026-11-27)
 
@@ -2655,7 +2663,7 @@ the API's message. (3) The sentence for an unreadable file is (a) the builder's 
 reworded by `ui-design` now. (4) Build asks for its inputs twice on arrival: (a) fixed with G9
 (recommended); (b) left.
 
-**Q141 — The research open ends** (psa-devices 1.27.0). *Open; (a) in work.* (1) The Pfannenberg
+**Q141 — The research open ends** (psa-devices 1.27.0). *Open; (a) built (#483).* (1) The Pfannenberg
 fan's airflow, 505 m3/h unimpeded against the maker's 380 m3/h with its outlet filter: (a) 380,
 the README's definition (recommended); (b) leave it. (2) The SCALANCE XR324's 60 to 250 V DC range
 is confirmed only for a sibling code: (a) keep it until the 2025 sheet can be read (recommended);
@@ -2677,3 +2685,48 @@ and the two golden values it moves (the count line gains "1 skipped"; 73 items b
 Ali's acceptance. Built on: (1) one item that names the missing fields by their labels
 (recommended); (2) supply voltage skipped only when neither DC nor AC is stated (recommended); (3)
 "N skipped" on the CLI line only when N is above 0 (recommended).
+
+**Q144 — The library banner on Home** (M129, #484). *Open; (a) built for each.* (1) The library
+the app ships is not installed at all (only another library is): (a) no banner, as importing
+would add a second library beside the one in use (recommended); (b) "Installed: none" with
+Import. (2) A dismissal covers (a) that exact shipped version (recommended); (b) that version and
+any older one. (3) A newer shipped package while a local version is active (`1.25.0+local.2`): (a)
+the banner with the local version as installed; the import keeps the local version installed
+(recommended); (b) also a line that the local edits are not in the shipped package.
+
+**Q145 — The fan alternative's leftovers** (psa-devices 1.27.0, #483). *Open; (a) in work or
+assumed.* (1) The Pfannenberg tier's free airflow is 831 m3/h from a distributor's title against
+the maker's 480 and 505 m3/h: (a) `device-research` sets the maker's 60 Hz figure (recommended, in
+work); (b) keep 831 with a note. (2) A fan alternative's description is typed by hand in
+`additions.yaml` from its record: (a) keep it, and add a test when a second fan record changes
+(recommended); (b) `build.py` writes the throughput and watts from the record.
+
+**Q146 — Names on Parts, the panel editor and Panel layout** (M130 to M132). *Open; (a) built for
+each.* (1) Rows that share a label: (a) every one is numbered, "Monitor 1" and "Monitor 2"
+(recommended, built on Parts); (b) the first stays unnumbered. (2) Panel layout numbers them as
+Parts does: (a) yes, by the same rule (recommended; `ui-design` rules on it in M135); (b) no. (3)
+The accessible name of a row when two rows share a make and model: (a) the label alone
+(recommended); (b) the label and the first BOM tag. (4) The first option of a select ("Default:
+Fans", "Shared: Network cabinet"): (a) keeps its colon, as it is a choice and not a placeholder
+(recommended); (b) loses it. (5) Make and model on a rack block: (a) from 2 U (recommended); (b)
+only above 2 U. (6) Two check marks on Panel layout, selected and "at waist height": (a) the
+waist mark changes once `ui-design` has looked (recommended, M135); (b) both stay.
+
+**Q147 — Readiness** (M114, #487). *Open; (a) built for each.* (1) The engine stops after the
+files load: (a) Blocked with 1 error, as Build refuses to run (recommended); (b) "Checks could
+not run"; (c) a located error row. (2) The Checks rail item when a run fails reads (a) "Could not
+run", and "Checks could not run" on the Build item, the status bar and the failure blocks, as
+`states.md` 5.2 says (recommended); (b) the long text everywhere. (3) The worst state of several
+substations in a list is worked out (a) by `setup-design-basis` in its own module (recommended, in
+work); (b) by a helper beside `readiness`. (4) Activating or importing a library writes no project
+file, so the checks do not run again: (a) leave it, only the "Library out of date" count can be
+old until the next save (recommended); (b) run the checks after a library change too.
+
+**Q148 — Polish rows that need another owner's file** (M131, M132). *Open; (a) planned.* (1)
+N11.2, make and model on a DC branch MCB: (a) a display field on `BranchMcb` that `checks.py`
+prints, so no BOM description moves (recommended, after M133); (b) change the BOM description,
+which moves 50 rows and golden group F and needs an ADR. (2) N17.9, an always-visible edit icon
+on the switch counts: (a) an `icon` option on `App.derived` that Parts passes (recommended); (b)
+leave the counts as they are. (3) L1.12, the panel editor's own hand-written banner: (a)
+"Hand-written panels" as a link to the board, where it is explained once (recommended); (b) leave
+it.
