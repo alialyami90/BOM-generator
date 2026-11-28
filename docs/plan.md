@@ -1546,7 +1546,9 @@ One PR each, test first, golden values unchanged. Each entry names the agent tha
   contradicts ADR 0037 item 1 ("a shipped library is all released") and Q80 is open, so it
   waits for Ali. Q98 (FGR-60F Moxa high) and Q99 (the RUGGEDCOM make) are open.
   *Answered 2026-11-27:* Q80 (a) with the ADR 0037 amendment, so the draft merges as
-  psa-devices 1.23.0; Q98 (a) and Q99 (a), with ADR 0043, to build.
+  psa-devices 1.23.0; Q98 (a) and Q99 (a), with ADR 0043, built as psa-devices 1.24.0: the
+  five originals carry the make Siemens (the golden MAKE cells and two spec example cells
+  follow), and the FGR-60F Moxa high tier orders the MXsecurity licence.
 - **M96 — One port plan per row.** *`panel-layout`, then `parts-network`.* Found under M83 and
   confirmed on a copy of `examples/`: the generated port plans are keyed by part id
   (`engine/layout.py` `_port_plans`), and `engine/network.py` `port_plan()` reads them by tag,
@@ -2311,13 +2313,15 @@ second reads "Edited above" with its own engine lines (recommended, built). (b) 
 with the same heading and the edit table twice. (c) Merge the rows into one section showing the
 combined plan.
 
-**Q98 — The FGR-60F Moxa high tier** (M93). *Answered (Ali, 2026-11-27): (a); to build.* `FGR-60F.MOXA-MID` and
+**Q98 — The FGR-60F Moxa high tier** (M93). *Answered (Ali, 2026-11-27): (a), built
+(psa-devices 1.24.0).* `FGR-60F.MOXA-MID` and
 `-HIGH` are the same hardware (EDR-G9010-VPN-2MGSFP-HV-T); HIGH adds only the MXsecurity licence,
 which its ordering code leaves out (finding 33). (a) Keep it and add the licence,
 `+ LIC-MXsecurity-NEW-XN-SR`, to its code (recommended by the research; the IPS licence SKU is
 not confirmed). (b) Retire it with successor `FGR-60F.MOXA-MID`, as Q80 (a) reads.
 
-**Q99 — The make name of the RUGGEDCOM family** (M93). *Answered (Ali, 2026-11-27): (a), ADR 0043; to build.* Five originals
+**Q99 — The make name of the RUGGEDCOM family** (M93). *Answered (Ali, 2026-11-27): (a), ADR
+0043, built (psa-devices 1.24.0).* Five originals
 say `Ruggedcom` (RST2228-L2, RST2228-L1-24MM and the three SFPs), thirty other parts `Siemens`;
 the data sheets name Siemens as maker (finding 33). (a) `Siemens` everywhere, RUGGEDCOM kept in
 the model (recommended by the research; the example library, the golden values in

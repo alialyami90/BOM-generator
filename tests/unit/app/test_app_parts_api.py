@@ -300,7 +300,7 @@ def test_options_carry_what_the_device_picker_shows(project: Path, store: Librar
     l2 = next(o for o in switches if o["part_id"] == "RST2228-L2")
     assert l2 == {
         "part_id": "RST2228-L2",
-        "make": "Ruggedcom",
+        "make": "Siemens",
         "model": "RST-2228",
         "tags": [],  # the example library tags no part (plan M81)
         "supply_type": "VDC",
@@ -504,7 +504,7 @@ def test_picker_groups_vendor_list_parts_first(
     edit(
         project,
         "substations:",
-        "vendor_lists:\n  - { key: avl, name: Client AVL, makes: [Siemens] }\nsubstations:",
+        "vendor_lists:\n  - { key: avl, name: Client AVL, makes: [Moxa] }\nsubstations:",
     )
     with substation.open("a", encoding="utf-8") as f:
         f.write("design_basis:\n  vendor_list: avl\n")
@@ -513,8 +513,8 @@ def test_picker_groups_vendor_list_parts_first(
     switches = found["options"]["network_switch"]
     on = [o["on_list"] for o in switches]
     assert on == sorted(on, reverse=True)  # the list's parts first
-    assert {o["make"] for o in switches if o["on_list"]} == {"Siemens"}
-    assert not row(found, "l1")["on_list"]  # Ruggedcom: the warning chip
+    assert {o["make"] for o in switches if o["on_list"]} == {"Moxa"}
+    assert not row(found, "l1")["on_list"]  # Siemens: the warning chip
     assert found["vendor_list"] == "Client AVL"
 
 
@@ -661,7 +661,7 @@ def test_m49_a_sized_l1_row_shows_the_sfp_rows_of_the_switch_the_sizing_picked(
     assert l1["part_id"] is None
     # the sizing picks the example's own switch, so the numbers are the pinned row's
     assert l1["pin"]["part_id"] == "RST2228-L1-24MM"
-    assert (l1["pin"]["make"], l1["pin"]["model"]) == ("Ruggedcom", "RST-2228")
+    assert (l1["pin"]["make"], l1["pin"]["model"]) == ("Siemens", "RST-2228")
     assert counts(l1["sfp"]) == counts(pinned["sfp"]) == [("1G", "MM", 6, 3, 9)]
     assert l1["sfp"][0]["rule"] == pinned["sfp"][0]["rule"]
     assert l1["sfp"][0]["choice"] is None
@@ -724,11 +724,11 @@ def test_m49_an_sfp_row_names_the_automatic_part(project: Path, store: LibrarySt
     names = {o["part_id"]: (o["make"], o["model"]) for o in found["options"]["sfp"]}
 
     mm = sfps[("1G", "MM")]
-    assert mm["auto"] == "SFP-1G-SX-MM"  # the Ruggedcom switch takes the Ruggedcom SFP
-    assert names[mm["auto"]] == ("Ruggedcom", "6GK6000-8FG51-0AA0")
+    assert mm["auto"] == "SFP-1G-SX-MM"  # the RUGGEDCOM switch takes the RUGGEDCOM SFP
+    assert names[mm["auto"]] == ("Siemens", "6GK6000-8FG51-0AA0")
     # the other parts are named the same way, by make and model
     assert [names[c] for c in mm["candidates"]] == [
-        ("Ruggedcom", "6GK6000-8FG51-0AA0"),
+        ("Siemens", "6GK6000-8FG51-0AA0"),
         ("Fortigate", "FR-TRAN-SX"),
     ]
     assert {s["auto"] for s in sfps.values()} <= set(names)

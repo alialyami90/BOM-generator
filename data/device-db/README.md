@@ -67,7 +67,7 @@ records:
     kind: device                  # device (a library part) | catalogue (MCBs, terminals, enclosures, busbars)
     library_refs: [mcb.16]        # catalogue records only: the library catalogue entries covered
     description: ...              # BOM description, for reading the file on its own
-    make: Ruggedcom               # brand as in the BOM, left out when the BOM has none
+    make: Siemens                 # brand as in the BOM, left out when the BOM has none
     verified: confirmed           # confirmed | partial | unverified (the original part's facts)
     datasheet:                    # whatever could be confirmed; keys are left out when unknown
       full_name, manufacturer, summary,

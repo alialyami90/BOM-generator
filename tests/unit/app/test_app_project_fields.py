@@ -164,7 +164,7 @@ def test_a_vendor_list_is_added_edited_and_listed(app: api.Api, project: Path) -
     page = ok(app.save_vendor_list(str(project), None, AVL))
     assert [v["key"] for v in page["vendor_lists"]] == ["avl"]
     assert page["vendor_lists"][0]["used_by"] == []
-    assert "Ruggedcom" in page["makes"]
+    assert "Siemens" in page["makes"]
     page = ok(app.save_vendor_list(str(project), 0, AVL | {"name": "Client AVL rev 2"}))
     assert read_yaml(project).data["vendor_lists"][0]["name"] == "Client AVL rev 2"
     assert len(page["vendor_lists"]) == 1

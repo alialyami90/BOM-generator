@@ -1317,8 +1317,8 @@ def test_a_library_row_is_named_by_make_and_model_not_by_its_id(tmp_path: Path) 
 
     assert named == [
         ["SEL-2730M", "EXT switch"],
-        ['Ruggedcom <span class="muted">RST-2228</span>', "L2 switch"],
-        ['Ruggedcom <span class="muted">RST-2228</span>', "L1 switch"],
+        ['Siemens <span class="muted">RST-2228</span>', "L2 switch"],
+        ['Siemens <span class="muted">RST-2228</span>', "L1 switch"],
         ["SEL-3555", "Gateway"],
         ["SEL-3555", "RTAC"],
         # no make: its description leads, so the two 10 m cables differ

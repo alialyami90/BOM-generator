@@ -52,6 +52,12 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Library psa-devices 1.24.0: the five RUGGEDCOM parts (the two RST-2228 switches and their
+  three SFPs) carry the make Siemens, as every other part of that maker does (Q99 (a), ADR
+  0043). The BOM's MAKE column, the part picker and the Library list read "Siemens"; model
+  and ordering code are unchanged. A vendor list that names Ruggedcom must say Siemens once
+  the new library is imported. The Moxa high tier of the FGR-60F orders the MXsecurity
+  licence with the hardware, `EDR-G9010-VPN-2MGSFP-HV-T + LIC-MXsecurity-NEW-XN-SR` (Q98 (a)).
 - A Cisco or Moxa switch with no SFP choice takes its make's extended-temperature SFP (M97,
   Q83): the mid tier, e.g. Moxa SFP-1GSXLC-T rather than the 0 to 60 °C SFP-1GSXLC. Where the
   make has no such part for a link it picks as before. *Automatic* on Parts names the same

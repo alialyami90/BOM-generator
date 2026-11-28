@@ -79,7 +79,7 @@ Each material row has 7 columns (A–G) on issued sheets and 8 (A–H) on hidden
 | B | ITEM DESIGNATION | Tag of the device or circuit (rules in the next section). Blank on child rows; the parent tag cell is merged down over its children (e.g. B4:B7, B22:B25). Non-tagged commodity rows use a plain label | PSA1-L2-ESW-A01, PSA1-Q1.3, Cable Manager |
 | C | DESCRIPTION | Function + key rating, written "\<rating>, \<poles> MCB For \<load>" for breakers and "Terminal Blocks For \<circuit>" for strips. Devices state LAN, Purdue level and port mix | 2A,2P MCB For L1\_ESW\_A11 PS1 |
 | D | QUANTITY | Integer, or "1 Lot". May be a formula when built from a count (SFP qty `=24+3`) | 27 |
-| E | MAKE | Manufacturer short name | Ruggedcom, SEL, Schneider |
+| E | MAKE | Manufacturer short name | Siemens, SEL, Schneider |
 | F | MODEL | Catalogue model or family; for SFPs and simple parts it equals the ordering code | RST-2228, SEL-3555, UT-2.5-MTD |
 | G | ORDERING CODE | Full order string including option suffixes; equal to MODEL when no options. Merged F/G cells allowed over child rows with no code | 6GK6222-6AB00-5CC0-Z A05+B05+C05+D05+E05+F05+G05 |
 | H | HWIO (masters only, hidden) | Number of hardwired alarm inputs this row sends to the Axion DI cards. H1 = SUM(H3:Hn) gives the panel's HWIO total | Switch = 1 per unit, AC aux contacts = 3, DC aux contacts = 2 |
@@ -405,7 +405,7 @@ Three input sets rebuild the whole workbook: a device library (one record per pa
 | --- | --- | --- |
 | part\_id | Key used by panels | RST2228-L1-24MM |
 | category | Decides BOM group (A–H) and which rules apply | network\_switch |
-| make | BOM col E | Ruggedcom |
+| make | BOM col E | Siemens |
 | model | BOM col F, Power col H | RST-2228 |
 | ordering\_code | BOM col G (full option string) | 6GK6222-6AB00-5CC0-Z A05+B05+C05+D05+E05+F05+G05 |
 | description\_template | BOM col C, with {lan}, {level} placeholders | LAN-{lan} Industrial Ethernet switch (Level-1) (24 MM FO Ports) |

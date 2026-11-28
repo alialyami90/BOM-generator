@@ -197,7 +197,9 @@ height, ports) and the MCB brand sets. Ali chose to keep the iC60N as the defaul
     licence listing the EDR-G9010 series). With that licence added to the code they would no longer be
     one orderable item. The record keeps the hardware code, because `examples/library.yaml` holds
     these alternatives and `test_device_db_tools` requires the two to match; the IPS licence SKU is
-    still not confirmed.
+    still not confirmed. *Changed 2026-11-28 (Ali's Q98 (a)):* the high tier's code adds the
+    licence, `EDR-G9010-VPN-2MGSFP-HV-T + LIC-MXsecurity-NEW-XN-SR`, in the record and the example
+    library, so the two tiers are no longer one orderable item.
     *Defects found.* (a) and (b) were changed in the records and in `examples/library.yaml`
     together (`test_device_db_tools` requires the two to match), and (e) in `build.py`, by M93's
     library half (psa-devices 1.20.0). (a) `SEL-2241` high (CP-8050
@@ -211,7 +213,8 @@ height, ports) and the MCB brand sets. Ali chose to keep the iC60N as the defaul
     non-standard length is given at order). (d) The make "Ruggedcom" on the five RUGGEDCOM
     originals (RST2228 L2 and L1, the three SFPs) should be "Siemens", the make of the 30 other
     Siemens-family parts (RUGGEDCOM stays in the model name). Not changed here: the example
-    library, the golden values and a UI test
+    library, the golden values and a UI test (changed on 2026-11-28 after Ali's Q99 (a), with
+    ADR 0043: the five records, the example library and the golden MAKE cells read "Siemens")
     (`test_a_library_row_is_named_by_make_and_model_not_by_its_id`) read "Ruggedcom". (e) The tag "Rtac" (also "Sfp") came from
     `data/library/build.py` `_tags()` capitalising the category; it now reads "RTAC" (and "SFP",
     "GPS clock", "IO chassis"). That was a build.py change, not a record. Not confirmed: the
