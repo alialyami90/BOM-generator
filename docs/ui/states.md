@@ -55,6 +55,11 @@ Notes that apply to the table.
   the badge reads "Accepted" (`badge--info`, `check` icon) in place of "Warning", the reason follows
   in the message cell, and the row is no longer counted as a warning. The Checks filter has a chip
   "Accepted 2". Errors and failed checks cannot be accepted.
+- **Assumed** is not a state either. It is a **mark** on a value the app filled in and the engineer has not
+  confirmed (the design basis of a new substation, plan N8, section 6.5; an assumed issue date; an assumed
+  power). The mark is the word "Assumed" on a `warn` badge with the `warn` icon. A check that rests on an
+  assumed value is a **Warning**, never Skipped: Skipped means nobody stated the value, Assumed means the
+  app did.
 - **A Warning that an override causes** keeps its ADR 0040 behaviour: it shows "Give a reason…" or
   "Edit the reason…".
 - **The import checklist** (Library import, Project import) uses the same words for its four
@@ -266,6 +271,9 @@ last recorded issue. The engine supplies the facts; the UI composes the sentence
 | Register rev was issued, no change since | "Rev B was issued on 12 Nov 2026. Nothing has changed since." |
 | Register rev was issued, changed since | "Rev B was issued on 12 Nov 2026. This substation was edited since." |
 
+While design values are assumed (section 6.5) any of these sentences is followed by " 4 design values are
+still assumed.", and the *Build as issued…* dialog repeats it above its description field.
+
 **Buttons.** "Build a draft" and "Build as issued…". With decision D2 (a) *Build a draft* is primary
 and *Build as issued…* secondary; with D2 (b) they swap variants and the labels stay. A button that
 cannot be used is shown disabled with the reason beside it:
@@ -340,6 +348,33 @@ The engine writes one item for the whole group; the UI shows its text unchanged.
   that keeps the frames aligned); "35 of 32 U used" stays in `dangerText`, because it is a measured
   fact of the trial layout.
 - **The box never feeds readiness.** No count in the rail, the status bar or the lists comes from it.
+
+### 6.5 N8: design values the app filled in (M126)
+
+Plan N8, decision D8 (a). A new blank substation starts with its design basis filled in from the previous
+substation of the project (else from the engine's standard values), and every filled-in value is marked
+**Assumed** until the engineer confirms or changes it (`editing.md` "New substation: two steps"). Checks
+says so with one row. The engine writes the row; the screens show its words.
+
+| Part | Text |
+| --- | --- |
+| Item | "Design basis" |
+| State | **Warning** (it runs the checks on assumed values; it does not skip them, and it never blocks) |
+| What it found | "**Design basis not confirmed: 4 values are assumed.**" then, in muted text, "DC voltage, time sync, Purdue scope and vendor list were filled in from GIS Substation 01. Confirm them or change them." One value reads "1 value is assumed" and "was filled in". When no substation was the source the sentence says "were filled in with the standard values" |
+| Action | "Go to Design basis" (opens Settings › Design basis on the first Assumed value). *Accept…* is not offered: confirming the value is the fix, and an acceptance would hide a guess |
+| Counts | One warning in the count line, whatever the number of values. It leaves the list, and the row "Design basis confirmed" joins the Passed rows, when the last value is confirmed |
+
+- **Skipped against Warning.** A value nobody stated (a substation from before D8, an emptied field, a
+  value the engine has no standard for) keeps the Skipped row of section 6.3. A new substation therefore
+  has one Warning and no Skipped row for the design basis, unless a value has no standard: that value stays
+  "Not stated", carries no Assumed mark, and its check is Skipped.
+- **Readiness does not change.** Warnings never change it (section 4): a substation whose only warning is
+  this one reads "Ready · 1 warning". The Build screen's issue line adds a clause, "4 design values are
+  still assumed.", and the *Build as issued…* dialog repeats it; it does not refuse (open question 6).
+- **The individual checks keep their own words.** The supply check, the scope check and the vendor-list
+  check do not add "(assumed)" to their messages: the one row says it once.
+- **Where the mark shows:** the dialog's second step, Settings › Design basis, the Parts setup card
+  ("Confirm the design basis"), this row. Nowhere else.
 
 ## 7. Writing a message
 
@@ -441,6 +476,13 @@ names they were written with.
    fallback is "Could not run". Decide on the built app at 125 % scaling.
 5. **Copy details** on the failure block is a new small capability. If Ali prefers no clipboard action, the
    failure block loses that one button and nothing else changes.
+6. **Assumed design values and readiness** (section 6.5, plan N8). (a) A Warning that never changes
+   readiness: "Ready · 1 warning", with a clause on the Build issue line and in the issue dialog.
+   (b) Count them as Partly checked, so the substation never reads Ready while a guess stands.
+   (c) Refuse *Build as issued…* while a value is assumed. **Recommended: (a).** The checks did run, on
+   values the engineer can see and change, and (b) and (c) make a quick substation look broken for the
+   whole time between creating it and reading its design basis. If a wrong supply voltage is the risk
+   Ali worries about, (b) is the next step up, not (c): an issue must stay possible.
 
 ## 10. Where this page is used
 

@@ -161,7 +161,11 @@ install a library that has it."
   and at the right the data-quality badge and, when the project's vendor list does not allow the
   part, a warning "Not on the list" badge. The sub-line joins what tells parts apart: a switch's
   level ("L2 switch", only in the all-parts list), "Low-tier alternative to <name of the original>"
-  for an alternative (Low, Mid or High), the supply type and the rated power.
+  for an alternative (Low, Mid or High), the supply type and the rated power. **The supply voltage (plan G14,
+N10):** the sub-line also gives the part's supply voltage ("125 V DC", "24 V DC"), and a part whose supply
+the engine says differs from the station's carries a `warn` badge "24 V DC supply" at the right, beside
+"Not on the list". The badge shows only when it differs (rule 4 of the plan: no chip on a part that fits),
+the voltage text shows always; the picker compares nothing, it shows `supply_note` as the API returns it.
 - **The row's own list.** The API decides what a row offers (`parts.row_choices`, Q74 (a)); the UI
   shows it and decides nothing. The row's category; for a switch only its role's level (L1, L2 or
   EXT); alternatives only of the row's current part; no obsolete part; the current part always.
@@ -393,7 +397,22 @@ is Cancel. Enter in a text field presses the primary action; a delete has no
 primary action, so Enter never deletes. Focus is trapped inside, the page behind
 is inert, Esc cancels, and focus returns to the trigger. A click beside the
 dialog closes it only while nothing has been typed in it (plan G4). A dialog
-never holds a form longer than five fields; use a screen for more.
+never holds a form longer than five fields; use a screen for more, or split
+the dialog into steps.
+
+**Two-step dialog (plan N8, M126).** A dialog whose task has two parts that each fit five fields. Anatomy: the
+title as usual, then a muted 12 px "Step 1 of 2" after it in the same heading (so the accessible name reads
+"New substation Step 1 of 2"); the body of the step; the footer.
+
+| Part | Rule |
+| --- | --- |
+| Footer, step 1 | Cancel (secondary), **Next** (primary). When the choice made on step 1 leaves nothing for step 2, the primary reads for what it does ("Create substation") and the "Step 1 of 2" text goes: the step count is only shown while it is true |
+| Footer, step 2 | **Back** (ghost, with the back icon, at the left edge), Cancel (secondary), the action named for what it does (primary) |
+| Focus | Step 1 opens in its first field. Next and Back move focus to the first field of the step they show |
+| Enter | Presses the primary action of the step: Next on step 1, the final action on step 2. A step that is not valid (an empty name) refuses it: the field is marked, focus stays in it, nothing advances |
+| Back | Keeps what was typed on both steps; nothing is read again from the engine |
+| Esc | Cancels the whole dialog, as for any dialog. An outside click closes a dialog only while nothing in it has changed (G4); from step 2 on it never closes |
+| Size | 520 px wide on both steps; the second step may be shorter, the dialog is not resized in width |
 
 ### Save bar
 Fixed to the foot of the content area while a form page has unsaved changes; it has a
@@ -415,6 +434,22 @@ keeps its normal fill and border, so an error state still reads.
 - **Never the yellow.** `highlight.yellow` means "the workbook will highlight this cell
   as revised" (Preview and the sheets only, design-language "Colour"). An unsaved edit
   painted yellow would read as a revision.
+
+### Assumed mark (plan N8, M126)
+Marks a value the app filled in and the engineer has not confirmed. A `warn` badge (20 px, 12 px medium
+text, 12 px `warn` icon) reading **Assumed**; it is the same badge as "Assumed date", "Assumed power" and
+"Assumed inrush". It sits at the right end of the field's label row, so the control keeps its normal
+fill and border and an error state still reads. It never changes the control.
+
+| Place | Behaviour |
+| --- | --- |
+| Dialog (New substation, step 2) | A status line above the fields ("Filled in from GIS Substation 01. **4 of 5 values are assumed** and stay marked until you confirm them here or on Settings.", `aria-live="polite"`) and a secondary small **Confirm all** at its right. Changing a field removes its mark (the engineer has stated it); Confirm all removes them all and is then disabled. No per-field button |
+| Settings › Design basis | A `banner--warn` at the top of the tab ("**4 values are assumed.** They were filled in from GIS Substation 01 when this substation was created. Confirm each one, or change it. Checks warns until none is left.") with **Confirm all**; on each assumed field the badge and a ghost small **Confirm** button (accessible name "Confirm DC supply voltage"). Confirming or changing is a form edit like any other: the mark becomes the Changed marker with "Confirmed", and Save changes writes it |
+| Label height | A label row that can carry the mark is at least 26 px high in every field of the form, so two columns of fields stay aligned whether or not a mark shows |
+| Screen reader | The badge is text ("Assumed"); the Confirm button names its field |
+
+It is never yellow (the revised-cell yellow is for the workbook) and never a seventh check state
+(`states.md` section 2).
 
 ### Pending bar
 Like the save bar (same height, rule and shadow) with a warning dot, "3 pending changes · not applied yet.
@@ -478,7 +513,89 @@ Any input that overrides an engine rule (main MCB, HWIO points, terminal
 quantities) shows a warning-coloured help line saying what it overrides and how
 to return to the rule, and appears as a warning in Checks.
 
+### Rack (plan N9, M127: one component for the Panels board and Panel layout)
+Ali decided the two rack screens stay two screens and are aligned (2026-11-27). They draw one component, the
+**rack**, take one set of selection, pin, drag and key rules, and differ only in what surrounds it: the board
+groups racks in pairs and writes the unit's place as a position among the panel's rack devices; Panel layout
+lays them side by side with a device table under them and writes a U number. Where the sections "Panel column
+(board)", "Device block", "Blank plate, free space, reserve", "Selection bar" and "Rack elevation" differ from
+this section, **this section wins**. What each screen did before is in the table in
+[`editing.md`](editing.md) "Racks: one component and one key map".
+
+**Anatomy**, top to bottom, in a bordered box (`surface`, 4 px radius, 12 px padding, **232 px wide** on both
+screens, 8 px between the two racks of a pair and 20 px between pairs on the board, 24 px between racks on Panel
+layout; 1 U is 18 px on both, so 32 U are 576 px):
+
+1. **Header:** the panel name as a **link to the panel editor** (13.5 px, heading colour, underline on hover;
+   one click opens the panel on both screens) and the side badge ("Side A", `plain`).
+2. **U meter:** 6 px bar, `action` fill, `warning` fill when fewer than 3 U remain. A decoration with the
+   accessible name "23 of 32 U used".
+3. **Meta lines**, 12 px, so the frames align: "**23** of 32 U used · 9 U free" (an overflowing panel reads
+   "35 of 32 U used" in `dangerText`: the count includes what could not be drawn); then the waist key, a short
+   dashed rule and "waist 1000 mm"; then, when any panel has a problem, one line on every rack: "1 problem,
+   see above" with the `error` icon in `dangerText`, or a muted "No problems".
+4. **Ruler and frame:** at the left a 22 px ruler with U numbers from the bottom of the usable rack, every 5 U,
+   12 px mono `textMuted`, the waist U in `actionText` semibold; then the frame, a sunken well (`surfaceSunken`,
+   control border, 2 px inner padding) holding the **blocks**. A 1 px dashed `action` line crosses the frame at
+   the waist height, starting in the ruler.
+5. **Base frame** band, 24 px, `surfaceBand`, labelled with its height in mm.
+6. **Footer:** the DIN-rail parts ("2 DIN-rail parts: PSA2-ANN-01, … · no rack space"), 12 px muted.
+
+**Blocks.** The engine supplies the rack as an ordered list of blocks, each with a kind, its top U and its height
+in U; the screens draw them and never infer a gap (see "needs" in `editing.md`).
+
+| Block | Look |
+| --- | --- |
+| Unit | A bordered tile as tall as its height (`surface`, control border, 3 px radius). **First line:** the unit's name, role plus number ("L1 switch 2"), 12 px medium. **Second line**, only when the tile is 2 U or taller: the BOM tag in 12 px mono muted. Below 2 U the tag is in the tooltip and the accessible name. At the right: the **pin mark** (a 12 px pin icon in `actionText`, only on a pinned unit), the waist check or warning flag on a KVM or console, and the height ("1 U", 12 px muted). Text never goes below 12 px. No grip icon on either screen (it cost 16 px of the tag): a tile that can be dragged shows the cursor `grab`, and the hint says it can |
+| Cable manager | Part of its unit's tile, not a block of its own: a 17 px band under the device row, separated by a 1 px dashed control-border rule, no fill, 12 px muted text, "Cable manager" at the left and "1 U" at the right. The tile selects, drags and moves as one and its height is the sum. The device row reads its own height ("1 U"), never "1 U + CM". A unit whose switch is off on Parts has no band |
+| Blank plate | A 1 U gap with a centred 2 px rule, 60% wide, in `border` colour. Not focusable, `aria-hidden`, `title` "Blank plate (not in the BOM)". It is not a BOM row |
+| Free space | A dashed control-border box labelled "11 U free", for each run of free U of 2 U or more |
+| Reserve | A dotted box labelled "10 U kept free for expansion" at the bottom, never available for devices |
+
+**States of a unit** (selection and focus are different things and never share a mark):
+
+| State | Appearance |
+| --- | --- |
+| Default | `surface` fill, control border |
+| Hover | `actionText` border |
+| **Focus** (keyboard) | A 2 px `focus` ring **outside** the tile, offset 1 px. Nothing inside the tile changes. A mouse press gives no ring |
+| **Selected** | `actionSoft` fill, `action` border and a **4 px solid `action` bar inside the left edge**; `aria-pressed="true"`. Never an outline, so it cannot be mistaken for the focus ring. A selected, focused tile shows both |
+| Partner of the selection | Dashed `actionText` border and `actionFaint` fill; named in the selection bar ("with L1 switch 1, side B") |
+| Pinned | The pin mark and an `actionText` border; "pinned" in the accessible name. A selected pinned tile keeps both |
+| Dragging | 45% opacity at the source; cursor `grabbing` |
+| Drop target that fits | Panel border `success`, `successSoft` tint, plus the position marker (the board's 3 px insertion line with a dot; Panel layout's dashed ghost as tall as the unit labelled "U 9") and the sentence in the drag line (below) |
+| Drop target that does not fit | Panel border `danger`, `dangerSoft` tint, cursor `not-allowed`, no position marker, and the reason in the drag line |
+
+**Drag feedback in words.** One status line, `role="status"`, 34 px high, in the selection bar's place above the
+racks while a drag lasts, with the `check`, `error` or `info` icon (colour is never the only cue):
+
+| While | The line says |
+| --- | --- |
+| Over nothing | "Drag over a panel to place L1 switch 1. Esc cancels." |
+| Over a panel that fits (board) | "Drop to pin L1 switch 1 (pair) to panels 3 and 4, position 2." |
+| Over a panel that fits (Panel layout) | "Drop to pin PSA1-L1-ESW-A11 to PSA Cabinet - 003, U 14." |
+| Over a panel that cannot take it | "Cannot drop here: Panel 1 needs 34 U, only 32 U may be used." The engine's reason, in its words |
+| Waiting for the engine's check | "Checking panel 3…" (the panel keeps its previous colour until the answer comes) |
+| After a drop | The line goes. A drop that fits: the toast "Pinned …" with Undo. A drop that does not: the banner "**Not moved.** <reason> Nothing was changed." with a close button, as today |
+
+**Selection bar.** One bar on both screens, **above the racks**, in `role="status"` `aria-live="polite"`: the
+name (bold), the tag (mono, muted), then side, panel, U and height ("Side A · PSA Cabinet - 001 · U 28 to 29 ·
+1 U + 1 U cable manager · pinned"), and at the right the actions in this order, each with its key in the
+tooltip and in `aria-keyshortcuts`: **Up 1 U** and **Down 1 U** (only when the engine says the step fits),
+**Move…** (or **Move pair…** and **Move this unit only…** for a redundant unit), **Pin here** or **Unpin**,
+**Open on Parts**, **Delete** (**Delete pair**), **Keys**, and a close button. With nothing selected the bar
+is the hint, "Select a unit to see its tag, drag it to a panel or a position, or pin it. Press ? for the
+keys." and the **Keys** button at the right, with "N pinned · M deleted" (board) beside it.
+
+**The Keys button** opens a non-modal popover (`role="dialog"`, 420 px, `aria-label` "Keys for the racks") listing
+the key map of `editing.md` in two columns, keys as `kbd` caps; Esc or a click outside closes it and focus
+returns to the button. The `?` key opens it from anywhere on either screen except in a field.
+
+**Read-only racks.** With hand-written panels both screens draw the same rack with no grip, no drop target and
+no Pin, Unpin, Move or Delete, under the existing one-line banner.
+
 ### Panel column (board)
+The column the Panels board puts a rack in (the rack itself is the section above).
 232 px wide, one per generated panel, `color.surface` with a hairline border and
 4 px radius; two columns of a pair sit 8 px apart, pairs 20 px apart under a
 "Pair n · panels 2n−1 and 2n" label. Header: panel name (links to the panel
@@ -502,9 +619,9 @@ selects. Draggable.
 | State | Appearance |
 | --- | --- |
 | Default | `surface` fill, control border. |
-| Selected | `actionSoft` fill, cobalt border and a 2 px ring. |
+| Selected | `actionSoft` fill, `action` border and a 4 px `action` bar inside the left edge; never an outline (N9: the board's old 2 px outline looked like the focus ring). |
 | Partner of the selection | Dashed cobalt border, `actionFaint` fill. |
-| Pinned | Cobalt border and a small pin icon before the height; "pinned" in the accessible name. |
+| Pinned | `actionText` border and the pin mark before the height; "pinned" in the accessible name. |
 | Dragging | 45% opacity; cursor `grabbing` (`grab` when idle). |
 | Drop target that fits | Panel border `success` and `successSoft` tint, plus a 3 px cobalt **insertion line** with a dot at the position the pointer is in. |
 | Drop target that does not fit | Panel border `danger` and `dangerSoft` tint, cursor `not-allowed`, no insertion line. |
@@ -514,17 +631,14 @@ device row on top and a 17 px "Cable manager 1 U" strip under a dashed rule, ins
 the same border. It selects, drags and moves as one, and its height is the sum.
 
 ### Blank plate, free space, reserve
-A blank plate is a 1 U gap with a thin rule, drawn between neighbouring devices.
-It is not a BOM row. Free space is a dashed box labelled "11 U free"; the
-**reserve** is a dotted box labelled "10 U kept free for expansion" at the
-bottom, never available for devices.
+As in "Rack" above, on both screens: a blank plate is a 1 U gap with a thin rule, free space a dashed box
+labelled "11 U free", the **reserve** a dotted box labelled "10 U kept free for expansion" at the bottom,
+never available for devices. None is a BOM row.
 
 ### Selection bar
-Above the board when a device is selected: name, tag, side, height; actions
-"Move pair…", "Move this unit only…", "Delete pair", or "Move…" and "Delete" for a
-device without a partner; a close button. When nothing is selected the line shows
-a hint and the "N manual changes" disclosure, which lists each override with
-Revert (or Restore for a deletion).
+The bar of "Rack" above (N9: the same bar, actions and keys on the board and on Panel layout). On the board
+the line with nothing selected also carries the "N pinned · M deleted" disclosure, which lists each override
+with Unpin (or Restore for a deletion).
 
 ### Move dialog
 A list of radio rows, one per destination ("Panels 3 and 4", or a single panel).
@@ -535,39 +649,94 @@ side.
 
 ## Parts and Panel layout (M22; Panel layout was Device preview)
 
-### Part row
-One device type on the Parts page. A bordered row on `surface`, 4 px radius, 8 px between rows, three lines:
+### Part row (plan N10, M125: the focused row)
+One device type on the Parts page. A bordered row on `surface`, 4 px radius, 8 px between rows. **At rest a
+row is two lines; only the focused row shows its details.** A row used to hold 12 to 20 controls (UI critique
+18); at rest it holds five (summary button, part, part number, quantity, menu), and the details hold the rest.
+How a row becomes focused, and what writes at once, are in [`editing.md`](editing.md) "Parts rows: focus and
+unsaved changes".
 
-1. **Top line:** the role label in medium weight (Time server clock, L2 switch…), then at the right a
-   **Cable manager** switch on network rows (switch, patch panel, firewall, gateway; Ali, 2026-10-31),
-   the **A and B** checkbox and the row menu. The switch starts at the part category's default: on for
-   switches, firewalls and patch panels, off for gateways (ADR 0013, amended).
+**At rest** (82 px high in the prototype, measured at 1280 px):
+
+1. **Summary line**, 28 px. One **disclosure button** (`aria-expanded`, `aria-controls` the details, 24 px
+   minimum target, 2 px focus ring): the chevron, the **role label** in medium weight in a 184 px column
+   (Time server clock, L2 switch…), then the **facts** in 12 px muted text on one line, cut with an ellipsis
+   before the marks, never wrapped. At its right, outside the button, the **attention marks** (below) and
+   the row menu button.
 2. **Fields line**, a three-column grid shared by every row so the columns line up under one muted header
-   ("Library part · Part number on the BOM · Qty"):
-   the **part select**, a select of the parts the row offers, each named by its make and model (and,
-   for an alternative, "Low-tier alternative to <original>"; M83, Q82), in mono. The library id is
-   not shown. The Device picker replaces the select when the category has more than 12 parts or the
-   row offers fewer than its category holds, and then carries *Search all parts*; the **part
-   number** box, mono, placeholder "Prints <library part id>" (free text printed in the BOM's ORDERING
-   CODE column; disabled until a part is picked); **Qty** (number, or "Sized" in muted text on L1 and L2
-   rows). The row menu holds Move up, Move down, a rule, and Remove in danger colour; Remove is absent on
-   the L1 and L2 rows, which the layout needs.
-3. **Details strip**, 26 px, under the fields: the library values as **detail values**,
-   then *Reset all* when any value is overridden. A part with no power (a patch panel) shows its height only.
+   ("Library part · Part number on the BOM · Qty"): the **part select**, a select of the parts the row offers,
+   each named by its make and model (and, for an alternative, "Low-tier alternative to <original>"; M83,
+   Q82), in mono, the library id never shown (the Device picker replaces it above 12 parts or when the row
+   offers fewer than its category holds, and then carries *Search all parts*); the **part number** box, mono,
+   placeholder "Prints <library part id>" (free text printed in the BOM's ORDERING CODE column; disabled until
+   a part is picked); **Qty** (number, or "Sized" in muted text on L1 and L2 rows).
+
+**Facts**, joined by " · ": the height ("1 U", "DIN rail"), the power, the voltage and supply ("125 V DC"),
+"A and B" when the row is redundant, "With cable manager" or "No cable manager" only when the switch differs
+from the part's default (ADR 0013), and "N overrides" with the cobalt dot (value overrides and SFP choices
+together, a count and never a list). A row with no part reads "No part yet"; a sized switch with no part reads
+"Sized from the IED count". The words come from the saved row and the draft; the UI formats them and decides
+nothing about a rule. The drafted value shows, so a closed row never shows a figure the save would change.
+
+**Attention marks**, state badges (`states.md` section 2), at most two, errors first, then warnings, then
+"+N more" in muted 12 px; the row opens to show the rest:
+
+| Mark | Kind | When |
+| --- | --- | --- |
+| "Not in psa-devices 1.18.0" | error | the saved part is not in the library |
+| "Power: enter a number" | error | an unsaved value is invalid (the sentence and fix are in the details, by the field) |
+| "No 1G MM SFP in the library" | error | a link has no SFP to take (M46) |
+| "24 V DC supply" | warning | the engine says the part's supply differs from the station's (plan G14); shown only then |
+| "Assumed power", "Assumed inrush" | warning | ADR 0037 |
+| "Not on the vendor list" | warning | the part is outside the design basis's list (M53) |
+
+After the marks, "N unsaved" in `warning` text, 12 px medium, when the row has a draft. A row with an error
+that is not focused has a `danger` border, so the error is found by scrolling, not by opening.
+
+**Not at rest:** the Cable manager switch, the alarm switch, the A and B check, the detail values, *Reset
+all*, *Propose for the library…*, the placement selects, the L2 link, the SFP rows, BOM text and the
+accessories. No new control is drawn on a row at rest (plan rule 4); the row menu holds Move up, Move down, a
+rule, and Remove in danger colour (absent on the L1 and L2 rows), each Move with its key (`Alt+↑`, `Alt+↓`).
+
+**Focused row.** Border `actionText` and a 3 px `action` bar inside its left edge (the same pair as a selected
+rack unit, so "this is the one I am working on" reads the same on both screens), the chevron pointing down.
+Under the fields line, indented 24 px under a hairline, the **details**: groups in this order, each with a
+112 px muted 12 px semibold label at the left and its controls at the right. A group is drawn only when it
+applies. The details are one `role="group"` named "Details of L2 switch".
+
+| Group | Holds | For |
+| --- | --- | --- |
+| Data | the detail values, the Assumed chips, *Reset all*, *Propose for the library…*, and the reasons that explain a value ("This part runs on 24 V DC; the station is 125 V DC. Checks warns.") | every row with a part |
+| Options | **A and B**, the **Cable manager** switch, **Alarm on branch MCB trip** | the rows that have them |
+| Placement | **Rack priority**, and **Panel** on a common row ("Not a pin: …") | a row with a part, not a sized switch |
+| Link to the L2 switch | ports × speed × media, and COM ports used on an RTAC | rows with an L2 link |
+| SFPs | one line per media and speed, "1G · Multi-mode · 6 needed", with the select ("Automatic: <make model>" first), then the SFP total, spare and extra as derived values, and *Pin this switch…* | **every row whose port plan has fibre (M88)**: a switch, a firewall, an EXT switch, any other row; none on a monitor or a KVM |
+| BOM text | the disclosure of purpose, tag, type code, first number and HWIO points, and the duplicate-tag sentence | rows that print BOM text |
+| Accessories | time accessories, *Add accessory* | the time server row |
+
+**Where things live.** SFP rows: the SFPs group. The L2 link: the Link group. The cable manager: the switch in
+Options, and a word in the facts only when it differs from the default. Overrides: the detail values in Data
+(marker, "Library 15 W", reset), counted in the facts. Reasons: beside the value they explain, in the same
+muted line (the derived-value rule, "Below the automatic value: give a reason" with *Give a reason…*, "The
+sizing picked X. Pinning writes it to this row"); at rest only the consequence shows, as a mark. The
+supply-voltage chip (G14): the mark "24 V DC supply" at rest, the reason line in Data, and the badge in the
+Device picker option; never a control.
 
 | State | Appearance |
 | --- | --- |
-| No part yet | Part select reads "Pick a part" in muted text; strip reads "Pick a part to see its data." On a new substation the select is marked required on save, not before. |
-| Part not in the library | Part id in danger colour with the error line "Not in psa-devices 1.1.0. Pick another part."; strip empty. |
-| Sized switch, no part | Part select reads "The sizing picks the switch"; strip reads "Pick the switch to change its data." No detail values. |
-| Changed | Changed marker before the role label (the rule in "Changed marker"). |
-| Collapsed (20 or more rows) | The strip becomes one muted line ("1 U · 15 W · 125 VDC · 2 overrides"); clicking it opens the full strip for that row. |
+| No part yet | Part select reads "Pick a part" in muted text; Data reads "Pick a part to see its data." On a new substation the select is marked required on save, not before. |
+| Part not in the library | Part id in danger colour with the error line "Not in psa-devices 1.1.0. Pick another part."; Data empty; the mark and the `danger` border at rest. |
+| Sized switch, no part | Part select reads "The sizing picks the switch"; Data reads "Pick the switch to change its data." No detail values. |
+| Changed | Changed marker before the role label (the rule in "Changed marker") and "N unsaved" among the marks. A changed field of the three always-visible ones keeps its own marker. |
+| Invalid | The mark at rest; in the details the input with the danger border and the sentence under it. The save bar's "1 field needs fixing" opens the row and focuses the field. |
+| 20 or more rows | No special case. The collapsed one-line strip of M23 and the rule "an opened row stays open until the page is left" are gone: every row is a summary and one is open. |
 
-Accessible name of the row group: the role and the part's name, "Time server clock, SEL SEL-2488"
-(built; "no part yet" without one).
+Accessible name of the row group: the role and the part's name, "Time server clock, SEL SEL-2488" ("no part yet"
+without one). The summary button's name is the role and the facts ("L2 switch: 1 U, 77 W, 125 V DC, A and
+B"), its description is the marks, and it carries `aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"`.
 
 ### Detail value
-One library value in a details strip: a 24 px button with the label in muted text and the value in mono
+One library value in the Data group of a row's details: a 24 px button with the label in muted text and the value in mono
 ("Height **1 U**", "Power **15 W**", "Supply **VDC**", "Voltage **125 V**", "Supplies **2**", "Inrush
 **20 A**", "Load **Continuous**"). Clicking it turns it into an input of the same width (a select for
 supply and load type) with Enter to keep and Esc to cancel.
@@ -575,7 +744,7 @@ supply and load type) with Enter to keep and Esc to cancel.
 | State | Appearance |
 | --- | --- |
 | Library value | Muted label, text-colour value, a dotted 1 px `borderControl` underline at rest so it reads as editable (control border and sunken fill on hover, focus ring on focus). The Result card's two switch counts also show the `edit` icon after the value; a Parts row gets no icon (no new always-visible control on a row). |
-| Overridden | Value in `actionText` with a 6 px cobalt dot before it, the library value under it in muted 12 px ("Library 15 W"), and a 20 px reset icon button ("Reset power to the library's 15 W"). The accessible name says "overridden". |
+| Overridden | Value in `actionText` with a 6 px cobalt dot before it, the library value beside it in muted 12 px ("Library 15 W"), and a 20 px reset icon button ("Reset power to the library's 15 W"). The accessible name says "overridden". |
 | Invalid | Input with the danger border and the error under the strip ("Enter watts as a number, for example 25."). |
 | Equal to the library | Not an override: entering the library value shows it as a library value, and saving writes nothing for it. |
 
@@ -598,7 +767,7 @@ with *Give a reason…*. The button opens a one-line dialog; an empty reason rem
 sits on the Overrides group of the Checks page.
 
 ### SFP sub-row
-Under an L1 or L2 row, one per media and speed the sizing needs: "1G · Multi-mode · 6 needed" in muted
+In the SFPs group of the focused row, on every row whose port plan has fibre (M88, ADR 0041: a switch, a firewall, an EXT switch, any other row), one per media and speed the sizing needs: "1G · Multi-mode · 6 needed" in muted
 text (the count is the engine's), then a select of the library's SFPs for that media and speed, each named
 by its make and model. The first option is "Automatic: <make model>", the part the engine takes with no
 choice, returned by the API and never worked out in the UI (M86). For a switch the engine takes the
@@ -606,16 +775,18 @@ switch's own make's extended-temperature SFP: the make's lowest tier rated down 
 tier, else the rest of the make, else the first in the library (spec, generation step 3; M97, M99, ADR
 0042 item 7). So a Cisco 1G multimode link names GLC-SX-MM-RGD, not the low tier it named before M99,
 and a Moxa 100M multimode link, which has no mid tier, falls back to its -40 °C part.
-Indented 24 px with a hairline rule at the left edge of the indent. No part number box, no overrides.
+One line per media and speed in the group (a 112 px label column, then the select); no part number box, no overrides. The SFP total, spare and extra are derived values on a line under it. At rest the row shows only a mark when a link has no SFP to take, and counts a chosen SFP among its overrides.
 
 ### Accessory sub-row
-Under the time server row: part select (accessories category), quantity, remove. Ends with *Add
+In the Accessories group of the time server row: part select (accessories category), quantity, remove. Ends with *Add
 accessory* (ghost, small). Accessories go to loose material; the sub-row says so once, in muted text.
 
 ### Add a device
 A secondary button under the last part row. It opens a menu (`role="menu"`) of categories: Fibre
 patch panel, Firewall, External switch, Gateway, RTAC, I/O rack, Other. Picking one adds a part row of
-that category with no part yet, focuses its part select, and marks the row Changed.
+that category with no part yet and focuses its part select; the row is the focused row. The built app picks the part
+in a dialog first, so a row is never empty. Adding writes at once and keeps an unsaved draft ([`editing.md`](editing.md)
+"Parts rows: focus and unsaved changes").
 
 ### Disclosure (Network fine tuning)
 A full-width button row: chevron, the title in medium weight, and the summary in muted text to its
@@ -623,26 +794,26 @@ right; `aria-expanded`. Open, the fields follow in the three-column form grid. I
 of its fields is invalid or named by a Go to link.
 
 ### Rack elevation
-A scaled front view of one panel on Panel layout (was Device preview), 268 px wide. 1 U is 18 px, as on the board, so the
+The rack on Panel layout (was Device preview), 232 px wide as on the board (N9). 1 U is 18 px, as on the board, so the
 32 U that may be used are 576 px tall. Front views sit side by side with their frames aligned, so the
 waist-height lines meet across panels.
 
-- **Header:** panel name (a button that filters the device table to this panel) and side badge. Under
-  it: "23 of 32 U used · waist 1000 mm", the second part with a short dashed key. The count includes
+- **Header:** panel name (a link to the panel editor, as on the board; the chips above the table filter it) and side badge. Under
+  it: the meter, "23 of 32 U used · 9 U free", then the waist key. The count includes
   what could not be drawn, so an overflowing panel reads "35 of 32 U used" in `dangerText`. When any
-  panel has an error, every panel gets a second line ("1 error, see above" or a muted "No errors"),
+  panel has a problem, every panel gets one more line ("1 problem, see above" or a muted "No problems"),
   so the frames stay aligned.
 - **Ruler** at the left: U numbers from the bottom, every 5 U, in 12 px mono, `textMuted`; the waist U
   number in `actionText`, semibold.
 - **Frame:** a sunken well like the board's rack, with the base frame drawn as a 24 px muted band
   under it, labelled with its height in mm. Under that, the DIN-rail parts by tag ("1 DIN-rail part:
   PSA2-ANN-01 · no rack space").
-- **Units:** blocks as tall as their U, placed at their top U, showing tag (mono) and height. A unit
-  with a cable manager reads "1 U + CM" and draws the manager as a 16 px muted band at the bottom of
-  the block labelled "Cable manager", so the part's height matches Parts. A unit whose Cable manager
+- **Units:** blocks as tall as their U, placed at their top U, showing the name, the tag from 2 U up, and the
+  height. A unit with a cable manager reads "1 U" and draws the manager as the 17 px band of "Rack" under it,
+  "Cable manager · 1 U", so the part's height matches Parts. A unit whose Cable manager
   switch is off on Parts has no band. Selected, pinned, dragging
   and drop states are the board's (Device block, Panel column).
-- **Blank space:** empty rack units, drawn as the well with no fill. Blank space has no BOM row.
+- **Blank plates, free space and the reserve:** drawn from the engine's block list as in "Rack"; none has a BOM row.
 - **Waist-height line:** a 1 px dashed `action` line across the frame at the waist height, starting in
   the ruler at the waist U number (it has no label over the frame, so it never covers the unit on it). A KVM or console whose bottom edge sits on it shows a small
   check; one pinned away from it carries a warning badge "Pinned away from waist height".
@@ -650,13 +821,12 @@ waist-height lines meet across panels.
   banner above the front views, in the check report's words plus the fix ("Move a device to panel 3,
   or raise the rack space on Settings."). A KVM that cannot sit at waist height is drawn where it
   landed, with a warning flag.
-- **Selected unit bar:** selecting a unit (click, or Enter on its table row) shows a bar under the
-  front views: tag, panel and U, "Up 1 U" and "Down 1 U" (each shown only when that move fits), and
-  "Unpin" on a pinned unit. Arrow Up and Arrow Down on the focused, selected unit do the same. This is
-  the keyboard path for pinning; a move pins, with the drop's toast and Undo. Unpin hands the unit back
-  to the layout.
-- **Drag over:** the panel takes the board's drop colours, and a dashed ghost as tall as the unit shows
-  where its top lands ("U 9").
+- **Selection bar:** the bar of "Rack", above the front views. Selecting a unit by a click, by Enter or Space on
+  it, or by Enter or Space on its table row shows it. Alt+↑ and Alt+↓ do what Up 1 U and Down 1 U do; a move
+  pins, with the drop's toast and Undo. Unpin hands the unit back to the layout.
+- **Drag over:** the panel takes the board's drop colours, a dashed ghost as tall as the unit shows where its
+  top lands ("U 9"), and the drag line of "Rack" says what a drop would do.
 
 Accessible name: "PSA Cabinet - 001, side A, 23 of 32 U used". Each unit is a button whose name gives
-tag, part, top U and height ("PSA1-GPS-01, SEL-2488, U 32, 1 U").
+name, tag, part, U and height ("Time server clock, PSA1-GPS-01, SEL-2488, U 32, 1 U"; with a cable manager
+"1 U and a 1 U cable manager"; "pinned" when it is).

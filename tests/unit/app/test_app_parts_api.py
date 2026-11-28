@@ -303,7 +303,7 @@ def test_options_carry_what_the_device_picker_shows(project: Path, store: Librar
         "make": "Siemens",
         "model": "RST-2228",
         "tags": [],  # the example library tags no part (plan M81)
-        "supply_type": "VDC",
+        "supply": "125 V DC",  # plan M119
         "unit_power_w": 77,
         "data_quality": None,  # a library file has no device records
         "on_list": True,  # no vendor list (plan M53)
@@ -311,6 +311,16 @@ def test_options_carry_what_the_device_picker_shows(project: Path, store: Librar
         "level": "L2 switch",  # a switch says its level
         "replaces": None,
     }
+
+
+def test_m119_an_option_says_its_supply_voltage(project: Path, store: LibraryStore) -> None:
+    options = parts(project, store)["options"]
+    supply = {o["part_id"]: o["supply"] for o in options["firewall"] + options["monitor"]}
+    assert supply["FGR-60F"] == "125 V DC"
+    assert supply["FGR-60F.MOXA-LOW"] == "24 V DC"  # its nominal voltage, not its range
+    assert supply["NAP-F23.ADVANTECH-LOW"] == "230 V AC"
+    unpowered = next(o for o in options["patch_panel"] if o["part_id"] == "FOPP-96SM")
+    assert unpowered["supply"] is None
 
 
 def test_options_carry_the_data_quality_of_the_installed_library(

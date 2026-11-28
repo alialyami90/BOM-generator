@@ -21,13 +21,14 @@ from bomgen.io.loader import LoadedSubstation
 from bomgen.io.parts_edit import CATEGORY_LINKS
 from bomgen.library_store.store import LibraryRef, library_mismatch
 from bomgen.models.bom import BomTable, BuildResult, LooseTable, PanelBom, QtySum
-from bomgen.models.calc import BranchMcb, DcMains, HeatResult
+from bomgen.models.calc import BranchMcb, DcMains, HeatResult, HousekeepingBranch
 from bomgen.models.library import (
     DEFAULT_BRAND,
     CatalogueChoice,
     Category,
     DeviceType,
     Library,
+    McbCatalogue,
     Media,
     PortKind,
     PortSpeed,
@@ -59,13 +60,24 @@ def check_report(loaded: LoadedSubstation, result: BuildResult) -> CheckReport:
         items += sfp_slot_checks(panel, rows)
     items += duplicate_tag_checks(expanded)
     items += untagged_device_checks(expanded)
-    items += dc_main_checks(result.mains)
+    names = {panel.id: panel.cabinet_name for panel in loaded.panels}
+    items += dc_main_checks(result.mains, result.branch_mcbs, names)
+    items += ac_main_checks(
+        result.panels, result.housekeeping, loaded.library.catalogues.mcb, names
+    )
     items += branch_mcb_checks(result.branch_mcbs)
     tables: list[BomTable] = [*result.panels, *([result.loose] if result.loose else [])]
     items += dc_float_checks(tables, result.mains, loaded.library, loaded.constants)
+    items += supply_checks(  # plan M119: with or without a design basis
+        tables,
+        picked_parts(loaded),
+        loaded.library,
+        loaded.constants,
+        loaded.substation.design_basis,
+    )
     if result.heat is not None:
         items += ventilation_checks(result.heat)
-    di = di_capacity_check(result.panels, loaded.library)
+    di = di_capacity_check(result.panels, loaded.library, loaded.panels)
     if di is not None:
         items.append(di)
     items += part_number_checks(loaded.substation.equipment, loaded.library)
@@ -268,8 +280,13 @@ def _short_speeds(needed: Counter[PortSpeed], slots: Counter[PortSpeed]) -> list
     return short
 
 
-def dc_main_checks(mains: Iterable[DcMains]) -> list[CheckItem]:
-    """Q1/Q2 against ΣQ; an override that differs from the rule is a warning (Q3)."""
+def dc_main_checks(
+    mains: Iterable[DcMains],
+    branches: Sequence[BranchMcb] = (),
+    names: Mapping[str, str] | None = None,
+) -> list[CheckItem]:
+    """Q1/Q2 against ΣQ; an override that differs from the rule is a warning (Q3); a
+    further warning when the main is not above its largest branch (plan Q110)."""
     items = []
     for main in mains:
         if not main.rating_a:
@@ -294,6 +311,94 @@ def dc_main_checks(mains: Iterable[DcMains]) -> list[CheckItem]:
                     "rating_a": main.rating_a,
                     "rule_rating_a": main.rule_rating_a,
                 },
+            )
+        )
+        under = [b for b in branches if b.panel_id == main.panel_id and _is_dc(b)]
+        largest = max(under, key=lambda b: b.rating_a, default=None)
+        if largest is None or largest.rating_a < main.rating_a:
+            continue
+        prefix = largest.tag.split("-")[0]
+        items.append(
+            _not_above(
+                "dc_main",
+                main.panel_id,
+                f"{(names or {}).get(main.panel_id, main.panel_id)}: the main MCBs {prefix}-Q1 "
+                f"and {prefix}-Q2 ({main.rating_a} A) are not above",
+                main.rating_a,
+                under,
+                "the whole feed. Raise the main with Main MCB on the Options tab, or lower "
+                "the branch.",
+            )
+        )
+    return items
+
+
+def _is_dc(branch: BranchMcb) -> bool:
+    """A Q1.n, Q2.n or QCOD-n; an AC unit's C-n is under CINC."""
+    return branch.tag.split("-", 1)[1].startswith("Q")
+
+
+def _not_above(
+    check: str,
+    panel_id: str,
+    main: str,
+    main_a: int,
+    branches: Sequence[BranchMcb | HousekeepingBranch],
+    advice: str,
+) -> CheckItem:
+    """A warning that a main is not above its largest branches (plan Q110), named."""
+    largest = max(b.rating_a for b in branches)
+    named = [b for b in branches if b.rating_a == largest]
+    return CheckItem(
+        check=check,
+        status=CheckStatus.WARN,
+        panel_id=panel_id,
+        subject=named[0].tag,
+        message=f"{main} {' and '.join(f'{b.tag} ({b.load})' for b in named)} ({largest} A), "
+        f"so a fault on that branch can trip {advice}",
+        values={"rating_a": main_a, "branch_a": largest},
+    )
+
+
+HOUSEKEEPING_LABELS = {  # the panel editor's labels for housekeeping.branch_ratings
+    "lamp": "Lamp breaker",
+    "fan": "Fan and thermostat breaker",
+    "thermostat": "Thermostat breaker",
+    "heater": "Heater breaker",
+}
+
+
+def ac_main_checks(
+    tables: Iterable[PanelBom],
+    housekeeping: Iterable[HousekeepingBranch],
+    mcb: McbCatalogue,
+    names: Mapping[str, str] | None = None,
+) -> list[CheckItem]:
+    """A warning per panel whose CINC is not above its largest housekeeping branch (plan
+    Q110): the rule raises CINC above the socket and the AC units, not above the
+    housekeeping branches, so a typed rating or a part's watts can reach it."""
+    ratings = {mcb.code_for(rating): rating for rating in mcb.ratings_a}
+    branches = list(housekeeping)
+    items = []
+    for table in tables:
+        cinc = next((line for line in table.lines if line.tag and line.tag.endswith("-CINC")), None)
+        under = [b for b in branches if b.panel_id == table.panel_id]
+        if cinc is None or cinc.ordering_code is None or not under:
+            continue
+        cinc_a = ratings[cinc.ordering_code]
+        largest = max(under, key=lambda b: b.rating_a)
+        if largest.rating_a < cinc_a:
+            continue
+        items.append(
+            _not_above(
+                "ac_main",
+                table.panel_id,
+                f"{(names or {}).get(table.panel_id, table.panel_id)}: the incoming AC MCB "
+                f"{cinc.tag} ({cinc_a} A) is not above",
+                cinc_a,
+                under,
+                f"the whole AC supply. Lower the branch with {HOUSEKEEPING_LABELS[largest.key]} "
+                "under Cabinet housekeeping.",
             )
         )
     return items
@@ -409,6 +514,59 @@ def dc_float_checks(
     return items
 
 
+def supply_checks(
+    tables: Sequence[BomTable],
+    part_ids: Iterable[str],
+    library: Library,
+    constants: DesignConstants,
+    basis: DesignBasis | None,
+) -> list[CheckItem]:
+    """A warning per BOM row of a picked, station-fed part whose supply does not take the
+    station's (plan M119, D3 (a)): by its input range, else its ``voltage_v``, against the
+    effective DC or AC voltage, with or without a design basis. A voltage the design basis
+    states is left to :func:`design_basis_checks` where that check compares it (ADR 0031)."""
+    picked = set(part_ids)
+    items = []
+    for table in tables:
+        panel_id = table.panel_id if isinstance(table, PanelBom) else None
+        for line in table.lines:
+            part = library.get(line.part_id) if line.part_id in picked else None
+            if part is None or part.excluded_from_power or part.supply_type is None:
+                continue
+            dc = part.supply_type is SupplyType.VDC
+            kind, station = ("DC", constants.dc_voltage_v) if dc else ("AC", constants.ac_voltage_v)
+            low, high = part.input_v_min, part.input_v_max
+            ranged = low is not None or high is not None
+            stated = basis is not None and (basis.dc_voltage_v if dc else basis.ac_voltage_v)
+            if stated and (ranged if dc else part.voltage_v is not None):
+                continue
+            if ranged:
+                if (low is None or low <= station) and (high is None or station <= high):
+                    continue
+                rated = (
+                    f"is rated {low or 0:g} to {high:g}"
+                    if high is not None
+                    else f"is rated from {low:g}"
+                )
+            elif part.voltage_v is None or part.voltage_v == station:
+                continue
+            else:
+                rated = f"takes {part.voltage_v}"
+            name = " ".join(x for x in (part.make, part.model) if x) or part.part_id
+            message = f"{name} {rated} V {kind}; the station supply is {station:g} V {kind}"
+            items.append(
+                CheckItem(
+                    check="supply",
+                    status=CheckStatus.WARN,
+                    panel_id=panel_id,
+                    subject=line.tag or name,
+                    message=f"{line.tag}: {message}" if line.tag else message,
+                    values={"station_v": station},
+                )
+            )
+    return items
+
+
 def ventilation_checks(heat: HeatResult) -> list[CheckItem]:
     """Fans against the required airflow, or the natural rise against TMax - TInt, as
     the cabinet was built; then the line-up of the fan-ventilated cabinets."""
@@ -460,33 +618,82 @@ def ventilation_checks(heat: HeatResult) -> list[CheckItem]:
     return items
 
 
-def di_capacity_check(panels: Sequence[PanelBom], library: Library) -> CheckItem | None:
+def di_capacity_check(
+    panels: Sequence[PanelBom], library: Library, sources: Sequence[Panel]
+) -> CheckItem | None:
     """The hardwired DIs of every row and kit child against the substation's HWIO
-    total; None when there is neither."""
+    total; None when there is neither. A shortfall counts the modules of the first DI
+    module in BOM order and says where to add them (plan M128, D10 (a))."""
     hwio = sum(line.hwio for panel in panels for line in panel.lines)
     inputs = 0
+    first: tuple[str, str | None, DeviceType] | None = None  # panel, chassis tag, module
     for panel in panels:
         for line in panel.lines:
             device = library.get(line.part_id) if line.part_id else None
-            if device is not None and device.di_inputs:
-                qty = line.qty.value if isinstance(line.qty, QtySum) else line.qty
-                inputs += device.di_inputs * (qty if isinstance(qty, int) else 1)
+            qty = line.qty.value if isinstance(line.qty, QtySum) else line.qty
+            units = qty if isinstance(qty, int) else 1
+            if device is not None and device.di_inputs and units:
+                inputs += device.di_inputs * units
+                if first is None:
+                    chassis = panel.lines[line.parent].tag if line.parent is not None else None
+                    first = (panel.panel_id, chassis, device)
     if not hwio and not inputs:
         return None
+    by_id = {source.id: source for source in sources}
     message = f"{inputs} DIs for {hwio} HWIO points"
-    if not inputs:
+    values: dict[str, int | float | str] = {"di_inputs": inputs, "hwio": hwio}
+    if first is None:
         status = CheckStatus.WARN
-        message += "; the library lists no DI inputs, so the capacity cannot be checked"
+        message += _no_di_inputs(panels, library, by_id)
     elif inputs < hwio:
         status = CheckStatus.FAIL
-        message += "; too few DIs"
+        panel_id, tag, module = first
+        short = hwio - inputs
+        more = -(-short // module.di_inputs)
+        source = by_id[panel_id]
+        where = (
+            f"Add an I/O rack that carries them under {_app_path(*ADD_IO_RACK)}."
+            if source.generated
+            else f"Add them under {_app_path('Panels', source.cabinet_name, *ADD_TO_PANEL)}."
+        )
+        message += (
+            f"; too few DIs: {short} more point{'s' if short > 1 else ''}, {more} more"
+            f" {_part_name(module)} module{'s' if more > 1 else ''}"
+            f" ({module.di_inputs} DIs each){f' on {tag}' if tag else ''}"
+            f" in {source.cabinet_name}. {where}"
+        )
+        values |= {"shortfall": short, "modules_to_add": more}
     else:
         status = CheckStatus.PASS
-    return CheckItem(
-        check="di_capacity",
-        status=status,
-        message=message,
-        values={"di_inputs": inputs, "hwio": hwio},
+    return CheckItem(check="di_capacity", status=status, message=message, values=values)
+
+
+ADD_IO_RACK = ("Parts", "Add a device", "I/O rack")  # the Parts page's menu (plan M91)
+ADD_TO_PANEL = ("Devices", "Add device")  # a hand-written panel's tab and button
+
+
+def _app_path(*steps: str) -> str:
+    """Where a control is in the app, its screens' own names joined as the UI joins them."""
+    return " \u203a ".join(steps)
+
+
+def _no_di_inputs(panels: Sequence[PanelBom], library: Library, by_id: Mapping[str, Panel]) -> str:
+    """Why the DI capacity cannot be counted: an I/O rack whose modules list no
+    digital inputs, or no rack and no part with them at all (plan M128)."""
+    for table in panels:
+        for line in table.lines:
+            rack = library.get(line.part_id) if line.part_id else None
+            if rack is not None and rack.category is Category.IO_CHASSIS:
+                name = f"{line.tag} ({_part_name(rack)})" if line.tag else _part_name(rack)
+                return (
+                    f"; the library gives no digital inputs for the modules of {name}"
+                    f" in {by_id[table.panel_id].cabinet_name}, so the shortfall cannot be"
+                    " counted. Set Digital inputs on its DI module in the Library."
+                )
+    return (
+        "; no panel has an I/O rack or a part with digital inputs, so the capacity cannot"
+        f" be checked. Add an I/O rack under {_app_path(*ADD_IO_RACK)} or under a panel's"
+        f" {_app_path(*ADD_TO_PANEL)}, or set Digital inputs on the DI module in the Library."
     )
 
 

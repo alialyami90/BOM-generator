@@ -540,6 +540,7 @@ records:
         power_basis: datasheet_max
         power_note: 'Pfannenberg datasheet 230 V: 120 W / 0.53 A at 50 Hz, 160 W / 0.72 A at 60 Hz; 60
           Hz value used (KSA)'
+        power_source: https://static.chipdip.ru/lib/801/DOC022801495.pdf
         inrush_basis: not_given
         airflow_m3h: 445
         ratings:
@@ -1077,6 +1078,7 @@ records:
         unit_power_w: 1.5
         power_basis: datasheet_max
         power_note: 1.5 VA coil (55.34 230 VAC coil, read on the 55.34.8.230.0050 page); W <= 1.5
+        power_source: https://www.buerklin.com/en/p/finder/industrial-relays/55-34-8-230-0050/34G2569
         sources:
         - https://www.buerklin.com/en/p/finder/industrial-relays/55-34-8-230-0050/34G2569
         - https://powermatic.net/part/finder/55.34.8.230.5040/826418

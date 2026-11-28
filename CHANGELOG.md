@@ -9,6 +9,25 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Typing in a field and pressing Tab keeps the focus on the next field, and the first click after
+  typing is taken. Before, every change redrew the page in the middle of the key press or the
+  click: the focus fell back to the top of the page and a click on Save or Discard right after
+  typing did nothing. A redraw now also keeps the caret and text being typed in another field
+  (G5, M110). Confirmed in Edge, the engine the app's window uses, before and after.
+- A DC main MCB that is not above its largest branch is flagged: `dc_main` warns and names the
+  panel, Q1/Q2 and the branch by BOM tag and rating. With the shipped library this applies to PSA
+  Cabinet - 003 and the WS Console (6 A over a 6 A branch). A new warning, "Incoming AC MCB above
+  its branches", does the same when a housekeeping branch reaches CINC. Ratings are unchanged
+  (G15, M120, Q110 (a)).
+- The panel editor shows Heater, Hygrostat and "Smoke detector: Supplied with the panel" greyed,
+  with "This library has no … part", when the library has no such part. `bomgen validate`, the
+  editor's field checks and `bomgen build` refuse such a choice in one line naming the panel, the
+  field and the file, with no traceback. A panel file that already asks for one still opens in
+  the editor with the message on the field (G20, M124).
+- A media converter row added on Parts starts its L2 link at the speed and media of its part's
+  first fibre port, so the shipped RUGGEDCOM RMC41 starts at 1 x 100M MM instead of 1G. A part
+  with no fibre port keeps 1 x 1G, and a RedBox keeps 1 x 100M. A link you set, or one already in
+  the file, is kept (Q109).
 - An MCB rating that the panel's MCB set lacks (main MCB, DC or AC spare, or a housekeeping
   branch) is refused by `bomgen validate`, by the panel editor's field check and by `bomgen
   build`, in a hand-written panel, a mirror and the generated panels' options. The message names
@@ -103,6 +122,16 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Build: the buttons read "Build a draft" and "Build as issued…", each with a line saying what it
+  does. The result reads "Draft written." or "Rev B issued.". An issue line gives the rev, the
+  last issue and whether the substation was edited since, and the last result clears once the
+  inputs change. An issue record now keeps `inputs_sha256`, the fingerprint of the inputs it was
+  built from (G11, M116).
+- Library psa-devices 1.25.0: an alternative's datasheet power cites the document its power note
+  names, such as the data sheet, the operating instructions or the RS page, instead of the tier's
+  shop or product page, and its inrush is cited by its inrush basis, so the SIMATIC IPC647E's
+  80 A is sourced to its operating instructions instead of shown as assumed. 30 parts' sources
+  change; no figure changes (Q106, Q107).
 - Library psa-devices 1.24.0: the five RUGGEDCOM parts (the two RST-2228 switches and their
   three SFPs) carry the make Siemens, as every other part of that maker does (Q99 (a), ADR
   0043). The BOM's MAKE column, the part picker and the Library list read "Siemens"; model

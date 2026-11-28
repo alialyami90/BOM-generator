@@ -26,6 +26,7 @@ from pydantic import (
     model_validator,
 )
 
+from bomgen.io.yaml_source import load_yaml
 from bomgen.library_store.errors import LibraryPackageError, RefusalKind
 from bomgen.models.library import PortKind, PortSpeed, PortUse
 
@@ -152,6 +153,7 @@ class Tier(_Electrical):
         Literal["datasheet_max", "datasheet_typical", "computed", "assumed", "not_given"] | None
     ) = None  # not_given: no figure published, what was searched in power_note (finding 30)
     power_note: str | None = None
+    power_source: str | None = None  # the `sources` entry power_note reads (plan Q106)
     port_groups: list[PortGroup] | None = None
     airflow_m3h: Number | None = None  # fans
     di_inputs: WholeNumber | None = None  # digital input modules, as ordered (finding 31)
@@ -226,7 +228,7 @@ def parse_device_records(
         if path.parts[:1] != (DEVICE_DB_DIR,) or path.suffix not in (".yaml", ".yml"):
             continue
         try:
-            document = yaml.safe_load(files[name].decode("utf-8"))
+            document = load_yaml(files[name].decode("utf-8"))
             parsed = DeviceFile.model_validate(document)
         except (UnicodeDecodeError, yaml.YAMLError) as exc:
             raise LibraryPackageError(f"{name} is not valid YAML: {exc}", kind) from exc

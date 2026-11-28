@@ -39,6 +39,11 @@ started from a `.bomproj` file, errors, clean, import outcomes, build outcomes).
 part of the app. All data is illustrative. Try: Home → open the project → Substations →
 open GIS Substation 01 → Panels (select a device, drag it, "Move pair…", Undo, Reset to
 automatic); switch to Control Building 03 in the rail for a substation with no network.
+Plans N8, N9 and N10 (the gap-closure list) are in it: **Prototype states ▸ Parts page** has "Set up, one row
+focused" and "Unsaved draft on two rows" (try Move up, Remove and Add a device with the draft, Alt+↑ and Alt+↓ on a
+row's summary); **Project ▸ Substations ▸ New substation…** is the two-step dialog, and **Prototype states ▸ Design
+basis** shows the Assumed marks on Settings › Design basis and the Checks row; **Panels** and **Panel layout** share
+the rack, the selection bar, the Keys button and the key map (select a unit with Space, then P, U, O, Delete, Alt+arrows, `?`).
 `prototype/engine-stub.js` stands in for the layout engine so the board can be tried; it is
 not UI code: it applies the sizes in the layout design (32 U usable, one blank plate between neighbours, A in odd panels, B in even) just well enough to demonstrate, and the layout engine is authoritative.
 

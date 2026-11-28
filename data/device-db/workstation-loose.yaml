@@ -161,6 +161,7 @@ records:
         unit_power_w: 24.41
         power_basis: datasheet_max
         power_note: 'PB Tech spec table: 0.161 W standby, 24.41 W max (units implied)'
+        power_source: https://www.pbtech.com/product/IPCAVH221479/Advantech-FPM-724W-P9AE-238-Full-HD-Industrial-Mon
         inrush_basis: not_given
         sources:
         - https://www.pbtech.com/product/IPCAVH221479/Advantech-FPM-724W-P9AE-238-Full-HD-Industrial-Mon
@@ -446,6 +447,7 @@ records:
         power_basis: datasheet_typical
         power_note: 'EU product information sheet (EPREL 1653476): on-mode SDR 85.0 W, standby 0.5 W.
           Samsung''s max figure is ''TBD'' on the spec table seen'
+        power_source: https://manuals.plus/m/fcff16567b7ef1fd9afaca15fb667e7f5b58da621cbdc22a15f12db3134e7c98
         inrush_basis: not_given
         sources:
         - https://manuals.plus/m/fcff16567b7ef1fd9afaca15fb667e7f5b58da621cbdc22a15f12db3134e7c98
@@ -470,6 +472,7 @@ records:
         power_basis: datasheet_typical
         power_note: 'Spec listing: ''Power Consumption (On Mode): 154 W'', sleep < 0.5 W. EU fiche (EPREL
           1588325) on-mode SDR 102 W'
+        power_source: https://www.fullcompass.com/prod/625803-samsung-qm55c-55-commercial-4k-uhd-display
         inrush_basis: not_given
         sources:
         - https://www.fullcompass.com/prod/625803-samsung-qm55c-55-commercial-4k-uhd-display
@@ -494,6 +497,7 @@ records:
         unit_power_w: 143.0
         power_basis: datasheet_typical
         power_note: 'Spec sheet: On Mode 143 W, standby 0.5 W (not labelled max)'
+        power_source: https://manuals.plus/m/49c2821705d0b8e382bfbb5e36db238ee007a922cac79d56d62209a1773a5561
         inrush_basis: not_given
         sources:
         - https://manuals.plus/m/49c2821705d0b8e382bfbb5e36db238ee007a922cac79d56d62209a1773a5561

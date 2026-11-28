@@ -12,6 +12,7 @@ from typing import Any
 
 import yaml
 
+from bomgen.io.yaml_source import load_yaml
 from bomgen.library_store.errors import LibraryPackageError
 from bomgen.library_store.manifest import LIBRARY_FILE
 
@@ -19,7 +20,7 @@ from bomgen.library_store.manifest import LIBRARY_FILE
 def parse_library(data: bytes) -> dict[str, Any]:
     """Parse `library.yaml` and check the shape the diff relies on."""
     try:
-        library = yaml.safe_load(data.decode("utf-8"))
+        library = load_yaml(data.decode("utf-8"))
     except (UnicodeDecodeError, yaml.YAMLError) as exc:
         raise LibraryPackageError(f"{LIBRARY_FILE} is not valid YAML: {exc}") from exc
     if not isinstance(library, dict):
