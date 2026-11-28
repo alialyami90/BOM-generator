@@ -903,6 +903,132 @@ def test_a_substation_matching_its_design_basis_passes_once() -> None:
     assert [(i.check, i.status) for i in items] == [("design_basis", CheckStatus.PASS)]
 
 
+# Plan M119 (G14, D3 (a)): every picked part against the station supply, with or without a
+# design basis, as a warning that names the row by its BOM tag and the part by make and model.
+
+SUPPLY_PARTS = (
+    powered(
+        "FGR-60F.MOXA-LOW",
+        "firewall",
+        make="Moxa",
+        model="EDR-G9010 series",
+        voltage_v=24,
+        input_v_min=9.6,
+        input_v_max=60,
+    ),
+    powered("NAP-F23.ADVANTECH-MID", "monitor", make="Advantech", model="FPM-7211W", voltage_v=24),
+    powered("WIDE", "rtac", voltage_v=110, input_v_min=88, input_v_max=300),
+    powered("DC125", "rtac"),
+    powered("AC230", "workstation", supply_type="VAC", voltage_v=230, power_supplies=0),
+    powered("AC120", "workstation", supply_type="VAC", voltage_v=120, power_supplies=0),
+    powered("FED", "rtac", voltage_v=24, excluded_from_power=True, power_supplies=0),
+    device("CABLE"),
+)
+
+
+def supply_items(
+    *tagged: tuple[str, str | None],
+    constants: DesignConstants | None = None,
+    basis: Any = None,
+    picked: set[str] | None = None,
+) -> list[CheckItem]:
+    from bomgen.checks import supply_checks
+
+    lines = [
+        BomLine(group=Group.B, tag=tag, description=part, qty=1, part_id=part)
+        for part, tag in tagged
+    ]
+    picked = {part for part, _ in tagged} if picked is None else picked
+    lib = library(*SUPPLY_PARTS)
+    return supply_checks([bom(*lines)], picked, lib, constants or DesignConstants(), basis)
+
+
+def test_m119_a_part_whose_input_range_excludes_the_station_voltage_warns() -> None:
+    (item,) = supply_items(("FGR-60F.MOXA-LOW", "PSA1-EXT-FW-A"))
+    assert (item.check, item.status, item.panel_id, item.subject) == (
+        "supply",
+        CheckStatus.WARN,
+        "p1",
+        "PSA1-EXT-FW-A",
+    )
+    assert item.message == (
+        "PSA1-EXT-FW-A: Moxa EDR-G9010 series is rated 9.6 to 60 V DC; "
+        "the station supply is 125 V DC"
+    )
+
+
+def test_m119_a_part_with_no_input_range_is_checked_by_its_voltage() -> None:
+    (item,) = supply_items(("NAP-F23.ADVANTECH-MID", "WS-MONITOR"))
+    assert (item.status, item.subject) == (CheckStatus.WARN, "WS-MONITOR")
+    assert item.message == (
+        "WS-MONITOR: Advantech FPM-7211W takes 24 V DC; the station supply is 125 V DC"
+    )
+
+
+def test_m119_parts_on_the_station_supply_pass_silently() -> None:
+    # a range that holds 125 V wins over another nominal voltage; an unpowered part, a part
+    # fed from elsewhere and a part nobody picked are not checked
+    tagged = [("WIDE", "R1"), ("DC125", "R2"), ("AC230", "W1"), ("FED", None), ("CABLE", None)]
+    assert supply_items(*tagged) == []
+    assert supply_items(("FGR-60F.MOXA-LOW", "FW"), picked=set()) == []
+
+
+def test_m119_an_ac_part_at_another_voltage_warns() -> None:
+    (item,) = supply_items(("AC120", None))
+    assert item.subject == "Acme AC120"  # no BOM tag: the make and model
+    assert item.message == "Acme AC120 takes 120 V AC; the station supply is 230 V AC"
+
+
+def test_m119_the_station_voltage_is_the_effective_constant() -> None:
+    at_48 = DesignConstants(dc_voltage_v=48)
+    assert supply_items(("FGR-60F.MOXA-LOW", "FW"), constants=at_48) == []
+    (item,) = supply_items(("DC125", "R1"), constants=at_48)
+    assert item.message == "R1: Acme DC125 takes 125 V DC; the station supply is 48 V DC"
+
+
+def test_m119_a_voltage_the_design_basis_compares_is_not_reported_twice() -> None:
+    # design_basis_checks fails a DC range outside its stated voltage and warns an AC part
+    # at another stated voltage (ADR 0031); the parts it does not compare still warn here
+    basis = _basis(dc_voltage_v=125, ac_voltage_v=230)
+    tagged = [("FGR-60F.MOXA-LOW", "FW"), ("AC120", "W1"), ("NAP-F23.ADVANTECH-MID", "MON")]
+    assert [i.subject for i in supply_items(*tagged, basis=basis)] == ["MON"]
+    assert [i.subject for i in supply_items(*tagged, basis=_basis())] == ["FW", "W1", "MON"]
+
+
+def test_m119_check_report_flags_24_v_parts_on_a_substation_with_no_design_basis(
+    tmp_path: Any,
+) -> None:
+    import re
+    import shutil
+    from pathlib import Path
+
+    from bomgen.checks import check_report
+    from bomgen.engine.pipeline import build
+    from bomgen.io.loader import load_substation
+
+    shutil.copytree(Path(__file__).resolve().parents[3] / "examples", tmp_path / "ex")
+    gis01 = tmp_path / "ex" / "substations" / "gis01"
+    for name, old, new in [
+        ("panels/psa1.yaml", "FGR-60F", "FGR-60F.MOXA-LOW"),
+        ("substation.yaml", "FGR-60F", "FGR-60F.MOXA-LOW"),
+        ("panels/ws.yaml", "NAP-F23", "NAP-F23.ADVANTECH-MID"),
+    ]:
+        path = gis01 / name
+        text = path.read_text(encoding="utf-8")
+        path.write_text(re.sub(rf"\b{old}\b(?![.-])", new, text), encoding="utf-8")
+    loaded = load_substation(gis01 / "substation.yaml")
+    assert loaded.substation.design_basis is None
+    items = [i for i in check_report(loaded, build(loaded)).items if i.check == "supply"]
+    assert [(i.panel_id, i.subject, i.status) for i in items] == [
+        ("psa1", "PSA1-EXT-FW-A01", CheckStatus.WARN),
+        ("psa2", "PSA2-EXT-FW-B01", CheckStatus.WARN),  # psa2 mirrors psa1
+        ("ws", "WS-MONITOR", CheckStatus.WARN),
+    ]
+    assert "PSA1-EXT-FW-A01: Moxa EDR-G9010 series is rated 9.6 to 60 V DC" in items[0].message
+    assert "WS-MONITOR: Advantech FPM-7211W takes 24 V DC" in items[2].message
+    assert all("125 V DC" in i.message for i in items)
+
+
 # ADR 0041 (i) (a): an SFP choice no port of its row uses is kept, and Checks warns.
 
 FW_CHOICES = [

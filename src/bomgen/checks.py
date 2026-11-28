@@ -63,6 +63,13 @@ def check_report(loaded: LoadedSubstation, result: BuildResult) -> CheckReport:
     items += branch_mcb_checks(result.branch_mcbs)
     tables: list[BomTable] = [*result.panels, *([result.loose] if result.loose else [])]
     items += dc_float_checks(tables, result.mains, loaded.library, loaded.constants)
+    items += supply_checks(  # plan M119: with or without a design basis
+        tables,
+        picked_parts(loaded),
+        loaded.library,
+        loaded.constants,
+        loaded.substation.design_basis,
+    )
     if result.heat is not None:
         items += ventilation_checks(result.heat)
     di = di_capacity_check(result.panels, loaded.library)
@@ -404,6 +411,59 @@ def dc_float_checks(
                     subject=device.part_id,
                     message=f"input up to {device.input_v_max:g} V DC for the {float_v:g} V float",
                     values={"input_v_max": device.input_v_max, "dc_float_v": float_v},
+                )
+            )
+    return items
+
+
+def supply_checks(
+    tables: Sequence[BomTable],
+    part_ids: Iterable[str],
+    library: Library,
+    constants: DesignConstants,
+    basis: DesignBasis | None,
+) -> list[CheckItem]:
+    """A warning per BOM row of a picked, station-fed part whose supply does not take the
+    station's (plan M119, D3 (a)): by its input range, else its ``voltage_v``, against the
+    effective DC or AC voltage, with or without a design basis. A voltage the design basis
+    states is left to :func:`design_basis_checks` where that check compares it (ADR 0031)."""
+    picked = set(part_ids)
+    items = []
+    for table in tables:
+        panel_id = table.panel_id if isinstance(table, PanelBom) else None
+        for line in table.lines:
+            part = library.get(line.part_id) if line.part_id in picked else None
+            if part is None or part.excluded_from_power or part.supply_type is None:
+                continue
+            dc = part.supply_type is SupplyType.VDC
+            kind, station = ("DC", constants.dc_voltage_v) if dc else ("AC", constants.ac_voltage_v)
+            low, high = part.input_v_min, part.input_v_max
+            ranged = low is not None or high is not None
+            stated = basis is not None and (basis.dc_voltage_v if dc else basis.ac_voltage_v)
+            if stated and (ranged if dc else part.voltage_v is not None):
+                continue
+            if ranged:
+                if (low is None or low <= station) and (high is None or station <= high):
+                    continue
+                rated = (
+                    f"is rated {low or 0:g} to {high:g}"
+                    if high is not None
+                    else f"is rated from {low:g}"
+                )
+            elif part.voltage_v is None or part.voltage_v == station:
+                continue
+            else:
+                rated = f"takes {part.voltage_v}"
+            name = " ".join(x for x in (part.make, part.model) if x) or part.part_id
+            message = f"{name} {rated} V {kind}; the station supply is {station:g} V {kind}"
+            items.append(
+                CheckItem(
+                    check="supply",
+                    status=CheckStatus.WARN,
+                    panel_id=panel_id,
+                    subject=line.tag or name,
+                    message=f"{line.tag}: {message}" if line.tag else message,
+                    values={"station_v": station},
                 )
             )
     return items
