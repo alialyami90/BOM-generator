@@ -22,6 +22,10 @@ _MERGE_TAG = "tag:yaml.org,2002:merge"
 _INT_TAG = "tag:yaml.org,2002:int"
 _FLOAT_TAG = "tag:yaml.org,2002:float"
 
+# libyaml parses about eight times faster and gives the same nodes, marks and values; a
+# PyYAML built without it falls back to the pure-Python loader (plan N3, audit 3.2).
+SAFE_LOADER: type[yaml.SafeLoader] = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
 # PyYAML follows YAML 1.1, where 02 is an int (2), 010 is octal (8) and 1:30 is
 # sexagesimal (90). Revisions such as ``rev: 02`` must stay text, so numbers with a
 # leading zero and sexagesimal forms are left as strings.
@@ -35,7 +39,7 @@ _FLOAT_PATTERN = re.compile(
 )
 
 
-class _InputLoader(yaml.SafeLoader):
+class _InputLoader(SAFE_LOADER):  # type: ignore[valid-type, misc]
     """``SafeLoader`` whose int and float resolvers skip leading-zero and sexagesimal text."""
 
 
@@ -77,6 +81,12 @@ def pending_texts(texts: Mapping[Path, str | None]) -> Iterator[None]:
         yield
     finally:
         _PENDING.reset(token)
+
+
+def load_yaml(text: str) -> Any:
+    """``yaml.safe_load`` with the fast loader, for files the app wrote itself (library
+    packages, device records); input files go through :func:`read_yaml`."""
+    return yaml.load(text, Loader=SAFE_LOADER)
 
 
 def read_yaml(path: Path) -> YamlSource:

@@ -39,7 +39,15 @@ from bomgen.io.parts_edit import ROLE_IDS, SfpBasis, has_l2_link
 from bomgen.io.references import NETWORK_DEVICES
 from bomgen.io.yaml_source import read_yaml
 from bomgen.library_store.store import LibraryStore
-from bomgen.models.library import Category, DeviceType, Library, Media, PortSpeed, PurdueLevel
+from bomgen.models.library import (
+    Category,
+    DeviceType,
+    Library,
+    Media,
+    PortSpeed,
+    PurdueLevel,
+    SupplyType,
+)
 from bomgen.models.output import Derived
 from bomgen.models.panel import Panel
 from bomgen.models.project import Project
@@ -179,6 +187,15 @@ def row_choices(
             and d.state != "obsolete"
         )
     ]
+
+
+def supply_text(part: DeviceType) -> str | None:
+    """A powered part's supply as the picker shows it (plan M119): "125 V DC", "230 V AC";
+    ``None`` for a part with no supply."""
+    if part.supply_type is None:
+        return None
+    kind = "DC" if part.supply_type is SupplyType.VDC else "AC"
+    return f"{part.voltage_v} V {kind}" if part.voltage_v is not None else kind
 
 
 def time_accessory_parts(library: Library, part_id: str) -> frozenset[str]:
@@ -699,7 +716,7 @@ def parts_page(project_file: Path, substation_id: str, store: LibraryStore) -> d
             "make": d.make,
             "model": d.model,
             "tags": d.tags,
-            "supply_type": d.supply_type.value if d.supply_type else None,
+            "supply": supply_text(d),  # plan M119: "125 V DC", "230 V AC"
             "unit_power_w": d.unit_power_w,
             "data_quality": records[d.part_id].verified if d.part_id in records else None,
             "on_list": on_list(d.part_id),

@@ -240,7 +240,8 @@ output:
   power_footnotes: ["*Printer Power Consumption: 622 watts (Printing), …"]  # rows after NOTES; optional
 issues:                                # recorded issues, in order (ADR 0036); `bomgen build --issue`
   - { rev: "01", date: 2026-10-20, file: out/..._Rev01.xlsx, sha256: "…64 hex…",
-      description: "For review", prepared: "…", checked: "…", approved: "…", accepted_warnings: [] }
+      description: "For review", prepared: "…", checked: "…", approved: "…", accepted_warnings: [],
+      inputs_sha256: "…64 hex…" }      # the inputs it was built from (M116); absent on older records
 checks:                                # warnings accepted with a reason (ADR 0036)
   accepted: [{ check: dc_float, subject: "Acti9 2P", reason: "…", by: "…", date: 2026-11-03 }]
 constants: { t_max_c: 40 }             # optional overrides of the project defaults
@@ -1679,7 +1680,11 @@ Milestone numbers for the must-do items (handed out 2026-11-28; G19 is M102 and 
 - **M108** (G3) error toasts stay until dismissed. *Lead.* **Done (#451).**
 - **M109** (G4) dialogs focus the first field and Enter confirms. *Lead.* **Done
   (#456).**
-- **M110** (G5) focus survives a redraw. *Lead.*
+- **M110** (G5) focus survives a redraw. *Lead.* **Done (#467):** the symptom was
+  confirmed in Edge first (focus on the body after Tab; the first click after typing
+  swallowed); the redraw keeps the focus, and a drafted field's change redraws after
+  the gesture. Screens with their own change handlers (the library editor, Loose
+  material, Spares) still redraw the old way.
 - **M111** (G6) removing a vendor list asks first or can be undone. *`setup-design-basis`.*
   **Done (#448):** `io/lifecycle.py` `remove_vendor_list` and `restore_vendor_list`. Q120.
 - **M112** (G7) the window works below 1280 × 720. *Lead.*
@@ -1692,7 +1697,9 @@ Milestone numbers for the must-do items (handed out 2026-11-28; G19 is M102 and 
   `setup-design-basis`; D1.*
 - **M115** (G10) a build with a failed check is not shown as a success. *`issue-outputs`.*
   **Done (#453):** `build_workbook`'s reply carries `checks.failed_count`. Q122.
-- **M116** (G11) a draft and an issue cannot be confused. *`issue-outputs`; D2.*
+- **M116** (G11) a draft and an issue cannot be confused. *`issue-outputs`; D2.* **Done
+  (#463):** `revision.edited_since` compares the issue record's new `inputs_sha256`
+  with the inputs now. Q130.
 - **M117** (G12) the vendor-list and lifecycle checks read the built BOM.
   *`setup-design-basis`, in the lead's `checks.py`.* **Done (#460):** `bom_parts(tables)`,
   all 51 part ids of the example; the golden check counts did not move. Q124.
@@ -1700,7 +1707,8 @@ Milestone numbers for the must-do items (handed out 2026-11-28; G19 is M102 and 
 - **M119** (G14) a part for another supply voltage is flagged. *Lead, `parts-network`,
   `library-parts`; D3.*
 - **M120** (G15) a DC main at or below its largest branch is flagged. *`panel-detailing`;
-  D4 (Q110).*
+  D4 (Q110).* **Done (#465):** `dc_main` gains the warning and `ac_main` is new; no
+  rating moved. Q131.
 - **M121** (G16) an automatic SFP of another make is flagged. *Lead, `parts-network`.*
 - **M122** (G17) Checks and the layout screen stop contradicting each other.
   *`panel-layout`, `ui-design`.* **Done (#457):** the box "If the panels were laid out
@@ -1710,7 +1718,13 @@ Milestone numbers for the must-do items (handed out 2026-11-28; G19 is M102 and 
   *`setup-design-basis`.* **Done (#454):** no new input; the fields were in the model.
   Q123.
 - **M124** (G20) the panel editor offers no housekeeping part the library lacks.
-  *`panel-detailing`.*
+  *`panel-detailing`.* **Done (#458):** `engine/housekeeping.missing_roles` is the one
+  source of the roles and the sentence. Q128.
+
+Milestone numbers handed out since, for the "Next" items: **M125** (N10), **M126** (N8)
+and **M127** (N9) are designed in `docs/ui` with a prototype (#470); they are a proposal
+and no app code starts until Ali has seen them (Q135). **M128** (N7) the I/O capacity
+message. N3 (libyaml) and N5 (one library version file) carry no number.
 
 ### M101–M105 — Library expansion (audit of 2026-11-27)
 
@@ -2423,19 +2437,21 @@ breaker ratings with its rule, registered in `engine/overrides.py`.
 panels adds none (recommended). (b) Yes: a chosen socket implies one, its rating from a
 catalogue entry naming the part.
 
-**Q106 — The source an alternative's power cites** (finding 30). *Answered (Ali, 2026-11-27): (a); to build.* An
+**Q106 — The source an alternative's power cites** (finding 30). *Answered (Ali, 2026-11-27): (a), built
+(#462, psa-devices 1.25.0).* An
 alternative's power cites its tier's `url`, usually a shop or product page, not the document its
 `power_note` names. (a) Later, a small PR: cite the `sources` entry the note names, or a
 `power_source` key on the tier (recommended). (b) Leave it.
 
 **Q107 — An alternative's inrush with `inrush_basis: datasheet` but `verified: false`** (finding
-30). *Answered (Ali, 2026-11-27): (a); to build.* It is shown as assumed. (a) Cite inrush by `inrush_basis`, as
+30). *Answered (Ali, 2026-11-27): (a), built (#462).* It is shown as assumed. (a) Cite inrush by `inrush_basis`, as
 power is by `power_basis` (recommended). (b) Keep `verified` as the gate.
 
 **Q108 — The Purdue level of the RedBox and media converter parts** (finding 34). *Answered (Ali, 2026-11-27): (a), as built.* It sets the tag (`PSA1-L2-MC-A01`). (a) L2: they link to the L2 switches, like the
 gateway (recommended, built). (b) No level (`PSA1-RBX`). (c) L1 for the media converter.
 
-**Q109 — The default L2 speed of a media converter row** (finding 34). *Answered (Ali, 2026-11-27): (a); to build.*
+**Q109 — The default L2 speed of a media converter row** (finding 34). *Answered (Ali, 2026-11-27): (a), built
+(#459).*
 ADR 0038 starts the row at 1G MM; the shipped RMC41 is 100M. (a) Take it from the part's fibre
 port (`io/parts_edit.py`; recommended). (b) Keep 1G, set by hand.
 
@@ -2538,3 +2554,57 @@ drop them. (2) The 8U Advantech rack monitor is (a) a `console` (recommended); (
 (3) The classes not sourced (a second gateway family, more RedBoxes and media converters, DC/DC
 converters and inverters): (a) a second research run, started 2026-11-28 (recommended); (b) drop
 them.
+
+**Q128 — A housekeeping part the library lacks** (M124). *Open; (a) built for each.* (1) The help
+under a greyed choice (a) keeps "Add one under Library › Catalogues › Housekeeping." after the
+reason (recommended); (b) shows only the reason. (2) The message reads "PSA Cabinet - 003, Heater:
+This library has no heater part": (a) keep the capital after the colon, so it matches the editor
+word for word (recommended); (b) lower case, as the rating messages have.
+
+**Q129 — A media converter's default link** (Q109). *Open; (a) built for each.* (1) A RedBox (a)
+keeps 1 x 100M, since its fibre port need not be its LAN port (recommended); (b) follows the same
+rule. (2) A part change that reseeds a link still on its default (a) says nothing, as since M31
+(recommended); (b) says so in the toast. (3) A first fibre port at 2.5G, 5G or 25G is (a) passed
+over for the next one SFPs size (recommended); (b) a reason to keep 1 x 1G.
+
+**Q130 — "Edited since the last issue"** (M116). *Open; (a) built for each.* (1) An issue recorded
+before this version has no fingerprint: (a) its line says only when it was issued (recommended);
+(b) a fifth sentence, "Whether it was edited since is not known"; (c) treat it as edited. (2) An
+app upgrade that changes the BOM (a) is not an edit: only input changes count (recommended); (b)
+counts, by adding the app version to the fingerprint.
+
+**Q131 — A main MCB against its branches** (M120). *Open; (a) built for each.* (1) The message
+names the field (a) "Main MCB on the Options tab", the editor's own label (recommended); (b) "Main
+MCB rating", with the editor's label renamed. (2) QCOD branches (a) count as branches under the DC
+main, as they are fed through the change-over diodes (recommended); (b) do not. (3) A spare
+override at or above the main is (a) left to the override check (recommended); (b) named here too.
+
+**Q132 — An alternative's sources** (Q106, Q107). *Open; (a) built or assumed.* (1) An inrush whose
+note names no source cites (a) the document its power cites (recommended, built); (b) the tier's
+`url`; (c) a new `inrush_source` key. (2) `SK3243-FAN.PFANNENBERG-LOW` ("Distributor: 65 W"): (a)
+`device-research` finds which page gave it (recommended, started 2026-11-28); (b) keep its `url`.
+
+**Q133 — M104's second run** (M104). *Open; (a) assumed for each.* (1) Hitachi Energy RTU5xx: (a)
+skip it, the library has a sourced SICAM record now (recommended); (b) Ali fetches its data sheet
+by hand for a third run; (c) accept a Scribd copy's 44 W as assumed. (2) The RSPE35 alternative's
+18 W and 0 to 60 °C against the maker's 36 W and -40 °C: (a) re-source it from the maker's sheet
+(recommended, started 2026-11-28); (b) leave it. (3) The DC/DC reference for L8 is (a) the Phoenix
+Contact QUINT4 48-110 V DC unit, a true DC/DC converter (recommended); (b) look for a smaller
+125 V DC inverter too.
+
+**Q134 — Who edits a file that crosses areas** (lead). *Open; (a) in use.* Several must-do items
+needed one line in another area's file (a check's label in `screens-verify.js`, a call in
+`io/loader.py`). (a) The lead allows the line in the dispatch and the agent lists it in its report
+(recommended; `CLAUDE.md` "Dispatched agents" says to stop and report, which the lead then
+answers). (b) The owner's agent adds it in its own pass.
+
+**Q135 — The designs of N8, N9 and N10** (M125 to M127, #470). *Open; nothing is built.* Ali looks
+at the prototype first. Each has a recommended answer in `docs/ui`: (1) N8, the enclosure and the
+three documents of today's dialog: (a) out of the dialog, prefilled and marked Assumed
+(recommended); (b) a third step; (c) keep them on step 1. (2) N8, assumed values and readiness:
+(a) a warning that never changes readiness (recommended); (b) Partly checked; (c) refuse an issue.
+(3) N10, Tab (a) does not open a row (recommended); (b) does. (4) N10, the part number and
+quantity at rest (a) stay editable (recommended); (b) are text. (5) N9, Delete on Panel layout:
+(a) offered with the board's rules (recommended); (b) on the board only. (6) N9, a pin writes (a)
+a panel and a U on both screens (recommended); (b) each screen's own. (7) N9, the board's unit
+text: (a) the role name, plus the BOM tag from 2 U up (recommended); (b) the part id.

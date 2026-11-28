@@ -14,6 +14,7 @@ from typing import get_args
 
 import yaml
 
+from bomgen.io.yaml_source import load_yaml
 from bomgen.models.library import SOURCED_FIELDS, DeviceType, Library, PartState, SourcedField
 
 # roles a housekeeping set may leave empty; a gap only when the default set fills it
@@ -84,7 +85,7 @@ def parts_in_use(substations: Mapping[str, Path]) -> dict[str, list[str]]:
     used: dict[str, list[str]] = {}
     for label, file in substations.items():
         try:
-            data = yaml.safe_load(file.read_text(encoding="utf-8"))
+            data = load_yaml(file.read_text(encoding="utf-8"))
         except (OSError, yaml.YAMLError):
             continue
         equipment = data.get("equipment") if isinstance(data, dict) else None

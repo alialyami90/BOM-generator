@@ -442,6 +442,8 @@ def test_ventilation_checks_use_the_chosen_ventilation() -> None:
 
 
 DI_CARD = device("DI-24", di_inputs=24)
+RACK = device("RACK", "io_chassis")
+CABINET = panel([{"part_id": "RACK"}], id="p1")  # "PSA Cabinet - 001", hand-written
 
 
 def bom(*lines: BomLine) -> PanelBom:
@@ -455,27 +457,91 @@ def di_lines(cards: int, hwio: int) -> PanelBom:
     )
 
 
+def rack_lines(cards: int, hwio: int) -> PanelBom:
+    """An I/O rack tagged PSA1-HWIO whose kit carries ``cards`` DI cards."""
+    return bom(
+        BomLine(group=Group.B, tag="PSA1-HWIO", description="Rack", qty=1, part_id="RACK"),
+        BomLine(group=Group.B, description="DI card", qty=cards, part_id="DI-24", parent=0),
+        BomLine(group=Group.B, tag="IED", description="IED", qty=1, hwio=hwio),
+    )
+
+
 def test_di_capacity_covers_the_hwio_total() -> None:
-    item = di_capacity_check([di_lines(2, 30), di_lines(0, 18)], library(DI_CARD))
+    item = di_capacity_check([di_lines(2, 30), di_lines(0, 18)], library(DI_CARD), [CABINET])
     assert item is not None
     assert (item.check, item.status) == ("di_capacity", CheckStatus.PASS)
     assert item.values == {"di_inputs": 48, "hwio": 48}
+    assert item.message == "48 DIs for 48 HWIO points"
 
 
 def test_di_capacity_below_the_hwio_total_fails() -> None:
-    item = di_capacity_check([di_lines(2, 49)], library(DI_CARD))
+    item = di_capacity_check([di_lines(2, 49)], library(DI_CARD), [CABINET])
     assert item is not None
     assert item.status is CheckStatus.FAIL
 
 
+def test_di_shortfall_names_the_modules_the_chassis_carries_and_the_panel_editor() -> None:
+    # 48 DIs for 73 points: 25 short, two more 24 DI cards on the rack (plan M128, D10 (a))
+    item = di_capacity_check([rack_lines(2, 73)], library(DI_CARD, RACK), [CABINET])
+    assert item is not None
+    assert item.status is CheckStatus.FAIL
+    assert item.message == (
+        "48 DIs for 73 HWIO points; too few DIs: 25 more points, 2 more Acme DI-24 modules"
+        " (24 DIs each) on PSA1-HWIO in PSA Cabinet - 001. Add them under"
+        " Panels \u203a PSA Cabinet - 001 \u203a Devices \u203a Add device."
+    )
+
+
+def test_di_shortfall_values_carry_the_points_and_the_modules_to_add() -> None:
+    item = di_capacity_check([rack_lines(2, 49)], library(DI_CARD, RACK), [CABINET])
+    assert item is not None
+    assert item.values == {"di_inputs": 48, "hwio": 49, "shortfall": 1, "modules_to_add": 1}
+    assert "too few DIs: 1 more point, 1 more Acme DI-24 module (24 DIs each)" in item.message
+
+
+def test_di_shortfall_in_a_layout_panel_points_to_an_io_rack_on_parts() -> None:
+    laid_out = CABINET.model_copy(update={"generated": True})
+    item = di_capacity_check([rack_lines(2, 73)], library(DI_CARD, RACK), [laid_out])
+    assert item is not None
+    assert item.message.endswith(
+        "on PSA1-HWIO in PSA Cabinet - 001."
+        " Add an I/O rack that carries them under Parts \u203a Add a device \u203a I/O rack."
+    )
+
+
+def test_di_shortfall_of_a_module_row_without_a_chassis_names_only_the_panel() -> None:
+    item = di_capacity_check([di_lines(2, 49)], library(DI_CARD), [CABINET])
+    assert item is not None
+    assert "(24 DIs each) in PSA Cabinet - 001. Add them under" in item.message
+
+
 def test_hwio_without_di_inputs_in_the_library_is_a_warning() -> None:
-    item = di_capacity_check([di_lines(2, 10)], library(device("DI-24")))
+    item = di_capacity_check([di_lines(2, 10)], library(device("DI-24")), [CABINET])
     assert item is not None
     assert item.status is CheckStatus.WARN
+    assert item.message == (
+        "0 DIs for 10 HWIO points; no panel has an I/O rack or a part with digital inputs,"
+        " so the capacity cannot be checked. Add an I/O rack under Parts \u203a Add a device"
+        " \u203a I/O rack or under a panel's Devices \u203a Add device, or set Digital inputs"
+        " on the DI module in the Library."
+    )
+
+
+def test_hwio_on_a_chassis_whose_modules_list_no_inputs_names_the_chassis() -> None:
+    lib = library(device("DI-24"), RACK)
+    item = di_capacity_check([rack_lines(2, 10)], lib, [CABINET])
+    assert item is not None
+    assert item.status is CheckStatus.WARN
+    assert item.message == (
+        "0 DIs for 10 HWIO points; the library gives no digital inputs for the modules of"
+        " PSA1-HWIO (Acme RACK) in PSA Cabinet - 001, so the shortfall cannot be counted."
+        " Set Digital inputs on its DI module in the Library."
+    )
+    assert item.values == {"di_inputs": 0, "hwio": 10}
 
 
 def test_no_hwio_and_no_di_inputs_is_not_checked() -> None:
-    assert di_capacity_check([di_lines(0, 0)], library(DI_CARD)) is None
+    assert di_capacity_check([di_lines(0, 0)], library(DI_CARD), [CABINET]) is None
 
 
 def test_library_version_mismatch_is_a_warning() -> None:
@@ -1022,6 +1088,132 @@ def test_a_substation_matching_its_design_basis_passes_once() -> None:
     basis = _basis(dc_voltage_v=125, ac_voltage_v=230, purdue_scope=["L1", "L2", "EXT"])
     items = design_basis_checks({"L2", "L1", "EXT", "FW", "WS"}, _basis_lib(), basis)
     assert [(i.check, i.status) for i in items] == [("design_basis", CheckStatus.PASS)]
+
+
+# Plan M119 (G14, D3 (a)): every picked part against the station supply, with or without a
+# design basis, as a warning that names the row by its BOM tag and the part by make and model.
+
+SUPPLY_PARTS = (
+    powered(
+        "FGR-60F.MOXA-LOW",
+        "firewall",
+        make="Moxa",
+        model="EDR-G9010 series",
+        voltage_v=24,
+        input_v_min=9.6,
+        input_v_max=60,
+    ),
+    powered("NAP-F23.ADVANTECH-MID", "monitor", make="Advantech", model="FPM-7211W", voltage_v=24),
+    powered("WIDE", "rtac", voltage_v=110, input_v_min=88, input_v_max=300),
+    powered("DC125", "rtac"),
+    powered("AC230", "workstation", supply_type="VAC", voltage_v=230, power_supplies=0),
+    powered("AC120", "workstation", supply_type="VAC", voltage_v=120, power_supplies=0),
+    powered("FED", "rtac", voltage_v=24, excluded_from_power=True, power_supplies=0),
+    device("CABLE"),
+)
+
+
+def supply_items(
+    *tagged: tuple[str, str | None],
+    constants: DesignConstants | None = None,
+    basis: Any = None,
+    picked: set[str] | None = None,
+) -> list[CheckItem]:
+    from bomgen.checks import supply_checks
+
+    lines = [
+        BomLine(group=Group.B, tag=tag, description=part, qty=1, part_id=part)
+        for part, tag in tagged
+    ]
+    picked = {part for part, _ in tagged} if picked is None else picked
+    lib = library(*SUPPLY_PARTS)
+    return supply_checks([bom(*lines)], picked, lib, constants or DesignConstants(), basis)
+
+
+def test_m119_a_part_whose_input_range_excludes_the_station_voltage_warns() -> None:
+    (item,) = supply_items(("FGR-60F.MOXA-LOW", "PSA1-EXT-FW-A"))
+    assert (item.check, item.status, item.panel_id, item.subject) == (
+        "supply",
+        CheckStatus.WARN,
+        "p1",
+        "PSA1-EXT-FW-A",
+    )
+    assert item.message == (
+        "PSA1-EXT-FW-A: Moxa EDR-G9010 series is rated 9.6 to 60 V DC; "
+        "the station supply is 125 V DC"
+    )
+
+
+def test_m119_a_part_with_no_input_range_is_checked_by_its_voltage() -> None:
+    (item,) = supply_items(("NAP-F23.ADVANTECH-MID", "WS-MONITOR"))
+    assert (item.status, item.subject) == (CheckStatus.WARN, "WS-MONITOR")
+    assert item.message == (
+        "WS-MONITOR: Advantech FPM-7211W takes 24 V DC; the station supply is 125 V DC"
+    )
+
+
+def test_m119_parts_on_the_station_supply_pass_silently() -> None:
+    # a range that holds 125 V wins over another nominal voltage; an unpowered part, a part
+    # fed from elsewhere and a part nobody picked are not checked
+    tagged = [("WIDE", "R1"), ("DC125", "R2"), ("AC230", "W1"), ("FED", None), ("CABLE", None)]
+    assert supply_items(*tagged) == []
+    assert supply_items(("FGR-60F.MOXA-LOW", "FW"), picked=set()) == []
+
+
+def test_m119_an_ac_part_at_another_voltage_warns() -> None:
+    (item,) = supply_items(("AC120", None))
+    assert item.subject == "Acme AC120"  # no BOM tag: the make and model
+    assert item.message == "Acme AC120 takes 120 V AC; the station supply is 230 V AC"
+
+
+def test_m119_the_station_voltage_is_the_effective_constant() -> None:
+    at_48 = DesignConstants(dc_voltage_v=48)
+    assert supply_items(("FGR-60F.MOXA-LOW", "FW"), constants=at_48) == []
+    (item,) = supply_items(("DC125", "R1"), constants=at_48)
+    assert item.message == "R1: Acme DC125 takes 125 V DC; the station supply is 48 V DC"
+
+
+def test_m119_a_voltage_the_design_basis_compares_is_not_reported_twice() -> None:
+    # design_basis_checks fails a DC range outside its stated voltage and warns an AC part
+    # at another stated voltage (ADR 0031); the parts it does not compare still warn here
+    basis = _basis(dc_voltage_v=125, ac_voltage_v=230)
+    tagged = [("FGR-60F.MOXA-LOW", "FW"), ("AC120", "W1"), ("NAP-F23.ADVANTECH-MID", "MON")]
+    assert [i.subject for i in supply_items(*tagged, basis=basis)] == ["MON"]
+    assert [i.subject for i in supply_items(*tagged, basis=_basis())] == ["FW", "W1", "MON"]
+
+
+def test_m119_check_report_flags_24_v_parts_on_a_substation_with_no_design_basis(
+    tmp_path: Any,
+) -> None:
+    import re
+    import shutil
+    from pathlib import Path
+
+    from bomgen.checks import check_report
+    from bomgen.engine.pipeline import build
+    from bomgen.io.loader import load_substation
+
+    shutil.copytree(Path(__file__).resolve().parents[3] / "examples", tmp_path / "ex")
+    gis01 = tmp_path / "ex" / "substations" / "gis01"
+    for name, old, new in [
+        ("panels/psa1.yaml", "FGR-60F", "FGR-60F.MOXA-LOW"),
+        ("substation.yaml", "FGR-60F", "FGR-60F.MOXA-LOW"),
+        ("panels/ws.yaml", "NAP-F23", "NAP-F23.ADVANTECH-MID"),
+    ]:
+        path = gis01 / name
+        text = path.read_text(encoding="utf-8")
+        path.write_text(re.sub(rf"\b{old}\b(?![.-])", new, text), encoding="utf-8")
+    loaded = load_substation(gis01 / "substation.yaml")
+    assert loaded.substation.design_basis is None
+    items = [i for i in check_report(loaded, build(loaded)).items if i.check == "supply"]
+    assert [(i.panel_id, i.subject, i.status) for i in items] == [
+        ("psa1", "PSA1-EXT-FW-A01", CheckStatus.WARN),
+        ("psa2", "PSA2-EXT-FW-B01", CheckStatus.WARN),  # psa2 mirrors psa1
+        ("ws", "WS-MONITOR", CheckStatus.WARN),
+    ]
+    assert "PSA1-EXT-FW-A01: Moxa EDR-G9010 series is rated 9.6 to 60 V DC" in items[0].message
+    assert "WS-MONITOR: Advantech FPM-7211W takes 24 V DC" in items[2].message
+    assert all("125 V DC" in i.message for i in items)
 
 
 # ADR 0041 (i) (a): an SFP choice no port of its row uses is kept, and Checks warns.
