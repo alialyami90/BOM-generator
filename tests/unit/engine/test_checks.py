@@ -728,7 +728,7 @@ def test_an_obsolete_sfp_on_the_bom_warns_naming_its_successor() -> None:
     (item,) = [i for i in check_report(old, build(old)).items if i.check == "part_state"]
     assert (item.status, item.subject) == (CheckStatus.WARN, "SFP-1G-SX-MM")
     assert item.message.startswith(
-        "Ruggedcom 6GK6000-8FG51-0AA0 is obsolete; replaced by Ruggedcom 6GK6000-8FG52-0AA0"
+        "Siemens 6GK6000-8FG51-0AA0 is obsolete; replaced by Siemens 6GK6000-8FG52-0AA0"
     )
     assert "L2-ESW-A01 SFP (MM)" in item.message
     assert "L1-ESW-B11 to B16 SFP (MM)" in item.message
