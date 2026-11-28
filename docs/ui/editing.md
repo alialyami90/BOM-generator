@@ -106,6 +106,7 @@ exists; its **name** can change at any time (Rename), so file paths in a `.bompr
 | Delete a substation | Dialog that states what goes (network, N panels, settings, its documents) and needs a tick box | A backup of the whole project is saved first and named in the toast |
 | Delete a project | Dialog; the project name must be typed | A `.bomproj` is saved first in the app's Deleted folder; Home keeps "Restore deleted project" for 30 days |
 | Board move, pin, delete | None | Undo (button, toast, Ctrl+Z) and "Reset to automatic" |
+| Remove a vendor list | Dialog naming the substations that use it, when any do; Cancel is the default | Toast with Undo: the list and its substations' choice come back |
 
 ## Panels board: drag, drop, pin, delete
 
@@ -284,7 +285,7 @@ substations whose design basis names it). **New vendor list…** and **Edit…**
 | Allowed makes | Text, comma separated | Empty allows any make; the help lists the library's makes |
 | Parts allowed, parts banned | Text, mono, comma separated | Allowed wins over the makes; banned wins over everything |
 | Brand sets | Per catalogue: *Any brand set*, or checkboxes of the library's sets | |
-| Remove | Trash per row | Refused while a substation names the list |
+| Remove | Trash per row | A list a substation names asks first, naming the substations, and clears it from their design basis; every removal offers Undo, which puts the list and its substations back (G6, M111) |
 
 ### Substation › Settings
 

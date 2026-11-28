@@ -1097,6 +1097,27 @@ def test_row_notes_on_parts_panels_loose_preview_and_build() -> None:
     assert "ACTIONS['build-notes'] = includeSheet('notes');" in verify
 
 
+def test_removing_a_used_vendor_list_asks_first_and_every_removal_offers_undo() -> None:
+    """G6 (M111): a used list is removed only from a dialog naming its substations (the
+    page's ``used_by`` holds their names), Cancel first; every removal's toast has Undo."""
+    js = (UI_DIR / "screens-projects.js").read_text(encoding="utf-8")
+    block = js[js.index("  const removeList = ") : js.index("  const reregister = ")]
+    ask = block[block.index("  ACTIONS['vl-remove'] = ") :]
+    assert "if (!users.length) return removeList(i);" in ask
+    assert "dialog({ title: `Remove ${esc(v.name)}?`" in ask
+    assert "${esc(andList(users))}" in ask
+    cancel = ask.index('<button class="btn btn--secondary" data-action="close">Cancel</button>')
+    assert cancel < ask.index('<button class="btn btn--danger" data-action="vl-remove-do"')
+    assert "{ closeDialog(); removeList(Number(el.dataset.i)); }" in ask
+    remove = block[: block.index("  ACTIONS['vl-remove'] = ")]
+    assert "Bridge.call('remove_vendor_list', curProject().file, i).then((r) => {" in remove
+    assert (
+        "toast(`Removed ${v.name}`, 'trash', "
+        "() => Bridge.call('restore_vendor_list', file, r.removed)"
+    ) in remove
+    assert 'style="' not in block
+
+
 def test_ied_schedule_sheet_switch_and_preview_tab() -> None:
     # plan M80: an optional IED Schedule sheet, chosen on Build, previewed as a tab.
     verify = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")

@@ -1073,21 +1073,23 @@ class Api:
 
     @endpoint
     def remove_vendor_list(self, project_file: str, index: int) -> dict[str, Any]:
-        """Remove a vendor list no substation names; returns the page."""
+        """Remove a vendor list and clear it from the substations that name it (the page
+        asks first, G6). Returns the page and what ``restore_vendor_list`` needs, for Undo."""
         file, store = Path(project_file), self._library_store()
-        rows = summarize(file, store, details=True)["vendor_lists"]
-        if not 0 <= index < len(rows):
-            raise AppError("edit_refused", f"There is no vendor list {index + 1}.")
-        if rows[index]["used_by"] is None:
-            raise AppError("edit_refused", "Fix the project's problems first.")
-        if rows[index]["used_by"]:
-            raise AppError(
-                "edit_refused",
-                f"{rows[index]['name']} is the vendor list of {', '.join(rows[index]['used_by'])}. "
-                "Pick another list on their Design basis tab first.",
-            )
         with _edit_refusals():
-            result = remove_item(file, ("vendor_lists",), index, store=store)
+            removed = lifecycle.remove_vendor_list(file, index, store=store)
+        _written(removed.result)
+        undo = {"index": removed.index, "entry": removed.entry, "users": removed.users}
+        return {"page": summarize(file, store, details=True), "removed": undo}
+
+    @endpoint
+    def restore_vendor_list(self, project_file: str, removed: dict[str, Any]) -> dict[str, Any]:
+        """Put back what ``remove_vendor_list`` took (Undo); returns the page."""
+        file, store = Path(project_file), self._library_store()
+        with _edit_refusals():
+            result = lifecycle.restore_vendor_list(
+                file, removed["index"], removed["entry"], removed["users"], store=store
+            )
         _written(result)
         return summarize(file, store, details=True)
 
