@@ -1671,7 +1671,7 @@ devices:
     height_u: 2
     make: Cisco
     model: Catalyst IR8340
-    ordering_code: IR8340-K9 + 2 x PWR-RGD-AC-DC-H
+    ordering_code: IR8340-K9 + 2 x PWR-RGD-AC-DC
     description_template: Industrial Firewall for External Systems
     tag_type: FW
     purdue_level: EXT

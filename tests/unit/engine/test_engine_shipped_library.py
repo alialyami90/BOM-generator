@@ -6,6 +6,7 @@ inrush and input range. The goldens stay on examples/ (Q38).
 """
 
 import dataclasses
+import re
 import shutil
 from pathlib import Path
 
@@ -459,3 +460,34 @@ def test_m105_a_serial_server_a_time_converter_and_a_console_build_with_their_mc
     assert server.tag is not None
     assert "-L2-GW-" in server.tag  # ADR 0030
     assert [m.rating_a for m in built.branch_mcbs if m.unit_tag == server.tag] == [2]
+
+
+# plan M153 (Q159 (3) (a)): the Austin Hughes drawers as their AC standard models
+
+
+def test_q159_the_austin_hughes_drawer_and_kvm_build_on_the_ac_supply(tmp_path: Path) -> None:
+    loaded = load_substation(_gis01(tmp_path) / "substation.yaml")
+    panels = tuple(p.model_copy(update={"generated": True}) for p in loaded.panels)
+    rows = [
+        Equipment.model_validate(
+            {"id": "drawer", "part_id": "CONSOLE-AH-F1417", "role": "console"}
+        ),
+        Equipment.model_validate({"id": "kvm", "part_id": "KVM-AH-F1417-801K", "role": "kvm"}),
+    ]
+    equipment = [*loaded.substation.equipment, *rows]
+    without = dataclasses.replace(loaded, panels=panels)
+    with_rows = dataclasses.replace(
+        without, substation=loaded.substation.model_copy(update={"equipment": equipment})
+    )
+
+    built, before = build(with_layout(with_rows)[0]), build(with_layout(without)[0])
+
+    for part_id, model in (("CONSOLE-AH-F1417", "F1417"), ("KVM-AH-F1417-801K", "F1417-801K")):
+        lines = [x for p in built.panels for x in p.lines if x.part_id == part_id]
+        assert len(lines) == 1, part_id
+        mcbs = [m for m in built.branch_mcbs if m.load == model]
+        # one AC branch MCB (Cn), no DC feed
+        assert [(re.sub(r"\d+$", "n", m.tag), m.feed, m.rating_a) for m in mcbs] == [
+            ("PSA2-Cn", None, 2)
+        ], part_id
+    assert len(built.branch_mcbs) == len(before.branch_mcbs) + 2

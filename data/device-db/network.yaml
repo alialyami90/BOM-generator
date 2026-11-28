@@ -1353,7 +1353,7 @@ records:
         - https://www.xsnet.com.au/product/cisco/48318/isa-3000-2c2f-k9
       high:
         model: Catalyst IR8340
-        ordering_code: IR8340-K9 + 2 x PWR-RGD-AC-DC-H
+        ordering_code: IR8340-K9 + 2 x PWR-RGD-AC-DC
         description: 2RU 19" rugged integrated-services router with firewall/IPS, IEC 61850-3, HV PSU options
         url: https://www.connection.com/product/cisco-cisco-catalyst-ir8340-rugged-r/ir8340-k9/41420808
         notes: 'Part number seen at distributors (Connection, CDW.ca, xsnet). Router platform; PSUs and

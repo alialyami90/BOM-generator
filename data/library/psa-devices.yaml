@@ -2769,7 +2769,7 @@ devices:
     height_u: 2
     make: Cisco
     model: Catalyst IR8340
-    ordering_code: IR8340-K9 + 2 x PWR-RGD-AC-DC-H
+    ordering_code: IR8340-K9 + 2 x PWR-RGD-AC-DC
     description_template: Industrial Firewall for External Systems
     tag_type: FW
     purdue_level: EXT
@@ -10080,11 +10080,12 @@ devices:
   # Plan M105: the new device classes M104 researched (data/device-db new-class-parts.yaml,
   # findings 36 and 37), each a record of its own with no alternative (Q112 (a)), so an
   # original in its own group that the build sources to its record. Left out: the Austin
-  # Hughes drawers (no figure for their 125 V DC option), the copper patch panel (the FOPP's
-  # tag, ADR 0030), the SICAM A8000 CP-8031 and the IR8340 (alternatives here already, as
-  # SEL-3555-GW.SIEMENS-LOW and FGR-60F.CISCO-HIGH, with other figures) and the DC/DC
-  # converters and inverter (records only, gap-closure L8). Networked parts at L2 (ADR 0030,
-  # 0038).
+  # Hughes drawers' 125 V DC option (no code, input range or power, finding 38 (a)): plan
+  # M153 ships the two drawers as their AC standard models (Q159 (3)); the copper patch
+  # panel (the FOPP's tag, ADR 0030), the SICAM A8000 CP-8031 and the IR8340 (alternatives
+  # here already, as SEL-3555-GW.SIEMENS-LOW, with other figures, and FGR-60F.CISCO-HIGH,
+  # with the record's since finding 38 (c)) and the DC/DC converters and inverter (records
+  # only, gap-closure L8). Networked parts at L2 (ADR 0030, 0038).
   - part_id: CONSOLE-ADV-96KVM-R17V1C  # Advantech datasheet PS-CV-751-96KVM-R17V1C-XX-0817V1 (2017)
     category: "console"
     alt_group: "CONSOLE-ADV-96KVM-R17V1C"
@@ -10111,11 +10112,65 @@ devices:
       height_u:
         kind: datasheet
         ref: "https://advdownload.advantech.com/productfile/PIS/96kvm-r17v1c-us/Product%20-%20Datasheet/96KVM-R17V1C-US_datasheet20170828164520.pdf"
+  # Plan M153 (Q159 (3) (a)): the Austin Hughes drawers as their AC standard models, the
+  # records' ac_standard_model; nothing for the 125 V DC option, which has no published figure
+  - part_id: CONSOLE-AH-F1417  # Austin Hughes datasheet PS-CV-751-F1417-Q326V3, p. 1
+    category: "console"
+    alt_group: "CONSOLE-AH-F1417"
+    make: "Austin Hughes"
+    model: "F1417"
+    ordering_code: "F1417"
+    description_template: "1U 17.3\" FHD LCD console drawer, keyboard and touchpad, HDMI and VGA input, one server, 400 mm deep, 230 VAC"
+    supply_type: "VAC"
+    voltage_v: 230  # auto-sensing 100-240 VAC
+    unit_power_w: 14  # datasheet maximum, screen on
+    load_type: "CONTINUOUS"
+    height_u: 1
+    operating_temp_c:
+      min: 0
+      max: 55
+    tags:
+      - "Console"
+      - "230 V AC"
+      - "rack"
+    sources:
+      unit_power_w:
+        kind: datasheet
+        ref: "https://www.austin-hughes.com/wp-content/uploads/2020/07/PS-CV-F1417.pdf"
+      height_u:
+        kind: datasheet
+        ref: "https://www.austin-hughes.com/wp-content/uploads/2020/07/PS-CV-F1417.pdf"
+  - part_id: KVM-AH-F1417-801K  # Austin Hughes datasheet PS-CV-751-F1417-Q326V3, pp. 1-2
+    category: "kvm"
+    alt_group: "KVM-AH-F1417-801K"
+    make: "Austin Hughes"
+    model: "F1417-801K"
+    ordering_code: "F1417-801K"
+    description_template: "1U 17.3\" FHD LCD console drawer with 8-port HDMI KVM switch, keyboard and touchpad, 230 VAC"
+    supply_type: "VAC"
+    voltage_v: 230  # auto-sensing 100-240 VAC
+    unit_power_w: 45  # datasheet maximum, screen on
+    load_type: "CONTINUOUS"
+    height_u: 1
+    operating_temp_c:
+      min: 0
+      max: 55
+    tags:
+      - "KVM"
+      - "230 V AC"
+      - "rack"
+    sources:
+      unit_power_w:
+        kind: datasheet
+        ref: "https://www.austin-hughes.com/wp-content/uploads/2020/07/PS-CV-F1417.pdf"
+      height_u:
+        kind: datasheet
+        ref: "https://www.austin-hughes.com/wp-content/uploads/2020/07/PS-CV-F1417.pdf"
   - part_id: SEL-3610  # SEL-3610 Data Sheet PDS3610-01 Date Code 20221003, p. 12
     category: "gateway"
     alt_group: "SEL-3610"
     make: "SEL"
-    model: "SEL-3610"  # the ordering sheet's part number grid was not decoded (finding 36 (b))
+    model: "SEL-3610"  # no ordering code: by its grid's structure the sheet gives 3610HA00, which SEL prints nowhere (finding 38 (d), Q159 (7))
     description_template: "Serial port server, 1U rack, 16 DB-9 and 1 isolated serial port, 2 x 10/100BASE-T, 125/250 VDC"
     tag_type: "GW"
     purdue_level: "L2"  # ADR 0030: station level
