@@ -102,6 +102,7 @@ def _ports(
                 "equipment": index,
                 "own": entry.port_plan.model_dump(mode="json") if entry.port_plan else None,
                 "used": used.model_dump(mode="json") if used else None,
+                "label": _part_label(loaded, part_id),  # make and model (polish-v07 N11.43)
                 "l2": {
                     "ports": entry.l2_ports,
                     "speed": entry.l2_speed.value,
@@ -110,7 +111,12 @@ def _ports(
                 if linked
                 else None,
                 "lines": [
-                    {"description": x.description, "part_id": x.part_id, "qty": _qty(x)}
+                    {
+                        "description": x.description,
+                        "part_id": x.part_id,
+                        "label": _part_label(loaded, x.part_id) if x.part_id else None,
+                        "qty": _qty(x),
+                    }
                     for x in lines
                     if x.group is Group.C and tag and (x.tag or "").startswith(f"{short} ")
                 ],
@@ -312,6 +318,7 @@ def panel_page(
     busbars = loaded.library.catalogues.busbars
     chosen = [busbars[k].tag or k for k in panel.options.grounding_busbars if k in busbars]
     tagging = _tagging(loaded, panel)
+    mirror_of = read_yaml(file).data.get("mirror_of")
     page |= {
         "panel": {
             "id": panel.id,
@@ -326,7 +333,9 @@ def panel_page(
             "lan": panel.lan,
             "generated": panel.generated,
             "manual": panel.id in loaded.manual_panel_ids,
-            "mirror_of": read_yaml(file).data.get("mirror_of"),
+            "mirror_of": mirror_of,
+            # the mirrored panel's name, which the screen prints (polish-v07 N11.42)
+            "mirror_name": next((p.cabinet_name for p in loaded.panels if p.id == mirror_of), None),
             "notes": panel.notes,  # never printed (plan M70)
             "file": str(file),
         },
@@ -356,6 +365,7 @@ def panel_page(
                 {
                     **{k: u[k] for k in ("device", "part_id", "label", "role", "side", "n")},
                     **{k: u[k] for k in ("height_u", "position")},
+                    "part_label": _part_label(loaded, u["part_id"]),  # make and model
                     "origin": "pinned" if u["pinned"] else "layout",
                 }
                 for u in units

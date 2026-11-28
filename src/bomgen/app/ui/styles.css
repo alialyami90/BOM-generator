@@ -628,6 +628,43 @@ body.is-dragging-dev { user-select: none; }
 .dp-bar > span:first-child { margin-right: auto; }
 .dp-pn { min-width: 160px; max-width: 260px; overflow-wrap: anywhere; }  /* long ordering codes wrap; the rest of the row stays on one line */
 
+/* ---------- Panel editor (polish-v07 L1.27): the screen's former inline styles, each as it looked ---------- */
+.pe-mt-3 { margin-top: var(--space-3); }
+.pe-mt-4 { margin-top: var(--space-4); }
+.pe-mt-5 { margin-top: var(--space-5); }
+.pe-mb-3 { margin-bottom: var(--space-3); }
+.pe-mb-4 { margin-bottom: var(--space-4); }
+.pe-mb-5 { margin-bottom: var(--space-5); }
+.pe-m-0 { margin: 0; }
+.pe-m-0-3 { margin: 0 0 var(--space-3); }
+.pe-m-0-5 { margin: 0 0 var(--space-5); }
+.pe-p-0 { padding: 0; }
+.mono.pe-meta-no { font-size: 13px; }
+.pe-pattern-note { margin: 2px 0 var(--space-3); }
+.pe-enc-head { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+.pe-lede { max-width: 68ch; margin-bottom: var(--space-4); }
+.pe-measure { max-width: 68ch; }
+.pe-list { padding-left: 18px; }
+.input.pe-area { height: auto; padding: 8px 10px; }
+.select.pe-add-part { width: auto; max-width: 420px; }
+.select.pe-w-auto { width: auto; }
+.pe-tag-row { display: flex; gap: var(--space-4); align-items: center; flex-wrap: wrap; }
+.pe-cell-field { display: flex; gap: var(--space-2); align-items: center; }
+.pe-ports > .section { padding-top: var(--space-4); }
+.pe-port-note { margin: var(--space-1) 0 var(--space-2); }
+.pe-port-table { max-width: 820px; }
+.row.pe-spread { justify-content: space-between; }
+.row.pe-gap-2 { gap: var(--space-2); }
+.form.pe-serial { margin-top: var(--space-3); max-width: 820px; }
+h3 .pe-head-sub { font-weight: 400; font-size: 13px; }
+.pe-result-qty { color: var(--color-text); }
+.pe-l2-line { margin: var(--space-2) 0; }
+.section.pe-busbars { margin-top: var(--space-5); border: 0; padding: 0; }
+.check.pe-busbar-row { display: flex; gap: var(--space-2); align-items: center; margin-top: var(--space-2); }
+.mono.pe-file { font-size: 12.5px; }
+.pe-w-44 { width: 44px; } .pe-w-70 { width: 70px; } .pe-w-76 { width: 76px; } .pe-w-80 { width: 80px; } .pe-w-90 { width: 90px; } .pe-w-96 { width: 96px; }
+.pe-w-100 { width: 100px; } .pe-w-110 { width: 110px; } .pe-w-150 { width: 150px; } .pe-w-170 { width: 170px; } .pe-w-190 { width: 190px; } .pe-w-220 { width: 220px; } .pe-w-260 { width: 260px; }
+
 /* Library › Catalogues (M36) */
 .cat .tabs { margin-top: var(--space-3); }
 .cat-actions { margin: var(--space-3) 0; gap: var(--space-3); align-items: center; }
