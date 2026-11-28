@@ -3,6 +3,23 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-11-29: the polish list but for the lead's last rows; N13 and N18 merged (Lead)
+
+- **Base:** main after #513.
+- **Merged since the last entry:** #504 (M105, psa-devices 1.29.0: 14 new parts), #505 (M141),
+  #506 (docs batch 6), #507 (M143), #508 (M145, the lead's shell rows), #509 (M146,
+  `engine/names.py`), #510 (finding 38), #511 (M149, N13), #512 (M148), #513 (M150).
+- **Open:** drafts #475 (G13) and #495 (N14), both waiting for Ali; the seventh docs batch with
+  this entry.
+- **Main after #507:** the whole gate, 4985 passed. **Seen in Edge:** a walk over all twelve
+  screens on main with M145, no JavaScript error, no stuck "Reading…", no failure block; the
+  shell rows of M145.
+- **Changed on review:** M143 kept the engine's own sentence on the page (the agent had moved it
+  behind *Copy details*); #509 needed an import fixed after main's M143 used a name M146 moved
+  (the type check caught it in CI).
+- **Running when written:** no agent.
+- **Next:** NEXT.md "Start here".
+
 ## 2026-11-28, last entry of the day: M133 and N4 merged; the names on the rack screens (Lead)
 
 - **Base:** main after #503.
