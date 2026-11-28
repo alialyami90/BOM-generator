@@ -21,13 +21,14 @@ from bomgen.io.loader import LoadedSubstation
 from bomgen.io.parts_edit import CATEGORY_LINKS
 from bomgen.library_store.store import LibraryRef, library_mismatch
 from bomgen.models.bom import BomTable, BuildResult, LooseTable, PanelBom, QtySum
-from bomgen.models.calc import BranchMcb, DcMains, HeatResult
+from bomgen.models.calc import BranchMcb, DcMains, HeatResult, HousekeepingBranch
 from bomgen.models.library import (
     DEFAULT_BRAND,
     CatalogueChoice,
     Category,
     DeviceType,
     Library,
+    McbCatalogue,
     Media,
     PortKind,
     PortSpeed,
@@ -59,7 +60,11 @@ def check_report(loaded: LoadedSubstation, result: BuildResult) -> CheckReport:
         items += sfp_slot_checks(panel, rows)
     items += duplicate_tag_checks(expanded)
     items += untagged_device_checks(expanded)
-    items += dc_main_checks(result.mains)
+    names = {panel.id: panel.cabinet_name for panel in loaded.panels}
+    items += dc_main_checks(result.mains, result.branch_mcbs, names)
+    items += ac_main_checks(
+        result.panels, result.housekeeping, loaded.library.catalogues.mcb, names
+    )
     items += branch_mcb_checks(result.branch_mcbs)
     tables: list[BomTable] = [*result.panels, *([result.loose] if result.loose else [])]
     items += dc_float_checks(tables, result.mains, loaded.library, loaded.constants)
@@ -268,8 +273,13 @@ def _short_speeds(needed: Counter[PortSpeed], slots: Counter[PortSpeed]) -> list
     return short
 
 
-def dc_main_checks(mains: Iterable[DcMains]) -> list[CheckItem]:
-    """Q1/Q2 against ΣQ; an override that differs from the rule is a warning (Q3)."""
+def dc_main_checks(
+    mains: Iterable[DcMains],
+    branches: Sequence[BranchMcb] = (),
+    names: Mapping[str, str] | None = None,
+) -> list[CheckItem]:
+    """Q1/Q2 against ΣQ; an override that differs from the rule is a warning (Q3); a
+    further warning when the main is not above its largest branch (plan Q110)."""
     items = []
     for main in mains:
         if not main.rating_a:
@@ -294,6 +304,94 @@ def dc_main_checks(mains: Iterable[DcMains]) -> list[CheckItem]:
                     "rating_a": main.rating_a,
                     "rule_rating_a": main.rule_rating_a,
                 },
+            )
+        )
+        under = [b for b in branches if b.panel_id == main.panel_id and _is_dc(b)]
+        largest = max(under, key=lambda b: b.rating_a, default=None)
+        if largest is None or largest.rating_a < main.rating_a:
+            continue
+        prefix = largest.tag.split("-")[0]
+        items.append(
+            _not_above(
+                "dc_main",
+                main.panel_id,
+                f"{(names or {}).get(main.panel_id, main.panel_id)}: the main MCBs {prefix}-Q1 "
+                f"and {prefix}-Q2 ({main.rating_a} A) are not above",
+                main.rating_a,
+                under,
+                "the whole feed. Raise the main with Main MCB on the Options tab, or lower "
+                "the branch.",
+            )
+        )
+    return items
+
+
+def _is_dc(branch: BranchMcb) -> bool:
+    """A Q1.n, Q2.n or QCOD-n; an AC unit's C-n is under CINC."""
+    return branch.tag.split("-", 1)[1].startswith("Q")
+
+
+def _not_above(
+    check: str,
+    panel_id: str,
+    main: str,
+    main_a: int,
+    branches: Sequence[BranchMcb | HousekeepingBranch],
+    advice: str,
+) -> CheckItem:
+    """A warning that a main is not above its largest branches (plan Q110), named."""
+    largest = max(b.rating_a for b in branches)
+    named = [b for b in branches if b.rating_a == largest]
+    return CheckItem(
+        check=check,
+        status=CheckStatus.WARN,
+        panel_id=panel_id,
+        subject=named[0].tag,
+        message=f"{main} {' and '.join(f'{b.tag} ({b.load})' for b in named)} ({largest} A), "
+        f"so a fault on that branch can trip {advice}",
+        values={"rating_a": main_a, "branch_a": largest},
+    )
+
+
+HOUSEKEEPING_LABELS = {  # the panel editor's labels for housekeeping.branch_ratings
+    "lamp": "Lamp breaker",
+    "fan": "Fan and thermostat breaker",
+    "thermostat": "Thermostat breaker",
+    "heater": "Heater breaker",
+}
+
+
+def ac_main_checks(
+    tables: Iterable[PanelBom],
+    housekeeping: Iterable[HousekeepingBranch],
+    mcb: McbCatalogue,
+    names: Mapping[str, str] | None = None,
+) -> list[CheckItem]:
+    """A warning per panel whose CINC is not above its largest housekeeping branch (plan
+    Q110): the rule raises CINC above the socket and the AC units, not above the
+    housekeeping branches, so a typed rating or a part's watts can reach it."""
+    ratings = {mcb.code_for(rating): rating for rating in mcb.ratings_a}
+    branches = list(housekeeping)
+    items = []
+    for table in tables:
+        cinc = next((line for line in table.lines if line.tag and line.tag.endswith("-CINC")), None)
+        under = [b for b in branches if b.panel_id == table.panel_id]
+        if cinc is None or cinc.ordering_code is None or not under:
+            continue
+        cinc_a = ratings[cinc.ordering_code]
+        largest = max(under, key=lambda b: b.rating_a)
+        if largest.rating_a < cinc_a:
+            continue
+        items.append(
+            _not_above(
+                "ac_main",
+                table.panel_id,
+                f"{(names or {}).get(table.panel_id, table.panel_id)}: the incoming AC MCB "
+                f"{cinc.tag} ({cinc_a} A) is not above",
+                cinc_a,
+                under,
+                f"the whole AC supply. Lower the branch with {HOUSEKEEPING_LABELS[largest.key]} "
+                "under Cabinet housekeeping.",
             )
         )
     return items
