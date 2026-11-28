@@ -24,7 +24,7 @@ from bomgen.io.ied_csv import parse_ports
 from bomgen.io.loader import load_library, load_project
 from bomgen.io.round_trip import insert_entry, load_text, remove_entry, set_entry
 from bomgen.io.yaml_source import read_yaml
-from bomgen.models.library import Category, DeviceType, Library, PortKind
+from bomgen.models.library import SFP_SPEEDS, Category, DeviceType, Library, Media, PortKind
 from bomgen.models.project import Project
 from bomgen.models.substation import Equipment, EquipmentRole, PartOverrides
 
@@ -51,7 +51,7 @@ CATEGORY_LINKS = {
     Category.RTAC: (2, "1G"),
     Category.WORKSTATION: (1, "1G"),
     Category.REDBOX: (1, "100M"),  # ADR 0038
-    Category.MEDIA_CONVERTER: (1, "1G"),
+    Category.MEDIA_CONVERTER: (1, "1G"),  # ADR 0038; its fibre port's when it lists one (Q109)
 }
 # the seeded media where it is not the model's MM: a workstation lists no fibre port (Q79 (a))
 CATEGORY_MEDIA = {Category.WORKSTATION: "RJ45"}
@@ -65,13 +65,19 @@ OLD_PART_KEYS = ("overrides", "sfp", "ordering_code")
 
 def link_defaults(part: DeviceType | None, role: object) -> dict[str, Any]:
     """The L2 link a new row of ``part`` starts with, and a firewall's own SFPs, two or its SFP
-    slots if fewer; empty for a sized switch or a part with no link (M31)."""
+    slots if fewer; empty for a sized switch or a part with no link (M31). A media converter
+    takes the speed and media of the first fibre port it lists that SFPs size (Q109 (a))."""
     if part is None or role in SIZED_ROLES or part.category not in CATEGORY_LINKS:
         return {}
     ports, speed = CATEGORY_LINKS[part.category]
     seeded: dict[str, Any] = {"l2_ports": ports, "l2_speed": speed}
     if part.category in CATEGORY_MEDIA:
         seeded["l2_media"] = CATEGORY_MEDIA[part.category]
+    fibre = next(
+        (g for g in part.ports if g.media in (Media.MM, Media.SM) and g.speed in SFP_SPEEDS), None
+    )
+    if part.category is Category.MEDIA_CONVERTER and fibre is not None:
+        seeded |= {"l2_speed": fibre.speed.value, "l2_media": str(fibre.media)}
     downlinks, left = [], FIREWALL_SFPS
     for group in part.ports if part.category is Category.FIREWALL else ():
         if group.kind is PortKind.SFP_SLOT and left:
