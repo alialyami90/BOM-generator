@@ -1318,3 +1318,12 @@ def test_a_rows_rack_priority_replaces_its_categorys(example: LoadedSubstation) 
 def test_rack_priority_is_one_to_four() -> None:
     with pytest.raises(ValidationError):
         Equipment(id="x", part_id="X", role=EquipmentRole.OTHER, priority=5)
+
+
+def test_m92_a_network_device_stacks_with_the_switches() -> None:
+    """plan M92: the stack order, the loader's cable-manager rule and the Parts page read one
+    definition of a network device (`io/references.py` NETWORK_DEVICES)."""
+    from bomgen.engine.layout import PRIORITY
+    from bomgen.io.references import NETWORK_DEVICES
+
+    assert {c for c, p in PRIORITY.items() if p == 2} == NETWORK_DEVICES

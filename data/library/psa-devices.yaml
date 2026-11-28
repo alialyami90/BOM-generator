@@ -314,7 +314,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Gps clock"
+      - "GPS clock"
     sources:
       unit_power_w:
         kind: assumed
@@ -357,7 +357,7 @@ devices:
       min: -40
       max: 75
     tags:
-      - "Rtac"
+      - "RTAC"
     sources:
       unit_power_w:
         kind: assumed
@@ -400,7 +400,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Io chassis"
+      - "IO chassis"
     sources:
       unit_power_w:
         kind: assumed
@@ -607,7 +607,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       ports:
@@ -629,7 +629,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       ports:
@@ -649,7 +649,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       ports:
@@ -669,7 +669,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       ports:
@@ -2816,7 +2816,7 @@ devices:
     alt_group: SEL-2488
     tier: low
     tags:
-      - "Gps clock"
+      - "GPS clock"
     sources:
       unit_power_w:
         kind: datasheet
@@ -2857,7 +2857,7 @@ devices:
     alt_group: SEL-2488
     tier: mid
     tags:
-      - "Gps clock"
+      - "GPS clock"
     sources:
       unit_power_w:
         kind: datasheet
@@ -2898,7 +2898,7 @@ devices:
     alt_group: SEL-2488
     tier: high
     tags:
-      - "Gps clock"
+      - "GPS clock"
     sources:
       unit_power_w:
         kind: datasheet
@@ -2942,7 +2942,7 @@ devices:
     alt_group: SEL-2488
     tier: low
     tags:
-      - "Gps clock"
+      - "GPS clock"
     sources:
       unit_power_w:
         kind: datasheet
@@ -2986,7 +2986,7 @@ devices:
     alt_group: SEL-2488
     tier: high
     tags:
-      - "Gps clock"
+      - "GPS clock"
     sources:
       unit_power_w:
         kind: datasheet
@@ -3023,7 +3023,7 @@ devices:
     alt_group: SEL-3555-RTAC
     tier: low
     tags:
-      - "Rtac"
+      - "RTAC"
     sources:
       unit_power_w:
         kind: assumed
@@ -3060,7 +3060,7 @@ devices:
     alt_group: SEL-3555-RTAC
     tier: mid
     tags:
-      - "Rtac"
+      - "RTAC"
     sources:
       unit_power_w:
         kind: assumed
@@ -3097,7 +3097,7 @@ devices:
     alt_group: SEL-3555-RTAC
     tier: high
     tags:
-      - "Rtac"
+      - "RTAC"
     sources:
       unit_power_w:
         kind: assumed
@@ -3140,7 +3140,7 @@ devices:
     alt_group: SEL-3555-RTAC
     tier: mid
     tags:
-      - "Rtac"
+      - "RTAC"
       - "2-port"
     sources:
       unit_power_w:
@@ -3184,7 +3184,7 @@ devices:
     alt_group: SEL-2240
     tier: low
     tags:
-      - "Io chassis"
+      - "IO chassis"
     sources:
       unit_power_w:
         kind: assumed
@@ -3224,7 +3224,7 @@ devices:
     alt_group: SEL-2240
     tier: mid
     tags:
-      - "Io chassis"
+      - "IO chassis"
     sources:
       unit_power_w:
         kind: assumed
@@ -3264,7 +3264,7 @@ devices:
     alt_group: SEL-2240
     tier: high
     tags:
-      - "Io chassis"
+      - "IO chassis"
     sources:
       unit_power_w:
         kind: assumed
@@ -3303,7 +3303,7 @@ devices:
     alt_group: SEL-2240
     tier: mid
     tags:
-      - "Io chassis"
+      - "IO chassis"
     sources:
       unit_power_w:
         kind: assumed
@@ -3409,7 +3409,7 @@ devices:
     height_u: 0
     make: Siemens
     model: SICAM A8000 CP-8050 (redundant pair)
-    ordering_code: 6MF2805-0AA00
+    ordering_code: 2 x 6MF2805-0AA00
     description_template: RTAC
     alt_group: SEL-2241
     tier: high
@@ -3588,7 +3588,7 @@ devices:
     height_u: 0
     make: Siemens
     model: SICAM A8000 DI-8112 (16 DI, 110 VDC) x2
-    ordering_code: 6MF2811-2AA00
+    ordering_code: 2 x 6MF2811-2AA00
     description_template: "Digital Input Module-32DI (110V DC)"  # override (data/library/additions.yaml)
     di_inputs: 32  # override (data/library/additions.yaml)
     terminals:
@@ -3611,7 +3611,7 @@ devices:
     height_u: 0
     make: Siemens
     model: SICAM A8000 DI-8113 (16 DI, 220 VDC) x2
-    ordering_code: 6MF2811-3AA00
+    ordering_code: 2 x 6MF2811-3AA00
     description_template: "Digital Input Module-32DI (220V DC)"  # override (data/library/additions.yaml)
     di_inputs: 32  # override (data/library/additions.yaml)
     terminals:
@@ -4072,7 +4072,7 @@ devices:
       min: -5
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4097,7 +4097,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4122,7 +4122,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4147,7 +4147,7 @@ devices:
       min: 0
       max: 60
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4172,7 +4172,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4197,7 +4197,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4222,7 +4222,7 @@ devices:
       min: -5
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4247,7 +4247,7 @@ devices:
       min: -5
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4272,7 +4272,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4297,7 +4297,7 @@ devices:
       min: 0
       max: 60
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4322,7 +4322,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4347,7 +4347,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4372,7 +4372,7 @@ devices:
       min: -5
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4397,7 +4397,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4420,7 +4420,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
     sources:
       height_u:
         kind: datasheet
@@ -4441,7 +4441,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4464,7 +4464,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
     sources:
       height_u:
         kind: datasheet
@@ -4485,7 +4485,7 @@ devices:
       min: -5
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4510,7 +4510,7 @@ devices:
       min: -5
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4535,7 +4535,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4560,7 +4560,7 @@ devices:
       min: 0
       max: 60
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4585,7 +4585,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -4610,7 +4610,7 @@ devices:
       min: -40
       max: 85
     tags:
-      - "Sfp"
+      - "SFP"
       - "1-port"
     sources:
       height_u:
@@ -6653,7 +6653,7 @@ devices:
     height_u: 0
     make: Times Microwave Systems
     model: LMR-400 cable assembly with TNC male connectors, 50 ft
-    ordering_code: LMR-400 + 2 x TC-400-TM-X
+    ordering_code: LMR-400 (50 ft) + 2 x TC-400-TM-X
     description_template: 50 ft (15 Meters) LMR-400 cable
     alt_group: SEL-C961-050
     tier: mid
@@ -6669,7 +6669,7 @@ devices:
     height_u: 0
     make: Times Microwave Systems
     model: LMR-400-FR cable assembly with TNC male connectors, 50 ft
-    ordering_code: LMR-400-FR + 2 x TC-400-TM-X
+    ordering_code: LMR-400-FR (50 ft) + 2 x TC-400-TM-X
     description_template: 50 ft (15 Meters) LMR-400 cable
     alt_group: SEL-C961-050
     tier: high
@@ -6822,7 +6822,7 @@ devices:
     height_u: 0
     make: Times Microwave Systems
     model: LMR-400 cable assembly with TNC male connectors, 25 ft
-    ordering_code: LMR-400 + 2 x TC-400-TM-X
+    ordering_code: LMR-400 (25 ft) + 2 x TC-400-TM-X
     description_template: 25 ft (7 Meters) LMR-400 cable
     alt_group: SEL-C961-025
     tier: mid
@@ -6838,7 +6838,7 @@ devices:
     height_u: 0
     make: Times Microwave Systems
     model: LMR-400-FR cable assembly with TNC male connectors, 25 ft
-    ordering_code: LMR-400-FR + 2 x TC-400-TM-X
+    ordering_code: LMR-400-FR (25 ft) + 2 x TC-400-TM-X
     description_template: 25 ft (7 Meters) LMR-400 cable
     alt_group: SEL-C961-025
     tier: high
@@ -7798,7 +7798,7 @@ devices:
     input_v_min: 85
     input_v_max: 300
     tags:
-      - "Rtac"
+      - "RTAC"
     sources:
       unit_power_w:
         kind: contractor
@@ -7836,7 +7836,7 @@ devices:
     input_v_min: 85
     input_v_max: 300
     tags:
-      - "Rtac"
+      - "RTAC"
     sources:
       unit_power_w:
         kind: contractor
@@ -7874,7 +7874,7 @@ devices:
     input_v_min: 100
     input_v_max: 300
     tags:
-      - "Rtac"
+      - "RTAC"
     sources:
       unit_power_w:
         kind: contractor
@@ -7947,7 +7947,7 @@ devices:
     input_v_min: 100
     input_v_max: 300
     tags:
-      - "Rtac"
+      - "RTAC"
     sources:
       unit_power_w:
         kind: contractor
@@ -7983,7 +7983,7 @@ devices:
     input_v_min: 100
     input_v_max: 300
     tags:
-      - "Rtac"
+      - "RTAC"
     sources:
       unit_power_w:
         kind: contractor
@@ -8018,7 +8018,7 @@ devices:
     input_v_min: 18
     input_v_max: 300
     tags:
-      - "Gps clock"
+      - "GPS clock"
     sources:
       unit_power_w:
         kind: contractor
@@ -8617,17 +8617,17 @@ devices:
       - "16-port"
     sources:
       unit_power_w:
-        kind: contractor
-        ref: "contractor delivery 2026-10-31, devices.csv"
+        kind: datasheet
+        ref: "https://mall.industry.siemens.com/mall/en/EN/Catalog/Product/6GK5324-4GG10-4JR2"
       height_u:
-        kind: contractor
-        ref: "contractor delivery 2026-10-31, devices.csv"
+        kind: datasheet
+        ref: "https://mall.industry.siemens.com/mall/en/EN/Catalog/Product/6GK5324-4GG10-4JR2"
       input_v_max:
-        kind: contractor
-        ref: "contractor delivery 2026-10-31, devices.csv"
+        kind: datasheet
+        ref: "https://mall.industry.siemens.com/mall/en/EN/Catalog/Product/6GK5324-4GG10-4JR2"
       ports:
-        kind: contractor
-        ref: "contractor delivery 2026-10-31, device_ports.csv"
+        kind: datasheet
+        ref: "https://mall.industry.siemens.com/mall/en/EN/Catalog/Product/6GK5324-4GG10-4JR2"
   - part_id: SEL-2488.ARBITER-SYSTEMS-MID
     category: gps_clock
     height_u: 1
@@ -8660,17 +8660,17 @@ devices:
     alt_group: SEL-2488
     tier: mid
     tags:
-      - "Gps clock"
+      - "GPS clock"
     sources:
       unit_power_w:
-        kind: contractor
-        ref: "contractor delivery 2026-10-31, devices.csv"
+        kind: datasheet
+        ref: "https://arbiter.com/catalog/product/model-1202b-c-gnss-synchronized-clock-100ns-.php"
       height_u:
-        kind: contractor
-        ref: "contractor delivery 2026-10-31, devices.csv"
+        kind: assumed
+        ref: "alternative not checked against its datasheet"
       input_v_max:
-        kind: contractor
-        ref: "contractor delivery 2026-10-31, devices.csv"
+        kind: assumed
+        ref: "alternative not checked against its datasheet"
   - part_id: NAMEPLATE-0828805.WEIDMULLER-LOW
     category: accessory
     height_u: 0
@@ -8684,8 +8684,8 @@ devices:
       - "Accessory"
     sources:
       height_u:
-        kind: contractor
-        ref: "contractor delivery 2026-10-31, devices.csv"
+        kind: datasheet
+        ref: "https://www.mouser.com/datasheet/2/575/2005330000_CC_30_60_MM_WS_en-3034641.pdf"
   - part_id: NAMEPLATE-0828805.WEIDMULLER-MID
     category: accessory
     height_u: 0
@@ -8699,8 +8699,8 @@ devices:
       - "Accessory"
     sources:
       height_u:
-        kind: contractor
-        ref: "contractor delivery 2026-10-31, devices.csv"
+        kind: datasheet
+        ref: "https://www.e-sonic.com/productfiles/mf-we/1934390000_cc_30_60_k_mc_ne_ws_en.pdf"
   - part_id: NAMEPLATE-0828805.WEIDMULLER-HIGH
     category: accessory
     height_u: 0
@@ -8714,8 +8714,8 @@ devices:
       - "Accessory"
     sources:
       height_u:
-        kind: contractor
-        ref: "contractor delivery 2026-10-31, devices.csv"
+        kind: datasheet
+        ref: "https://media.onlinecomponents.com/productfiles/mf-we/1934420000_cc_30_60_mc_neutral_ws_en.pdf_78.pdf"
   - part_id: NAMEPLATE-0828805.BRADY-LOW
     category: accessory
     height_u: 0
@@ -8729,8 +8729,8 @@ devices:
       - "Accessory"
     sources:
       height_u:
-        kind: contractor
-        ref: "contractor delivery 2026-10-31, devices.csv"
+        kind: datasheet
+        ref: "https://www.labelzone.co.uk/products/brady-ptlep-08-7593-bk-eprep-labels-polyethylene-foam-laminate-b-7593"
   - part_id: NAMEPLATE-0828805.BRADY-MID
     category: accessory
     height_u: 0
@@ -8744,8 +8744,8 @@ devices:
       - "Accessory"
     sources:
       height_u:
-        kind: contractor
-        ref: "contractor delivery 2026-10-31, devices.csv"
+        kind: datasheet
+        ref: "https://www.labelzone.co.uk/products/brady-312120-eprep-labels-polyethylene-foam-laminate-b-7593"
   - part_id: NAMEPLATE-0828805.BRADY-HIGH
     category: accessory
     height_u: 0
@@ -8759,8 +8759,230 @@ devices:
       - "Accessory"
     sources:
       height_u:
-        kind: contractor
-        ref: "contractor delivery 2026-10-31, devices.csv"
+        kind: datasheet
+        ref: "https://www.steinerelectric.com/Product/Brady-M71EP-176-593-BK-Engraved-Plate-Raised-Panel-Label3-in-W-x-1-in-HBlackB-593-Polyester-1457571"
+  - part_id: SEL-3355.SIEMENS-LOW
+    category: workstation
+    height_u: 0
+    make: Siemens
+    model: SIMATIC IPC427E
+    ordering_code: 6AG4141-5BB17-0FA0
+    description_template: PSA DA Server/Operator/Engineering Automation Workstation
+    tag_type: SRV/OAS/EAS
+    purdue_level: L2
+    supply_type: VDC
+    voltage_v: 24
+    unit_power_w: 64.8
+    load_type: CONTINUOUS
+    power_supplies: 1
+    input_v_min: 19.2
+    input_v_max: 28.8
+    alt_group: SEL-3355
+    tier: low
+    tags:
+      - "Workstation"
+    sources:
+      unit_power_w:
+        kind: datasheet
+        ref: "https://steinerelectric.com/Catalog/Automation-And-Pneumatics/Industrial-Computer-And-Human-Machine-Interface/Industrial-Computers/Siemens-6AG41415BB170FA0-Siemens-IPC427E-1044846"
+      height_u:
+        kind: assumed
+        ref: "alternative not checked against its datasheet"
+      input_v_max:
+        kind: assumed
+        ref: "alternative not checked against its datasheet"
+  - part_id: SEL-3355.SIEMENS-MID
+    category: workstation
+    height_u: 2
+    make: Siemens
+    model: SIMATIC IPC647E
+    ordering_code: 6AG4112-3HR13-4BJ1
+    description_template: PSA DA Server/Operator/Engineering Automation Workstation
+    tag_type: SRV/OAS/EAS
+    purdue_level: L2
+    supply_type: VAC
+    voltage_v: 230
+    unit_power_w: 103
+    load_type: CONTINUOUS
+    inrush_a: 80
+    inrush_ms: 3.6
+    alt_group: SEL-3355
+    tier: mid
+    tags:
+      - "Workstation"
+    sources:
+      unit_power_w:
+        kind: datasheet
+        ref: "https://mall.industry.siemens.com/mall/es/WW/Catalog/Product/6AG4112-3HR13-4BJ1"
+      inrush_a:
+        kind: assumed
+        ref: "alternative not checked against its datasheet"
+      height_u:
+        kind: assumed
+        ref: "alternative not checked against its datasheet"
+  - part_id: SEL-3355.SIEMENS-HIGH
+    category: workstation
+    height_u: 4
+    make: Siemens
+    model: SIMATIC IPC847E
+    ordering_code: 6AG4114-3MR12-3BX1
+    description_template: PSA DA Server/Operator/Engineering Automation Workstation
+    tag_type: SRV/OAS/EAS
+    purdue_level: L2
+    supply_type: VAC
+    voltage_v: 230
+    unit_power_w: 120
+    load_type: CONTINUOUS
+    alt_group: SEL-3355
+    tier: high
+    tags:
+      - "Workstation"
+    sources:
+      unit_power_w:
+        kind: datasheet
+        ref: "https://dattech.com.vn/p/6ag4114-3mr12-3bx1/"
+      height_u:
+        kind: assumed
+        ref: "alternative not checked against its datasheet"
+  # Originals researched in data/device-db (redbox-media-converter.yaml, finding 34), not
+  # delivered by the contractor: the build sources them to their record. The ADR 0038 roles at
+  # L2 like the gateway and the GPS clock (a design call, ADR 0030), with no tag pattern. Then
+  # their alternatives that give a power figure, appended by library_entries.py.
+  - part_id: RBX-PT-G503-PHR-PTP-HV  # Moxa PT-G503 Series datasheet v1.1, pp. 1-4
+    category: "redbox"
+    alt_group: "RBX-PT-G503-PHR-PTP-HV"
+    make: "Moxa"
+    model: "PT-G503-PHR-PTP-HV"
+    ordering_code: "PT-G503-PHR-PTP-HV"
+    description_template: "PRP/HSR RedBox, LAN A, LAN B and INTERLINK combo ports (RJ45 or SFP), DIN rail, dual 125 VDC inputs"
+    tag_type: "RBX"  # ADR 0038
+    purdue_level: "L2"
+    supply_type: "VDC"
+    voltage_v: 125  # HV inputs 88-300 VDC
+    unit_power_w: 17.6  # computed in the record: 0.080 A x 220 VDC, the larger of its two figures
+    load_type: "CONTINUOUS"
+    power_supplies: 2
+    height_u: 0
+    input_v_min: 88
+    input_v_max: 300
+    ports:  # three 10/100/1000 RJ45 or 100/1000 SFP combo ports: LAN A, LAN B and INTERLINK
+      - { count: 3, speed: 1G, kind: sfp_slot }
+    operating_temp_c:
+      min: -40
+      max: 85
+    tags:
+      - "RedBox"
+      - "3-port"
+    sources:
+      unit_power_w:
+        kind: datasheet
+        ref: "https://moxa.ru/files/datasheets_2021/moxa-pt-g503-series-datasheet-v1_1.pdf"
+      height_u:
+        kind: datasheet
+        ref: "https://moxa.ru/files/datasheets_2021/moxa-pt-g503-series-datasheet-v1_1.pdf"
+      input_v_max:
+        kind: datasheet
+        ref: "https://moxa.ru/files/datasheets_2021/moxa-pt-g503-series-datasheet-v1_1.pdf"
+      ports:
+        kind: datasheet
+        ref: "https://moxa.ru/files/datasheets_2021/moxa-pt-g503-series-datasheet-v1_1.pdf"
+  - part_id: MC-RMC41-HI-MC  # RuggedCom RMC41 datasheet Rev 1a (2012), pp. 1-4
+    category: "media_converter"
+    alt_group: "MC-RMC41-HI-MC"
+    make: "Siemens"
+    model: "RUGGEDCOM RMC41"
+    ordering_code: "6GK6004-1AC03-0BA0-Z A04"  # the HI digit in Siemens' 48 VDC example: not seen
+    description_template: "Copper-to-fibre media converter, 10/100BASE-TX RJ45 to 100BASE-FX multimode SC, DIN rail, 125 VDC"
+    tag_type: "MC"  # ADR 0038
+    purdue_level: "L2"
+    supply_type: "VDC"
+    voltage_v: 125  # HI supply 88-300 VDC
+    unit_power_w: 5  # datasheet maximum
+    load_type: "CONTINUOUS"
+    power_supplies: 1
+    height_u: 0
+    input_v_min: 88
+    input_v_max: 300
+    ports:
+      - { count: 1, speed: 100M, media: RJ45, kind: fixed }
+      - { count: 1, speed: 100M, media: MM, kind: fixed }
+    operating_temp_c:
+      min: -40
+      max: 85
+    tags:
+      - "Media converter"
+      - "1-port"
+    sources:
+      unit_power_w:
+        kind: datasheet
+        ref: "https://cdn.shopify.com/s/files/1/0455/5286/1338/files/rmc41_datasheet.pdf"
+      height_u:
+        kind: datasheet
+        ref: "https://cdn.shopify.com/s/files/1/0455/5286/1338/files/rmc41_datasheet.pdf"
+      input_v_max:
+        kind: datasheet
+        ref: "https://cdn.shopify.com/s/files/1/0455/5286/1338/files/rmc41_datasheet.pdf"
+      ports:
+        kind: datasheet
+        ref: "https://cdn.shopify.com/s/files/1/0455/5286/1338/files/rmc41_datasheet.pdf"
+  - part_id: RBX-PT-G503-PHR-PTP-HV.HIRSCHMANN-LOW  # finding 34: RedBox mode not stated, 0 to 60 C
+    category: redbox
+    height_u: 0
+    make: Hirschmann
+    model: RSPE35
+    ordering_code: RSPE35-24044O7T99SK9V999HHPE2S
+    description_template: Managed PRP/HSR switch, 4 Gigabit combo and 8 Fast Ethernet RJ45 ports, DIN rail, 125 VDC
+    tag_type: RBX
+    purdue_level: L2
+    supply_type: VDC
+    voltage_v: 125
+    unit_power_w: 18
+    load_type: CONTINUOUS
+    power_supplies: 1
+    input_v_min: 48
+    input_v_max: 320
+    alt_group: RBX-PT-G503-PHR-PTP-HV
+    tier: low
+    operating_temp_c:
+      min: 0
+      max: 60
+    tags:
+      - "RedBox"
+    sources:
+      unit_power_w:
+        kind: datasheet
+        ref: "https://ipd.com.au/managed-din-rail-switch-rspe35-24044o7t99sk9v999hhpe2s-942-084-999-005"
+      height_u:
+        kind: datasheet
+        ref: "https://ipd.com.au/managed-din-rail-switch-rspe35-24044o7t99sk9v999hhpe2s-942-084-999-005"
+      input_v_max:
+        kind: datasheet
+        ref: "https://ipd.com.au/managed-din-rail-switch-rspe35-24044o7t99sk9v999hhpe2s-942-084-999-005"
+  - part_id: MC-RMC41-HI-MC.COMNET-LOW
+    category: media_converter
+    height_u: 0
+    make: ComNet
+    model: RLMC1005M2-HV
+    ordering_code: RLMC1005M2-HV
+    description_template: Copper-to-fibre media converter, 10/100 copper to multimode ST, DIN rail, 125 VDC
+    tag_type: MC
+    purdue_level: L2
+    supply_type: VDC
+    voltage_v: 125
+    unit_power_w: 5
+    load_type: CONTINUOUS
+    power_supplies: 1
+    alt_group: MC-RMC41-HI-MC
+    tier: low
+    tags:
+      - "Media converter"
+    sources:
+      unit_power_w:
+        kind: datasheet
+        ref: "https://manualmachine.com/comnet/rlmc1005s2hv/6977335-specsheet"
+      height_u:
+        kind: assumed
+        ref: "alternative not checked against its datasheet"
 catalogues:
   enclosure_u: 42  # rack units of the standard enclosure (ADR 0013)
   mcb:  # spec: Derivation rules -> Breaker part numbers

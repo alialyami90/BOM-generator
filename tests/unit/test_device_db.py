@@ -35,6 +35,17 @@ EXPECTED_CATALOGUE_IDS = {
 }  # fmt: skip
 
 
+# Originals only the shipped library has (plan Q38): the contractor's parts and those researched
+# in data/device-db, such as the RedBox and media converter of ADR 0038 (finding 34)
+SHIPPED_ONLY = {
+    d["part_id"]
+    for d in yaml.safe_load(
+        (REPO / "data" / "library" / "additions.yaml").read_text(encoding="utf-8")
+    )["devices"]
+    if "tier" not in d
+}
+
+
 def _originals() -> list[dict[str, Any]]:
     # The parts the device database describes; the alternatives made from its tiers
     # (M14) carry a `tier` and are not records of their own.
@@ -87,7 +98,7 @@ def test_part_ids_are_unique() -> None:
 
 def test_device_records_match_the_example_library_parts_both_ways() -> None:
     devices = {r["part_id"] for r in RECORDS if r["kind"] == "device"}
-    assert devices == _library_device_ids()
+    assert devices - SHIPPED_ONLY == _library_device_ids()
 
 
 def test_catalogue_records_cover_every_library_catalogue_entry() -> None:

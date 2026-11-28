@@ -207,7 +207,12 @@ records:
         power_basis: not_given
         power_note: 'M41b (2026-11-01): no figure to cite. The RTU540 line is discontinued and
           Hitachi Energy no longer publishes the 540CMD01 data sheet; the copy on Scribd could not
-          be read, and no distributor page gives a consumption figure.'
+          be read, and no distributor page gives a consumption figure. Finding 30 (2026-11-21): a
+          search summary of the Scribd copy (1KGT 150 935 V000 1) mentioned 5.4 W, but the text could
+          not be read and the figure is unconfirmed, so it is not recorded. Proposed
+          replacement (not researched): Hitachi names the RTU530 line as the successor, e.g. the
+          530CID01 or 530CID02 communication unit; no consumption figure was found for either
+          (https://www.hitachienergy.com/products-and-solutions/substation-automation-protection-and-control/products/remote-terminal-units/rtu530-product-line).'
         port_groups:
         - ports: ETH1-ETH2
           count: 2
@@ -290,7 +295,14 @@ records:
         power_basis: not_given
         power_note: 'M41b (2026-11-01): no figure to cite. No 560CMG10 data sheet or listing exists
           (finding 27); the RTU560 product page lists only the 560CMR01 and 560CMR02 communication
-          units. A current Hitachi Energy CMU is needed before a figure can be researched.'
+          units. A current Hitachi Energy CMU is needed before a figure can be researched. Finding 30
+          (2026-11-21): proposed replacement, the 560CMR02 (the current CMU, mid tier) on two 560PSU01 in
+          parallel. Hitachi''s RTU release 12 page, seen only in a search summary (its URL gave 404 here),
+          puts the 560CMR02 itself at about 2.5 W, a CMU-only figure that excludes the rack supply
+          and I/O, so it is not recorded as the unit''s power. The 560PSU01 data sheet gives a 44 W
+          total output, not an input power. 560CMG10 does appear in an ABB RTU560 module overview
+          next to the 560CIG10 (IRIG-B time-sync group), so it may be a different module type rather
+          than a CMU; no data sheet was found.'
         height_u: 0
         sources:
         - https://www.hitachienergy.com/products-and-solutions/substation-automation-protection-and-control/products/remote-terminal-units/rtu560-product-line
@@ -494,7 +506,12 @@ records:
         power_basis: not_given
         power_note: 'M41b (2026-11-01): no figure to cite. The RTU540 line is discontinued and
           Hitachi Energy no longer publishes the 540CMD01 data sheet; the copy on Scribd could not
-          be read, and no distributor page gives a consumption figure.'
+          be read, and no distributor page gives a consumption figure. Finding 30 (2026-11-21): a
+          search summary of the Scribd copy (1KGT 150 935 V000 1) mentioned 5.4 W, but the text could
+          not be read and the figure is unconfirmed, so it is not recorded. Proposed
+          replacement (not researched): Hitachi names the RTU530 line as the successor, e.g. the
+          530CID01 or 530CID02 communication unit; no consumption figure was found for either
+          (https://www.hitachienergy.com/products-and-solutions/substation-automation-protection-and-control/products/remote-terminal-units/rtu530-product-line).'
         port_groups:
         - ports: ETH1-ETH2
           count: 2
@@ -573,7 +590,14 @@ records:
         power_basis: not_given
         power_note: 'M41b (2026-11-01): no figure to cite. No 560CMG10 data sheet or listing exists
           (finding 27); the RTU560 product page lists only the 560CMR01 and 560CMR02 communication
-          units. A current Hitachi Energy CMU is needed before a figure can be researched.'
+          units. A current Hitachi Energy CMU is needed before a figure can be researched. Finding 30
+          (2026-11-21): proposed replacement, the 560CMR02 (the current CMU, mid tier) on two 560PSU01 in
+          parallel. Hitachi''s RTU release 12 page, seen only in a search summary (its URL gave 404 here),
+          puts the 560CMR02 itself at about 2.5 W, a CMU-only figure that excludes the rack supply
+          and I/O, so it is not recorded as the unit''s power. The 560PSU01 data sheet gives a 44 W
+          total output, not an input power. 560CMG10 does appear in an ABB RTU560 module overview
+          next to the 560CIG10 (IRIG-B time-sync group), so it may be a different module type rather
+          than a CMU; no data sheet was found.'
         height_u: 0
         sources:
         - https://www.hitachienergy.com/products-and-solutions/substation-automation-protection-and-control/products/remote-terminal-units/rtu560-product-line
@@ -1032,7 +1056,12 @@ records:
         power_basis: not_given
         power_note: 'M41b (2026-11-01): no figure to cite. The RTU540 line is discontinued and
           Hitachi Energy no longer publishes the 540CMD01 data sheet; the copy on Scribd could not
-          be read, and no distributor page gives a consumption figure.'
+          be read, and no distributor page gives a consumption figure. Finding 30 (2026-11-21): a
+          search summary of the Scribd copy (1KGT 150 935 V000 1) mentioned 5.4 W, but the text could
+          not be read and the figure is unconfirmed, so it is not recorded. Proposed
+          replacement (not researched): Hitachi names the RTU530 line as the successor, e.g. the
+          530CID01 or 530CID02 communication unit; no consumption figure was found for either
+          (https://www.hitachienergy.com/products-and-solutions/substation-automation-protection-and-control/products/remote-terminal-units/rtu530-product-line).'
         sources:
         - https://www.hitachienergy.com/jp/ja/products-and-solutions/substation-automation-protection-and-control/products/remote-terminal-units/rtu540-product-line1
       mid:
@@ -1102,7 +1131,14 @@ records:
         power_basis: not_given
         power_note: 'M41b (2026-11-01): no figure to cite. No 560CMG10 data sheet or listing exists
           (finding 27); the RTU560 product page lists only the 560CMR01 and 560CMR02 communication
-          units. A current Hitachi Energy CMU is needed before a figure can be researched.'
+          units. A current Hitachi Energy CMU is needed before a figure can be researched. Finding 30
+          (2026-11-21): proposed replacement, the 560CMR02 (the current CMU, mid tier) on two 560PSU01 in
+          parallel. Hitachi''s RTU release 12 page, seen only in a search summary (its URL gave 404 here),
+          puts the 560CMR02 itself at about 2.5 W, a CMU-only figure that excludes the rack supply
+          and I/O, so it is not recorded as the unit''s power. The 560PSU01 data sheet gives a 44 W
+          total output, not an input power. 560CMG10 does appear in an ABB RTU560 module overview
+          next to the 560CIG10 (IRIG-B time-sync group), so it may be a different module type rather
+          than a CMU; no data sheet was found.'
         sources:
         - https://www.hitachienergy.com/products-and-solutions/substation-automation-protection-and-control/products/remote-terminal-units/rtu560-product-line
   sources:
@@ -1265,11 +1301,11 @@ records:
         supply_type: none
       high:
         model: SICAM A8000 CP-8050 (redundant pair)
-        ordering_code: 6MF2805-0AA00
+        ordering_code: 2 x 6MF2805-0AA00
         description: Redundant CPUs
         url: https://www.siemens.com/ja-jp/products/sicam/a8000-cp8050/
-        notes: 'M93 - the code is one CP-8050 (6MF2805-0AA00, Siemens mall: CP-8050 Master Module, active)
-          for a tier described as a pair; it should read 2 x (library-parts and examples/library.yaml carry the code). Siemens lists a separate CP-8050 device
+        notes: 'M93 - the code was one CP-8050 (6MF2805-0AA00, Siemens mall: CP-8050 Master Module, active)
+          for a tier described as a pair; it now reads 2 x. Siemens lists a separate CP-8050 device
           redundancy runtime licence, 6MF2750-0RE00 (2 licences A/B; Phase Out Started, successor
           6MF2750-2RE00); it is not in the code because the redundancy configuration is still not
           verified (Siemens page for the licence not readable, found through search).'
@@ -1470,12 +1506,14 @@ records:
         di_inputs: 16
         sources:
         - https://uk.rs-online.com/web/p/plc-io-modules/2751773
+        - https://assets.new.siemens.com/siemens/assets/api/uuid:9aaa9dd3-b9c1-4418-8fe6-77be1670a112/04-var2019-sicam-devices-krug-reva.pdf
+        - https://assets.new.siemens.com/siemens/assets/api/uuid:b5a8a2a9-49d7-484d-9418-f5a6ca8d78f9/SICAM-A8000-Industry-Profile.pdf
       mid:
         model: SICAM A8000 DI-8112 (16 DI, 110 VDC) x2
-        ordering_code: 6MF2811-2AA00
+        ordering_code: 2 x 6MF2811-2AA00
         description: Two modules for 32 inputs, at least the 24 needed, the like-for-like point count
         url: https://uk.rs-online.com/web/p/plc-io-modules/2751773
-        notes: M93 - the code is one module's; the tier is two, so it should read 2 x. Same module as low (one 6MF2811-2AA00 is one module of 16 inputs, RS 275-1773); see its
+        notes: M93 - the code was one module's; the tier is two, so it now reads 2 x. Same module as low (one 6MF2811-2AA00 is one module of 16 inputs, RS 275-1773); see its
           note.
         verified: true
         mounting_kind: plug_in
@@ -1484,13 +1522,15 @@ records:
         di_inputs: 32
         sources:
         - https://uk.rs-online.com/web/p/plc-io-modules/2751773
+        - https://assets.new.siemens.com/siemens/assets/api/uuid:9aaa9dd3-b9c1-4418-8fe6-77be1670a112/04-var2019-sicam-devices-krug-reva.pdf
+        - https://assets.new.siemens.com/siemens/assets/api/uuid:b5a8a2a9-49d7-484d-9418-f5a6ca8d78f9/SICAM-A8000-Industry-Profile.pdf
       high:
         model: SICAM A8000 DI-8113 (16 DI, 220 VDC) x2
-        ordering_code: 6MF2811-3AA00
+        ordering_code: 2 x 6MF2811-3AA00
         description: 220 VDC variant for 220/250 VDC batteries; not for 125 VDC
         url: https://www.rowse-automation.co.uk/siemens-6mf2811-3aa00
         notes: The order number exists; RS lists the 220 VDC module. Listed only to complete the voltage
-          range; use DI-8112 for 125 VDC. M93 - the tier is two modules, so the code should read 2 x.
+          range; use DI-8112 for 125 VDC. M93 - the tier is two modules, so the code now reads 2 x.
         verified: true
         mounting_kind: plug_in
         height_u: 0
@@ -1498,6 +1538,8 @@ records:
         di_inputs: 32
         sources:
         - https://uk.rs-online.com/web/p/plc-io-modules/2751774
+        - https://assets.new.siemens.com/siemens/assets/api/uuid:9aaa9dd3-b9c1-4418-8fe6-77be1670a112/04-var2019-sicam-devices-krug-reva.pdf
+        - https://assets.new.siemens.com/siemens/assets/api/uuid:b5a8a2a9-49d7-484d-9418-f5a6ca8d78f9/SICAM-A8000-Industry-Profile.pdf
   - make: Hitachi Energy
     manufacturer: Hitachi Energy
     tiers:
@@ -1806,12 +1848,19 @@ records:
         supply_option: 24 VDC only; needs a 125/24 VDC converter on station DC
         supply_ok: false
         power_supplies: 1
+        input_v_min: 19.2
+        input_v_max: 28.8
+        unit_power_w: 64.8
+        power_basis: datasheet_max
+        power_note: 'SIMATIC IPC427E Operating Instructions 09/2017 (A5E37454814-AB), 8.5.1 General
+          technical specifications, p. 105: ''Max. power consumption 64.8 W (at 24 V)'' and ''24 V DC
+          (-20%/+20%)'' (19.2-28.8 V DC). The manual covers the IPC427E family, not the exact 5BB17
+          configuration; the same manual p. 111 gives 24 W (Temperature or Determinism optimized), 29 W
+          (Standard) or 36 W (Performance optimized) typical at full CPU load, plus 2 W for an SSD.
+          The 64.8 W is the 24 V input, behind any 125/24 V converter.'
         inrush_basis: not_given
-        power_basis: not_given
-        power_note: 'M41b (2026-11-01): no figure to cite. The Siemens data sheet for the sibling
-          6AG4141-5AB17-0FA0 (last modified 5/27/2021) gives the 24 V DC supply but no power
-          consumption, power loss or current, and no data sheet for the exact 5BB17 code was found.'
         sources:
+        - https://www.standardelectricsupply.com/userfiles/ad/documents/Siemens_6AG41415BB020DA0_Manual.pdf
         - https://cdn.shopify.com/s/files/1/0611/1530/2046/files/6AG41415AB170FA0_datasheet_en.pdf
         - https://steinerelectric.com/Catalog/Automation-And-Pneumatics/Industrial-Computer-And-Human-Machine-Interface/Industrial-Computers/Siemens-6AG41415BB170FA0-Siemens-IPC427E-1044846
       mid:
@@ -1833,13 +1882,22 @@ records:
         supply_option: 100/240 V AC industrial power supply unit (AC only in this code)
         supply_ok: false
         power_supplies: 1
-        inrush_basis: not_given
-        power_basis: not_given
-        power_note: 'M41b (2026-11-01): no figure to cite. The Siemens Industry Mall entry for
-          6AG4112-3HR13-4BJ1 and the data sheet for the sibling 6AG4112-3JC13-0BX2 give the 100/240
-          V AC supply but no consumption; the operating instructions (A5E45589050-AA, 11/2018) give
-          slot power limits only. A supply rating is a ceiling, not the PC''s consumption.'
+        unit_power_w: 103
+        power_basis: datasheet_typical
+        power_note: 'SIMATIC IPC647E Operating Instructions 11/2018 (A5E45589180-AA), 8.3.1, p. 144,
+          Typical power values at 230 V AC: base device Core i5/i7 103 W (0.46 A), the configuration
+          of this code (Core i7-8700); Core i3 89 W, Xeon 120 W. Add 7.3 W per SATA hard disk, 3.6 W
+          per 2.5 in SSD, 5.9 W per M.2 NVMe SSD (same table). No maximum per configuration;
+          p. 143 gives 255 W as the total permissible power consumption.'
+        inrush_a: 80
+        inrush_ms: 3.6
+        inrush_basis: datasheet
+        inrush_note: 'Operating Instructions 11/2018 (A5E45589180-AA), 8.3.2 Technical specifications
+          of single power supply (AC), p. 145: ''The inrush current is: <= 80 A for 3.6 ms''. The
+          redundant supply (8.3.3, p. 146) is <= 210 A for 1.65 ms per plug-in module; this code
+          lists the single supply.'
         sources:
+        - https://cache.industry.siemens.com/dl/files/884/109763884/att_973803/v1/ipc647e_operating_instructions_enUS_en-US.pdf
         - https://mall.industry.siemens.com/mall/es/WW/Catalog/Product/6AG4112-3HR13-4BJ1
         - https://cdn.eicom.ru/media/PDF24/494908.pdf
         - https://www.manualslib.de/manual/458117/Siemens-Simatic-Ipc647E.html?page=157
@@ -1862,13 +1920,16 @@ records:
         supply_option: 100/240 V AC industrial power supply unit (AC only in this code)
         supply_ok: false
         power_supplies: 1
+        unit_power_w: 120
+        power_basis: datasheet_typical
+        power_note: 'SIMATIC IPC847E Operating Instructions 10/2018 (A5E43920357-AA), 8.3.1, p. 153,
+          Typical power values at 230 V AC: base device Xeon 120 W (0.53 A), the configuration of
+          this code (Xeon E-2176G); Core i5/i7 103 W, Core i3 89 W. Add 7.3 W per SATA hard disk,
+          3.6 W per 2.5 in SSD, 5.9 W per M.2 NVMe SSD (same table). No maximum per configuration;
+          p. 152 gives 255 W as the total permissible power consumption.'
         inrush_basis: not_given
-        power_basis: not_given
-        power_note: 'M41b (2026-11-01): no figure to cite. The IPC847E single power supply (850 W)
-          product information (A5E51125364-AA, 06/2021) gives the supply''s input as at most 600 W,
-          a ceiling for the supply rather than the PC''s consumption; the distributor page for
-          6AG4114-3MR12-3BX1 gives none.'
         sources:
+        - https://cache.industry.siemens.com/dl/files/148/109763148/att_970856/v1/ipc847e_operating_instructions_enUS_en-US.pdf
         - https://dattech.com.vn/p/6ag4114-3mr12-3bx1/
         - https://www.manualslib.de/manual/837104/Siemens-Simatic-Ipc847E.html?page=7
   sources:
@@ -2023,18 +2084,18 @@ records:
         supply_type: none
       mid:
         model: LMR-400 cable assembly with TNC male connectors, 50 ft
-        ordering_code: LMR-400 + 2 x TC-400-TM-X
+        ordering_code: LMR-400 (50 ft) + 2 x TC-400-TM-X
         description: Like-for-like (SEL-C961 is LMR-400)
         url: https://timesmicrowave.com/connectors/tc-400-tm-x-coax-connectors
         notes: Built from bulk LMR-400 and two Times TC-400-TM-X TNC male crimp connectors (connector
-          confirmed on the Times page); no ready-made assembly part number was researched. M93 - the code gives no length; it should carry the 50 ft run (cable length and 2 connectors).
+          confirmed on the Times page); no ready-made assembly part number was researched. M93 - the code gave no length; it now carries the 50 ft run.
         verified: true
         mounting_kind: external
         height_u: 0
         supply_type: none
       high:
         model: LMR-400-FR cable assembly with TNC male connectors, 50 ft
-        ordering_code: LMR-400-FR + 2 x TC-400-TM-X
+        ordering_code: LMR-400-FR (50 ft) + 2 x TC-400-TM-X
         description: Fire-retardant jacket for indoor runs
         url: https://www.l-com.com/TNC-Male-Connector-Crimp-Solder-Attachment-for-LMR-400-LMR-400-DB-LMR-400-FR-400-Series-Cable-TC-400-TM-X
         notes: TC-400-TM-X is listed for LMR-400, LMR-400-DB and LMR-400-FR cable. No ready-made assembly
@@ -2113,18 +2174,18 @@ records:
         supply_type: none
       mid:
         model: LMR-400 cable assembly with TNC male connectors, 25 ft
-        ordering_code: LMR-400 + 2 x TC-400-TM-X
+        ordering_code: LMR-400 (25 ft) + 2 x TC-400-TM-X
         description: Like-for-like
         url: https://timesmicrowave.com/connectors/tc-400-tm-x-coax-connectors
         notes: Built from bulk LMR-400 and two Times TC-400-TM-X TNC male crimp connectors (connector
-          confirmed on the Times page); no ready-made assembly number researched. M93 - the code gives no length; it should carry the 25 ft run (cable length and 2 connectors).
+          confirmed on the Times page); no ready-made assembly number researched. M93 - the code gave no length; it now carries the 25 ft run.
         verified: true
         mounting_kind: external
         height_u: 0
         supply_type: none
       high:
         model: LMR-400-FR cable assembly with TNC male connectors, 25 ft
-        ordering_code: LMR-400-FR + 2 x TC-400-TM-X
+        ordering_code: LMR-400-FR (25 ft) + 2 x TC-400-TM-X
         description: Fire-retardant jacket
         url: https://www.l-com.com/TNC-Male-Connector-Crimp-Solder-Attachment-for-LMR-400-LMR-400-DB-LMR-400-FR-400-Series-Cable-TC-400-TM-X
         notes: TC-400-TM-X fits LMR-400-FR. No ready-made assembly number researched.

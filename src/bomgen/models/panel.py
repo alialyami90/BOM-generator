@@ -115,6 +115,7 @@ class HousekeepingOptions(InputModel):
     lamps: NonNegativeInt | None = None
     heater: bool = False
     hygrostat: bool = False
+    socket: PartId | None = None  # a library socket; None: the catalogue's (with aux_socket_a)
     branch_ratings: dict[HousekeepingLoad, PositiveInt] = Field(default_factory=dict)
 
 

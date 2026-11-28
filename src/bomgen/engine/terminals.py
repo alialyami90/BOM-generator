@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from bomgen.engine.errors import EngineError
-from bomgen.engine.housekeeping import KitCounts, kit_counts, kit_role
+from bomgen.engine.housekeeping import KitCounts, kit_counts, kit_role, socket_part
 from bomgen.engine.items import BomItem
 from bomgen.engine.network import port_plan
 from bomgen.engine.units import DeviceRow, expand_devices, lookup
@@ -144,6 +144,9 @@ def strip_table(
         for role in ("heater", "hygrostat")
         if kit is not None and getattr(kit, role)
     ]
+    socket = socket_part(panel, library)
+    if socket is not None:  # and the socket its part's, beside XPS
+        extra.append(DeviceInstance(part_id=socket))
     rows = [*rows, *expand_devices(panel, library, extra)] if extra else rows
     strips += _device_strips(panel, library, rows, inputs.xdin_default)
     if options.inter_panel_terminals:

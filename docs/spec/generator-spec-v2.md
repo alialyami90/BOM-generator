@@ -382,6 +382,7 @@ The L1 switches are sized from `network.ied_count`, or from the IED schedule whe
 
 - Units go into panels in equipment order. The A unit of every redundant pair goes into an odd panel and its B unit into the next even panel, in lock-step, so panel 1 and panel 2 hold the two sides of the same pairs.
 - A common device (no side) goes into one of those same panels, the one with the most free U; there is no separate common panel (Q26).
+- A monitor or keyboard (`monitor`, `peripheral`) sits on the workstation desk: the layout puts it in no generated panel. It belongs in the console panel; when no manual panel lists its part the layout warns (ADR 0013, amended 2026-11-27).
 - `layout.removed` leaves a unit out before the fill. `layout.overrides` then move a device or a pair, in order, and a later move of a unit replaces an earlier one. Every move pins the unit, also when it names the panel the fill chose. A move that does not fit is an error on the check report.
 
 **Where in the panel**

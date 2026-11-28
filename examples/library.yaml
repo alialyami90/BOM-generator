@@ -2226,7 +2226,7 @@ devices:
     height_u: 0
     make: Siemens
     model: SICAM A8000 CP-8050 (redundant pair)
-    ordering_code: 6MF2805-0AA00
+    ordering_code: 2 x 6MF2805-0AA00
     description_template: RTAC
     alt_group: SEL-2241
     tier: high
@@ -2338,7 +2338,7 @@ devices:
     height_u: 0
     make: Siemens
     model: SICAM A8000 DI-8112 (16 DI, 110 VDC) x2
-    ordering_code: 6MF2811-2AA00
+    ordering_code: 2 x 6MF2811-2AA00
     description_template: Digital Input Module-24DI (125V DC)
     terminals:
       - strip: XDIP{slot}
@@ -2354,7 +2354,7 @@ devices:
     height_u: 0
     make: Siemens
     model: SICAM A8000 DI-8113 (16 DI, 220 VDC) x2
-    ordering_code: 6MF2811-3AA00
+    ordering_code: 2 x 6MF2811-3AA00
     description_template: Digital Input Module-24DI (125V DC)
     terminals:
       - strip: XDIP{slot}
@@ -4180,7 +4180,7 @@ devices:
     height_u: 0
     make: Times Microwave Systems
     model: LMR-400 cable assembly with TNC male connectors, 50 ft
-    ordering_code: LMR-400 + 2 x TC-400-TM-X
+    ordering_code: LMR-400 (50 ft) + 2 x TC-400-TM-X
     description_template: 50 ft (15 Meters) LMR-400 cable
     alt_group: SEL-C961-050
     tier: mid
@@ -4190,7 +4190,7 @@ devices:
     height_u: 0
     make: Times Microwave Systems
     model: LMR-400-FR cable assembly with TNC male connectors, 50 ft
-    ordering_code: LMR-400-FR + 2 x TC-400-TM-X
+    ordering_code: LMR-400-FR (50 ft) + 2 x TC-400-TM-X
     description_template: 50 ft (15 Meters) LMR-400 cable
     alt_group: SEL-C961-050
     tier: high
@@ -4283,7 +4283,7 @@ devices:
     height_u: 0
     make: Times Microwave Systems
     model: LMR-400 cable assembly with TNC male connectors, 25 ft
-    ordering_code: LMR-400 + 2 x TC-400-TM-X
+    ordering_code: LMR-400 (25 ft) + 2 x TC-400-TM-X
     description_template: 25 ft (7 Meters) LMR-400 cable
     alt_group: SEL-C961-025
     tier: mid
@@ -4293,7 +4293,7 @@ devices:
     height_u: 0
     make: Times Microwave Systems
     model: LMR-400-FR cable assembly with TNC male connectors, 25 ft
-    ordering_code: LMR-400-FR + 2 x TC-400-TM-X
+    ordering_code: LMR-400-FR (25 ft) + 2 x TC-400-TM-X
     description_template: 25 ft (7 Meters) LMR-400 cable
     alt_group: SEL-C961-025
     tier: high

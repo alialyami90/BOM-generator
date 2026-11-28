@@ -195,3 +195,81 @@ def test_a_ring_has_its_neighbour_links_and_no_interlinks(example: LoadedSubstat
     assert (ring.qty, ring.length_class, ring.rule) == (5, "in_cabinet", "L1 ring links")
     assert find(found, "PSA1-L2-ESW-A01", l1).qty == 2  # the ring's two ends
     assert not [r for r in found if r.rule.startswith("L1 A-B")]
+
+
+def with_links(loaded: LoadedSubstation, *links: ExternalLink) -> LoadedSubstation:
+    network = loaded.substation.network.model_copy(update={"external_links": list(links)})
+    return with_substation(loaded, network=network)
+
+
+def laid_out(loaded: LoadedSubstation) -> LoadedSubstation:
+    return replace(loaded, panels=tuple(layout_substation(loaded).panels))
+
+
+def from_tags(found: list[CableSuggestion], to_tag: str) -> list[str]:
+    return [r.from_tag for r in found if r.to_tag == to_tag]
+
+
+def test_m100_an_l2_external_link_leaves_once_per_side_when_the_l2_switches_are_split(
+    example: LoadedSubstation,
+) -> None:
+    # side A's second L2 switch is moved to panel 3; the layout puts CCR on panel 1's L2 row
+    network = example.substation.network.model_copy(
+        update={"l2_per_side": 2, "external_links": [ExternalLink(name="CCR")]}
+    )
+    override = {"device": "l2", "unit": 2, "side": "a", "panel": 3}
+    current = example.substation.layout
+    layout = current.model_validate(
+        {**current.model_dump(exclude_unset=True), "overrides": [override]}
+    )
+    found = rows(laid_out(with_substation(example, network=network, layout=layout)))
+    assert from_tags(found, "CCR") == ["PSA1-L2-ESW-A01", "PSA2-L2-ESW-B01 to B02"]
+
+
+def test_m100_an_external_link_landing_on_ext_leaves_from_the_ext_switch(
+    example: LoadedSubstation,
+) -> None:
+    pcc = ExternalLink(name="PCC", lands_on="ext", cable_length_m=80)
+    ccr = ExternalLink(name="CCR", lands_on="l2")
+    found = rows(with_links(example, ccr, pcc))
+    assert from_tags(found, "PCC") == ["PSA1-EXT-ESW-A01", "PSA2-EXT-ESW-B01"]
+    assert from_tags(found, "CCR") == ["PSA1-L2-ESW-A01", "PSA2-L2-ESW-B01"]
+    row = find(found, "PSA1-EXT-ESW-A01", "PCC")
+    assert (row.qty, row.speed, row.media, row.length_class, row.length_m) == (
+        1,
+        PortSpeed.G1,
+        Media.SM,
+        "external",
+        80,
+    )
+
+
+def test_m100_an_ext_link_on_side_a_only_leaves_from_the_side_a_ext_switch(
+    example: LoadedSubstation,
+) -> None:
+    pcc = ExternalLink(name="PCC", lands_on="ext", redundant=False)
+    assert from_tags(rows(with_links(example, pcc)), "PCC") == ["PSA1-EXT-ESW-A01"]
+
+
+def test_m100_laid_out_ext_links_leave_from_the_first_ext_switch_of_each_side(
+    example: LoadedSubstation,
+) -> None:
+    pcc = ExternalLink(name="PCC", count=2, lands_on="ext")
+    found = rows(laid_out(with_links(example, pcc)))
+    assert from_tags(found, "PCC") == ["PSA1-EXT-ESW-A01", "PSA2-EXT-ESW-B01"]
+    assert [r.qty for r in found if r.to_tag == "PCC"] == [2, 2]
+
+
+def test_m100_an_ext_switch_of_no_side_takes_every_ext_link(example: LoadedSubstation) -> None:
+    # the layout gives a non-redundant EXT switch each link once, whatever the link's sides
+    equipment = [
+        e.model_copy(update={"redundant": False}) if e.id == "ext-esw" else e
+        for e in example.substation.equipment
+    ]
+    pcc = ExternalLink(name="PCC", lands_on="ext")
+    sat = ExternalLink(name="SAT", lands_on="ext", redundant=False)
+    found = rows(laid_out(with_links(with_substation(example, equipment=equipment), pcc, sat)))
+    ext = [r.from_tag for r in found if r.to_tag in ("PCC", "SAT")]
+    assert len(ext) == 2
+    assert len(set(ext)) == 1
+    assert "EXT-ESW" in ext[0]

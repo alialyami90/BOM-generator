@@ -486,6 +486,7 @@ options:
     heater: false                      # adds the library's heater part, its C branch, its strips
     hygrostat: false
     branch_ratings: {}                 # lamp | fan | thermostat | heater -> A
+    socket: null                       # a library socket part; null = the catalogue's
   change_over_diodes: auto             # auto | true | false
   ventilation: auto                    # auto | forced | natural
   dc_spare_branches_per_feed: 3        # default 1
@@ -1200,7 +1201,10 @@ above records how M48–M81 were delivered. From M82 on, an agent does not edit 
   heater or hygrostat brings its part's own strips. **M56b** (#345): the panel editor's
   *Cabinet housekeeping* section under Options (counts, heater, hygrostat, each load's breaker as a
   derived value) and the heater, hygrostat and smoke detector roles in Library › Catalogues. The
-  socket stays a rating; a pick list from the library's sockets is left for later.
+  socket stays a rating; a pick list from the library's sockets is left for later. *Pick list
+  built (2026-11-21):* `options.housekeeping.socket` chooses a library socket (default the
+  catalogue's); the row, the Aux PS breaker (from the part's AC watts, never below
+  `aux_socket_a`) and its strips follow it (Q104, Q105).
 - **M57 — Terminals tab.** *W3; ADR 0033.* Done (#336). `spares.terminals_fraction` and
   `PanelOptions.terminal_block_overrides`; `BuildResult.strips` carries each strip's rule; the panel
   editor's Terminals tab replaces the read-only terminal overrides of Options.
@@ -1475,6 +1479,8 @@ One PR each, test first, golden values unchanged. Each entry names the agent tha
   choice from any derived part. ADR 0041 amends that rule: `sfp` on any row whose generated port
   plan has fibre. Size M. Starts after Ali accepts the ADR. *ADR 0041 drafted 2026-11-21*
   (Proposed), with two questions: an unused choice, and the quantity on such a row.
+  *ADR 0041 accepted (Ali, 2026-11-27):* (i) (a) a choice nothing uses is kept and Checks
+  warns; (ii) (a) the quantity is typed as on a switch (M87). To build.
 - **M89 — The L2 link only on networked rows.** *`parts-network`, with `panel-detailing` for the
   Ports tab; Q75, Q78, Q79.* **Done (#402, #404).** On Parts: `io/parts_edit.has_l2_link` is the rule: a written
   link always; never a sized switch or the patch panel; else the part's category (the seeded
@@ -1518,7 +1524,13 @@ One PR each, test first, golden values unchanged. Each entry names the agent tha
   `engine/network.py`, `engine/layout.py`) and they are not the same;
   the two cable-manager sets differ on the firewall, so a firewall in a hand-written panel gets no
   cable manager where a generated one does. Check the golden values first: if one set would move
-  them, the question goes to Ali before any code. Size S.
+  them, the question goes to Ali before any code. Size S. *Partly built (2026-11-21):* the
+  Parts page and the stack order now read `io/references.py` `NETWORK_DEVICES`, the loader's
+  set (all three held the same six categories). The two cable-manager sets were checked: adding
+  the firewall to `engine/network.py`'s, which hand-written panels use, moves three golden tests
+  (psa1 and psa2 would get 10 cable managers, not the workbook's 9), so it waits for Q101.
+  *Q101 answered (a) on 2026-11-27:* one rule, the layout's, everywhere; the example's
+  firewall rows set `cable_manager: false`, so the golden values hold. To build.
 - **M93 — Duplicate parts retired, data defects fixed.** *`device-research`, then `library-parts`;
   Q80.* Point 4. Found in psa-devices 1.17.0: 7 groups of true duplicates (six `FR-TRAN-SX.*` and
   `SFP-1G-SX-MM.*` pairs, and `FGR-60F.MOXA-MID` with `-HIGH`); 12 groups where one orderable item
@@ -1529,6 +1541,12 @@ One PR each, test first, golden values unchanged. Each entry names the agent tha
   "Siemens" for one family, the `Rtac` tag. `device-research` confirms each from datasheets;
   `library-parts` then marks a true duplicate obsolete with its successor (ADR 0037). Size S plus
   the research.
+  *Built in part (2026-11-21):* research #424 (finding 33); the code and tag fixes, psa-devices
+  1.20.0. Retiring the six `FR-TRAN-SX.*` duplicates is a draft PR (psa-devices 1.21.0): it
+  contradicts ADR 0037 item 1 ("a shipped library is all released") and Q80 is open, so it
+  waits for Ali. Q98 (FGR-60F Moxa high) and Q99 (the RUGGEDCOM make) are open.
+  *Answered 2026-11-27:* Q80 (a) with the ADR 0037 amendment, so the draft merges as
+  psa-devices 1.23.0; Q98 (a) and Q99 (a), with ADR 0043, to build.
 - **M96 — One port plan per row.** *`panel-layout`, then `parts-network`.* Found under M83 and
   confirmed on a copy of `examples/`: the generated port plans are keyed by part id
   (`engine/layout.py` `_port_plans`), and `engine/network.py` `port_plan()` reads them by tag,
@@ -1571,15 +1589,18 @@ One PR each, test first, golden values unchanged. Each entry names the agent tha
 - **M100 — An external link that lands on EXT is suggested from the external switch.**
   *`issue-outputs`.* Found under M96: `engine/cables.py` `_external` suggests every external link
   from the L2 switch, ignoring `lands_on` (L2 or EXT) and `through_firewall`. Fix: a link with
-  `lands_on: ext` leaves from the EXT switch's row. Size S. Not started.
+  `lands_on: ext` leaves from the EXT switch's row. Size S. *Built (2026-11-21):* a link
+  landing on EXT leaves from the first EXT switch row of its side; a link landing on L2 leaves
+  once per side, from the L2 switch of the side's first panel (it was listed again from a second
+  L2 panel). `through_firewall` unchanged (Q103).
 - **M94 — Desk parts stay out of the cabinets.** *`panel-layout`; Q81.* Point 6. Reported by
   reading, to confirm first: a monitor or keyboard (0 U, "on the workstation desk") is placed as a
   0 U unit in a generated PSA cabinet and its row offers a rack priority and a panel. Size S.
-  *Built, waiting for Ali (2026-11-21, draft PR):* confirmed by running it (a monitor and a
+  *Built (#427):* confirmed by running it (a monitor and a
   keyboard row landed in psa2 as 0 U units). The layout racks no `monitor` or `peripheral` part
   (`engine/layout.py` `DESK`) and warns (`desk-part`) when no manual panel lists it; Parts offers
-  such a row no panel or rack priority. It changes R5, so it merges only when Ali accepts the
-  ADR 0013 amendment and answers Q102.
+  such a row no panel or rack priority. It changes R5: Ali accepted the ADR 0013 amendment
+  and answered Q102 (a) on 2026-11-27.
 
 **Order.** M82 first (a bug on every page). Then M83 and M89, which answer points 3 and 5 directly,
 with M85 and M84 beside them in `library-parts`. Then M86 and M87, then M90 and M91. M88 waits for
@@ -1631,6 +1652,45 @@ running the tests, so the suite had never run on the one system the app ships fo
   Each real fault gets its own fix with a test; a test that assumes POSIX is rewritten or skipped
   with its reason. Then a `windows-latest` pytest job joins `ci.yml` and `ci-status`'s `needs`
   (ADR 0006). Size M.
+
+### Gap closure (2026-11-28)
+
+[`2026-11-28-gap-closure`](superpowers/plans/2026-11-28-gap-closure.md) orders all the open work
+from the audit, the workflow review, the library expansion below and the UI critique of
+2026-11-27: 20 must-do items (G1 to G20), then "Next" and "Later". *Started 2026-11-28:* Ali
+asked for all of it to be closed ("I want everything to be closed"), from step 0 on. An item
+gets its milestone number (M106 on) when it is dispatched. Its decisions (D1 to D15) stay on the
+recommended answer, and each becomes a section 6 question when Ali answers it.
+
+### M101–M105 — Library expansion (audit of 2026-11-27)
+
+Ali asked on 2026-11-27 for a deep audit and a task for the library builder. The audit is
+[`2026-11-27-repo-audit`](superpowers/specs/2026-11-27-repo-audit.md), with the workflow review
+[`2026-11-27-workflow-review-after-v0.6`](superpowers/specs/2026-11-27-workflow-review-after-v0.6.md)
+beside it; the tasks, with what each one does and how it is checked, are in
+[`2026-11-27-library-expansion`](superpowers/plans/2026-11-27-library-expansion.md). **Started
+2026-11-28 with the gap closure (Ali: "I want everything to be closed").** Golden values unchanged; new parts go in
+`data/library/additions.yaml`. Q110–Q113 are on their recommended answers until Ali answers.
+
+- **M101 — Function tags from what a part already states.** *`library-parts`.* Ports by speed and
+  medium, the total port count, the supply voltage, dual supply, the -40 °C class and rack
+  mounting, written by `data/library/build.py`. No research, no model change.
+- **M102 — Records for the parts that complete features.** *`device-research`; Q111, Q112.* Patch
+  cords with a medium and a length, the heater, hygrostat, smoke detector and door switch, SEL
+  SFPs, 10G and 100M single-mode SFPs, MCB ratings above 16 A, the Hubbell shelves' fibre counts
+  and two alternatives' ports.
+- **M103 — Those records as library parts.** *`library-parts`; after M102.* With guards in
+  `tests/unit/test_shipped_library.py` and five builds that failed in the audit and must pass.
+- **M104 — Records for new device classes.** *`device-research`; Q113.* KVM and console, serial
+  servers, a second gateway family, clocks and time distribution, servers, monitors and
+  printers, more RedBoxes and media converters, copper patching, station routers; converters as
+  records only.
+- **M105 — Those records as library parts.** *`library-parts`; after M104.*
+
+The audit's other findings (its section 5, rows 1 to 6 and 10 to 12) have no number yet: an MCB
+rating the set lacks crashing the build and the panel editor, the supply check without a design
+basis, checks that read the built BOM, the SFP of another make, the DC main against its
+branches, libyaml and the device-db cache. Each gets its milestone when Ali picks it.
 
 ## 5. Testing strategy
 
@@ -2137,13 +2197,15 @@ engineering workstation or DA server row is seeded 1 x 1G MM, so each adds a fib
 switch; the M31 design left this for Ali to confirm. (a) RJ45, no SFP (recommended: the library's
 workstations list no fibre port). (b) Keep MM.
 
-**Q80 — Parts that are the same orderable item** (M93). *Open.* (a) Keep the parts that are one
+**Q80 — Parts that are the same orderable item** (M93). *Answered (Ali, 2026-11-27): (a),
+with ADR 0037 item 1 amended so a retired duplicate with a successor may ship (#430).* (a) Keep the parts that are one
 item copied per role, show each once (M83, M84), and retire the 7 true duplicates with a
 successor once research confirms them (recommended). (b) Merge the role copies into one part
 and move the role's values to the equipment row (a large change with its own ADR; it touches
 ADRs 0017, 0024 and 0030). (c) Leave the data as it is and only change the lists.
 
-**Q81 — Where a monitor and a keyboard go** (M94). *Open, to confirm first.* If the layout does
+**Q81 — Where a monitor and a keyboard go** (M94). *Answered (Ali, 2026-11-27): (a), built
+as M94 (#427), with Q102.* If the layout does
 place them as 0 U units in a PSA cabinet: (a) they stay with the workstation console, out of the
 generated cabinets (recommended). (b) They become loose material. (c) Keep today's placement.
 
@@ -2235,7 +2297,7 @@ pick silently. (a) Not now; the tier holds for today's data (recommended). (b) A
 `operating_temp_c` to `DeviceType` (ADR, `library-parts` and the data) and key the pick on it
 (chosen).
 
-**Q95 — Port-plan keys in a generated panel file** (M96). *Open; (a) built.* The layout keys a
+**Q95 — Port-plan keys in a generated panel file** (M96). *Answered (Ali, 2026-11-27): (a), as built.* The layout keys a
 row that shares its part with another row of the panel by the row's BOM tag, which the file does
 not write, so the loader's key check refused the file. (a) Skip the key check for
 `generated: true` files, which the layout rewrites on every build (recommended, built). (b) Also
@@ -2243,40 +2305,102 @@ accept the panel's expanded row tags (the check then needs the substation's tagg
 the plan on each row, a `port_plan` field on `DeviceInstance` (a model and schema change; the
 golden plans would move).
 
-**Q96 — Rows of one part with no tag or the same tag** (M96). *Open; (a) built.* Two rows of one
+**Q96 — Rows of one part with no tag or the same tag** (M96). *Answered (Ali, 2026-11-27): (a), as built.* Two rows of one
 part in a panel that have no tag of their own, or the same written tag, cannot be told apart, so
 they still share the merged plan. (a) Keep them merged, a rare case (recommended, built). (b)
 Report it as a layout issue.
 
-**Q97 — One device with two rows in a panel on the Ports tab** (M96). *Open; (a) built.* After a
+**Q97 — One device with two rows in a panel on the Ports tab** (M96). *Answered (Ali, 2026-11-27): (a), as built.* After a
 move override one device can have two rows in a panel, each with its own plan. (a) Each section's
 heading shows the row's BOM tag; the edit table shows only in the device's first section, the
 second reads "Edited above" with its own engine lines (recommended, built). (b) Two sections
 with the same heading and the edit table twice. (c) Merge the rows into one section showing the
 combined plan.
 
-**Q98 — The FGR-60F Moxa high tier** (M93). *Open; nothing changed.* `FGR-60F.MOXA-MID` and
+**Q98 — The FGR-60F Moxa high tier** (M93). *Answered (Ali, 2026-11-27): (a); to build.* `FGR-60F.MOXA-MID` and
 `-HIGH` are the same hardware (EDR-G9010-VPN-2MGSFP-HV-T); HIGH adds only the MXsecurity licence,
 which its ordering code leaves out (finding 33). (a) Keep it and add the licence,
 `+ LIC-MXsecurity-NEW-XN-SR`, to its code (recommended by the research; the IPS licence SKU is
 not confirmed). (b) Retire it with successor `FGR-60F.MOXA-MID`, as Q80 (a) reads.
 
-**Q99 — The make name of the RUGGEDCOM family** (M93). *Open; nothing changed.* Five originals
+**Q99 — The make name of the RUGGEDCOM family** (M93). *Answered (Ali, 2026-11-27): (a), ADR 0043; to build.* Five originals
 say `Ruggedcom` (RST2228-L2, RST2228-L1-24MM and the three SFPs), thirty other parts `Siemens`;
 the data sheets name Siemens as maker (finding 33). (a) `Siemens` everywhere, RUGGEDCOM kept in
 the model (recommended by the research; the example library, the golden values in
 `tests/golden/expected_groups_a_d.py` and a UI test change together, so it needs an ADR).
 (b) `Ruggedcom` for the whole family. (c) Leave it.
 
-**Q100 — The equipment role on a generated panel row** (M96). *Open; (a) built.* The panel row
+**Q100 — The equipment role on a generated panel row** (M96). *Answered (Ali, 2026-11-27): (a), as built.* The panel row
 has no role, so the cable suggestions take an L2 plan to be an L2 part's or any plan with L3
 uplinks; only `l3_uplinks_per_l2: 0` with an L1 part on the L2 row misreads it. (a) Not now
 (recommended, built). (b) The layout writes a role on each `DeviceInstance` (a model change).
 
-**Q102 — Where a desk row reaches the BOM** (M94). *Open; (a) built in the draft PR.* With the
+**Q101 — A firewall's cable manager in a hand-written panel** (M92). *Answered (Ali, 2026-11-27): (a); to build.* A
+generated panel gives a firewall a 1U cable manager (`engine/layout.py` `CABLE_MANAGED`, spec
+"Automatic panel layout"); a hand-written panel does not (`engine/network.py` `CABLE_MANAGED`,
+spec "Cable managers: 9 per network cabinet"). The example's psa1 and psa2 are hand-written and
+hold a firewall. (a) One rule, the layout's, everywhere; the example's firewall rows set
+`cable_manager: false` so the workbook's 9 stand (recommended: one rule, golden values kept,
+spec "Automatic panel layout" already allows `cable_manager` on a firewall row; a user's
+hand-written panel with a firewall gains a cable manager). (b) Keep the two rules and say so in
+the spec. (c) The layout's rule drops the firewall too (generated panels lose one cable manager
+per firewall).
+
+**Q102 — Where a desk row reaches the BOM** (M94). *Answered (Ali, 2026-11-27): (a), as
+built (#427).* With the
 monitor and keyboard kept out of the generated cabinets: (a) the engineer lists them in the
 console panel, as the example's `ws` does, and the layout warns while none lists them
 (recommended: smallest, manual panels stay untouched by the layout, R7). (b) The build adds desk
 rows to the console panel by itself (a pipeline change, and a rule for a substation with no
 console panel). (c) Parts stops offering Monitor and Keyboard and mouse in Add a device (reverses
 M38, APP-23).
+**Q103 — An external link through the firewall in the cable suggestions** (M100). *Answered (Ali, 2026-11-27): (a), as built.* (a) No change: the suggestion stays switch to outside, the firewall's own cords come
+from its port plan (recommended). (b) Two cords: switch to firewall in the cabinet, firewall to
+outside at the link's length. (c) The cord starts from the firewall.
+
+**Q104 — A rule and an override for the socket's breaker** (socket pick list). *Answered (Ali, 2026-11-27): (a), as built.* The Aux PS breaker is `aux_socket_a` unless a chosen socket part with AC watts needs
+more. (a) Not now: no shipped socket gives watts (recommended). (b) A `socket` entry in the
+breaker ratings with its rule, registered in `engine/overrides.py`.
+
+**Q105 — Does choosing a socket fit one?** (socket pick list). *Answered (Ali, 2026-11-27): (a), as built.* (a) No:
+`aux_socket_a` still decides whether a panel has a socket, so a choice shared by all generated
+panels adds none (recommended). (b) Yes: a chosen socket implies one, its rating from a
+catalogue entry naming the part.
+
+**Q106 — The source an alternative's power cites** (finding 30). *Answered (Ali, 2026-11-27): (a); to build.* An
+alternative's power cites its tier's `url`, usually a shop or product page, not the document its
+`power_note` names. (a) Later, a small PR: cite the `sources` entry the note names, or a
+`power_source` key on the tier (recommended). (b) Leave it.
+
+**Q107 — An alternative's inrush with `inrush_basis: datasheet` but `verified: false`** (finding
+30). *Answered (Ali, 2026-11-27): (a); to build.* It is shown as assumed. (a) Cite inrush by `inrush_basis`, as
+power is by `power_basis` (recommended). (b) Keep `verified` as the gate.
+
+**Q108 — The Purdue level of the RedBox and media converter parts** (finding 34). *Answered (Ali, 2026-11-27): (a), as built.* It sets the tag (`PSA1-L2-MC-A01`). (a) L2: they link to the L2 switches, like the
+gateway (recommended, built). (b) No level (`PSA1-RBX`). (c) L1 for the media converter.
+
+**Q109 — The default L2 speed of a media converter row** (finding 34). *Answered (Ali, 2026-11-27): (a); to build.*
+ADR 0038 starts the row at 1G MM; the shipped RMC41 is 100M. (a) Take it from the part's fibre
+port (`io/parts_edit.py`; recommended). (b) Keep 1G, set by hand.
+
+**Q110 — The DC main and its largest branch** (audit 2026-11-27, 2.2). *Open; nothing changed.*
+With the shipped library `psa3` and `ws` build with a 6 A main over a 6 A branch, and `dc_main`
+passes. (a) Warn in `dc_main` when a main is not above its largest branch; ratings unchanged
+(recommended). (b) Raise the main above the largest branch, as CINC is (ADR 0019 amendment; those
+two mains go to 10 A). (c) Leave it.
+
+**Q111 — MCB ratings to add to the shipped sets** (audit 2.7, M102). *Open; nothing changed.*
+Every set stops at 16 A, so a 13 A or 16 A socket cannot be built. (a) Only above 16 A: 20, 25
+and 32 A, and 40 and 63 A where the family has them; nothing sized today changes (recommended).
+(b) The full series, 3, 4 and 13 A too; the 6 A branches set by inrush drop to 3 A. (c) None.
+
+**Q112 — Alternatives for a new device-db record** (audit 4.3, M102, M104). *Open; nothing
+changed.* The database asks for two other brands with three tiers each on every record. (a) A new
+record may have none, one or two brands, and a tier only where a distinct part exists; the rule
+stays for the example's parts (recommended). (b) Keep the rule for every record. (c) No
+alternatives on new records.
+
+**Q113 — Makes for the new device classes** (M104). *Open; nothing changed.* (a) The makes the
+library already has, another only where none of them builds the device; Ali strikes or adds makes
+in the M104 table first (recommended). (b) Ali gives the approved vendor list first. (c) The
+researcher's choice.

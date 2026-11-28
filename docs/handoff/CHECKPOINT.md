@@ -3,6 +3,59 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-11-28: the gap-closure list, audit and UI critique folded into one (Lead)
+
+- **Base:** main at `685f891`. Ali asked to read the UI critique made with the impeccable skill,
+  check it against the audit's actions, and put every must-do action of both in one document.
+  No code changed.
+- **Written:** `docs/superpowers/plans/2026-11-28-gap-closure.md`: 13 conflicts and their
+  resolutions, 15 decisions for Ali, 20 must-do items (G1 to G20), 20 next, 12 later, and a
+  table that places all 46 UI items and every audit and review finding.
+- **The UI critique is a Claude Doc**, not a repo file
+  (<https://claude.ai/artifact/1L2BJcDufh9zQxz3eKbJ5i>); the gap-closure list carries its 46
+  titles. Ali's rule for it: nothing changes until he delegates.
+- **Found on the way:** Ali answered the seven waiting items of 2026-11-21 in another session on
+  2026-11-27, all on the recommended option, and nothing recorded them. They are listed in
+  NEXT.md and in the list's step 0. Three of them changed the library expansion plan (make
+  `Siemens`, retired duplicates, a rack-mount monitor under `console`), which is amended.
+- **Measured for the list:** `run_checks` takes 0.018 s on the example and 0.031 s with 400
+  IEDs, so the checks can run again after every save.
+
+## 2026-11-27: deep audit, workflow review and the library expansion plan (Lead)
+
+- **Base:** main at `92a0115`. Ali asked for a deep audit of the code, the documents and the
+  library, with proof, and a task for the library builder. No code changed.
+- **Written:** `docs/superpowers/specs/2026-11-27-repo-audit.md` (the lead),
+  `…/2026-11-27-workflow-review-after-v0.6.md` (`bom-workflow-reviewer`),
+  `docs/superpowers/plans/2026-11-27-library-expansion.md` (M101–M105 for `device-research` and
+  `library-parts`), `plan.md` "M101–M105" and Q110–Q113.
+- **Found, each reproduced on a copy of `examples/` with the shipped library:** an MCB rating
+  the set lacks passes `validate`, crashes `build` and locks the panel editor, Checks, Preview
+  and Spares; a 6 A DC main over a 6 A branch passes `dc_main`; a 24 V part on the 125 V bus
+  warns at most; a SEL switch gets RUGGEDCOM SFPs; the vendor-list and state checks see 21 of 51
+  BOM parts; heater, hygrostat and supplied smoke detector stop the build; a 13 A socket cannot
+  be built; libyaml is installed and unused (0.71 s against 0.084 s); the Library calls parse the
+  device database every time (0.45 s each).
+- **Gate:** `pytest -x` exited 0 on Ali's PC (run with `-qq`, so no count); ruff and mypy not
+  run.
+- **Not done:** no fix, no dispatch, nothing seen on screen.
+- **Next:** Ali picks from the audit's section 5 and answers Q110–Q113 and the review's eight
+  questions; M101 and M102 can start on the defaults.
+
+## 2026-11-21, night: everything without a decision merged; four items wait for Ali (Lead)
+
+- **Base:** main after the RedBox research PR and this docs PR. Ali asked to keep going until
+  all pending work was done while he slept.
+- **Merged:** M96 one port plan per row (#425, five agents' halves and the loader), M92 in part
+  (#426), M93 research and fixes (#424, #428), M100 external links (#431), Library detail tags
+  (#432), design docs (#433), finding 30 (#435, #437), finding 31 (#436), the socket pick list
+  (#438), the RedBox and media converter (#439, #440, #441). psa-devices 1.22.0.
+- **Waiting for Ali:** ADR 0041 (M88); drafts #427 (M94, R5), #430 (M93 retirement, ADR 0037,
+  Q80; renumber to psa-devices 1.23.0), #434 (PDF logo, ADR 0039); Q98, Q99, Q101; the
+  recommended answers built for Q95–Q97, Q100, Q103–Q105. NEXT §3 has the list.
+- **Not done:** nothing seen on screen; no release (recommend v0.7.0 after the drafts).
+- **Next:** Ali's cards (NEXT §3). Nothing else is waiting.
+
 ## 2026-11-21: ADR 0042 accepted, M99 built (Lead)
 
 - **Base:** main after #420. **PR #421 (M99)**: Ali accepted ADR 0042; `automatic_sfp` takes the

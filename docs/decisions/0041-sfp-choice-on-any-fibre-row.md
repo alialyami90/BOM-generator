@@ -1,6 +1,6 @@
 # 0041. An SFP choice on any row with fibre ports
 
-- Status: Proposed
+- Status: Accepted (Ali, 2026-11-27)
 - Date: 2026-11-21
 - Spec sections: Inputs the tool needs (2. Substation and its panels); Data model and generation
   order (steps 0 and 3); Derivation rules (group C, SFPs)
@@ -27,12 +27,15 @@ switch unit of a side, the external links that land on EXT (plan M61, `network.e
    generated port plan holds (the same `_sfp_needs` the switch rows use), and none otherwise. A
    monitor or KVM keeps no SFP rows (M89).
 3. **A choice nothing uses** (the plan lost that fibre after the choice was made): see question
-   (i). The project always still loads.
-4. **The quantity on a row that is not a sized switch**: see question (ii).
+   (i), answered (a): the choice is kept and Checks warns. The project always still loads.
+4. **The quantity on a row that is not a sized switch**: see question (ii), answered (a): as
+   on a switch.
 5. Derived parts, the library and the golden values are unchanged; the example project sets no
    such choice. ADR 0024's "`sfp` (L1 and L2 switches only)" is amended by this ADR.
 
 ### Question (i): a choice that no allocation of the row uses
+
+*Answered (Ali, 2026-11-27): (a).*
 
 - **(a) A Check warning on the row ("SFP choice for 1G SM is not used"), the choice kept
   (recommended).** The engineer sees it and can clear it; changing the port plan back brings it
@@ -41,6 +44,8 @@ switch unit of a side, the external links that land on EXT (plan M61, `network.e
 - **(c) Refused at load.** Strict, but a change on Panels › Ports could stop a project loading.
 
 ### Question (ii): the SFP quantity on a firewall, EXT switch or other row
+
+*Answered (Ali, 2026-11-27): (a).*
 
 - **(a) As on a switch (M87): the typed total is stored as the spare of that speed and media in
   the row's own `port_plan`; a total below the links is refused, naming them (recommended).**

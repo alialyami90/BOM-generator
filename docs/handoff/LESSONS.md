@@ -637,3 +637,14 @@ The rules are in ADR 0013 and the design spec (R1–R10).
   `Literal[...] | None`; key the order map `dict[str | None, int]` with a `None` entry instead.
   A size-S rule change in an agent's file (here `engine/network.py`) went faster done by the
   lead than dispatched (CLAUDE.md "Agents": a small change needs no agent).
+- **Lead, 2026-11-21 night.** Running five agents at once, each in its own worktree branched
+  from the milestone branch, then cherry-picking their commits, finished M96 in one PR. Two PRs
+  that add plan questions after the same anchor conflict: merge main into the second branch
+  (no force-push) and keep both sides.
+- A `git rebase` that stops on a conflict leaves you mid-rebase: check `git status` before any
+  `commit -a`, or the conflict markers get committed (caught and fixed on the socket branch).
+- An agent's "fix" can contradict an accepted ADR (retiring parts vs ADR 0037 item 1; drawing the
+  PDF logo vs ADR 0039 item 2; R5 for desk parts). Read the ADRs the change touches before
+  merging; such a PR goes up as a draft for Ali, split from the parts that need no decision.
+- Python `read_text`/`write_text` on a CRLF working copy rewrites every line ending; read bytes,
+  normalise to LF, write bytes (git's `autocrlf` restores CRLF).

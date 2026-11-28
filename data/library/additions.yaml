@@ -780,6 +780,135 @@ devices:
     description_template: Device nameplate, white PVC plate 60 x 30 mm, self-adhesive
     alt_group: NAMEPLATE-0828805
     tier: high
+  - part_id: SEL-3355.SIEMENS-LOW
+    category: workstation
+    height_u: 0
+    make: Siemens
+    model: SIMATIC IPC427E
+    ordering_code: 6AG4141-5BB17-0FA0
+    description_template: PSA DA Server/Operator/Engineering Automation Workstation
+    tag_type: SRV/OAS/EAS
+    purdue_level: L2
+    supply_type: VDC
+    voltage_v: 24
+    unit_power_w: 64.8
+    load_type: CONTINUOUS
+    power_supplies: 1
+    input_v_min: 19.2
+    input_v_max: 28.8
+    alt_group: SEL-3355
+    tier: low
+  - part_id: SEL-3355.SIEMENS-MID
+    category: workstation
+    height_u: 2
+    make: Siemens
+    model: SIMATIC IPC647E
+    ordering_code: 6AG4112-3HR13-4BJ1
+    description_template: PSA DA Server/Operator/Engineering Automation Workstation
+    tag_type: SRV/OAS/EAS
+    purdue_level: L2
+    supply_type: VAC
+    voltage_v: 230
+    unit_power_w: 103
+    load_type: CONTINUOUS
+    inrush_a: 80
+    inrush_ms: 3.6
+    alt_group: SEL-3355
+    tier: mid
+  - part_id: SEL-3355.SIEMENS-HIGH
+    category: workstation
+    height_u: 4
+    make: Siemens
+    model: SIMATIC IPC847E
+    ordering_code: 6AG4114-3MR12-3BX1
+    description_template: PSA DA Server/Operator/Engineering Automation Workstation
+    tag_type: SRV/OAS/EAS
+    purdue_level: L2
+    supply_type: VAC
+    voltage_v: 230
+    unit_power_w: 120
+    load_type: CONTINUOUS
+    alt_group: SEL-3355
+    tier: high
+  # Originals researched in data/device-db (redbox-media-converter.yaml, finding 34), not
+  # delivered by the contractor: the build sources them to their record. The ADR 0038 roles at
+  # L2 like the gateway and the GPS clock (a design call, ADR 0030), with no tag pattern. Then
+  # their alternatives that give a power figure, appended by library_entries.py.
+  - part_id: RBX-PT-G503-PHR-PTP-HV  # Moxa PT-G503 Series datasheet v1.1, pp. 1-4
+    category: "redbox"
+    alt_group: "RBX-PT-G503-PHR-PTP-HV"
+    make: "Moxa"
+    model: "PT-G503-PHR-PTP-HV"
+    ordering_code: "PT-G503-PHR-PTP-HV"
+    description_template: "PRP/HSR RedBox, LAN A, LAN B and INTERLINK combo ports (RJ45 or SFP), DIN rail, dual 125 VDC inputs"
+    tag_type: "RBX"  # ADR 0038
+    purdue_level: "L2"
+    supply_type: "VDC"
+    voltage_v: 125  # HV inputs 88-300 VDC
+    unit_power_w: 17.6  # computed in the record: 0.080 A x 220 VDC, the larger of its two figures
+    load_type: "CONTINUOUS"
+    power_supplies: 2
+    height_u: 0
+    input_v_min: 88
+    input_v_max: 300
+    ports:  # three 10/100/1000 RJ45 or 100/1000 SFP combo ports: LAN A, LAN B and INTERLINK
+      - { count: 3, speed: 1G, kind: sfp_slot }
+  - part_id: MC-RMC41-HI-MC  # RuggedCom RMC41 datasheet Rev 1a (2012), pp. 1-4
+    category: "media_converter"
+    alt_group: "MC-RMC41-HI-MC"
+    make: "Siemens"
+    model: "RUGGEDCOM RMC41"
+    ordering_code: "6GK6004-1AC03-0BA0-Z A04"  # the HI digit in Siemens' 48 VDC example: not seen
+    description_template: "Copper-to-fibre media converter, 10/100BASE-TX RJ45 to 100BASE-FX multimode SC, DIN rail, 125 VDC"
+    tag_type: "MC"  # ADR 0038
+    purdue_level: "L2"
+    supply_type: "VDC"
+    voltage_v: 125  # HI supply 88-300 VDC
+    unit_power_w: 5  # datasheet maximum
+    load_type: "CONTINUOUS"
+    power_supplies: 1
+    height_u: 0
+    input_v_min: 88
+    input_v_max: 300
+    ports:
+      - { count: 1, speed: 100M, media: RJ45, kind: fixed }
+      - { count: 1, speed: 100M, media: MM, kind: fixed }
+  - part_id: RBX-PT-G503-PHR-PTP-HV.HIRSCHMANN-LOW  # finding 34: RedBox mode not stated, 0 to 60 C
+    category: redbox
+    height_u: 0
+    make: Hirschmann
+    model: RSPE35
+    ordering_code: RSPE35-24044O7T99SK9V999HHPE2S
+    description_template: Managed PRP/HSR switch, 4 Gigabit combo and 8 Fast Ethernet RJ45 ports,
+      DIN rail, 125 VDC
+    tag_type: RBX
+    purdue_level: L2
+    supply_type: VDC
+    voltage_v: 125
+    unit_power_w: 18
+    load_type: CONTINUOUS
+    power_supplies: 1
+    input_v_min: 48
+    input_v_max: 320
+    alt_group: RBX-PT-G503-PHR-PTP-HV
+    tier: low
+  - part_id: MC-RMC41-HI-MC.COMNET-LOW
+    category: media_converter
+    height_u: 0
+    make: ComNet
+    model: RLMC1005M2-HV
+    ordering_code: RLMC1005M2-HV
+    description_template: Copper-to-fibre media converter, 10/100 copper to multimode ST, DIN rail,
+      125 VDC
+    tag_type: MC
+    purdue_level: L2
+    supply_type: VDC
+    voltage_v: 125
+    unit_power_w: 5
+    load_type: CONTINUOUS
+    power_supplies: 1
+    alt_group: MC-RMC41-HI-MC
+    tier: low
 catalogue_brands:
   mcb:
     - id: hager-mcn-2p  # AC set: Hager gives no DC rating, so no dc_rating_v
