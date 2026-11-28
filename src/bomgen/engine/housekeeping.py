@@ -63,6 +63,14 @@ def kit_role(panel: Panel, library: Library, role: str) -> HousekeepingRef:
     return ref
 
 
+def socket_part(panel: Panel, library: Library) -> str | None:
+    """The panel's socket part when it has a socket (``aux_socket_a``): its own choice from
+    the library's sockets, else the catalogue's."""
+    if panel.options.aux_socket_a is None:
+        return None
+    return panel.options.housekeeping.socket or library.catalogues.housekeeping.socket.part_id
+
+
 def needs_change_over(panel: Panel, library: Library, loose: Sequence[LooseExtra]) -> bool:
     """Whether the panel gets change-over diodes: the option, or on ``auto`` any
     single-fed DC load in the panel or fed from it."""
@@ -106,12 +114,14 @@ def housekeeping(
         diodes = kit.change_over_diodes
         parts += [(diodes.negative, 1), (diodes.positive, 1)]
     socket_a = panel.options.aux_socket_a
-    if socket_a is not None:
-        if socket_a != kit.socket.rating_a:
-            raise EngineError(
-                f"{panel.id}: aux_socket_a is {socket_a} A but the library socket "
-                f"{kit.socket.part_id} is {kit.socket.rating_a} A"
-            )
-        parts.append((kit.socket.part_id, 1))
+    own_socket = panel.options.housekeeping.socket  # aux_socket_a is its rating
+    if socket_a is not None and own_socket is None and socket_a != kit.socket.rating_a:
+        raise EngineError(
+            f"{panel.id}: aux_socket_a is {socket_a} A but the library socket "
+            f"{kit.socket.part_id} is {kit.socket.rating_a} A"
+        )
+    socket = socket_part(panel, library)
+    if socket is not None:
+        parts.append((socket, 1))
     instances = [DeviceInstance(part_id=part_id, qty=qty) for part_id, qty in parts if qty]
     return [device_item(row, library, Group.D) for row in expand_devices(panel, library, instances)]

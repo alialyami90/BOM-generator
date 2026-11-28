@@ -153,3 +153,24 @@ def test_heater_without_a_library_role_is_an_error() -> None:
     p = panel([{"part_id": "SW"}], options={"housekeeping": {"heater": True}})
     with pytest.raises(EngineError, match="no heater part"):
         housekeeping(p, library(SWITCH), Ventilation.FORCED, False)
+
+
+OTHER_SOCKET = device("SOCKET-13", "socket", tag_type="AUX PS", tag_pattern="{prefix}-AUX PS")
+
+
+def socket_parts(**options: Any) -> list[str | None]:
+    p = panel([{"part_id": "SW"}], options=options)
+    lines = flatten(housekeeping(p, library(SWITCH, OTHER_SOCKET), Ventilation.FORCED, False))
+    return [line.part_id for line in lines]
+
+
+def test_socket_row_is_the_panels_chosen_socket() -> None:
+    """The panel's socket from the library's sockets; aux_socket_a is its rating, so the
+    catalogue socket's rating is not asked of it."""
+    parts = socket_parts(aux_socket_a=13, housekeeping={"socket": "SOCKET-13"})
+    assert parts[-1] == "SOCKET-13"
+    assert "SOCKET" not in parts
+
+
+def test_chosen_socket_is_fitted_only_with_a_socket_rating() -> None:
+    assert "SOCKET-13" not in socket_parts(housekeeping={"socket": "SOCKET-13"})

@@ -252,8 +252,8 @@ with the save bar; everything on it is saved together.
   purpose, HWIO override, generated tag, remove; "Add device" opens the picker.
 - **Tabs:** Enclosure (make,
   model, code, H × D × W, base frame, cable entry top, side or bottom, IP rating and colour (M75); on a generated panel also
-  Kind, with *All generated panels* / *This panel only*, M50), Port plans (a small table per
-  switch with an "Engine result" footer), Options (spares, ventilation, diodes,
+  Kind, with *All generated panels* / *This panel only*, M50), Port plans (one section per row of the
+  panel, each headed by its BOM tag, with a table and an "Engine result" footer; M96, see "Departures"), Options (spares, ventilation, diodes,
   main MCB override and the AC and DC spare ratings as derived values, socket, terminals, smoke
   detector, grounding busbars as checkboxes from the catalogue, Cabinet housekeeping (counts, heater,
   hygrostat, each breaker as a derived value, M56), Miscellaneous rows (one per line, printed last in
@@ -271,10 +271,27 @@ with the save bar; everything on it is saved together.
   *Export…* and *Import…* (a menu: update package or CSV). Tabs *Devices*, *Catalogues*, *Review* and *Health*. A
   **pending bar** at the foot while there are unapplied edits (see [`editing.md`](editing.md), "Library
   editing").
-- **Devices tab:** a toolbar (search over part id, make, model and function tags, category, data quality, "Has alternatives", "Assumed values", count); a
-  table (part id, make and model, supply and rated power, data-quality badge) beside a 400 px detail pane. A
-  part that is not released carries a state badge beside its id: *Draft* (warning), *Reviewed* (info),
-  *Obsolete* (bad). "Assumed values" keeps the parts whose power or inrush is assumed (ADR 0037).
+- **Devices tab:** a toolbar (search over part id, make, model and function tags, category, data quality,
+  "Has alternatives", "Assumed values", "List every part", count); a table of **Device**, **Supply**
+  (with the rated power under it) and **Data** (the data-quality badge; only when the library carries a
+  device database) beside a 400 px detail pane. A part that is not released carries a state badge beside
+  its name: *Draft* (warning), *Reviewed* (info), *Obsolete* (bad). "Assumed values" keeps the parts whose
+  power or inrush is assumed (ADR 0037).
+  - **One row per device (M84, Q74, Q82).** The table opens on the originals, each alternative folded
+    under its original (94 rows for 381 parts when built, psa-devices 1.17.0). The API names each
+    alternative's original (`alternative_of`); the page only groups and filters.
+  - **Device cell:** the part's make and model as its name (the model alone when it already starts with
+    the make); a part with no make or no model (a cable or accessory known by its length) leads with
+    its description, then the make or model in muted text (Q84 (a)). The library id is not in the
+    table. Under it a muted line says what the part is for: a switch by its level ("EXT switch"), any
+    other part by its category, then, for an alternative on a row of its own, its tier ("Low tier").
+  - **Alternatives:** an original that has some says "3 alternatives" in a link button with a chevron
+    (`aria-expanded`). Opening it lists them under the original, indented 24 px, by make and then
+    tier (low, mid, high), each with its tier alone as the muted line. A search or filter that only an
+    alternative matches shows its original open on the matching alternatives, with no toggle. The count
+    reads "12 of 94 devices" (originals).
+  - **List every part:** a flat list of every matching part, each its own row with its role and tier;
+    the count reads "40 of 381 parts".
 - **Review tab (M68):** the draft and reviewed parts, pending edits applied: part, state badge, missing
   sources, last change (date, who, note) and actions *Mark reviewed* (draft), *Send back…* (reviewed; a
   dialog asks what needs doing, saved as the part's note) and *Release*. Each action is a pending edit.
@@ -283,8 +300,13 @@ with the save bar; everything on it is saved together.
   to the device editor: parts by state (with *Open Review*), obsolete and still used (where, from the
   projects on this PC), assumed values, no alternative, MCB brands missing a rating of the default set,
   housekeeping roles a brand leaves empty that the default fills.
-- **Detail pane:** tabs *Overview*, *Datasheet*, *Alternatives* (the compact comparison list with *Use…* and
-  *Compare in full*), and *Edit device* in the pane header.
+- **Detail pane:** headed by the part's name; under it what the part is for, for an alternative "Low
+  tier alternative to <original's name>", then the library id in mono (the key projects and links use).
+  Tabs *Overview* (it keeps the Part ID row, and after Category a **Function tags** row: the part's
+  tags as read-only plain badges, the words search matches such as "24-port"; no row when the part
+  has none; M81 open end, built on `feat/library-detail-tags`), *Datasheet*, *Alternatives* (the compact comparison list
+  with *Use…* and *Compare in full*), and *Edit device* in the pane header. Review, Health and the
+  Alternatives tab still lead with the id.
 - **Catalogues tab:** a segmented switch (MCBs, Aux contacts, Terminal blocks, Busbars, Housekeeping); brand
   tabs with a *Default* badge, *Make default*, *Add brand…*; an editable table with *Add row* and per-row
   remove. Housekeeping is a role table with *Change…*.
@@ -476,9 +498,16 @@ reviewed by the design owner and is the intended behaviour; the prototype in
     device* menu with the same sentence.
   - *Add a device* also offers RedBox and Media converter (M73, ADR 0038); a new row of
     either starts with one L2 port, like a gateway.
-  - SFP sub-rows show the media and speed, and the first option reads "Automatic: same
-    make first". Under each, the links, spare, extra and total of each BOM row with the
+  - SFP sub-rows show the media and speed, and the first option reads "Automatic: <make
+    model>", naming the part the engine takes (M86): the switch's own make's
+    extended-temperature SFP, its lowest tier rated down to -40 °C, else its mid tier (M97, M99,
+    ADR 0042). Under each, the links, spare, extra and total of each BOM row with the
     rule (M49); spare and extra are derived values set through the save bar.
+  - A part is named by its make and model, never by its library id, in the part select, the
+    Device picker and the *Add a device* dialog (M83, Q82). An alternative says "Low-tier alternative
+    to <original>". Each row offers its own parts only, with *Search all parts* as the way out;
+    `components.md` "Device picker" has the rule. The prototype's select lists "part id · make model"
+    of the whole category.
   - Time accessories write at once, not through the save bar. *Add accessory* needs
     the loose material's host panel; without one the row points to Loose material.
   - At 20 or more rows a row's strip stays open while one of its values is being edited
@@ -530,6 +559,18 @@ reviewed by the design owner and is the intended behaviour; the prototype in
   Output."
 - **Library.** "Partial" data quality uses the plain badge with an info icon;
   amber is kept for a problem.
+- **Library › Devices (M84).** The prototype lists every part flat, with the part id in mono as the
+  first column and make and model in the next. The app lists the originals, each with its
+  alternatives folded under it, names a part by its make and model and leaves the id to the detail
+  pane (Q82); see "Library" above. *List every part* gives the flat list back.
+- **Panel editor › Port plans (M96).** The prototype shows one table per switch. The app shows one
+  section per row of the panel, because two rows may hold one part: the heading is the device's name,
+  the row's BOM tag in mono, then the part id in muted mono. A sized switch's section is read-only
+  ("Worked out by the switch sizing from Parts"); a device with no L2 link and no written plan reads
+  "Not on the network, so it has no port plan." (M89). When one device has two rows in a panel (after a
+  move override) they share the device's one plan, so the edit table, *Add allocation* and *Serial
+  ports* show only in the first section; the second reads "Edited above: the device's rows share one
+  port plan." and shows only its own engine result (Q97 (a)).
 - **Home.** With no projects the table is replaced by "No projects yet" with the
   workspace folder, and the library-update banner stays.
 

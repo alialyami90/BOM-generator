@@ -46,5 +46,6 @@ An ADR stays "Proposed" until Ali accepts it in review.
 | 0038 | [RedBox and media converter roles](0038-redbox-and-media-converter-roles.md) | Accepted (Ali, 2026-11-04) |
 | 0039 | [PDF export of the issued sheets](0039-pdf-export.md) | Accepted (Ali, 2026-11-04) |
 | 0040 | [Overrides listed in Checks, reasons for risky ones](0040-overrides-in-checks-and-reasons.md) | Accepted |
-| 0041 | [An SFP choice on any row with fibre ports](0041-sfp-choice-on-any-fibre-row.md) | Proposed |
+| 0041 | [An SFP choice on any row with fibre ports](0041-sfp-choice-on-any-fibre-row.md) | Accepted (Ali, 2026-11-27) |
 | 0042 | [Operating temperature on library parts](0042-operating-temperature-on-library-parts.md) | Accepted |
+| 0043 | [One make name for the RUGGEDCOM family](0043-one-make-name-for-the-ruggedcom-family.md) | Accepted (Ali, 2026-11-27) |

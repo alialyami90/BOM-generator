@@ -27,6 +27,7 @@ from bomgen.io.references import (
     mirror_issues,
     panel_issues,
     project_issues,
+    socket_issues,
     substation_issues,
 )
 from bomgen.io.yaml_source import YamlSource, read_yaml
@@ -437,6 +438,9 @@ def _generated_panel_issues(
                 issues.append(
                     Issue(source.path, format_location(bar_loc), message, source.line_for(bar_loc))
                 )
+        housekeeping = own.get("housekeeping")
+        socket = housekeeping.get("socket") if isinstance(housekeeping, dict) else None
+        issues += socket_issues(source, (*loc, "housekeeping", "socket"), socket, library)
     return issues
 
 

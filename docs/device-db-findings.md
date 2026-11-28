@@ -147,12 +147,29 @@ height, ports) and the MCB brand sets. Ali chose to keep the iC60N as the defaul
     1202B/C has its catalogue page's 30 W maximum. The other nine publish no figure (the RTU540
     is discontinued, the 560CMG10 does not exist, and the IPC pages give only supply ratings);
     they say `power_basis: not_given` with what was searched.
+    *Researched again 2026-11-21 (first PR of two):* the three Siemens IPCs now have figures from
+    their operating instructions: IPC427E 64.8 W maximum at 24 V (A5E37454814-AB p. 105), IPC647E
+    103 W typical for the Core i7 base device with an 80 A, 3.6 ms inrush (A5E45589180-AA pp. 144-145)
+    and IPC847E 120 W typical for the Xeon base device (A5E43920357-AA p. 153). Six stay
+    `not_given`: the RTU540 (discontinued; a 5.4 W figure seen in a search summary of the Scribd copy
+    could not be read, so it is not recorded) and the 560CMG10 (no data sheet; it appears in an ABB
+    module overview next to the 560CIG10, so it may not be a CMU) in `SEL-3555-GW`, `SEL-3555-RTAC`
+    and `SEL-2240`. Their notes propose replacements: the RTU530 line (530CID01 or 530CID02), which
+    Hitachi names as the RTU540's successor, and the 560CMR02 on two 560PSU01. No figure was found for
+    either: Hitachi gives the 560CMR02 about 2.5 W alone (CMU only, release 12 page) and the
+    560PSU01 only a 44 W output. The second PR adds the tiers with a figure to the library.
 31. **DI-module alternatives carry no `di_inputs`.** Their input counts differ from the
     original's and were not researched per module, so the library leaves the field out.
     A project that swaps in one of them needs the count added first. (`SEL-2244-2`)
     *Researched 2026-11-01 (M41b):* the Siemens tiers give 16, 32 and 32 inputs (one or two
     SICAM A8000 DI-8112 or DI-8113 modules of 16 inputs each, RS listings). The Hitachi tiers'
     boards are not identified, so they still have none.
+    *Sourced to the manufacturer 2026-11-21 (finding 31 PR 1):* Siemens' SICAM A8000 partner
+    presentation (VAR Partner Day 2019, slide 7) lists DI-8112 (DC 110 V) and DI-8113 (DC 220 V)
+    as "16 binary inputs", and the A8000 Industry Profile (p. 2) lists DI-8110/11/12/13 as 2x8
+    inputs. `di_inputs` is per unit as ordered: 16 (low, one DI-8112), 32 (mid, 2 x DI-8112),
+    32 (high, 2 x DI-8113); both URLs are in each tier's `sources`. The Siemens mall pages
+    returned 403 and no data sheet was found. The library parts follow in a second PR.
 32. **No published inrush to apply (audit ALI-9, M42).** 91 powered parts of psa-devices 1.13.0
     have no `inrush_a`. Contractor library v2 searched the full datasheet or manual of 63 of
     them and found no supply inrush (`inrush_a` `not_given` in
@@ -200,3 +217,21 @@ height, ports) and the MCB brand sets. Ali chose to keep the iC60N as the defaul
     "GPS clock", "IO chassis"). That was a build.py change, not a record. Not confirmed: the
     SICAM CP-8050 pair composition (the Siemens redundancy page was unreadable), and the Rittal
     VX25 800x2000x1000 code (`ENCL-RAWABI-2100` high) is still missing.
+34. **A RedBox and a media converter for ADR 0038 (researched 2026-11-21).**
+    psa-devices has no part for the `redbox` and `media_converter` roles, so two records are in
+    `redbox-media-converter.yaml`. The library-parts PR adds the parts (its test list
+    `NOT_YET_IN_LIBRARY` then empties). *RedBox:* Moxa PT-G503-PHR-PTP-HV (datasheet v1.1, Jan 2021): 3 combo
+    ports (one INTERLINK, LAN A, LAN B), DIN rail, 88-300 VDC dual inputs, -40 to 85 C. Power is only
+    given as current (0.150 A at 110 VDC, 0.080 A at 220 VDC); the 17.6 W recorded is computed. The
+    spec table says -40 C and the ordering table -45 C. No inrush is published. *Media converter:*
+    Siemens RUGGEDCOM RMC41 (RuggedCom datasheet Rev 1a, 2012): 1 x 10/100TX + 1 x 100FX MM SC,
+    5 W max, HI 88-300 VDC, -40 to 85 C. The HI article number 6GK6004-1AC03-0BA0-Z A04 is built from
+    Siemens' published 48 VDC example (p. 17 of the compact-switch ordering overview), so it is not
+    verified as seen. Alternatives: Siemens RSG907R (published example 6GK6490-7RB00-1CN1-Z) and
+    RSG909R (derived code), Hirschmann RSPE35 (0 to 60 C, RedBox mode not stated on the page);
+    Moxa PTC-101-M-SC-HV and -S-SC-HV (no wattage: the datasheet gives 350 to 200 mA at 100 to
+    240 V and repeats "VAC" in the DC row), ComNet RLMC1005M2-HV (5 W from a search summary, page
+    not opened) and RLMCSFP-HV. Not found: any power figure for the Siemens RedBoxes and the ComNet
+    RLMCSFP-HV; an inrush figure for any part; a Hirschmann RedBox with 125 VDC and -40 C (the
+    RED25 takes 12-48 VDC and 0 to 60 C). The RMC30, named in the task, is a serial device
+    server, not a media converter; Moxa IMC-21GA takes 12-48 VDC only, so it was not recorded.

@@ -61,8 +61,15 @@ CONTRACTOR_DELIVERY = "contractor delivery 2026-10-31"
 # (data/device-db/network.yaml). They take no port until the database settles them.
 OTHER_MEDIA = frozenset({"SFP-100M-FX-MM.CISCO-HIGH", "SFP-100M-FX-MM.MOXA-HIGH"})
 
-# Plan M93: a category's first word that its tag writes in capitals
-ACRONYMS = {"gps": "GPS", "io": "IO", "kvm": "KVM", "rtac": "RTAC", "sfp": "SFP"}
+# Plan M93: a category's first word that its tag writes in capitals (RedBox: ADR 0038's name)
+ACRONYMS = {
+    "gps": "GPS",
+    "io": "IO",
+    "kvm": "KVM",
+    "redbox": "RedBox",
+    "rtac": "RTAC",
+    "sfp": "SFP",
+}
 
 
 def datasheets(device_db: Path = DEVICE_DB) -> dict[str, dict[str, Any]]:
@@ -127,7 +134,11 @@ def build(example: str, figures: dict[str, dict[str, Any]], additions: str, foun
     _override(data["catalogues"], overrides.get("catalogues") or {})
     data["devices"].extend(extra["devices"])
     data["catalogue_brands"]["mcb"].extend(extra["catalogue_brands"]["mcb"])
-    delivered = {device["part_id"] for device in extra["devices"]}
+    # a tier is a device-db alternative the M14 generator appended, not a contractor part; nor
+    # is an original with a device-db record: it was researched there (finding 34)
+    originals = {d["part_id"] for d in extra["devices"] if d.get("tier") is None}
+    delivered = originals - found.records.keys()
+    researched = originals & found.records.keys()
     replaced = _give_sfps_their_originals_port(data["devices"])
     temperatures = _temperatures(found.records)
     for device in data["devices"]:
@@ -144,6 +155,10 @@ def build(example: str, figures: dict[str, dict[str, Any]], additions: str, foun
         if device["part_id"] in replaced:
             ref = f"the port of {replaced[device['part_id']]}, the part it replaces"
             sources["ports"] = {"kind": "assumed", "ref": ref}
+        if device["part_id"] in researched and "ports" in sources:
+            record = found.records[device["part_id"]]
+            if not record["datasheet"].get("port_groups"):  # its datasheet's ports, as text
+                sources["ports"] = {"kind": "datasheet", "ref": _datasheet_ref(record)}
         if sources:
             set_entry(device, "sources", CommentedMap((k, _flow(v)) for k, v in sources.items()))
     text = re.sub(r"(\S) +# " + re.escape(OVERRIDE), r"\1  # " + OVERRIDE, dump_text(data))

@@ -35,15 +35,15 @@ list owned files instead of finished milestones, and their state is kept here.
 
 | Agent | Former thread | State |
 |---|---|---|
-| Main session (lead) | Lead: Deliver the engineering workflow plan | Owns review, merges, releases, relays and the core modules; v0.6.0 released; M99 built by the lead (#421, 2026-11-21); next M96, M92 to M94, M88 |
-| `issue-outputs` | W2 Issue outputs and revisions | Blocked on Use Excel test; the built-in PDF renderer leaves out the header logo |
-| `library-parts` | W1 Library parts, review and function tags | M84, M85 and M98 (the `operating_temp_c` field, #419) done; next M93 after the research; the Library detail pane does not show tags |
-| `device-research` | New: datasheet research for `data/device-db/` | M98's SFP temperatures done (#418); next M93's duplicates and defects, and a RedBox and a media converter part |
-| `panel-detailing` | W3 Panel notes, misc rows and labels | M89's Ports tab done (#404); the socket pick list is open |
-| `panel-layout` | New: the layout engine, Panels board and Device preview | M96 (port plans per row), M94 to confirm; ALI-8 hand test pending |
-| `parts-network` | W4 Parts and network | M83, M86, M87, M89, M90, M91, M97 done (M99 done by the lead, #421); next M88 after ADR 0041 and its half of M96 after `panel-layout` |
-| `setup-design-basis` | W5 Setup and design basis | M95's two app faults done (#406); nothing open |
-| `ui-design` | New: design in `docs/ui/`, audits and polish | Not started; first task is to record M83 and M84 in the design docs |
+| Main session (lead) | Lead: Deliver the engineering workflow plan | Owns review, merges, releases, relays and the core modules; v0.6.0 released; 2026-11-21 night: M96, M92 (part), M93 fixes, M100 and open ends merged; drafts #427, #430, #434 and ADR 0041 wait for Ali |
+| `issue-outputs` | W2 Issue outputs and revisions | M96 cables, M100 (#431) done; PDF header logo in draft #434 (ADR 0039); Use Excel test still Ali's |
+| `library-parts` | W1 Library parts, review and function tags | M93 fixes (#428), Library tags (#432), finding 30 parts (#437) done; M93 retirement in draft #430 (Q80, ADR 0037); RedBox and media converter parts (psa-devices 1.22.0) done |
+| `device-research` | New: datasheet research for `data/device-db/` | M93 research (#424), findings 30 and 31 (#435, #436) done; a RedBox and a media converter researched (finding 34) |
+| `panel-detailing` | W3 Panel notes, misc rows and labels | M96 Ports tab (Q97) and the socket pick list (#438) done; nothing open |
+| `panel-layout` | New: the layout engine, Panels board and Device preview | M96 done (#425); M94 in draft #427 (R5, waits for Ali); ALI-8 hand test pending |
+| `parts-network` | W4 Parts and network | M83, M86, M87, M89, M90, M91, M97 done (M99 done by the lead, #421); M96 Parts half done (#425); next M88 after ADR 0041 |
+| `setup-design-basis` | W5 Setup and design basis | RedBox and media converter nameplate patterns (#441) done; nothing open |
+| `ui-design` | New: design in `docs/ui/`, audits and polish | M83, M84, M96, M97, M99 recorded in `docs/ui/` (#433) |
 | `bom-workflow-reviewer` | Review BOM workflow for missing user inputs | Done |
 
 ## Working rules
