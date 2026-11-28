@@ -46,7 +46,7 @@ workbook or the spec. Those are open questions for Ali, not changes.
 | `fibre-feature-parts.yaml` | Plan M102: LC-LC patch cords (2 m and 5 m, multimode and single-mode), SFPs for the SEL, Siemens, Cisco and Fortinet hosts, the fibre count of the Hubbell FEUR shelves |
 | `housekeeping-feature-parts.yaml` | Plan M102: enclosure heater, hygrostat and door switch for the housekeeping roles (ADR 0032) |
 | `mcb-ratings.yaml` | Plan M102: the 20, 25, 32, 40 and 63 A ratings of the six shipped MCB sets (Q111) |
-| `new-class-parts.yaml` | Plan M104: consoles and KVM, serial device servers, time distribution (clock platform, PTP to IRIG-B), a substation computer, a rack monitor, a printer, a copper patch panel and cords, a station router |
+| `new-class-parts.yaml` | Plan M104: consoles and KVM, serial device servers, time distribution (clock platform, PTP to IRIG-B), a substation computer, a rack monitor, a printer, a copper patch panel and cords, a station router; second run: a SICAM A8000 gateway, a RedBox and two media converters that take 88-300 V DC, and (record only, no library part) DC/DC converters and a DC/AC inverter for the 125 V DC bus |
 
 The three plan M102 files and `new-class-parts.yaml` (plan M104) hold new records: parts the example library does not have (the shipped
 library gets them in M103). A new record may have none, one or two other brands, and a tier only
@@ -59,6 +59,11 @@ A new-class record gives the library category it becomes and its supply (`supply
 `datasheet.ratings`, because the datasheet block has no supply keys; a part that is not powered says
 `supply_type: none`. A new network part (server, converter, clock, router) may list `datasheet.port_groups`
 as a switch does. A part whose power, height or ports cannot be sourced is not recorded.
+A DC/DC converter or inverter record (`library_category: dc_dc_converter` or `dc_ac_inverter`, plan M104
+second run) is record-only: no library part follows until gap-closure L8 decides. It gives its input range
+(`input_v_min`, `input_v_max`) and, under `datasheet.ratings`, `output_voltage_v`, `rated_output_w`,
+`efficiency_pct` and `loss_w`; `datasheet.power.max_w` is the input power at the rated output (rated output
+divided by the efficiency, `power_basis: computed`), the load it puts on the 125 V DC bus.
 A new device record holds its model and ordering code in `datasheet.full_name` and, for a cable,
 `datasheet.ordering_code_decoded`, and names the library parts that can host it in
 `datasheet.ratings.library_hosts` (by part id). An MCB record of a rating the example library lacks
@@ -108,7 +113,7 @@ records:
         tiers:
           low:  {model, ordering_code, description, unit_power_w, url, notes, verified,
                  height_u, mounting_kind, supply_type, voltage_v, input_v_min, input_v_max,
-                 supply_option, supply_ok, power_supplies, power_basis, power_note,
+                 supply_option, supply_ok, power_supplies, power_basis, power_note, power_source,
                  inrush_a, inrush_ms, inrush_basis, inrush_note, port_groups, airflow_m3h,
                  di_inputs, operating_temp_c, ratings, sources}
           mid:  {...}
@@ -156,6 +161,9 @@ part and its branch MCB can be sized from its own data:
   (current × voltage, with the arithmetic in `power_note`) or `assumed` (reason in
   `power_note`). A powered tier with no published figure leaves `unit_power_w` out and
   says `power_basis: not_given`, with what was searched in `power_note` (finding 30).
+- `power_source`, only where `power_note` does not name the site of the `sources` entry it
+  reads: that entry's URL. `data/library/build.py` cites the entry the note names ("RS"
+  names an rs-online.com page), else this one, else the tier's `url` (plan Q106).
 - `di_inputs` on a digital input module: the inputs the tier provides as ordered (two
   modules give twice one module's count), from the page in `sources` (finding 31).
 - `inrush_a` (peak A) and `inrush_ms` where a datasheet gives them, with `inrush_basis`

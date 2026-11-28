@@ -33,9 +33,12 @@ from bomgen.library_store.store import LibraryStore
 from bomgen.models.bom import BuildResult
 from bomgen.models.project import _FILE_NAME_FORBIDDEN
 from bomgen.models.report import CheckReport, CheckStatus, PreviousIssue
+from bomgen.models.substation import IssueRecord
 from bomgen.revision import (
     change_list,
     compare_with_previous,
+    edited_since,
+    inputs_sha256,
     previous_from_record,
     read_previous_issue,
     record_warning,
@@ -147,11 +150,12 @@ def build_target(project_file: Path, substation_id: str, store: LibraryStore) ->
     found = resolve(project_file, substation_id, store)
     folder = found.file.parent / OUT_FOLDER
     loaded = found.loaded
-    name = sheets = revision = None
+    name = sheets = revision = inputs = None
     flags = 0
     issue: dict[str, Any] = {"refusal": None, "record": None}  # ADR 0036
     if loaded is not None:
         issue = _issue(loaded)
+        inputs = inputs_sha256(loaded)
         name = workbook_name(loaded)
         revision = loaded.documents[loaded.substation.document].rev
         try:
@@ -175,12 +179,15 @@ def build_target(project_file: Path, substation_id: str, store: LibraryStore) ->
         "flags": flags,  # the engine checks' open warnings, as Checks counts them
         "include": sorted(loaded.substation.output.include) if loaded else [],  # ADR 0035
         "issue": issue,
+        "inputs": inputs,  # plan G11: a build's result stands while its inputs are these
         "problems": problems_of(project_file, found, store) + _not_ready(found),
     }
 
 
 def _issue(loaded: LoadedSubstation) -> dict[str, Any]:
-    """Why Build as issued is refused, and the latest record the next build compares with."""
+    """Why Build as issued is refused, and the latest record the next build compares with;
+    for the issue line (plan G11), the record of the register's rev, the latest record and
+    whether the inputs changed since the register's rev was issued."""
     records = loaded.substation.issues
     record = None
     if records:
@@ -190,7 +197,19 @@ def _issue(loaded: LoadedSubstation) -> dict[str, Any]:
             "file": latest.file.as_posix(),
             "warning": record_warning(loaded),
         }
-    return {"refusal": issue_refusal(loaded), "record": record}
+    rev = loaded.documents[loaded.substation.document].rev
+    issued = next((r for r in reversed(records) if r.rev == rev), None)
+    return {
+        "refusal": issue_refusal(loaded),
+        "record": record,
+        "issued": _dated(issued),
+        "last": _dated(records[-1] if records else None),
+        "edited": edited_since(loaded, issued) if issued is not None else None,
+    }
+
+
+def _dated(record: IssueRecord | None) -> dict[str, str] | None:
+    return None if record is None else {"rev": record.rev, "date": record.date.isoformat()}
 
 
 def summary_rows(loaded: LoadedSubstation, result: BuildResult) -> list[dict[str, Any]]:
@@ -362,6 +381,7 @@ def build_file(
     report = outcome.checks
     assert report is not None
     issued = not_issued = None
+    inputs: str | None = inputs_sha256(loaded)
     if issue is not None and report.failed:
         rev = loaded.documents[loaded.substation.document].rev
         not_issued = f"Rev {rev} was not recorded as issued."  # docs/ui/states.md 6.1
@@ -374,6 +394,7 @@ def build_file(
             overrides=risky_notes(loaded, outcome.result),
         )
         issued = {"rev": recorded.rev, "file": recorded.file.as_posix()}
+        inputs = recorded.inputs_sha256
     return {
         "path": path,
         "size": path.stat().st_size,
@@ -387,6 +408,7 @@ def build_file(
         "record_warning": warning,
         "issued": issued,
         "not_issued": not_issued,
+        "inputs": inputs,  # plan G11: what it was built from, as build_target gives it
     }
 
 

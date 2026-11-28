@@ -1069,6 +1069,7 @@ records:
         unit_power_w: 42
         power_basis: datasheet_typical
         power_note: Rated power loss 42 W, Siemens data sheet 6GK53244GG104JR2 (5/29/2025), pp. 1-2.
+        power_source: https://www.mouser.com/datasheet/3/5917/1/6GK53244GG104JR2_datasheet_en.pdf
         inrush_basis: not_given
         port_groups:
         - ports: 16 x GbE RJ45
@@ -1124,6 +1125,7 @@ records:
         power_basis: datasheet_max
         power_note: 'RSG2300 series datasheet: 32 W maximum. The older RSG2300 installation guide table
           gives 25 W max for every PSU type; 32 W is kept as the higher value.'
+        power_source: https://cdn.shopify.com/s/files/1/0455/5286/1338/files/RSG2300_series.pdf
         inrush_basis: not_given
         port_groups:
         - ports: Fixed 10/100TX
@@ -1176,6 +1178,7 @@ records:
         power_basis: datasheet_max
         power_note: 'RST2228 installation guide section 5.1: HV AC/DC max 77 W / 76 W (based on nominal
           input and 60 W output load).'
+        power_source: https://www.manualslib.com/manual/1618609/Siemens-Ruggedcom-Rst2228.html?page=37
         inrush_basis: not_given
         port_groups:
         - ports: Slot 0 uplinks
@@ -1286,6 +1289,7 @@ records:
         power_basis: datasheet_max
         power_note: 'ISA 3000 data sheet: power consumption 24 W (single figure, not split into typical
           and maximum).'
+        power_source: https://bxin.cisco.com/c/dam/global/zh_cn/products/collateral/security/industrial-security-appliance-isa/data-sheet-c78-735839.pdf
         inrush_basis: not_given
         port_groups:
         - ports: GE copper
@@ -1320,6 +1324,7 @@ records:
         unit_power_w: 24
         power_basis: datasheet_max
         power_note: 'ISA 3000 data sheet: power consumption 24 W.'
+        power_source: https://bxin.cisco.com/c/dam/global/zh_cn/products/collateral/security/industrial-security-appliance-isa/data-sheet-c78-735839.pdf
         inrush_basis: not_given
         port_groups:
         - ports: GE SFP

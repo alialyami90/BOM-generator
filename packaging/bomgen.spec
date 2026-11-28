@@ -24,7 +24,8 @@ bomgen_modules = ["bomgen", *collect_submodules("bomgen")]
 # pywebview picks its platform backend at run time (plus the hook from
 # pyinstaller-hooks-contrib); install it with `pip install ".[app]"`.
 webview_modules = collect_submodules("webview")
-hiddenimports = bomgen_modules + webview_modules
+# yaml._yaml is libyaml: PyYAML imports it inside a try, so name it (plan N3)
+hiddenimports = bomgen_modules + webview_modules + ["yaml._yaml"]
 excludes = ["tkinter"]
 
 # The window loads bomgen/app/ui/index.html next to bomgen/app/window.py, and

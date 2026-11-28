@@ -70,8 +70,8 @@ def test_the_researched_database_loads_and_keys_on_part_id() -> None:
 
     expected = sum(len(yaml.safe_load(data)["records"]) for data in files.values())
     # + the RedBox and the media converter (finding 34), + 23 feature-part records (plan M102),
-    # + 15 new-class records (plan M104)
-    assert len(records) == expected == 104
+    # + 15 new-class records (plan M104), + 7 of its second run (gateway, RedBox, converters)
+    assert len(records) == expected == 111
     switch = records["RST2228-L1-24MM"]
     assert isinstance(switch, DeviceRecord)
     assert switch.kind == "device"
@@ -293,6 +293,12 @@ def test_a_tier_may_describe_its_supply() -> None:
 )
 def test_a_tier_supply_value_outside_its_rule_is_refused(extra: str, field: str) -> None:
     _refused(_tier(extra), f"low.{field}")
+
+
+def test_q106_a_tier_may_name_the_source_its_power_is_read_from() -> None:
+    parse_device_records(
+        _tier("power_note: n, power_source: 'https://a/ds.pdf', sources: ['https://a/ds.pdf']")
+    )
 
 
 def test_a_tier_may_carry_inrush_figures() -> None:

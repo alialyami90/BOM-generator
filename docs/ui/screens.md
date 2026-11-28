@@ -49,8 +49,10 @@ project file become available.
 
 **2. New project, first substation, next substations.** Home → New project
 (name, client, folder, first substation). The project page opens on Substations.
-"Create from this…" on a substation row opens New substation: choose to start
-blank or from a copy, then id, name, first cabinet number and tag prefix. A copy
+"Create from this…" on a substation row opens New substation: the name, then where it starts (blank, a
+template or a copy). A blank one takes two steps (plan N8, `editing.md` "New substation: two steps"): its cabinets,
+then its design basis, prefilled from the previous substation and marked **Assumed** until the engineer confirms
+or changes each value. A copy
 keeps equipment, network, spares, constants and loose material; it does not copy
 manual layout changes, build output or document numbers.
 
@@ -124,8 +126,10 @@ line. "Apply to form" is available only when the YAML is valid.
 - **States:** unsaved; invalid field; library older than active.
 
 ### Substation settings
-Only what belongs to this substation: *Design basis* (voltages, time sync, Purdue scope, tag side
-letters and first numbers, nameplate text per category (M75), notes: defaults only, ADR 0031), *General* (name, which is also the BOM title line, and a
+Only what belongs to this substation: *Design basis* (voltages, time sync, Purdue scope, vendor list, tag side
+letters and first numbers, nameplate text per category (M75), notes: defaults only, ADR 0031; the first five
+carry an **Assumed** badge and a **Confirm** button while the app filled them in and nobody has confirmed them, with
+**Confirm all** in a banner at the top of the tab: plan N8, `editing.md` "New substation: two steps"), *General* (name, which is also the BOM title line, and a
 read-only "From the project" block with a link to the project page), *Documents*
 (which register entry each calculation sheet prints; cabinet BOMs choose theirs on
 each panel), *Output* (main document, file-name pattern with the resulting name,
@@ -178,7 +182,14 @@ with the save bar; everything on it is saved together.
      panels in; **Move up** and **Move down** in each row's menu change it.
      A common row (not A and B) has a **Panel** select, Automatic or a panel number (M74): not a
      pin, so a unit that does not fit there goes where there is room and Panels warns.
-     Every row has a **Rack priority** select beside it (M76): Automatic (its category's) or 1 to 4.
+     Every row has a **Rack priority** select (M76): Automatic (its category's) or 1 to 4.
+     **A row is a summary, and one row at a time is open (plan N10, M125).** At rest a row shows its role, a
+     one-line summary of the part (height, power, supply, A and B, the overrides counted), at most two attention
+     marks (an error, "24 V DC supply", "Not on the vendor list"…), and the part, part number and quantity
+     fields. The **focused row** also shows its details: the library values, A and B, Cable manager, Alarm on
+     branch MCB trip, Rack priority and Panel, the L2 link, the SFP rows (on every row with fibre, M88), BOM
+     text and accessories. Components and focus rules: `components.md` "Part row", `editing.md` "Parts rows:
+     focus and unsaved changes".
   4. **Catalogue brands:** MCB make and series (AC and DC, one select each, as in Settings) and Terminal
      blocks. No part number, no overrides.
 
@@ -188,8 +199,8 @@ with the save bar; everything on it is saved together.
   type more switches per side, a reset back. Under them, the busier side's **port budget** per level
   (all ports, reserved, kept spare, in use, free) with the reserved and spare rules. A count below the
   sizing's leaves the card with the engine's reason and a **Use the automatic L1 count** button.
-- **Behaviour:** picking a part fills the row's details strip from the library. A value clicked in the
-  strip becomes an input; a value that differs from the library is an **override**, marked, with a reset.
+- **Behaviour:** picking a part fills the row's data from the library. A value clicked in the row's details
+  becomes an input; a value that differs from the library is an **override**, marked, with a reset.
   The Result card recalculates after each change, as before. Rows with no part number get a warning on
   Checks ("printed with the library model"). A part whose power or inrush is assumed gets an *Assumed
   power* or *Assumed inrush* warning badge under its strip, its title naming what the figure rests on.
@@ -201,11 +212,16 @@ with the save bar; everything on it is saved together.
   change its data." and offers no overrides.
 - **Show panel layout** (was *Generate preview*) opens Panel layout. With unsaved changes it is disabled, and its hint says
   "Save your changes first".
-- **States:** new substation (setup card; IED count required; only the rows of the default order, each
-  with no part); set up and clean; overrides present; an override that is invalid (inline error and the
-  save bar's sentence); a row whose part is not in the active library (the id in error, "Pick another
-  part", an empty strip); 20 or more rows (strips collapse to a one-line summary per row; the save bar
-  never covers the last row).
+- **Add, remove and move a row work with an unsaved draft** (plan N10): they write at once with an Undo, the draft
+  is kept and follows its row, and removing a row takes only that row's draft with it. Nothing locks while a value
+  is unsaved except *Show panel layout*, which needs the saved parts.
+- **States:** new substation (setup card with its "Confirm the design basis" step while a value is assumed; IED
+  count required; only the rows of the default order, each with no part); set up and clean (one row focused);
+  an unsaved draft on rows that are not focused; overrides present; an override that is invalid (the error mark
+  at rest, the inline error in the details and the save bar's sentence); a row whose part is not in the active
+  library (the mark and a `danger` border at rest, the id in error and "Pick another part" in the details); a part
+  for another supply voltage (the mark "24 V DC supply"); 20 or more rows (the same model; the save bar never
+  covers the last row).
 
 ### Panels
 - **Header actions:** Undo, Reset to automatic, Add hand-written panel….
@@ -220,8 +236,9 @@ with the save bar; everything on it is saved together.
   are counted under the column and take no rack space. Common devices (GPS,
   RTAC, I/O) sit in the same panels as the A and B units; there is no common
   column.
-- **Select, move, pin, delete:** selecting a device shows its tag and an action bar:
-  "Move pair…", "Move this unit only…", **Pin here** or **Unpin**, "Delete pair". A device that has no
+- **Select, move, pin, delete:** selecting a device shows its tag and an action bar above the racks (the same
+  bar as on Panel layout, `components.md` "Rack"): Up 1 U and Down 1 U, "Move pair…", "Move this unit only…",
+  **Pin here** or **Unpin**, **Open on Parts**, "Delete pair", **Keys**. A device that has no
   partner shows "Move…" and "Delete". The partner of the selection is outlined.
   Dragging does the same as "Move pair…" and also sets the position; Alt+drag moves only the unit. A pair
   moves to panels (2n−1, 2n); a single A unit moves only to odd panels and a
@@ -236,8 +253,9 @@ with the save bar; everything on it is saved together.
 - **Undo and reset:** every move or deletion is one undo step (toast Undo and
   Ctrl+Z). "Reset to automatic" asks for confirmation, states how many moves and
   deletions are removed, and can be undone.
-- **Keyboard:** Tab to a device, Enter selects, then Tab to the action bar;
-  "Move…" opens the destination list. Delete removes the focused device.
+- **Keyboard:** the one key map of both rack screens (`editing.md` "Racks: one component and one key map"): Enter
+  or Space selects, Alt+arrows move, P pins, U unpins, O opens the row on Parts, Delete deletes (announced, with
+  Undo), Ctrl+Z undoes, `?` and the **Keys** button show the keys. "Move…" opens the destination list.
 - **List tab:** the panels as a table (sheet, cabinet, name, written by, side,
   rack space, status), including the hand-written ones.
 - **Boundary:** the board only writes `layout.overrides` and `removed` and shows
@@ -382,7 +400,8 @@ colours and icons are in [`states.md`](states.md); this section says what is on 
   and **one table** headed Checks: State (badge and consequence), Item (what is checked, then where, by
   name), What it found (the message and the recovery), Action. The table is ordered Error, Failed,
   Warning, Skipped, Not checked; Passed rows are folded under the Passed chip. No `file:line`, key or
-  panel id is shown.
+  panel id is shown. While design values are assumed (plan N8) the first Warning row is "Design basis not
+  confirmed: 4 values are assumed." with *Go to Design basis* (`states.md` section 6.5).
 - **Behaviour:** the checks run when the substation opens, after every successful save and on "Run
   checks again" (a busy button, then a toast "Checks finished"). While errors exist the checks that
   cannot run are one Not checked row with the reason. A run that fails shows the failure block
@@ -431,8 +450,8 @@ front view. The Workbook preview (above) is unchanged.
   one row per unit: device, part, BOM part number, panel, U position, watts, supply, PS1 MCB (tag and
   rating), PS2 MCB (tag and rating), terminal strip. Overridden values carry the override marker.
 - **Linked selection:** clicking a unit on a front view selects its table row and scrolls it into view;
-  clicking a row selects the unit. Clicking a panel's header filters the table to that panel; the
-  filter chips above the table (All panels, then one per panel) do the same.
+  clicking a row selects the unit. A panel's name opens that panel's editor, as on the board; the
+  filter chips above the table (All panels, then one per panel) filter it.
 - **Dragging** on a front view follows the board's contract (`editing.md` "Drag and drop contract"):
   to another panel or another U; Alt moves one unit of a pair; the target is checked live; a drop
   writes a pin. A KVM or console dropped away from waist height is allowed and marked "Pinned away
@@ -441,8 +460,9 @@ front view. The Workbook preview (above) is unchanged.
   warning marker in its row with the reason in the tooltip and the accessible name. A one-line legend
   above the table says what the warning marker and the override dot mean. A pinned unit's U cell
   reads "Pinned" in words.
-- **Keyboard:** the selected unit bar (`components.md` "Rack elevation") moves a unit up or down 1 U
-  and unpins it; Arrow Up and Down on the selected unit do the same.
+- **Keyboard:** the same key map as the Panels board (`editing.md` "Racks: one component and one key map"); the
+  selection bar is above the front views and offers the board's actions (Up 1 U, Down 1 U, Move…, Pin here or
+  Unpin, Open on Parts, Delete, Keys). Plain arrow keys no longer move a unit.
 - **States:** clean; warnings; a panel that overflows (an error banner above the front views with the
   trial layout's sentence and the fix, and the panel's count in red, "35 of 32 U used"; units are
   never drawn outside the rack); a KVM that cannot sit at waist height (the same banner, the KVM drawn
@@ -607,8 +627,12 @@ reviewed by the design owner and is the intended behaviour; the prototype in
 - **Keyboard:** Ctrl+S saves, Ctrl+O opens a project, F6 moves between the
   navigation, content and status bar, Esc closes dialogs and popovers. Every
   action is reachable without a mouse.
-- **Scaling:** designed at 100%, 125% and 150% Windows scaling; minimum window
-  1280 × 720.
+- **Scaling:** designed at 100%, 125% and 150% Windows scaling, for a window of
+  1280 × 720 and larger. It works below that (plan G7): a 1366 × 768 screen at 125%
+  leaves about 1093 × 560, where the page area and the navigation scroll inside the
+  window and the bar, the status bar and the save bar stay in view. The window's
+  minimum is 960 × 540; below the page's floor of 960 × 480 the window itself
+  scrolls, so no control is out of reach.
 
 ## What the app needs from the engine
 

@@ -67,12 +67,14 @@ def test_window_opens_the_bundled_ui_from_disk_without_a_server() -> None:
     assert fake.started.get("http_server", False) is False
 
 
-def test_window_minimum_size_is_1280_by_720_and_it_opens_maximized() -> None:
+def test_the_window_can_shrink_to_a_small_laptop_screen_and_it_opens_maximized() -> None:
+    """Gap closure G7 (M112): a minimum above the screen (1366 x 768 at 125 % is about
+    1093 x 614) leaves the right and bottom edges out of reach."""
     fake = FakeWebview()
 
     run(fake)
 
-    assert fake.windows[0]["min_size"] == (1280, 720)
+    assert fake.windows[0]["min_size"] == (960, 540)
     assert fake.windows[0]["maximized"] is True
 
 

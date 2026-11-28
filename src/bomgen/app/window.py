@@ -20,7 +20,8 @@ from bomgen.app.api import APP_TITLE, Api
 UI_DIR = Path(__file__).resolve().parent / "ui"
 INDEX = UI_DIR / "index.html"
 WINDOW_SIZE = (1440, 900)  # when restored from maximized
-MIN_SIZE = (1280, 720)  # docs/ui/screens.md, "Scaling"
+# below a small laptop screen; the design size is 1280 x 720 (docs/ui/screens.md, "Scaling")
+MIN_SIZE = (960, 540)
 DEBUG_ENV = "BOMGEN_DEBUG"  # set to open the WebView2 developer tools
 
 NO_WINDOW = (
