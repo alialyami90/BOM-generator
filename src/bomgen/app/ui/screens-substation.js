@@ -26,7 +26,7 @@
      names (label null) keeps its file and line as the place and its key before the message (App.problemText). */
   const problemLine = (x) => { const name = [x.where, x.label].filter(Boolean).join(' · '); return `${name ? `${esc(name)}: ` : ''}${esc(App.problemText(x))}`; };
   /* L1.10: Checks lists them all; this page names the first, with its fix and Open checks. Each is an error. */
-  const problems = (p) => (p.problems.length ? `<div style="margin-bottom:var(--space-4)">${banner('bad', `<b>${plural(p.problems.length, 'error')} in this substation's files.</b> ${problemLine(p.problems[0])}`, App.fixButtons(p.problems.map((x) => ({ level: 'error', ...x }))))}</div>` : '');
+  const problems = (p) => (p.problems.length ? `<div class="mb-4">${banner('bad', `<b>${plural(p.problems.length, 'error')} in this substation's files.</b> ${problemLine(p.problems[0])}`, App.fixButtons(p.problems.map((x) => ({ level: 'error', ...x }))))}</div>` : '');
   const changed = (row, fmt = (v) => v) => (row.changed ? badge('info', `Changed from ${fmt(row.default)}`) : '<span class="muted small">Default</span>');
 
   /* ---------- Settings ---------- */
@@ -161,7 +161,7 @@
   const SCOPES = [['', 'Not stated'], ['L1,L2', 'L1 and L2'], ['L1,L2,EXT', 'L1, L2 and EXT'], ['L2', 'L2 only'], ['L2,EXT', 'L2 and EXT']];
   const SYNC = [['', 'Not stated'], ['gps_clock', 'GPS clock'], ['ptp_from_clock', 'PTP from the clock'], ['none', 'None']];
   const feedLine = (p, key) => { const f = p.design_basis.feeds[key]; return f === 'substation' ? 'This substation sets its own value under Design constants, which wins.' : 'Design constants use it unless this substation sets its own.'; };
-  const basis = (p) => { const tg = p.design_basis.tagging; return `<p class="lede muted" style="max-width:68ch;margin-bottom:var(--space-4)">What the client asked for. It only sets defaults: a value this substation sets itself wins, and Checks compares the substation with it. Empty a field to leave it unstated.</p>
+  const basis = (p) => { const tg = p.design_basis.tagging; return `<p class="lede muted lede-block">What the client asked for. It only sets defaults: a value this substation sets itself wins, and Checks compares the substation with it. Empty a field to leave it unstated.</p>
     <div class="form form--2">
     <div class="span-2">${edit('db_notes', 'Notes', text('db_notes', { placeholder: 'For example, the client specification and its revision' }))}</div>
     ${edit('db_dc_voltage_v', 'DC supply voltage, V', text('db_dc_voltage_v', { num: true, mono: true, placeholder: 'Not stated' }), feedLine(p, 'dc_voltage_v'))}
@@ -175,33 +175,33 @@
       ${sparesTable(p)}</div>
     <div class="span-2 section db-section"><h3>Cord lengths</h3><p class="lede">The lengths Suggest cables on Loose material gives a cord. Empty uses the standard length.</p>
       <div class="form form--3">${CORDS.map(([k, l, help]) => { const d = p.design_basis.defaults.cables[k]; return edit(`db_cables_${k}`, esc(l), `<div class="input-affix">${text(`db_cables_${k}`, { num: true, mono: true, placeholder: d == null ? 'Not stated' : `Default ${d}` })}<span class="affix">m</span></div>`, help); }).join('')}</div></div>
-    <div class="span-2 section" style="margin:0"><h3>Device tags</h3><p class="lede">Side letters and the first number of each level. Empty uses the standard values.</p>
-      <div class="form form--2" style="margin-top:var(--space-3)">
+    <div class="span-2 section st-flush"><h3>Device tags</h3><p class="lede">Side letters and the first number of each level. Empty uses the standard values.</p>
+      <div class="form form--2 mt-3">
       ${edit('db_side_letters', 'Side letters', text('db_side_letters', { mono: true, placeholder: `Default ${tg.side_letters.join(',')}` }), 'LAN A, then LAN B, for example A,B.')}
       ${LEVELS.map((l) => edit(`db_first_${l}`, `First number, ${l}`, text(`db_first_${l}`, { num: true, mono: true, placeholder: `Default ${tg.first_numbers[l]}` }))).join('')}
       </div></div>
-    <div class="span-2 section" style="margin:0"><h3>Nameplate text</h3><p class="lede">What each plate says, per kind of device. Use {tag} (the tag without the panel prefix, as today), {full_tag} and {purpose}. Empty uses {tag}.</p>
-      <div class="form form--3" style="margin-top:var(--space-3)">
+    <div class="span-2 section st-flush"><h3>Nameplate text</h3><p class="lede">What each plate says, per kind of device. Use {tag} (the tag without the panel prefix, as today), {full_tag} and {purpose}. Empty uses {tag}.</p>
+      <div class="form form--3 mt-3">
       ${PLATES.map(([c, l]) => edit(`db_nameplate_pattern_${c}`, esc(l), text(`db_nameplate_pattern_${c}`, { mono: true, placeholder: 'Default {tag}' }))).join('')}
       </div></div>
     </div>`; };
   const general = (p) => `<div class="form form--2">
     ${edit('name', 'Substation name', text('name'), 'Shown in the app and in each sheet header.')}
     ${field('Substation id', ro(input('s-id', p.id, { mono: true })), 'Names the substation in the register and in tags. Not printed.')}
-    ${Object.keys(p.brands).length ? `<div class="span-2 section" style="margin:0">
+    ${Object.keys(p.brands).length ? `<div class="span-2 section st-flush">
       <h3>Catalogue brands</h3>
       <p class="lede">The project's brands apply unless this substation chooses its own.</p>
-      <div class="form form--2" style="margin-top:var(--space-3)">${KINDS.map(([k, l]) => brandSelect(p, k, l)).join('')}</div></div>` : ''}
-    <div class="span-2 section" style="margin:0">
+      <div class="form form--2 mt-3">${KINDS.map(([k, l]) => brandSelect(p, k, l)).join('')}</div></div>` : ''}
+    <div class="span-2 section st-flush">
       <h3>From the project</h3>
       <p class="lede">These come from the project and are the same for every substation in it.</p>
       <dl class="kv"><dt>Project</dt><dd>${esc(p.project.name)}</dd><dt>Client</dt><dd>${esc(p.project.client || '—')}</dd><dt>Device library</dt><dd>${esc(p.project.library.name)}, built with ${esc(p.project.library.version)}</dd></dl>
-      <div class="row" style="margin-top:var(--space-3)"><button class="btn btn--secondary" data-action="goto" data-to="#/project/info">Open project overview</button></div>
+      <div class="row mt-3"><button class="btn btn--secondary" data-action="goto" data-to="#/project/info">Open project overview</button></div>
     </div>
-    <div class="span-2 section" style="margin:0">
+    <div class="span-2 section st-flush">
       <h3>Template</h3>
       <p class="lede">Save this substation's design basis, brands, spares, parts and loose items as a template. New substations in this project can start from it.</p>
-      <div class="row" style="margin-top:var(--space-3)"><button class="btn btn--secondary" data-action="save-template">Save as template…</button></div>
+      <div class="row mt-3"><button class="btn btn--secondary" data-action="save-template">Save as template…</button></div>
     </div></div>`;
   /* ---------- Save as template (plan M55): stored in the project folder (Q63) ---------- */
   ACTIONS['save-template'] = () => {
@@ -224,19 +224,19 @@
   const docOpts = (p) => p.documents.map((d) => [d.key, docName(d)]);
   const entryOf = (p, key) => p.documents.find((d) => d.key === key);
   const docCells = (e) => (e ? `<td class="mono">${esc(e.doc_no)}</td><td class="mono">${esc(e.rev)}</td><td class="mono">${esc(e.issue_date)}</td>` : `<td colspan="3"><span class="err small">${icon('error')}<span>Not in the register</span></span></td>`);
-  const documents = (p) => `<p class="lede muted" style="max-width:68ch;margin-bottom:var(--space-4)">Each calculation sheet prints the document number, revision and issue date of the register entry it names. Cabinet BOMs choose theirs on each panel. The register itself is on the project page.</p>
-    <div class="table-wrap" style="max-width:980px"><table class="table"><thead><tr><th>Sheet</th><th style="width:300px">Register document</th><th>Document no.</th><th style="width:70px">Rev</th><th style="width:120px">Issue date</th></tr></thead>
+  const documents = (p) => `<p class="lede muted lede-block">Each calculation sheet prints the document number, revision and issue date of the register entry it names. Cabinet BOMs choose theirs on each panel. The register itself is on the project page.</p>
+    <div class="table-wrap st-docs"><table class="table"><thead><tr><th>Sheet</th><th class="st-w-300">Register document</th><th>Document no.</th><th class="st-w-70">Rev</th><th class="st-w-120">Issue date</th></tr></thead>
     <tbody>${p.calculations.map((c) => { const key = 'calc_' + c.key; return `<tr><td>${esc(SHEETS[c.key])}<span class="cell-sub">${esc(c.scope)}</span></td><td${App.changedCell(key in ST.draft)[0]}>${App.changedCell(key in ST.draft)[1]}<label class="sr-only" for="st-${key}">Register document, ${esc(SHEETS[c.key])}</label>${choice(key, docOpts(p))}${ST.errors[key] ? `<span class="err small">${icon('error')}<span>${ST.err(key)}</span></span>` : ''}</td>${docCells(entryOf(p, ST.shown(key)))}</tr>`; }).join('')}</tbody></table></div>
-    <div class="row" style="margin-top:var(--space-3)"><button class="btn btn--secondary btn--sm" data-action="goto" data-to="#/project/documents">Open the register</button></div>`;
+    <div class="row mt-3"><button class="btn btn--secondary btn--sm" data-action="goto" data-to="#/project/documents">Open the register</button></div>`;
   const SHEET_LABELS = { loose_material: 'Loose material', power_consumption: 'Power', heat_dissipation: 'Heat dissipation', heat_calculations: 'Heat calculations', summary_bom: 'Summary BOM', spare_parts: 'Spare parts', cable_schedule: 'Cable schedule', revision_history: 'Revision history' };
   const output = (p) => { const o = p.output; return `<div class="form">
     ${edit('document', 'Main document', choice('document', docOpts(p)), 'The document whose number and revision go into the workbook file name.')}
     ${edit('file_name', 'File name', text('file_name', { mono: true }), 'Fields: <span class="mono">{doc_no}</span> and <span class="mono">{rev}</span>. Empty it to use the default.')}
     ${o.result ? `<div class="banner banner--info">${icon('info')}<div class="grow"><b>Result:</b> <span class="mono">${esc(o.result)}</span>${ST.dirty() ? ' <span class="muted small">(as saved)</span>' : ''}</div></div>` : banner('bad', `<b>No file name.</b> The main document is "${esc(o.document)}", which is not in the register. Pick another.`)}
-    <div class="section" style="margin:0"><h3>Sheet names</h3><p class="lede">Cabinet sheets are named by each panel's sheet name. Empty a name to use the default.</p>
+    <div class="section st-flush"><h3>Sheet names</h3><p class="lede">Cabinet sheets are named by each panel's sheet name. Empty a name to use the default.</p>
     <div class="stack">${Object.keys(SHEET_LABELS).map((k) => edit('sheet_' + k, SHEET_LABELS[k], text('sheet_' + k))).join('')}</div></div></div>`; };
-  const constants = (p) => { const changedRows = p.constants.filter((c) => c.changed); return `<p class="muted" style="max-width:68ch;margin-bottom:var(--space-4)">Defaults come from the project's shared defaults. A value this substation writes itself is marked; Reset removes it so the default applies again.</p>
-    <div class="table-wrap" style="max-width:860px"><table class="table"><thead><tr><th>Constant</th><th class="num" style="width:130px">Value</th><th>Unit</th><th style="width:230px">Default</th></tr></thead>
+  const constants = (p) => { const changedRows = p.constants.filter((c) => c.changed); return `<p class="muted lede-block">Defaults come from the project's shared defaults. A value this substation writes itself is marked; Reset removes it so the default applies again.</p>
+    <div class="table-wrap st-constants"><table class="table"><thead><tr><th>Constant</th><th class="num st-w-130">Value</th><th>Unit</th><th class="st-w-230">Default</th></tr></thead>
     <tbody>${p.constants.map((c) => { const [label, unit] = CONSTANTS[c.key] || ['Unknown constant', ''], key = 'c_' + c.key, pc = PCT.has(c.key), d = pc ? Math.round(c.default * 1000) / 10 : c.default; const reset = key in ST.draft && ST.draft[key] === '';
       return `<tr><td>${esc(label)}${ST.errors[key] ? `<span class="err small">${icon('error')}<span>${ST.err(key)}</span></span>` : ''}</td><td${App.changedCell(key in ST.draft)[0]}>${App.changedCell(key in ST.draft)[1]}<label class="sr-only" for="st-${key}">${esc(label)}</label>${text(key, { num: true, mono: true, placeholder: `Default ${d}` })}</td><td class="muted">${esc(pc ? '%' : unit)}</td>
         <td>${reset ? '<span class="muted small">Reset on save</span>' : c.changed ? `${badge('info', `Changed from ${d}`)} <button class="btn btn--ghost btn--sm" data-action="st-reset" data-key="${key}">Reset</button>` : `<span class="muted small">${p.design_basis.feeds[c.key] === 'design_basis' ? 'From the design basis' : 'Default'}</span>`}</td></tr>`; }).join('')}</tbody></table>
@@ -270,16 +270,16 @@
       badge: !edited || YT.check && YT.check.text === YT.text ? (n ? badge('bad', plural(n, 'error'), 'error') : badge('ok', 'No errors', 'check')) : '<span class="muted small"><span class="spinner"></span> Checking…</span>',
       gut: lines.map((_, i) => `<div class="${errs[i + 1] ? 'e' : ''}">${i + 1}</div>`).join(''),
       msgs: [...Object.entries(errs).map(([line, m]) => [`Line ${line}: ${m}`]), ...loose.map((x) => [`${x.location ? x.location + ': ' : ''}${x.message}`])]
-        .map(([m]) => `<div class="err small" style="color:var(--color-danger-text);margin-top:8px;display:flex;gap:6px">${icon('error')}<span>${esc(m)}</span></div>`).join(''),
+        .map(([m]) => `<div class="err small st-yaml-err">${icon('error')}<span>${esc(m)}</span></div>`).join(''),
       rows: lines.length + 1, edited, ready
     };
   }
   function yaml(p) {
     const name = p.file.split(/[\\/]/).slice(-3).join('/'), y = yamlParts(p);
-    return `<div class="toolbar"><span class="mono" style="font-size:12.5px">${esc(name)}</span><span id="yt-badge">${y.badge}</span><span class="sp"></span>
+    return `<div class="toolbar"><span class="mono st-yaml-name">${esc(name)}</span><span id="yt-badge">${y.badge}</span><span class="sp"></span>
         <button class="btn btn--secondary btn--sm" data-action="yt-revert" id="yt-revert" ${y.edited ? '' : 'disabled'}>Revert</button>
         <button class="btn btn--primary btn--sm" data-action="yt-apply" id="yt-apply" ${y.ready ? '' : 'disabled'}>${icon('check')}Apply to form</button></div>
-      <p class="muted small" style="margin:0 0 var(--space-2)">Apply to form drafts the Settings fields from this text; Save writes them. Other keys are edited on their own pages.</p>
+      <p class="muted small st-yaml-note">Apply to form drafts the Settings fields from this text; Save writes them. Other keys are edited on their own pages.</p>
       <div class="code code--edit"><div class="gut" id="yt-gut" aria-hidden="true">${y.gut}</div>
         <label class="sr-only" for="yt-src">${esc(name)} source</label><textarea id="yt-src" class="src" spellcheck="false" wrap="off" rows="${y.rows}">${esc(YT.text == null ? p.yaml : YT.text)}</textarea></div>
       <div id="yt-msgs">${y.msgs}</div>`;

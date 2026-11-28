@@ -90,18 +90,18 @@
     if (S.firstRun) {
       return `<div class="page">
         ${pageHead('Welcome to BOM Generator', 'Build the bill of materials, power and heat calculations for substation SCADA systems, one project at a time.')}
-        <ol class="steps" style="max-width:600px;gap:18px">
+        <ol class="steps pr-steps">
           <li>${icon('library')}<div><b>1. Install a device library</b><div class="muted small">The library is the list of devices a project can use. It arrives as a <span class="mono">.bomlib</span> file from whoever maintains it.</div></div></li>
           <li>${icon('folder')}<div><b>2. Create a project, or import one</b><div class="muted small">A colleague can send you a <span class="mono">.bomproj</span> file. Import it to get their project with all its substations.</div></div></li>
           <li>${icon('panels')}<div><b>3. Add a substation</b><div class="muted small">Pick the parts and enter the network. The panels are laid out for you, and you can adjust them.</div></div></li>
           <li>${icon('build')}<div><b>4. Check, preview and build the workbook</b></div></li>
         </ol>
-        <div class="row" style="margin-top:var(--space-5)">
+        <div class="row mt-5">
           <button class="btn btn--primary" data-action="goto" data-to="#/library/import">${icon('upload')}Install a library…</button>
           <button class="btn btn--secondary" disabled>${icon('plus')}New project…</button>
           <button class="btn btn--secondary" disabled>${icon('download')}Import project file…</button>
         </div>
-        <p class="muted small" style="margin-top:var(--space-4)">New project and Import are unavailable until a library is installed.</p>
+        <p class="muted small mt-4">New project and Import are unavailable until a library is installed.</p>
       </div>`;
     }
     if (S.backend === 'yes' && PROJECTS.state === 'idle') loadProjects();
@@ -110,12 +110,12 @@
     return `<div class="page">
       ${pageHead('Projects', 'Every project on this PC. A project holds several substations, each with its own panels and workbook.',
         `${DELETED.rows.length ? `<button class="btn btn--ghost" data-action="restore-deleted">${icon('history')}Restore deleted project…</button>` : ''}<button class="btn btn--secondary" data-action="import-project">${icon('download')}Import project file…</button><button class="btn btn--secondary" data-action="open-project">${icon('folder')}Open folder…</button><button class="btn btn--primary" data-action="new-project">${icon('plus')}New project…</button>`)}
-      ${S.launch === 'bomproj' ? `<div style="margin-bottom:var(--space-4)">${banner('info', `<b>You opened a project file.</b> <span class="mono">${esc(S.launchFile)}</span> is not added yet. Review what it contains before it is imported.`, `<button class="btn btn--primary btn--sm" data-action="import-launched">Review import…</button>`)}</div>` : ''}
+      ${S.launch === 'bomproj' ? `<div class="mb-4">${banner('info', `<b>You opened a project file.</b> <span class="mono">${esc(S.launchFile)}</span> is not added yet. Review what it contains before it is imported.`, `<button class="btn btn--primary btn--sm" data-action="import-launched">Review import…</button>`)}</div>` : ''}
       ${updateBanner(UPDATE.info)}
       ${loading ? '<p class="muted">Reading the projects on this PC…</p>' : rows.length ? `<div class="table-wrap"><table class="table table--comfort">
         <thead><tr><th>Project</th><th>Client</th><th class="num">Substations</th><th>Library</th><th>Last changed</th><th>Status</th></tr></thead>
         <tbody>${rows.map((r) => `<tr class="clickable" data-action="open-proj" data-id="${esc(r.id)}" data-file="${esc(r.file || '')}" tabindex="0">
-          <td><b style="font-weight:500">${esc(r.name)}</b><span class="cell-sub mono">${esc(r.path)}</span></td>
+          <td><b class="pr-name">${esc(r.name)}</b><span class="cell-sub mono">${esc(r.path)}</span></td>
           <td>${esc(r.client || '—')}</td><td class="num">${r.substations.length}</td><td>${esc(r.library.uses || `${r.library.name} ${r.library.builtWith}`)}</td><td>${esc(r.opened)}</td>
           <td>${readyCell(r.readiness, PROJECTS.slow)}</td></tr>`).join('')}</tbody></table>
         <div class="table-foot table-foot--plain"><span>Select a project to open it</span></div></div>`
@@ -132,7 +132,7 @@
   /* APP-26: a deleted project's .bomproj is offered back for 30 days. */
   const DELETED = { rows: [] };
   ACTIONS['restore-deleted'] = () => dialog({ title: 'Restore a deleted project', body: `<p class="muted">Deleted projects are kept for 30 days. Restoring one puts its folder back in the workspace.</p>
-    <div class="table-wrap" style="margin-top:var(--space-3)"><table class="table"><thead><tr><th>Project</th><th>Deleted</th><th><span class="sr-only">Restore</span></th></tr></thead><tbody>${DELETED.rows.map((r, i) => `<tr><td class="mono">${esc(r.name)}</td><td>${esc(day(r.deleted))}</td><td style="text-align:right"><button class="btn btn--secondary btn--sm" data-action="restore-deleted-do" data-i="${i}">Restore</button></td></tr>`).join('')}</tbody></table></div><div id="rd-err" class="err small" role="alert"></div>`,
+    <div class="table-wrap mt-3"><table class="table"><thead><tr><th>Project</th><th>Deleted</th><th><span class="sr-only">Restore</span></th></tr></thead><tbody>${DELETED.rows.map((r, i) => `<tr><td class="mono">${esc(r.name)}</td><td>${esc(day(r.deleted))}</td><td class="pr-end"><button class="btn btn--secondary btn--sm" data-action="restore-deleted-do" data-i="${i}">Restore</button></td></tr>`).join('')}</tbody></table></div><div id="rd-err" class="err small" role="alert"></div>`,
     actions: '<button class="btn btn--secondary" data-action="close">Close</button>' });
   ACTIONS['restore-deleted-do'] = (el) => {
     const r = DELETED.rows[+el.dataset.i]; el.disabled = true;
@@ -161,7 +161,7 @@
       share: `<button class="btn btn--primary" data-action="export-project">${icon('upload')}Export project…</button>`,
       vendors: `<button class="btn btn--primary" data-action="vl-edit">${icon('plus')}New vendor list…</button>` }[t] || '';
     const body = { info: projectInfo, substations: projectSubs, documents: projectDocs, vendors: projectVendors, share: projectShare }[t](p);
-    const problems = p.problems && p.problems.length ? `<div style="margin-bottom:var(--space-4)">${banner('bad', `<b>${count(p.problems.length, 'error')} in the project files.</b> ${problemList(p.problems)}`)}</div>` : '';
+    const problems = p.problems && p.problems.length ? `<div class="mb-4">${banner('bad', `<b>${count(p.problems.length, 'error')} in the project files.</b> ${problemList(p.problems)}`)}</div>` : '';
     return `<div class="page">${pageHead(esc(p.name), `${p.client ? esc(p.client) + ' · ' : ''}<span class="mono one-line" title="${esc(p.path)}">${esc(p.path)}</span>`, actions, `<a href="#/home">Projects</a>${icon('chevr')}<span>${esc((tabList.find(([k]) => k === t) || [, ''])[1])}</span>`)}
       ${problems}${tabs('project', tabList, t, 'Project sections')}
       <div role="tabpanel" aria-labelledby="tab-project-${t}">${body}</div></div>`;
@@ -169,7 +169,7 @@
   const MAX_PROBLEMS = 8;
   /* polish-v07 N11.22: each problem in Settings' words (App.sub.problemLine). Unlike Settings (L1.10) the list stays:
      no one substation's Checks holds every project problem. */
-  const problemList = (list) => `<ul style="margin:6px 0 0;padding-left:18px">${list.slice(0, MAX_PROBLEMS).map((x) => `<li>${App.sub.problemLine(x)}</li>`).join('')}</ul>${list.length > MAX_PROBLEMS ? `<div class="small">and ${list.length - MAX_PROBLEMS} more; the Checks screen lists them all.</div>` : ''}`;
+  const problemList = (list) => `<ul class="pr-problems">${list.slice(0, MAX_PROBLEMS).map((x) => `<li>${App.sub.problemLine(x)}</li>`).join('')}</ul>${list.length > MAX_PROBLEMS ? `<div class="small">and ${list.length - MAX_PROBLEMS} more; the Checks screen lists them all.</div>` : ''}`;
   /* N17.7: a tab with unsaved or refused values says so, as Settings' tabs do: [the mark, the tab's title]. */
   const tabMark = (form, tab) => {
     const bad = Object.keys(form.errors).length, n = Object.keys(form.draft).length;
@@ -220,7 +220,7 @@
     let html = input(id, v == null ? '' : String(v), { mono: kind !== 'text', num: kind !== 'text', invalid: !!err, placeholder: kind === 'text' ? 'Not set' : '' });
     if (unit) html = `<div class="input-affix">${html}<span class="affix">${esc(unit)}</span></div>`;
     const assumed = p.layoutAssumed[key] && !(key in PO.draft)  // the register's Assumed badge and Confirm
-      ? `<span class="row" style="gap:var(--space-2);margin-top:4px;flex-wrap:nowrap">${badge('warn', 'Assumed', 'warn')}<button class="btn btn--ghost btn--sm" data-action="po-confirm" data-key="${key}" aria-label="Confirm the ${esc(label.toLowerCase())}">Confirm</button></span>` : '';
+      ? `<span class="row pr-assumed">${badge('warn', 'Assumed', 'warn')}<button class="btn btn--ghost btn--sm" data-action="po-confirm" data-key="${key}" aria-label="Confirm the ${esc(label.toLowerCase())}">Confirm</button></span>` : '';
     return PO.mark(key, field(esc(label), html + assumed, help, err ? esc(err) : ''));
   }
   function brandControl(p, kind, label) {
@@ -229,26 +229,26 @@
     return PO.mark(key, field(esc(label), select('po-' + key, opts.length ? opts : [['', 'Library default']], shown(p, key) || '', { invalid: !!PO.errors[key] }), '', PO.err(key)));
   }
   const projectInfo = (p) => `<div class="form form--2">
-    <div class="span-2">${field('Project name', `<div class="row" style="flex-wrap:nowrap">${ro(input('p-name', p.name))}<button class="btn btn--secondary" data-action="rename-project">Rename…</button></div>`, 'Printed in bold at the top of every sheet header, for every substation. The folder keeps its name.')}</div>
+    <div class="span-2">${field('Project name', `<div class="row pr-nowrap">${ro(input('p-name', p.name))}<button class="btn btn--secondary" data-action="rename-project">Rename…</button></div>`, 'Printed in bold at the top of every sheet header, for every substation. The folder keeps its name.')}</div>
     ${p.real ? ovControl(p, OV[0]) : field('Client', ro(input('p-client', p.client, { placeholder: 'Not set' })))}
-    ${field('Logo', `<div class="row" style="flex-wrap:nowrap">${ro(input('p-logo', p.logo, { mono: true, placeholder: 'No logo chosen' }))}${p.real ? `<button class="btn btn--secondary" data-action="po-logo">Choose…</button>${p.logo ? '<button class="btn btn--ghost" data-action="po-logo-remove">Remove</button>' : ''}` : ''}</div>`, p.logo ? 'PNG, copied into the project. Appears in the left of the page header.' : 'PNG, copied into the project. Appears in the left of the page header. <span style="color:var(--color-warning)">Not set: the header will have no picture.</span>')}
-    <div class="span-2 section" style="margin:0">
+    ${field('Logo', `<div class="row pr-nowrap">${ro(input('p-logo', p.logo, { mono: true, placeholder: 'No logo chosen' }))}${p.real ? `<button class="btn btn--secondary" data-action="po-logo">Choose…</button>${p.logo ? '<button class="btn btn--ghost" data-action="po-logo-remove">Remove</button>' : ''}` : ''}</div>`, p.logo ? 'PNG, copied into the project. Appears in the left of the page header.' : 'PNG, copied into the project. Appears in the left of the page header. <span class="pr-warn">Not set: the header will have no picture.</span>')}
+    <div class="span-2 section pr-flush">
       <h3>Device library</h3>
       <p class="lede">The project records which library version it was built with, so a colleague can reproduce the workbook. All its substations use the same version.</p>
       <dl class="kv"><dt>Library</dt><dd>${esc(p.library.name)}</dd><dt>Built with</dt><dd>${esc(p.library.builtWith)} ${p.library.local ? badge('plain', "The project's own library file") : p.library.note ? badge('warn', 'Differs from active', 'warn') : badge('ok', 'Matches active', 'check')}</dd><dt>Active on this PC</dt><dd>${esc(p.library.active)}</dd></dl>
       ${p.library.note ? `<p class="small lib-uses">${esc(p.library.uses || p.library.note)}</p>` : ''}
-      <div class="row" style="margin-top:var(--space-3)">${p.real && p.library.note && !p.library.local && p.library.active !== '—' && p.library.active !== p.library.builtWith ? `<button class="btn btn--primary" data-action="po-record-lib">Record ${esc(p.library.active)} in this project</button>` : ''}<button class="btn btn--secondary" data-action="goto" data-to="#/library">Open library</button></div>
+      <div class="row mt-3">${p.real && p.library.note && !p.library.local && p.library.active !== '—' && p.library.active !== p.library.builtWith ? `<button class="btn btn--primary" data-action="po-record-lib">Record ${esc(p.library.active)} in this project</button>` : ''}<button class="btn btn--secondary" data-action="goto" data-to="#/library">Open library</button></div>
     </div>
-    ${p.real && Object.keys(p.brands).length ? `<div class="span-2 section" style="margin:0">
+    ${p.real && Object.keys(p.brands).length ? `<div class="span-2 section pr-flush">
       <h3>Catalogue brands</h3>
       <p class="lede">Which brand's parts the MCBs, aux contacts and other catalogue items use. A brand changes the ordering codes on the next build, not ratings or sizes. A substation can choose its own.</p>
-      <div class="form form--3" style="margin-top:var(--space-3)">${BRANDS.map(([k, l]) => brandControl(p, k, l)).join('')}</div></div>` : ''}
-    <div class="span-2 section" style="margin:0">
+      <div class="form form--3 mt-3">${BRANDS.map(([k, l]) => brandControl(p, k, l)).join('')}</div></div>` : ''}
+    <div class="span-2 section pr-flush">
       <h3>Shared defaults</h3>
       <p class="lede">Every substation starts from these values. A substation can set its own; the ones it changes are marked there.</p>
-      <div class="form form--3" style="margin-top:var(--space-3)">${p.real && p.raw ? OV.slice(1).map((f) => ovControl(p, f)).join('') : p.defaults.map((x, i) => field(x.label, `<div class="input-affix">${ro(input('df' + i, x.value, { num: true, mono: true }))}${x.unit ? `<span class="affix">${esc(x.unit)}</span>` : ''}</div>`)).join('') || '<p class="muted">No shared defaults are set.</p>'}</div>
+      <div class="form form--3 mt-3">${p.real && p.raw ? OV.slice(1).map((f) => ovControl(p, f)).join('') : p.defaults.map((x, i) => field(x.label, `<div class="input-affix">${ro(input('df' + i, x.value, { num: true, mono: true }))}${x.unit ? `<span class="affix">${esc(x.unit)}</span>` : ''}</div>`)).join('') || '<p class="muted">No shared defaults are set.</p>'}</div>
     </div>
-    <div class="span-2 section" style="margin:0">
+    <div class="span-2 section pr-flush">
       <h3>Delete project</h3>
       <p class="lede">Removes the project folder with all its substations. A copy is saved first as a <span class="mono">.bomproj</span> file, which Import project file brings back.</p>
       <button class="btn btn--danger" data-action="delete-project">${icon('trash')}Delete project…</button>
@@ -257,10 +257,10 @@
   ACTIONS['po-logo'] = () => relogo(Bridge.call('set_project_logo', curProject().file));
   ACTIONS['po-logo-remove'] = () => relogo(Bridge.call('set_project_field', curProject().file, ['project', 'logo'], null));
 
-  const projectSubs = (p) => `<p class="muted" style="max-width:68ch;margin-bottom:var(--space-4)">Each substation has its own network, panels, checks and workbook. To start a new one from an existing one, use “Create from this”.</p>
-    <div class="table-wrap"><table class="table table--comfort"><thead><tr><th>Substation</th><th class="num">Panels</th><th>Last changed</th><th>Status</th><th style="width:150px"><span class="sr-only">Actions</span></th></tr></thead>
+  const projectSubs = (p) => `<p class="muted lede-block">Each substation has its own network, panels, checks and workbook. To start a new one from an existing one, use “Create from this”.</p>
+    <div class="table-wrap"><table class="table table--comfort"><thead><tr><th>Substation</th><th class="num">Panels</th><th>Last changed</th><th>Status</th><th class="pr-w-150"><span class="sr-only">Actions</span></th></tr></thead>
       <tbody>${p.substations.map((s) => `<tr class="clickable" tabindex="0" data-action="open-sub" data-id="${esc(s.id)}">
-        <td><b style="font-weight:500">${esc(s.name)}</b>${s.from ? `<span class="cell-sub">Created from ${esc(s.from)}</span>` : ''}</td>
+        <td><b class="pr-name">${esc(s.name)}</b>${s.from ? `<span class="cell-sub">Created from ${esc(s.from)}</span>` : ''}</td>
         <td class="num">${esc(s.panels)}</td><td>${esc(s.changed)}</td><td>${readyCell(s.readiness, PAGE.slow, s.why)}</td>
         <td><div class="row-actions"><button class="btn btn--secondary btn--sm" data-action="open-sub" data-id="${esc(s.id)}">Open</button>${rowMenu(s)}</div></td></tr>`).join('')}</tbody></table>
       <div class="table-foot"><span>${count(p.substations.length, 'substation')}</span></div></div>`;
@@ -310,7 +310,7 @@
     const sub = p.substations.find((s) => s.id === d.substation), own = `${sub ? sub.name : d.substation}: `;  // M150: its group names the substation
     const assumed = d.assumed.includes('issue_date') && !(`d${d.index}_issue_date` in RG.draft);
     return `<tr>${rgCell(d, 'title', 'Name', { plain: true, placeholder: 'e.g. BOM sheets' })}${rgCell(d, 'doc_no', 'Document no.')}${rgCell(d, 'rev', 'Revision')}
-      ${rgCell(d, 'issue_date', 'Issue date', { after: assumed ? `<span class="row" style="gap:var(--space-2);margin-top:4px;flex-wrap:nowrap">${badge('warn', 'Assumed date', 'warn')}<button class="btn btn--ghost btn--sm" data-action="rg-confirm" data-i="${d.index}">Confirm</button></span>` : '' })}
+      ${rgCell(d, 'issue_date', 'Issue date', { after: assumed ? `<span class="row pr-assumed">${badge('warn', 'Assumed date', 'warn')}<button class="btn btn--ghost btn--sm" data-action="rg-confirm" data-i="${d.index}">Confirm</button></span>` : '' })}
       ${['prepared', 'checked', 'approved'].map((f) => rgCell(d, f, f[0].toUpperCase() + f.slice(1), { plain: true })).join('')}
       <td class="small">${used === null ? '<span class="muted">Not known</span>' : used.length ? esc(used.map((u) => (u.startsWith(own) ? u.slice(own.length) : u)).join(', ')) : '<span class="muted">Not used</span>'}</td>
       <td><button class="btn btn--ghost btn--sm btn--icon btn--del" data-action="rg-remove" data-i="${d.index}" aria-label="Remove ${esc(docName(d))}" title="${esc(why || (RG.dirty() ? 'Save or discard the changes first' : 'Remove'))}" ${why || RG.dirty() ? 'disabled' : ''}>${icon('trash')}</button></td></tr>`;
@@ -319,22 +319,22 @@
     const ids = [...new Set([...p.substations.map((s) => s.id), ...p.register.map((d) => d.substation)])];
     const groups = ids.map((id) => ({ s: p.substations.find((x) => x.id === id) || { id, name: id }, rows: p.register.filter((d) => d.substation === id) }));
     const assumed = p.register.filter((d) => d.assumed.includes('issue_date')).length;
-    return `<p class="lede muted" style="max-width:68ch;margin-bottom:var(--space-4)">One register for the whole project. Each panel and calculation sheet picks a document from it, so a single transmittal list drives every header.</p>
+    return `<p class="lede muted lede-block">One register for the whole project. Each panel and calculation sheet picks a document from it, so a single transmittal list drives every header.</p>
       ${assumed ? banner('warn', `<b>The issue date${assumed === 1 ? '' : 's'} of ${count(assumed, 'document')} ${assumed === 1 ? 'is' : 'are'} assumed.</b> Confirm the dates before issuing.`) : ''}
-      <div class="table-wrap" style="margin-top:var(--space-4)"><table class="table" style="min-width:1240px"><caption class="sr-only">Document register</caption><thead><tr><th>Document</th><th style="width:220px">Document no.</th><th style="width:76px">Rev</th><th style="width:170px">Issue date</th><th style="width:130px">Prepared</th><th style="width:130px">Checked</th><th style="width:130px">Approved</th><th style="width:170px">Used by</th><th style="width:44px"><span class="sr-only">Remove</span></th></tr></thead>
-      <tbody>${groups.map((g) => `<tr class="band"><td colspan="9"><div class="row"><b>${esc(g.s.name)}</b> <span class="muted">· ${count(g.rows.length, 'document')}</span><span class="sp" style="flex:1"></span><button class="btn btn--ghost btn--sm" data-action="rg-add" data-sub="${esc(g.s.id)}" ${RG.dirty() ? 'disabled title="Save or discard the changes first"' : ''}>${icon('plus')}Add</button></div></td></tr>
+      <div class="table-wrap mt-4"><table class="table pr-register"><caption class="sr-only">Document register</caption><thead><tr><th>Document</th><th class="pr-w-220">Document no.</th><th class="pr-w-76">Rev</th><th class="pr-w-170">Issue date</th><th class="pr-w-130">Prepared</th><th class="pr-w-130">Checked</th><th class="pr-w-130">Approved</th><th class="pr-w-170">Used by</th><th class="pr-w-44"><span class="sr-only">Remove</span></th></tr></thead>
+      <tbody>${groups.map((g) => `<tr class="band"><td colspan="9"><div class="row"><b>${esc(g.s.name)}</b> <span class="muted">· ${count(g.rows.length, 'document')}</span><span class="sp pr-sp"></span><button class="btn btn--ghost btn--sm" data-action="rg-add" data-sub="${esc(g.s.id)}" ${RG.dirty() ? 'disabled title="Save or discard the changes first"' : ''}>${icon('plus')}Add</button></div></td></tr>
         ${g.rows.map((d) => rgRow(p, d)).join('')}`).join('')}</tbody></table>
       <div class="table-foot"><span>${count(p.register.length, 'document')} in ${count(groups.filter((g) => g.rows.length).length, 'substation')} · issue dates are written as YYYY-MM-DD</span></div></div>${RG.bar()}`;
   };
   /* ---------- Vendor lists (ADR 0031, plan M53b): a part off a list warns, never stops a build ---------- */
   const VL_KINDS = [['mcb', 'MCBs, AC'], ['mcb_dc', 'MCBs, DC'], ['aux_contact', 'Aux contacts'], ['terminal_blocks', 'Terminal blocks'], ['busbars', 'Busbars'], ['housekeeping', 'Housekeeping']];
   const words = (t) => t.split(/[\s,]+/).filter(Boolean);
-  const projectVendors = (p) => `<p class="lede muted" style="max-width:68ch;margin-bottom:var(--space-4)">The makes, brand sets and parts a client allows. A substation picks one on its Design basis tab; Parts marks a part off the list and Checks warns. Nothing stops a build.</p>
-    ${p.vendorLists.length ? `<div class="table-wrap"><table class="table"><caption class="sr-only">Vendor lists</caption><thead><tr><th>List</th><th>Makes</th><th style="width:110px">Brand sets</th><th style="width:150px">Parts allowed / banned</th><th>Used by</th><th style="width:150px"><span class="sr-only">Actions</span></th></tr></thead><tbody>
+  const projectVendors = (p) => `<p class="lede muted lede-block">The makes, brand sets and parts a client allows. A substation picks one on its Design basis tab; Parts marks a part off the list and Checks warns. Nothing stops a build.</p>
+    ${p.vendorLists.length ? `<div class="table-wrap"><table class="table"><caption class="sr-only">Vendor lists</caption><thead><tr><th>List</th><th>Makes</th><th class="pr-w-110">Brand sets</th><th class="pr-w-150">Parts allowed / banned</th><th>Used by</th><th class="pr-w-150"><span class="sr-only">Actions</span></th></tr></thead><tbody>
     ${p.vendorLists.map((v, i) => `<tr><td><b>${esc(v.name)}</b></td><td class="wrap">${v.makes.length ? esc(v.makes.join(', ')) : '<span class="muted">Any</span>'}</td>
       <td>${Object.keys(v.brands).length ? count(Object.keys(v.brands).length, 'catalogue') : '<span class="muted">Any</span>'}</td><td class="mono">${v.parts_allowed.length} / ${v.parts_banned.length}</td>
       <td class="wrap">${v.used_by == null ? '<span class="muted">Not known</span>' : v.used_by.length ? esc(v.used_by.join(', ')) : '<span class="muted">No substation</span>'}</td>
-      <td style="text-align:right"><button class="btn btn--secondary btn--sm" data-action="vl-edit" data-i="${i}">Edit…</button> <button class="btn btn--ghost btn--sm btn--icon btn--del" data-action="vl-remove" data-i="${i}" aria-label="Remove ${esc(v.name)}">${icon('trash')}</button></td></tr>`).join('')}</tbody></table></div>`
+      <td class="pr-end"><button class="btn btn--secondary btn--sm" data-action="vl-edit" data-i="${i}">Edit…</button> <button class="btn btn--ghost btn--sm btn--icon btn--del" data-action="vl-remove" data-i="${i}" aria-label="Remove ${esc(v.name)}">${icon('trash')}</button></td></tr>`).join('')}</tbody></table></div>`
     : '<div class="empty"><b>No vendor list yet.</b><span class="muted">Add the client\'s approved vendor list to check the parts against it.</span></div>'}`;
   ACTIONS['vl-edit'] = (el) => {
     const p = curProject(), i = el.dataset.i == null ? null : Number(el.dataset.i), v = i == null ? { key: '', name: '', makes: [], brands: {}, parts_allowed: [], parts_banned: [] } : p.vendorLists[i];
@@ -346,7 +346,7 @@
       <div class="span-2">${field('Allowed makes', input('vl-makes', v.makes.join(', '), { placeholder: 'Empty: any make' }), `Comma separated. The library has ${esc(p.makes.join(', '))}.`)}</div>
       ${field('Parts allowed whatever their make', input('vl-allowed', v.parts_allowed.join(', '), { mono: true }))}
       ${field('Parts banned', input('vl-banned', v.parts_banned.join(', '), { mono: true }), 'A banned part is off the list even if its make is allowed.')}
-      <div class="span-2"><h3 style="margin:var(--space-3) 0 var(--space-2)">Brand sets</h3><div class="vl-kinds">${VL_KINDS.map(kind).join('')}</div></div></div>
+      <div class="span-2"><h3 class="pr-vl-head">Brand sets</h3><div class="vl-kinds">${VL_KINDS.map(kind).join('')}</div></div></div>
       <div id="vl-err" class="err small" role="alert"></div>`,
       actions: `<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="vl-save" data-i="${i == null ? '' : i}">Save</button>` });
   };
@@ -454,10 +454,10 @@
       <div class="row">${field('Cabinet name', input('ns-cabinet_name', d.cabinet_name, { mono: true }))}${field('Tag prefix', input('ns-tag_prefix', d.tag_prefix, { mono: true }))}</div>
       <h3>Enclosure</h3>
       <div class="row">${field('Make', input('ns-enc-make', d.enclosure.make))}${field('Model', input('ns-enc-model', d.enclosure.model))}</div>
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-3)">${field('Height, mm', input('ns-enc-h_mm', d.enclosure.h_mm, { num: true }))}${field('Depth, mm', input('ns-enc-d_mm', d.enclosure.d_mm, { num: true }))}${field('Width, mm', input('ns-enc-w_mm', d.enclosure.w_mm, { num: true }))}</div>
+      <div class="pr-enc-grid">${field('Height, mm', input('ns-enc-h_mm', d.enclosure.h_mm, { num: true }))}${field('Depth, mm', input('ns-enc-d_mm', d.enclosure.d_mm, { num: true }))}${field('Width, mm', input('ns-enc-w_mm', d.enclosure.w_mm, { num: true }))}</div>
       <div class="row">${field('Base frame height, mm', input('ns-enc-base_h_mm', (d.enclosure.base_frame || {}).h_mm || '', { num: true }))}${field('Cable entry', select('ns-enc-cable_entry', [['top', 'Top'], ['side', 'Side'], ['bottom', 'Bottom']], d.enclosure.cable_entry))}</div>
       <h3>Documents</h3>
-      ${NS_DOCS.map(([k, label]) => `<div style="display:grid;grid-template-columns:2fr 1fr 1.2fr;gap:var(--space-3)">${field(`${label} number`, input(`ns-doc-${k}-doc_no`, d.documents[k].doc_no, { mono: true }))}${field('Rev', input(`ns-doc-${k}-rev`, d.documents[k].rev, { mono: true }))}${field('Issue date', input(`ns-doc-${k}-issue_date`, d.documents[k].issue_date))}</div>`).join('')}
+      ${NS_DOCS.map(([k, label]) => `<div class="pr-doc-grid">${field(`${label} number`, input(`ns-doc-${k}-doc_no`, d.documents[k].doc_no, { mono: true }))}${field('Rev', input(`ns-doc-${k}-rev`, d.documents[k].rev, { mono: true }))}${field('Issue date', input(`ns-doc-${k}-issue_date`, d.documents[k].issue_date))}</div>`).join('')}
       <div id="ns-err"></div></div>`;
   ACTIONS['new-substation-setup'] = () => {
     const p = curProject(), name = $('#ns-name').value.trim();
@@ -547,15 +547,15 @@
   const projectShare = (p) => {
     if (p.real && p.backups === null) loadBackups(p);
     const rows = backupRows(p);
-    return `<div class="stack" style="max-width:860px;gap:var(--space-6)">
+    return `<div class="stack pr-share">
     <section><h3>Share this project</h3>
-      <p class="muted" style="max-width:68ch;margin:var(--space-2) 0 var(--space-3)">Export writes one <span class="mono">.bomproj</span> file with the project and all its substations. Send it by email or Teams. Build outputs and the Backups folder are not included. The file records the library version the project was built with.</p>
+      <p class="muted pr-share-lede">Export writes one <span class="mono">.bomproj</span> file with the project and all its substations. Send it by email or Teams. Build outputs and the Backups folder are not included. The file records the library version the project was built with.</p>
       <div class="row"><button class="btn btn--primary" data-action="export-project">${icon('upload')}Export project…</button><button class="btn btn--secondary" data-action="import-project">${icon('download')}Import project file…</button></div></section>
-    <section><div class="row" style="justify-content:space-between;margin-bottom:var(--space-2)"><h3>Backups</h3><button class="btn btn--secondary btn--sm" data-action="backup-now">${icon('backup')}Back up now</button></div>
-      <p class="muted" style="max-width:68ch;margin-bottom:var(--space-3)">A backup is a saved copy of the whole project in its <span class="mono">Backups</span> folder, in the same file format. Restore opens it the way an import does. Keep a copy of that folder somewhere safe as well.</p>
-      ${p.backups === 'loading' ? '<p class="muted">Reading the Backups folder…</p>' : rows.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Backup</th><th>Saved</th><th class="num">Size</th><th>Library</th><th style="width:240px"><span class="sr-only">Actions</span></th></tr></thead><tbody>
-        ${rows.map((b) => `<tr><td class="mono">${esc(String(b.path).split(/[\\/]/).pop())}${b.note ? `<span class="cell-sub" style="font-family:var(--font-sans)">${esc(b.note)}</span>` : ''}${b.problem ? `<span class="cell-sub" style="font-family:var(--font-sans);color:var(--color-danger-text)">${esc(b.problem)}</span>` : ''}</td><td>${esc(day(b.saved))}</td><td class="num">${esc(b.sizeText || kb(b.size))}</td><td>${esc([b.library_name, b.library_version].filter(Boolean).join(' ') || '—')}</td>
-        <td class="nowrap" style="text-align:right"><button class="btn btn--secondary btn--sm" data-action="restore-backup" data-path="${esc(b.path)}" ${b.problem ? 'disabled' : ''}>Restore…</button> <button class="btn btn--ghost btn--sm" data-action="show-in-folder" data-path="${esc(b.path)}">Show in folder</button></td></tr>`).join('')}</tbody></table></div>`
+    <section><div class="row pr-share-head"><h3>Backups</h3><button class="btn btn--secondary btn--sm" data-action="backup-now">${icon('backup')}Back up now</button></div>
+      <p class="muted lede-block mb-3">A backup is a saved copy of the whole project in its <span class="mono">Backups</span> folder, in the same file format. Restore opens it the way an import does. Keep a copy of that folder somewhere safe as well.</p>
+      ${p.backups === 'loading' ? '<p class="muted">Reading the Backups folder…</p>' : rows.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Backup</th><th>Saved</th><th class="num">Size</th><th>Library</th><th class="pr-w-240"><span class="sr-only">Actions</span></th></tr></thead><tbody>
+        ${rows.map((b) => `<tr><td class="mono">${esc(String(b.path).split(/[\\/]/).pop())}${b.note ? `<span class="cell-sub pr-sans">${esc(b.note)}</span>` : ''}${b.problem ? `<span class="cell-sub pr-sans pr-bad">${esc(b.problem)}</span>` : ''}</td><td>${esc(day(b.saved))}</td><td class="num">${esc(b.sizeText || kb(b.size))}</td><td>${esc([b.library_name, b.library_version].filter(Boolean).join(' ') || '—')}</td>
+        <td class="nowrap pr-end"><button class="btn btn--secondary btn--sm" data-action="restore-backup" data-path="${esc(b.path)}" ${b.problem ? 'disabled' : ''}>Restore…</button> <button class="btn btn--ghost btn--sm" data-action="show-in-folder" data-path="${esc(b.path)}">Show in folder</button></td></tr>`).join('')}</tbody></table></div>`
         : `<div class="empty"><b>No backups yet.</b><div class="muted small">Use “Back up now” before a risky change, such as a library update.</div></div>`}</section></div>`;
   };
   ACTIONS['backup-now'] = () => {
@@ -583,7 +583,7 @@
   }
   function reviewDialog() {
     const { preview: v, restore } = PENDING, m = v.manifest;
-    const facts = `<dl class="kv" style="grid-template-columns:130px 1fr"><dt>File</dt><dd class="mono">${esc(v.file_name)}</dd><dt>Size</dt><dd>${kb(v.package_size)}</dd>${m ? `<dt>Project</dt><dd>${esc(v.name || m.project_id)}</dd><dt>Contains</dt><dd>${count(Object.keys(m.files).length, 'file')}</dd><dt>Built with</dt><dd>${esc([m.library_name, m.library_version].filter(Boolean).join(' ') || '—')}</dd><dt>Saved</dt><dd>${esc(day(m.created))}</dd>` : ''}</dl>`;
+    const facts = `<dl class="kv pr-kv"><dt>File</dt><dd class="mono">${esc(v.file_name)}</dd><dt>Size</dt><dd>${kb(v.package_size)}</dd>${m ? `<dt>Project</dt><dd>${esc(v.name || m.project_id)}</dd><dt>Contains</dt><dd>${count(Object.keys(m.files).length, 'file')}</dd><dt>Built with</dt><dd>${esc([m.library_name, m.library_version].filter(Boolean).join(' ') || '—')}</dd><dt>Saved</dt><dd>${esc(day(m.created))}</dd>` : ''}</dl>`;
     const both = !restore && v.exists && v.suggested_id;  // keep both: import under a free id
     const clash = !v.can_import || !v.exists ? '' : restore ? banner('warn', '<b>Restoring replaces the project as it is now.</b> A backup of the current state is made first.')
       : banner('warn', `<b>This PC already has the project ${esc(v.name || v.project_id)}.</b> ${both ? 'Keep both imports this one as a second copy. Replace backs up your project first.' : 'Importing replaces it and backs up your project first.'}`);

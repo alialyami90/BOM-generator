@@ -736,7 +736,7 @@ def test_settings_names_the_resolved_brand_and_the_register_key() -> None:
     """polish-v02 items 7, 9 and 13."""
     sub = (UI_DIR / "screens-substation.js").read_text(encoding="utf-8")
     assert "'Same as AC branches'" in sub
-    assert '<div class="form form--2" style="margin-top:var(--space-3)">${KINDS.map(' in sub
+    assert '<div class="form form--2 mt-3">${KINDS.map(' in sub
     assert "`Same as the project (${from})`" in sub
     assert "const docOpts = (p) => p.documents.map((d) => [d.key, docName(d)]);" in sub  # N11.20
     # M37 (audit APP-22) puts "Default" back on unchanged rows, as screens.md "Settings" shows.
@@ -878,7 +878,7 @@ def test_l1_18_the_design_basis_tab_reads_notes_first_and_the_tags_last(tmp_path
     (html,) = _m141_settings(tmp_path, _m141_parts_page(tmp_path), "#/settings/basis")
 
     marks = [
-        '<p class="lede muted"',
+        '<p class="lede muted lede-block"',
         'id="st-db_notes"',
         'id="st-db_dc_voltage_v"',
         'id="st-db_ac_voltage_v"',
@@ -3651,7 +3651,7 @@ def test_n11_23_n17_11_a_substation_row_has_open_and_a_row_menu(tmp_path: Path) 
 
     assert 'class="cell-sub mono"' not in closed  # N11.23
     assert "Rename…" not in closed
-    assert '<th style="width:150px"><span class="sr-only">Actions</span></th>' in closed
+    assert '<th class="pr-w-150"><span class="sr-only">Actions</span></th>' in closed
     assert (
         '<button class="btn btn--ghost btn--icon btn--sm" id="sm-more-gis01" data-action="sm-menu"'
         ' data-id="gis01" aria-haspopup="menu" aria-expanded="false"'
@@ -3818,6 +3818,25 @@ def test_n11_26_the_import_review_and_its_toast_name_the_project(tmp_path: Path)
     assert "jfgp2-pkg3" not in review
     assert "import_project" in calls
     assert any(f"<span>Imported {_M141_NAME}</span>" in t for t in toasts)
+
+
+def test_l1_25_settings_and_project_have_no_inline_style_and_each_class_is_styled() -> None:
+    """polish-v07 L1.25 (M155): the style attributes of Home, Project and Settings became the
+    shared helpers or classes in their own section of styles.css (``pr-`` Home and Project,
+    ``st-`` Settings), each as it looked; each class a screen writes has a rule there."""
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    section = css[css.index("Settings (polish-v07 L1.25)") :]
+    for name, prefix in (("screens-projects.js", "pr-"), ("screens-substation.js", "st-")):
+        js = (UI_DIR / name).read_text(encoding="utf-8")
+        assert "style=" not in js, name
+        used = {
+            c
+            for attr in re.findall(r'class="([^"]*)"', js)
+            for c in re.findall(rf"\b{prefix}[a-z0-9-]+", attr)  # also inside a template's quotes
+        }
+        assert used, name
+        for cls in sorted(used):
+            assert re.search(rf"\.{re.escape(cls)}\b[^-]", section), (name, cls)
 
 
 def test_a_link_with_no_library_sfp_is_flagged_on_its_parts_row() -> None:
@@ -5716,8 +5735,6 @@ _STYLE_ATTRIBUTES = {
     "screens-libedit.js": 29,
     "screens-library.js": 61,
     "screens-panels.js": 6,  # sizes computed from rack units
-    "screens-projects.js": 53,
-    "screens-substation.js": 26,
 }
 
 
