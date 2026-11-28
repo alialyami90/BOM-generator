@@ -333,6 +333,123 @@ def test_the_save_bar_fix_sentence_is_one_control() -> None:
         assert "fixing</b></button> before you can save." not in js, name
 
 
+def _redraw_run(steps: str, tmp_path: Path) -> Any:
+    """Runs ui.js's "focus across a redraw" block in node on a stand-in page: ``holdFocus``,
+    ``giveFocus`` and ``renderSoon`` with the page-wide pointer listeners. ``steps`` is
+    JavaScript; ``renders`` counts the redraws, ``tick()`` runs the timers that are due,
+    ``fire(type)`` sends a pointer event, and it ends with ``out(value)``."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    js = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    start = js.index("  /* ---------- focus across a redraw")
+    source = js[start : js.index("  function renderMain()", start)]
+    script = tmp_path / "redraw.js"
+    script.write_text(
+        "let renders = 0, timers = [], active = null;\n"
+        "const listeners = {}, byId = {};\n"
+        "const render = () => { renders += 1; };\n"
+        "const setTimeout = (f, ms) => { timers.push({ f, ms }); };\n"
+        "const tick = (ms = 0) => { const due = timers.filter((t) => t.ms <= ms);\n"
+        "  timers = timers.filter((t) => t.ms > ms); due.forEach((t) => t.f()); };\n"
+        "const document = {\n"
+        "  get activeElement() { return active; },\n"
+        "  getElementById: (id) => byId[id] || null,\n"
+        "  addEventListener: (type, f) => (listeners[type] ||= []).push(f),\n"
+        "};\n"
+        "const field = (id, more = {}) => ({ id, value: '', defaultValue: '', disabled: false,\n"
+        "  selectionStart: 0, selectionEnd: 0, calls: [],\n"
+        "  focus() { this.calls.push('focus'); active = this; },\n"
+        "  setSelectionRange(a, b) { this.calls.push(`caret ${a}-${b}`); }, ...more });\n"
+        "const main = { contains: (el) => !!el && !el.outside };\n"
+        f"{source}\n"
+        "const fire = (type) => (listeners[type] || []).forEach((f) => f({ type }));\n"
+        "const out = (value) => console.log(JSON.stringify(value));\n"
+        f"{steps}\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, text=True, check=True)
+    return json.loads(run.stdout)
+
+
+def test_a_redraw_keeps_the_focused_field_its_caret_and_text_not_yet_committed(
+    tmp_path: Path,
+) -> None:
+    """Gap closure G5 (M110): a redraw replaces the page's elements; the field the focus is
+    in gets it back, with the caret where it was and the text typed since the field was drawn,
+    so a field check that answers late changes no other field."""
+    steps = (
+        "active = field('st-b', { value: '12', defaultValue: '1', selectionStart: 2,\n"
+        "  selectionEnd: 2 });\n"
+        "const held = holdFocus(main);\n"
+        "byId['st-b'] = field('st-b', { value: '1', defaultValue: '1' }); active = null;\n"
+        "giveFocus(main, held);\n"
+        "out([byId['st-b'].value, byId['st-b'].calls, active === byId['st-b']]);"
+    )
+    assert _redraw_run(steps, tmp_path) == ["12", ["focus", "caret 2-2"], True]
+
+
+def test_a_redraw_does_not_put_stale_text_back_into_an_untouched_field(tmp_path: Path) -> None:
+    """Gap closure G5 (M110): only text typed since the field was drawn is carried over; a
+    field the focus merely sits in takes the value the redraw gives it (a reload from disk)."""
+    steps = (
+        "active = field('st-a', { value: 'old', defaultValue: 'old' });\n"
+        "const held = holdFocus(main);\n"
+        "byId['st-a'] = field('st-a', { value: 'new', defaultValue: 'new' }); active = null;\n"
+        "giveFocus(main, held);\n"
+        "out([byId['st-a'].value, active === byId['st-a']]);"
+    )
+    assert _redraw_run(steps, tmp_path) == ["new", True]
+
+
+def test_a_redraw_leaves_the_focus_alone_when_it_cannot_be_given_back(tmp_path: Path) -> None:
+    """Gap closure G5 (M110): no focus is forced on a field that is gone or disabled, on a
+    control outside the page (the rail, a dialog), or on one with no id."""
+    steps = (
+        "const tries = [];\n"
+        "active = field('gone'); let held = holdFocus(main); active = null;\n"
+        "giveFocus(main, held); tries.push(active === null);\n"
+        "active = field('off'); held = holdFocus(main);\n"
+        "byId.off = field('off', { disabled: true }); active = null;\n"
+        "giveFocus(main, held); tries.push(active === null);\n"
+        "active = field('rail', { outside: true }); tries.push(holdFocus(main) === null);\n"
+        "active = field(''); tries.push(holdFocus(main) === null);\n"
+        "out(tries);"
+    )
+    assert _redraw_run(steps, tmp_path) == [True, True, True, True]
+
+
+def test_a_change_does_not_redraw_in_the_middle_of_the_gesture_that_caused_it(
+    tmp_path: Path,
+) -> None:
+    """Gap closure G5 (M110): the redraw after a change waits until Tab has moved the focus
+    and, when a click caused the change, until the pointer is up, so the button under the
+    pointer is still there for its click. It never waits for a release that does not come."""
+    steps = (
+        "renderSoon(); const atOnce = renders; tick(); const afterTab = renders;\n"
+        "fire('pointerdown'); renderSoon(); tick(); const held = renders;\n"
+        "fire('pointerup'); const onUp = renders; tick(); const afterClick = renders;\n"
+        "fire('pointerdown'); renderSoon(); tick(); tick(400);\n"
+        "out([atOnce, afterTab, held, onUp, afterClick, renders]);"
+    )
+    assert _redraw_run(steps, tmp_path) == [0, 1, 1, 1, 2, 3]
+
+
+def test_the_page_redraw_and_the_draft_form_use_the_focus_keeping_redraw() -> None:
+    """Gap closure G5 (M110): the page's redraw holds the focus around the swap, before a
+    "Go to the field" focus; a drafted field's change and its late check redraw through
+    ``renderSoon``, never straight from the change event."""
+    js = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    main = js[js.index("  function renderMain()") : js.index("  function render() {")]
+    assert main.index("holdFocus(m)") < main.index("m.innerHTML = ") < main.index("giveFocus(m, ")
+    assert main.index("giveFocus(m, ") < main.index("if (fixing)")
+    end = js.index("    ACTIONS[o.prefix + 'first-bad']")
+    form = js[js.index("  function draftForm(o) {") : end]
+    assert form.count("renderSoon();") == 2
+    assert "queueMicrotask(render)" not in form
+    assert "render();" not in form.replace("renderSoon();", "")
+
+
 def test_a_route_change_closes_an_open_dialog() -> None:
     """polish-v02 item 15."""
     ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
