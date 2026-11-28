@@ -3,6 +3,25 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-11-29, second entry: the last round that does not need Ali (Lead)
+
+- **Base:** main after #521.
+- **Merged since the last entry:** #514 (docs batch 7), #515 (M156, a model error in words), #516
+  (M147, the panel editor's names), #517 (M154, the design pages follow the build), #518 (M151,
+  one wording for an engine stop), #519 (M152, the rack screens' leftovers), #520 (M155, no
+  inline styles on Home, Project and Settings), #521 (M153, psa-devices 1.30.0: a KVM part, a
+  third console, the Cisco supply code).
+- **Open:** drafts #475 (G13) and #495 (N14), both waiting for Ali; the eighth docs batch with
+  this entry.
+- **Main after #521:** the whole gate, 5101 passed (ruff, the format check and mypy clean), and
+  the walk over all twelve screens in Edge with no JavaScript error and no page stuck or failed.
+- **Went wrong and was fixed:** #509 failed the type check after a clean merge of main (an import
+  M143 had added); #515 was pushed with a line the linter refuses and fixed before CI ended; an
+  installer job hung on two PRs and `gh pr update-branch` started fresh runs; an agent's cleanup
+  stopped the lead's harness servers (they are restarted on demand).
+- **Running when written:** no agent.
+- **Next:** NEXT.md "Start here".
+
 ## 2026-11-29: the polish list but for the lead's last rows; N13 and N18 merged (Lead)
 
 - **Base:** main after #513.
