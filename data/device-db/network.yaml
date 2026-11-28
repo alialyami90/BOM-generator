@@ -1354,7 +1354,7 @@ records:
       high:
         model: Catalyst IR8340
         ordering_code: IR8340-K9 + 2 x PWR-RGD-AC-DC-H
-        description: 1U 19" rugged integrated-services router with firewall/IPS, IEC 61850-3, HV PSU options
+        description: 2RU 19" rugged integrated-services router with firewall/IPS, IEC 61850-3, HV PSU options
         url: https://www.connection.com/product/cisco-cisco-catalyst-ir8340-rugged-r/ir8340-k9/41420808
         notes: 'Part number seen at distributors (Connection, CDW.ca, xsnet). Router platform; PSUs and
           licences are ordered separately. Power not read. M14 changed the ordering code from IR8340-K9.
@@ -1363,7 +1363,15 @@ records:
           for ventilation. Inrush (data sheet PSU table, cold start at 25 C): 150 W AC/DC module below
           30 A at 125 VDC, below 60 A at 250 VDC; 250 W module below 40 A at 125 VDC. Whether PSUs ship
           with IR8340-K9 is not stated, so order 2 x PWR-RGD-AC-DC-H. IEC 61850-3 and IEEE 1613. It is
-          a router with firewall/IPS, not a dedicated NGFW.'
+          a router with firewall/IPS, not a dedicated NGFW. Second pass 2026-11-28: the IR8340 data
+          sheet was read again. Table 3 (Product SKUs) lists PWR-RGD-AC-DC, not -H; the -H names appear
+          only in Table 10, in the row of their base SKU, and the data sheet does not explain the suffix,
+          so the code to order is PWR-RGD-AC-DC, as in new-class-parts.yaml (IR8340-K9). The ordering_code
+          above still reads -H only because examples/library.yaml (FGR-60F.CISCO-HIGH) carries that string
+          and a test pins the two together; change both together. The -H code is right on the Catalyst
+          IE9320 tiers above, which follow the IE9300 data sheet. Inrush, Table 10, per
+          150 W module: DC less than 30 A at cold start, maximum load, 25 C and 125 V (60 A at 250 V);
+          no duration. The description said 1U; the data sheet gives 2RU, as height_u says.'
         verified: true
         height_u: 2
         mounting_kind: rack
@@ -1371,7 +1379,7 @@ records:
         voltage_v: 125
         input_v_min: 88
         input_v_max: 300
-        supply_option: 'PWR-RGD-AC-DC(-H) 150 W: 100-250 VDC (88-300 VDC), 2.0 A or 100-240 VAC; dual
+        supply_option: 'PWR-RGD-AC-DC 150 W: 100-250 VDC (88-300 VDC), 2.0 A or 100-240 VAC; dual
           PSUs (default on IR8300)'
         supply_ok: true
         power_supplies: 2
@@ -1381,6 +1389,8 @@ records:
           is stated. The PoE budget (120 W) is extra and needs a PoE-capable PSU.'
         inrush_a: 30
         inrush_basis: datasheet
+        inrush_note: 'Cisco IR8340 data sheet Table 10, per PWR-RGD-AC-DC module: DC less than 30 A at cold
+          start, maximum load, 25 C and 125 V; no duration given.'
         port_groups:
         - ports: WAN GE combo (RJ45/SFP)
           count: 2
