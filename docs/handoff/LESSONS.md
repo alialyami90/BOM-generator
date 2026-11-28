@@ -145,6 +145,13 @@ replaced entry "superseded by …".
   written their output to the same scratch file. Tell each agent to write its pytest output
   inside its own worktree and to quote the line from there; the session scratchpad is shared.
 
+- **`git add -A . ':!out'` exits 1 when `out/` is git-ignored** ("paths are ignored"), although it
+  stages the rest. In an `&&` chain the commit is then skipped, and a `;` after it pushes the
+  branch without it (#488's first push went out without its merge of main). `out/` is ignored
+  already: use plain `git add -A`, and compare `git rev-parse HEAD` with the remote after a push.
+- **Two git commands in two worktrees at once can fail on `refs/remotes/origin/main`** ("cannot
+  lock ref"): both ran `git fetch`. Run the fetch again; nothing is lost.
+
 ### PRs and GitHub
 
 - PR body starts with the attribution block from the session's instructions (copy it from there, not
@@ -198,6 +205,14 @@ replaced entry "superseded by …".
     lets it finish as a draft PR with a Proposed ADR, and Ali decides.
   - *One line in another area's file* (a label, a loader call) is allowed in the dispatch and
     listed in the agent's report (Q134).
+
+- **A test that reads the shipped library pins what the library lacks.** G16's end-to-end test
+  expected a warning because the shipped library had no SEL SFP; M103 added them a PR later and
+  main went red (#482). A test of "the library has no such part" takes that part out of its own
+  copy of the library; a test of what the shipped library holds says so in its name.
+- **The disk-change check reads the files' stamps on `blur` and compares them on `focus`.** A
+  harness that only fires `focus` sees nothing happen; fire `blur`, wait for `file_stamps`,
+  change the file, fire `focus`.
 
 ### Reviewing a PR
 
