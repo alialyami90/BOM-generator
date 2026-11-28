@@ -33,7 +33,7 @@ from bomgen.models.project import (
     Spares,
     merge_defaults,
 )
-from bomgen.models.substation import Substation, Tagging
+from bomgen.models.substation import CableDefaults, SparesPolicy, Substation, Tagging
 
 CALCULATION_SHEETS = ("power_consumption", "heat_dissipation", "heat_calculations")
 
@@ -217,7 +217,8 @@ def _page(
 
 def _design_basis(substation: Substation) -> dict[str, Any]:
     """What the substation writes in its design basis, the tagging in force, and which
-    constants it feeds or the substation's own values override (ADR 0031)."""
+    constants it feeds or the substation's own values override (ADR 0031), and the spares
+    policy and cord lengths an emptied field leaves (plan M123)."""
     basis = substation.design_basis
     written = basis.model_dump(mode="json", exclude_unset=True) if basis else {}
     own = substation.constants.model_fields_set if substation.constants else set()
@@ -227,7 +228,15 @@ def _design_basis(substation: Substation) -> dict[str, Any]:
         if basis is not None and getattr(basis, key) is not None
     }
     tagging = basis.tagging if basis else Tagging()
-    return {"written": written, "tagging": tagging.model_dump(mode="json"), "feeds": feeds}
+    return {
+        "written": written,
+        "tagging": tagging.model_dump(mode="json"),
+        "feeds": feeds,
+        "defaults": {
+            "spares_policy": SparesPolicy().model_dump(mode="json"),
+            "cables": CableDefaults().model_dump(mode="json"),
+        },
+    }
 
 
 class Resolved(NamedTuple):

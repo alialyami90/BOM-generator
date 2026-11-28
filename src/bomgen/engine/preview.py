@@ -1,4 +1,4 @@
-"""The Device preview: the layout, the in-memory build and its checks, per unit (M24).
+"""The Panel layout: the layout, the in-memory build and its checks, per unit (M24).
 
 Nothing is written: the screen calls this with the candidate layout overrides it is
 about to save, as the Panels board calls ``layout_preview``.

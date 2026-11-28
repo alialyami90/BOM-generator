@@ -46,11 +46,19 @@ workbook or the spec. Those are open questions for Ali, not changes.
 | `fibre-feature-parts.yaml` | Plan M102: LC-LC patch cords (2 m and 5 m, multimode and single-mode), SFPs for the SEL, Siemens, Cisco and Fortinet hosts, the fibre count of the Hubbell FEUR shelves |
 | `housekeeping-feature-parts.yaml` | Plan M102: enclosure heater, hygrostat and door switch for the housekeeping roles (ADR 0032) |
 | `mcb-ratings.yaml` | Plan M102: the 20, 25, 32, 40 and 63 A ratings of the six shipped MCB sets (Q111) |
+| `new-class-parts.yaml` | Plan M104: consoles and KVM, serial device servers, time distribution (clock platform, PTP to IRIG-B), a substation computer, a rack monitor, a printer, a copper patch panel and cords, a station router |
 
-The three plan M102 files hold new records: parts the example library does not have (the shipped
+The three plan M102 files and `new-class-parts.yaml` (plan M104) hold new records: parts the example library does not have (the shipped
 library gets them in M103). A new record may have none, one or two other brands, and a tier only
 where a distinct part exists; a tier that repeats a lower one says so with `same_as` (Q112 (a)). The
 rule "two other brands, each with low, mid and high" stays for the records of the example's parts.
+A rack-mount monitor or console drawer is recorded as library category `console` (or `kvm` with a
+built-in switch), never `monitor`: M94 keeps `monitor` and `peripheral` out of the generated cabinets.
+A new-class record gives the library category it becomes and its supply (`supply_type`,
+`nominal_voltage_v`, `power_supplies`, `power_basis`, `power_note`, `supply_ok_125vdc`) under
+`datasheet.ratings`, because the datasheet block has no supply keys; a part that is not powered says
+`supply_type: none`. A new network part (server, converter, clock, router) may list `datasheet.port_groups`
+as a switch does. A part whose power, height or ports cannot be sourced is not recorded.
 A new device record holds its model and ordering code in `datasheet.full_name` and, for a cable,
 `datasheet.ordering_code_decoded`, and names the library parts that can host it in
 `datasheet.ratings.library_hosts` (by part id). An MCB record of a rating the example library lacks
@@ -80,7 +88,7 @@ records:
     kind: device                  # device (a library part) | catalogue (MCBs, terminals, enclosures, busbars)
     library_refs: [mcb.16]        # catalogue records only: the library catalogue entries covered
     description: ...              # BOM description, for reading the file on its own
-    make: Ruggedcom               # brand as in the BOM, left out when the BOM has none
+    make: Siemens                 # brand as in the BOM, left out when the BOM has none
     verified: confirmed           # confirmed | partial | unverified (the original part's facts)
     datasheet:                    # whatever could be confirmed; keys are left out when unknown
       full_name, manufacturer, summary,
@@ -207,7 +215,8 @@ record cites a source and repeats no library field, that each has two other bran
 with low, mid and high parts (a repeated part only when marked `same_as`; a record of the plan
 M102 files may have none, one or two brands, Q112 (a)), that each
 record gives its mounting and a whole `height_u` (non-zero only for rack parts), and
-that every library switch, and only a switch, lists port groups with a known role.
+that every library switch, and only a switch (or a new record of plan M102 or M104), lists port groups
+with a known role.
 They also check that every alternative states its mounting and supply, that a powered
 one says where its power figure comes from, that a DC input range contains the nominal
 voltage, and that every MCB gives its trip curve and a DC magnetic multiple at or above

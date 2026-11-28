@@ -1,4 +1,4 @@
-"""The Device preview: every generated unit with its place, MCBs and strips (M24).
+"""The Panel layout: every generated unit with its place, MCBs and strips (M24).
 
 Built by ``engine.preview.device_preview``; part-picking design §6 and ADR 0013.
 """

@@ -48,7 +48,7 @@
         <td class="small">${esc(l.basis)}${l.overridden ? ' ' + badge('info', 'Set by hand') : ''}</td><td><div class="row-actions">${action}</div></td></tr>`;
     }).join('');
     return `<div class="page">${pageHead('Spares', `The ${esc(d.sheet_name)} sheet. ${policyText(d.policy)}`,
-      `<a class="btn btn--secondary" href="#/settings/basis">Edit the policy</a><button class="btn btn--primary" data-action="sp-add">${icon('plus')}Add item…</button>`)}
+      `<a class="btn btn--secondary" href="#/settings/basis/spares">Edit the policy</a><button class="btn btn--primary" data-action="sp-add">${icon('plus')}Add item…</button>`)}
       <div class="table-wrap"><table class="table"><thead><tr><th class="num">S.No</th><th>Description</th><th class="num">Installed</th><th style="width:96px">Spare</th><th>Make</th><th>Model</th><th>Ordering code</th><th>Basis</th><th style="width:190px"><span class="sr-only">Actions</span></th></tr></thead>
         <tbody>${rows || '<tr class="empty-row"><td colspan="9">No spares yet. Set a policy in the design basis, or add an item.</td></tr>'}</tbody></table>
         <div class="table-foot"><span>${plural(d.lines.length, 'line')} · type a spare quantity to set it by hand; Reset gives the policy's back</span></div></div>

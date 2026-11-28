@@ -26,6 +26,7 @@ from bomgen.engine.housekeeping import (
     LAMPS,
     NATURAL_FILTERS,
     NATURAL_THERMOSTATS,
+    missing_roles,
 )
 from bomgen.engine.layout import PanelFill, layout_preview, runs
 from bomgen.engine.mcb import has_branch_mcb
@@ -37,7 +38,7 @@ from bomgen.io.edit import panel_options
 from bomgen.io.errors import Issue, Loc
 from bomgen.io.loader import LoadedSubstation
 from bomgen.io.parts_edit import has_l2_link
-from bomgen.io.references import RATING_FIELDS
+from bomgen.io.references import RATING_FIELDS, ROLE_FIELDS
 from bomgen.io.round_trip import dump_text, load_text, remove_entry
 from bomgen.io.yaml_source import pending_texts, read_yaml
 from bomgen.library_store.store import LibraryStore
@@ -171,9 +172,10 @@ def part_list(loaded: LoadedSubstation) -> list[dict[str, str]]:
 RATING_AT = re.compile(r"(options|generated_panels\.options(?:_by_panel\[(\d+)\])?)\.(.+)")
 
 
-def _rating_path(location: str) -> Loc | None:
-    """The path of an MCB rating field at ``location``: a panel file's ``options``, or the
-    generated panels' shared ``options`` or ``options_by_panel[n]`` in substation.yaml."""
+def _refused_path(location: str) -> Loc | None:
+    """The path of an MCB rating field (plan M106) or a housekeeping part's field (plan M124)
+    at ``location``: a panel file's ``options``, or the generated panels' shared ``options``
+    or ``options_by_panel[n]`` in substation.yaml."""
     match = RATING_AT.fullmatch(location)
     if match is None:
         return None
@@ -182,6 +184,7 @@ def _rating_path(location: str) -> Loc | None:
     if not (
         (len(field) == 1 and field[0] in RATING_FIELDS)
         or (len(field) == 3 and field[:2] == ("housekeeping", "branch_ratings"))
+        or any(field == path for path, _, _ in ROLE_FIELDS.values())
     ):
         return None
     if head == "options":
@@ -191,13 +194,14 @@ def _rating_path(location: str) -> Loc | None:
     return ("generated_panels", "options_by_panel", int(number), *field)
 
 
-def _without_refused_ratings(
+def _without_refused(
     project_file: Path, substation_id: str, found: Resolved, store: LibraryStore
 ) -> tuple[Resolved, list[tuple[Issue, Loc]]]:
-    """When the only problems are refused MCB ratings in panel files (plan M106), the
-    substation loaded as if those values were not written, and the refusals; else ``found``
-    as it is. So the editor still opens on a file that holds such a value."""
-    refused = [(i, path) for i in found.problems if (path := _rating_path(i.location))]
+    """When the only problems are refused MCB ratings (plan M106) or housekeeping parts the
+    library lacks (plan M124) in panel options, the substation loaded as if those values were
+    not written, and the refusals; else ``found`` as it is. So the editor still opens on a
+    file that holds such a value."""
+    refused = [(i, path) for i in found.problems if (path := _refused_path(i.location))]
     if found.loaded is not None or not refused or len(refused) != len(found.problems):
         return found, []
     texts: dict[Path, CommentedMap] = {}
@@ -214,13 +218,13 @@ def _without_refused_ratings(
     return (again, refused) if again.loaded is not None else (found, [])
 
 
-def _written_ratings(
+def _written_refused(
     options: list[dict[str, Any]],
     refused: list[tuple[Issue, Loc]],
     file: Path,
     number: int | None,
 ) -> list[dict[str, Any]]:
-    """This panel's refused ratings with their messages; ``options`` show them as written.
+    """This panel's refused values with their messages; ``options`` show them as written.
     ``file`` holds the panel's options: its own file, or substation.yaml for generated panel
     ``number``, whose shared options and its own count, not another panel's."""
     data = read_yaml(file).data
@@ -245,8 +249,11 @@ def _written_ratings(
         for column in columns:
             if len(field) == 1:
                 row[column] = value
-            else:
-                row[column].setdefault(field[1], {})[field[2]] = value
+                continue
+            node = row[column]
+            for key in field[1:-1]:
+                node = node.setdefault(key, {})
+            node[field[-1]] = value
     return found
 
 
@@ -260,9 +267,10 @@ def panel_page(
         "reason": None,
         "engine_error": None,
         "panel": None,
-        "refused": [],  # refused MCB ratings in the panel's file, on their fields (plan M106)
+        # refused values in the panel's options, on their fields (plans M106, M124)
+        "refused": [],
     }
-    found, refused = _without_refused_ratings(project_file, substation_id, found, store)
+    found, refused = _without_refused(project_file, substation_id, found, store)
     loaded = found.loaded
     if loaded is None:
         count = len(found.problems)
@@ -424,10 +432,8 @@ def panel_page(
         # the housekeeping kit (ADR 0032): the spec's counts and each branch load's rating
         "housekeeping": {
             "defaults": KIT_DEFAULTS,
-            "roles": {
-                role: getattr(loaded.library.catalogues.housekeeping, role) is not None
-                for role in ("heater", "hygrostat", "smoke_detector")
-            },
+            # the parts the library lacks, which the editor offers greyed (plan M124)
+            "unavailable": missing_roles(loaded.library),
             "ratings": {
                 b.key: Derived[int](
                     value=b.rule_rating_a,
@@ -453,7 +459,7 @@ def panel_page(
     if refused:  # a generated panel's options are substation.yaml's (plan M50)
         held = loaded.file if board else file
         number = board["number"] if board else None
-        page["refused"] = _written_ratings(page["options"], refused, held, number)
+        page["refused"] = _written_refused(page["options"], refused, held, number)
     return page
 
 
