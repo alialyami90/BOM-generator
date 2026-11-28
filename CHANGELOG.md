@@ -9,6 +9,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- *Export PDF…* with the built-in renderer prints the company logo in the page header, at
+  Excel's size scaled with the sheet; a logo taller than the header is shrunk to fit (ADR 0039
+  amended).
 - A monitor or keyboard row (on the workstation desk) is no longer placed as a 0 U unit in a
   generated PSA cabinet, and Parts offers it no panel or rack priority; the layout warns when no
   console panel lists it (M94, Q81 (a), ADR 0013 R5 amended).
@@ -27,6 +30,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Library psa-devices 1.23.0: the six Cisco and Moxa `FR-TRAN-SX` alternatives, which are the
+  same orderable items as the `SFP-1G-SX-MM` ones, are obsolete and name their successor. No
+  automatic SFP pick changes (M93, Q80 (a), ADR 0037 item 1 amended).
 - Settings › Design basis › Nameplate text: set the plate text for RedBoxes and media
   converters (ADR 0038).
 - Library psa-devices 1.22.0: a RedBox (Moxa PT-G503-PHR-PTP-HV) and a media converter

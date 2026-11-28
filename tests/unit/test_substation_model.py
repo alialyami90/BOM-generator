@@ -283,11 +283,21 @@ def test_a_part_number_needs_a_part_id_on_a_sized_switch() -> None:
         Equipment(id="l1", role="l1_switch", redundant=True, ordering_code="X-1")
 
 
-def test_sfp_choice_is_for_l1_and_l2_switches_only() -> None:
+@pytest.mark.parametrize(
+    ("role", "redundant"),
+    [("firewall", False), ("ext_switch", True), ("other", False), ("l2_switch", True)],
+)
+def test_adr_0041_an_sfp_choice_is_allowed_on_any_row_with_a_part(
+    role: str, redundant: bool
+) -> None:
     sfp = [{"speed": "1G", "media": "MM", "part_id": "SFP-1"}]
-    with pytest.raises(ValidationError, match="sfp is for L1 and L2 switches"):
-        Equipment(id="gw", part_id="X", role="other", sfp=sfp)
-    assert Equipment(id="l2", part_id="X", role="l2_switch", redundant=True, sfp=sfp).sfp
+    assert Equipment(id="x", part_id="X", role=role, redundant=redundant, sfp=sfp).sfp
+
+
+def test_adr_0041_an_sfp_choice_still_needs_a_part_id() -> None:
+    sfp = [{"speed": "1G", "media": "MM", "part_id": "SFP-1"}]
+    with pytest.raises(ValidationError, match="pick the switch to override its data"):
+        Equipment(id="l1", role="l1_switch", redundant=True, sfp=sfp)
 
 
 def test_partoverrides_values_lists_only_what_was_set() -> None:

@@ -23,6 +23,11 @@ use; Ali chose both, with the built-in renderer as the default.
    widths, row heights, merges, fills, fonts, borders, alignment and wrapping, the header and
    footer text with page numbers, and leaves out hidden columns and sheets. Header and footer
    pictures (the logo) are left out.
+
+   *Amended (Ali, 2026-11-27):* header and footer pictures (the logo) are drawn in their
+   zones at Excel's size, scaled with the sheet and shrunk to fit their band. A picture
+   smaller than its band keeps Excel's size; one that cannot be read is left out and the
+   export still succeeds.
 3. **Excel on the PC.** On Windows with Excel installed, the engineer can choose *Use Excel*
    for exact pages. `bomgen.pdf.excel_pdf` runs Excel through PowerShell's COM bridge, selects
    the chosen sheets and calls `ExportAsFixedFormat`, so no pywin32 is needed. Elsewhere the

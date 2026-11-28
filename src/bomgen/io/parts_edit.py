@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -247,6 +248,32 @@ def set_sfp_count(
     return _set_sfp(project_file, substation_id, index, speed, media, field, value, store)
 
 
+@dataclass(frozen=True)
+class SfpBasis:
+    """The BOM row a typed SFP total is computed on (plan M87): its links of the speed and
+    media; its units of the row, since a port plan's spare is per unit (ADR 0041 (ii)); the
+    row as a refusal names it, its BOM tag off a switch; and the external links among the
+    links, by name (plan M61)."""
+
+    links: int
+    units: int = 1
+    host: str | None = None  # None: a sized switch, "the switch"
+    external: tuple[str, ...] = ()
+
+
+def _own_allocations(row: CommentedMap, speed: str, media: str) -> list[CommentedMap]:
+    """The allocations of ``speed`` and ``media`` in the row's own port plan, in order."""
+    plan = row.get("port_plan")
+    if row.get("role") in SIZED_ROLES or not isinstance(plan, CommentedMap):
+        return []
+    return [
+        a
+        for key in ("uplinks_l3", "uplinks", "downlinks")
+        for a in plan.get(key) or []
+        if (str(a.get("speed")), str(a.get("media"))) == (speed, media)
+    ]
+
+
 def sfp_spare_for_total(
     project_file: Path,
     substation_id: str,
@@ -255,32 +282,46 @@ def sfp_spare_for_total(
     media: str,
     total: int,
     *,
-    links: int,
+    basis: SfpBasis,
     extra: int | None = None,
 ) -> int:
     """The spare SFPs a typed ``total`` on each BOM row implies: what it leaves after the
-    ``links`` and the extra (plan M87, Q77 (a)). ``extra`` is the one the same save
-    writes; None reads the row's. A total below them is refused: an SFP per link is the
-    least that works."""
+    links and the extra (plan M87, Q77 (a)). ``extra`` is the one the same save writes;
+    None reads the row's. A total below them is refused: an SFP per link is the least that
+    works. A spare written in the row's own port plan is per unit (ADR 0041 (ii) (a)), so
+    on a BOM row of several units it must share out evenly."""
+    row = _row_of(project_file, substation_id, index)
     if extra is None:
-        choices = _row_of(project_file, substation_id, index).get("sfp") or []
         extra = next(
             (
                 int(c.get("extra", 0))
-                for c in choices
+                for c in row.get("sfp") or []
                 if (str(c.get("speed")), str(c.get("media"))) == (speed, media)
             ),
             0,
         )
-    if total >= links + extra:
-        return total - links - extra
-    each = f"{links} {speed} {media} link" + ("" if links == 1 else "s")
+    least, host = basis.links + extra, basis.host or "the switch"
+    spare = total - least
+    if spare >= 0 and (spare % basis.units == 0 or not _own_allocations(row, speed, media)):
+        return spare
+    if spare >= 0:
+        low = least + spare // basis.units * basis.units
+        raise EditError(
+            f"Enter {low} or {low + basis.units}: {host} has {basis.units} units, and each "
+            "takes the same spare SFPs."
+        )
+    each = f"{basis.links} {speed} {media} link" + ("" if basis.links == 1 else "s")
+    if basis.external:
+        names = " and ".join(basis.external)
+        each += f", the external link{'s' if len(basis.external) > 1 else ''} {names} among "
+        each += "them (set under External links)"
+    where = "" if basis.host else " on each BOM row"
     why = (
         f"and the {extra} extra SFPs come on top. Lower Extra to go below that."
         if extra
         else "and each link needs an SFP."
     )
-    raise EditError(f"Enter at least {links + extra}: the switch has {each} on each BOM row, {why}")
+    raise EditError(f"Enter at least {least}: {host} has {each}{where}, {why}")
 
 
 def set_sfp_total(
@@ -291,21 +332,36 @@ def set_sfp_total(
     media: str,
     total: int | None,
     *,
-    links: int,
+    basis: SfpBasis,
     extra: int | None = None,
     store: LibraryStore | None = None,
 ) -> EditResult:
-    """Set the SFPs on each BOM row of switch ``index`` for ``speed`` and ``media`` to
-    ``total``, stored as the spare it implies (plan M87); None goes back to the
-    automatic spare. The extra is kept."""
+    """Set the SFPs on each BOM row of row ``index`` for ``speed`` and ``media`` to
+    ``total``, stored as the spare it implies (plan M87); None goes back to the automatic
+    spare. The extra is kept. Off a sized switch the spare goes in the row's own port plan,
+    per unit, on its first allocation of that speed and media (ADR 0041 (ii) (a)); a row
+    with none, an EXT switch whose links are all external, keeps it as on a switch."""
     spare = (
         None
         if total is None
         else sfp_spare_for_total(
-            project_file, substation_id, index, speed, media, total, links=links, extra=extra
+            project_file, substation_id, index, speed, media, total, basis=basis, extra=extra
         )
     )
-    return _set_sfp(project_file, substation_id, index, speed, media, "spare", spare, store)
+    if not _own_allocations(_row_of(project_file, substation_id, index), speed, media):
+        return _set_sfp(project_file, substation_id, index, speed, media, "spare", spare, store)
+    each = (spare or 0) // basis.units
+
+    def change(data: CommentedMap) -> None:
+        row = _entry(data, index)
+        for n, allocation in enumerate(_own_allocations(row, speed, media)):
+            if n == 0 and each:
+                set_entry(allocation, "spare", each)
+            elif "spare" in allocation:
+                remove_entry(allocation, "spare")
+        _drop_sfp_key(row, speed, media, "spare")  # the port plan's spare is the one
+
+    return edit_substation(project_file, substation_id, change, store=store)
 
 
 def _set_sfp(
@@ -324,35 +380,47 @@ def _set_sfp(
 
     def change(data: CommentedMap) -> None:
         row = _entry(data, index)
+        if unset:
+            _drop_sfp_key(row, speed, media, key)
+            return
         choices = row.get("sfp")
         if not isinstance(choices, CommentedSeq):
-            if unset:
-                return
             set_entry(row, "sfp", [])
             choices = row["sfp"]
-        at = next(
-            (
-                i
-                for i, c in enumerate(choices)
-                if str(c.get("speed")) == speed and str(c.get("media")) == media
-            ),
-            None,
-        )
-        if unset:
-            if at is not None:
-                if key in choices[at]:
-                    remove_entry(choices[at], key)
-                if not set(choices[at]) - {"speed", "media"}:
-                    remove_entry(choices, at)
-            if not choices:
-                remove_entry(row, "sfp")
-            return
+        at = _sfp_at(choices, speed, media)
         if at is None:
             insert_entry(choices, len(choices), {"speed": speed, "media": media, key: value})
         else:
             set_entry(choices[at], key, value)
 
     return edit_substation(project_file, substation_id, change, store=store)
+
+
+def _sfp_at(choices: CommentedSeq, speed: str, media: str) -> int | None:
+    return next(
+        (
+            i
+            for i, c in enumerate(choices)
+            if str(c.get("speed")) == speed and str(c.get("media")) == media
+        ),
+        None,
+    )
+
+
+def _drop_sfp_key(row: CommentedMap, speed: str, media: str, key: str) -> None:
+    """Remove ``key`` from the row's SFP choice for ``speed`` and ``media``; a choice left
+    with no key, or ``sfp`` left empty, goes too."""
+    choices = row.get("sfp")
+    if not isinstance(choices, CommentedSeq):
+        return
+    at = _sfp_at(choices, speed, media)
+    if at is not None:
+        if key in choices[at]:
+            remove_entry(choices[at], key)
+        if not set(choices[at]) - {"speed", "media"}:
+            remove_entry(choices, at)
+    if not choices:
+        remove_entry(row, "sfp")
 
 
 def set_cable_manager(

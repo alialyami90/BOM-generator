@@ -338,3 +338,104 @@ def test_substation_from_template_has_no_panels_or_documents_of_its_own(project:
 def test_an_unknown_template_is_refused(project: Path) -> None:
     with pytest.raises(EditError, match="no template"):
         create_substation(project, "gis02", "GIS 2", from_template="nope")
+
+
+AVL = {
+    "key": "avl",
+    "name": "Client AVL",
+    "makes": ["Siemens"],
+    "parts_allowed": ["FOPP-96SM"],
+    "brands": {"mcb": ["default"]},
+}
+
+
+def users_of_a_list(project: Path) -> list[Path]:
+    """The list second of two, named by gis01 (before its notes), gis02 (after them) and
+    gis03 (alone in its design basis), all written as the app writes them; the files."""
+    for entry in ({"key": "other", "name": "Other AVL"}, AVL):
+        assert fields.insert_item(project, ("vendor_lists",), None, entry).written
+    for sid in ("gis02", "gis03"):
+        assert create_substation(project, sid, f"GIS {sid[-1]}", copy_from="gis01").written
+    for sid, path in [
+        ("gis01", "vendor_list"),
+        ("gis01", "notes"),
+        ("gis02", "notes"),
+        ("gis02", "vendor_list"),
+        ("gis03", "vendor_list"),
+    ]:
+        value = "avl" if path == "vendor_list" else "x"
+        assert fields.set_field(project, ("design_basis", path), value, substation=sid).written
+    folder = project.parent / "substations"
+    return [project] + [folder / sid / "substation.yaml" for sid in ("gis01", "gis02", "gis03")]
+
+
+def test_a_vendor_list_is_used_by_the_substations_whose_design_basis_names_it(
+    project: Path,
+) -> None:
+    users_of_a_list(project)
+    loaded = load_project(project)
+    users = lifecycle.vendor_list_users(loaded, "avl")
+    assert [s.substation.name for s in users] == ["GIS Substation", "GIS 2", "GIS 3"]
+    assert lifecycle.vendor_list_users(loaded, "other") == []
+
+
+def test_removing_a_vendor_list_clears_it_from_the_substations_that_name_it(
+    project: Path,
+) -> None:
+    users_of_a_list(project)
+    removed = lifecycle.remove_vendor_list(project, 1)
+    assert removed.result.written, removed.result.issues
+    assert (removed.index, removed.entry) == (1, AVL)
+    assert removed.users == {"gis01": 0, "gis02": 1, "gis03": 0}  # where vendor_list sat
+    loaded = load_project(project)
+    assert [v.key for v in loaded.project.vendor_lists] == ["other"]
+    bases = [s.substation.design_basis for s in loaded.substations]
+    assert [b.notes if b else None for b in bases] == ["x", "x", None]  # the rest stays
+    assert all(b is None or b.vendor_list is None for b in bases)
+
+
+def test_undoing_a_vendor_list_removal_puts_the_files_back_byte_identical(
+    project: Path,
+) -> None:
+    files = users_of_a_list(project)
+    before = [f.read_bytes() for f in files]
+    removed = lifecycle.remove_vendor_list(project, 1)
+    assert [f.read_bytes() for f in files] != before
+    result = lifecycle.restore_vendor_list(project, removed.index, removed.entry, removed.users)
+    assert result.written, result.issues
+    assert [f.read_bytes() for f in files] == before
+
+
+def test_an_unused_vendor_list_is_removed_and_restored_alone(project: Path) -> None:
+    assert fields.insert_item(project, ("vendor_lists",), None, AVL).written
+    substation = project.parent / "substations" / "gis01" / "substation.yaml"
+    before = (project.read_bytes(), substation.read_bytes())
+    removed = lifecycle.remove_vendor_list(project, 0)
+    assert removed.result.written
+    assert removed.users == {}
+    assert lifecycle.restore_vendor_list(
+        project, removed.index, removed.entry, removed.users
+    ).written
+    assert (project.read_bytes(), substation.read_bytes()) == before
+
+
+def test_undo_keeps_a_vendor_list_a_substation_picked_since_the_removal(project: Path) -> None:
+    users_of_a_list(project)
+    removed = lifecycle.remove_vendor_list(project, 1)
+    assert fields.set_field(
+        project, ("design_basis", "vendor_list"), "other", substation="gis01"
+    ).written
+    assert lifecycle.restore_vendor_list(
+        project, removed.index, removed.entry, removed.users
+    ).written
+    picked = {
+        s.substation.substation.id: s.substation.design_basis.vendor_list
+        for s in load_project(project).substations
+        if s.substation.design_basis is not None
+    }
+    assert picked == {"gis01": "other", "gis02": "avl", "gis03": "avl"}
+
+
+def test_removing_a_vendor_list_is_refused_for_a_list_it_lacks(project: Path) -> None:
+    with pytest.raises(EditError, match="There is no vendor list 1"):
+        lifecycle.remove_vendor_list(project, 0)

@@ -176,15 +176,41 @@ def test_a_vendor_list_key_is_taken_once(app: api.Api, project: Path) -> None:
     assert "duplicate vendor list key 'avl'" in error["message"]
 
 
-def test_a_vendor_list_a_substation_names_is_not_removed(app: api.Api, project: Path) -> None:
+def test_a_vendor_list_names_the_substations_using_it_as_the_engineer_sees_them(
+    app: api.Api, project: Path
+) -> None:
+    """G6 (M111): the confirmation names substations, never ids or files."""
     ok(app.save_vendor_list(str(project), None, AVL))
-    substation = project.parent / "substations" / "gis01" / "substation.yaml"
-    with substation.open("a", encoding="utf-8") as f:
-        f.write("design_basis:\n  vendor_list: avl\n")
+    ok(app.set_substation_field(str(project), "gis01", ["design_basis", "vendor_list"], "avl"))
     page = ok(app.open_project(str(project)))
-    assert page["vendor_lists"][0]["used_by"] == ["gis01"]
+    assert page["vendor_lists"][0]["used_by"] == ["GIS Substation"]
+
+
+def test_removing_a_used_vendor_list_clears_it_and_undo_puts_it_back(
+    app: api.Api, project: Path
+) -> None:
+    """G6 (M111): removal is never refused for its users; Undo restores the files."""
+    ok(app.save_vendor_list(str(project), None, AVL))
+    ok(app.set_substation_field(str(project), "gis01", ["design_basis", "vendor_list"], "avl"))
+    substation = project.parent / "substations" / "gis01" / "substation.yaml"
+    before = (project.read_bytes(), substation.read_bytes())
+    reply = ok(app.remove_vendor_list(str(project), 0))
+    assert reply["page"]["vendor_lists"] == []
+    assert "design_basis" not in read_yaml(substation).data
+    page = ok(app.restore_vendor_list(str(project), reply["removed"]))
+    assert page["vendor_lists"][0]["used_by"] == ["GIS Substation"]
+    assert (project.read_bytes(), substation.read_bytes()) == before
+
+
+def test_removing_an_unused_vendor_list_can_be_undone(app: api.Api, project: Path) -> None:
+    ok(app.save_vendor_list(str(project), None, AVL))
+    before = project.read_bytes()
+    reply = ok(app.remove_vendor_list(str(project), 0))
+    assert reply["removed"]["users"] == {}
+    ok(app.restore_vendor_list(str(project), reply["removed"]))
+    assert project.read_bytes() == before
+
+
+def test_a_vendor_list_the_project_lacks_is_not_removed(app: api.Api, project: Path) -> None:
     error = refused(app.remove_vendor_list(str(project), 0))
-    assert "gis01" in error["message"]
-    substation.write_text(substation.read_text().replace("  vendor_list: avl\n", "  notes: x\n"))
-    page = ok(app.remove_vendor_list(str(project), 0))
-    assert page["vendor_lists"] == []
+    assert error["message"] == "There is no vendor list 1."

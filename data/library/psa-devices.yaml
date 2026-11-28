@@ -4480,6 +4480,8 @@ devices:
     ports:
       - { count: 1, speed: 1G, media: MM, kind: fixed }
     alt_group: FR-TRAN-SX
+    state: obsolete  # override (data/library/additions.yaml)
+    successor: SFP-1G-SX-MM.CISCO-LOW  # override (data/library/additions.yaml)
     tier: low
     operating_temp_c:
       min: -5
@@ -4505,6 +4507,8 @@ devices:
     ports:
       - { count: 1, speed: 1G, media: MM, kind: fixed }
     alt_group: FR-TRAN-SX
+    state: obsolete  # override (data/library/additions.yaml)
+    successor: SFP-1G-SX-MM.CISCO-MID  # override (data/library/additions.yaml)
     tier: mid
     operating_temp_c:
       min: -5
@@ -4530,6 +4534,8 @@ devices:
     ports:
       - { count: 1, speed: 1G, media: MM, kind: fixed }
     alt_group: FR-TRAN-SX
+    state: obsolete  # override (data/library/additions.yaml)
+    successor: SFP-1G-SX-MM.CISCO-HIGH  # override (data/library/additions.yaml)
     tier: high
     operating_temp_c:
       min: -40
@@ -4555,6 +4561,8 @@ devices:
     ports:
       - { count: 1, speed: 1G, media: MM, kind: fixed }
     alt_group: FR-TRAN-SX
+    state: obsolete  # override (data/library/additions.yaml)
+    successor: SFP-1G-SX-MM.MOXA-LOW  # override (data/library/additions.yaml)
     tier: low
     operating_temp_c:
       min: 0
@@ -4580,6 +4588,8 @@ devices:
     ports:
       - { count: 1, speed: 1G, media: MM, kind: fixed }
     alt_group: FR-TRAN-SX
+    state: obsolete  # override (data/library/additions.yaml)
+    successor: SFP-1G-SX-MM.MOXA-MID  # override (data/library/additions.yaml)
     tier: mid
     operating_temp_c:
       min: -40
@@ -4605,6 +4615,8 @@ devices:
     ports:
       - { count: 1, speed: 1G, media: MM, kind: fixed }
     alt_group: FR-TRAN-SX
+    state: obsolete  # override (data/library/additions.yaml)
+    successor: SFP-1G-SX-MM.MOXA-HIGH  # override (data/library/additions.yaml)
     tier: high
     operating_temp_c:
       min: -40

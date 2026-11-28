@@ -32,7 +32,7 @@ from bomgen.io.yaml_source import read_yaml
 from bomgen.library_store.store import LibraryStore
 from bomgen.models.bom import BuildResult
 from bomgen.models.project import _FILE_NAME_FORBIDDEN
-from bomgen.models.report import CheckReport, PreviousIssue
+from bomgen.models.report import CheckReport, CheckStatus, PreviousIssue
 from bomgen.revision import (
     change_list,
     compare_with_previous,
@@ -363,7 +363,8 @@ def build_file(
     assert report is not None
     issued = not_issued = None
     if issue is not None and report.failed:
-        not_issued = "Not recorded as issued: a check failed."
+        rev = loaded.documents[loaded.substation.document].rev
+        not_issued = f"Rev {rev} was not recorded as issued."  # docs/ui/states.md 6.1
     elif issue is not None:
         recorded = record_issue(
             project_file,
@@ -377,7 +378,11 @@ def build_file(
         "path": path,
         "size": path.stat().st_size,
         "sheets": list(outcome.sheets),
-        "checks": {"failed": report.failed, "items": report.items},
+        "checks": {
+            "failed": report.failed,
+            "failed_count": report.count(CheckStatus.FAIL),  # plan G10: the Build banner's N
+            "items": report.items,
+        },
         "revisions": outcome.revisions,
         "record_warning": warning,
         "issued": issued,
