@@ -17,7 +17,7 @@
       PE.state = 'loading';
       const current = () => PE.key === key;
       Bridge.call('panel_page', S.project.file, S.sub, id)
-        .then((p) => { if (current()) PE.page = p; }).catch((err) => { if (current()) PE.error = err; })
+        .then((p) => { if (current()) { PE.page = p; seedRefused(p); } }).catch((err) => { if (current()) PE.error = err; })
         .then(() => { if (current()) { PE.state = 'loaded'; App.render(); } });
     }
     return PE.state === 'loaded' ? PE : null;
@@ -128,6 +128,22 @@
     write: (path, value) => Bridge.call('set_panel_field', S.project.file, S.sub, hPanel, path, typed(path, value)),
     done: changed
   });
+  /* A rating the panel's file (or, for a generated panel, substation.yaml) holds that its MCB set lacks
+     (plan M106): the page opens with the value as written and the message on its field, until a value
+     the set has is saved. A generated panel's keys carry their scope: all, or the panel's number. */
+  let seeded = [];
+  function seedRefused(p) {
+    seeded.forEach(([D, k]) => { if (!(k in D.draft)) delete D.errors[k]; });
+    seeded = [];
+    if (!p.panel) return;
+    const gen = p.panel.generated, D = gen ? PD : HD;
+    if (!gen && HD.dirty() && hPanel !== p.panel.id) return;
+    p.refused.forEach((r) => {
+      const all = r.path[1] === 'options', f = gen ? r.path.slice(all ? 2 : 3) : r.path.slice(1), scope = gen ? `${all ? 'all' : r.path[2]}.` : '';
+      const k = f[0] === 'housekeeping' ? `hk.${scope}${f.slice(1).join('.')}` : `o.${scope}${f[0]}`;
+      D.errors[k] = r.message; seeded.push([D, k]);
+    });
+  }
   App.sub.resets.push(() => { PD.reset(); HD.reset(); });
   /* The form of the panel on screen: the generated panels' (PD, pe-) or a hand-written one's (HD, ph-). */
   let F = PD, PFX = 'pe-';

@@ -228,6 +228,13 @@ def test_main_mcb_override_wins() -> None:
     assert (circuits.main_a, circuits.rule_main_a) == (16, 6)  # the check report flags it
 
 
+def test_a_rating_the_set_lacks_stops_the_engine_with_its_breaker_named() -> None:
+    # the backstop behind the loader's check (plan M106): an EngineError, never a ValueError
+    message = r"PSA1-Q1: 7 A is not in the Acti9 2P MCB set; it has 1, 2, 6, 10 and 16 A"
+    with pytest.raises(EngineError, match=message):
+        build([{"part_id": "L2"}], options={"main_mcb_override_a": 7})
+
+
 def test_alarmed_branches_add_aux_contacts() -> None:
     rows = table(build([{"part_id": "L2"}, {"part_id": "FW"}]))
     assert rows[-1] == (None, "DC Auxiliary Contacts (For MCB Q1, Q2, Q1.2, Q2.2)", 4, 2)
