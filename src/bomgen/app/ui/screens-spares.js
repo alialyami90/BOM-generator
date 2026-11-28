@@ -6,16 +6,17 @@
   const real = () => S.backend === 'yes' && S.project && S.project.real && S.sub;
   const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
   const editable = (html) => html.replace('data-dirty="1"', 'data-dirty="0"');
-  const SP = { key: '', state: 'idle', data: null };
+  const SP = { key: '', state: 'idle', data: null, error: null };
   App.onDiskChange(() => { SP.state = 'idle'; });
   function load() {
     const key = `${S.project.file}#${S.sub}`;
-    if (SP.key !== key) Object.assign(SP, { key, state: 'idle', data: null });
+    if (SP.key !== key) Object.assign(SP, { key, state: 'idle', data: null, error: null });
     if (SP.state === 'idle') {
       SP.state = 'loading';
+      const current = () => SP.key === key;
       Bridge.call('spares', S.project.file, S.sub)
-        .then((d) => { if (SP.key === key) SP.data = d; }).catch((err) => toast(err.message, 'error'))
-        .then(() => { if (SP.key === key) { SP.state = 'loaded'; App.render(); } });
+        .then((d) => { if (current()) { SP.data = d; SP.error = null; } }).catch((err) => { if (current()) { SP.error = err; if (SP.data) toast(err.message, 'error'); } })  // with no list, the failure block says it (plan G2, M148)
+        .then(() => { if (current()) { SP.state = 'loaded'; App.render(); } });
     }
     return SP.data;
   }
@@ -33,8 +34,10 @@
   SCREENS.spares = () => {
     if (!real()) return `<div class="page">${pageHead('Spares')}<div class="empty"><b>Open a substation first.</b></div></div>`;
     const d = load();
-    if (!d) return `<div class="page">${pageHead('Spares', 'Reading the spares list…')}</div>`;
-    if (d.reason) return `<div class="page">${pageHead('Spares')}${banner('bad', `<b>Nothing to show.</b> ${esc(d.reason)}.`, '<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>')}</div>`;
+    if (!d) return `<div class="page">${SP.error ? pageHead('Spares') + App.failure({ title: 'Could not read the spares list', doing: 'reading the spares list', error: SP.error, cache: SP }) : pageHead('Spares', 'Reading the spares list…')}</div>`;
+    /* M148: an engine stop reads as on Checks, the sentence in words with the engine's own text under it */
+    if (d.reason) return `<div class="page">${pageHead('Spares')}${banner('bad', `<b>Nothing to show.</b> ${esc(d.reason)}${/[.]$/.test(d.reason) ? '' : '.'}${d.detail ? `<div class="small muted">${esc(d.detail)}</div>` : ''}`,
+      `<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>${d.detail ? '<button class="btn btn--ghost btn--sm" data-action="sp-copy">Copy details</button>' : ''}`)}</div>`;
     let extra = -1;
     const rows = d.lines.map((l, i) => {
       const isExtra = l.installed == null;
@@ -63,6 +66,11 @@
     if (!Number.isInteger(n) || n < 0) { toast('Enter a whole number of spares, 0 or more.', 'warn'); App.render(); return; }
     write(['spares_list', 'items', key], n, 'Spare quantity set');
   });
+  ACTIONS['sp-copy'] = () => {
+    const text = `${SP.data.reason}\n${SP.data.detail}`;
+    const fallback = () => { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); };
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(fallback).then(() => toast('Copied'));
+  };
   ACTIONS['sp-reset'] = (el) => write(['spares_list', 'items', el.dataset.key], null, 'Back to the policy');
   ACTIONS['sp-exclude'] = (el) => write(['spares_list', 'excluded'], [...SP.data.excluded, el.dataset.key], 'Left out');
   ACTIONS['sp-include'] = (el) => {

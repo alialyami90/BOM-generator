@@ -46,6 +46,20 @@ svg.i--lg { width: 20px; height: 20px; }
 .bar-project b { font-weight: var(--weight-medium); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 460px; }
 .bar-project span { font-size: 12px; color: var(--color-on-bar-muted); }
 .bar-spacer { flex: 1; }
+/* Shared spacing and layout helpers (polish-v07 L1.22): a screen uses these in place of a style attribute.
+   The margins are !important because they stand in for inline styles, which always won. */
+.mt-2 { margin-top: var(--space-2) !important; }
+.mt-3 { margin-top: var(--space-3) !important; }
+.mt-4 { margin-top: var(--space-4) !important; }
+.mt-5 { margin-top: var(--space-5) !important; }
+.mt-6 { margin-top: var(--space-6) !important; }
+.mb-3 { margin-bottom: var(--space-3) !important; }
+.mb-4 { margin-bottom: var(--space-4) !important; }
+.lede-block { max-width: 68ch; margin-bottom: var(--space-4); }
+.table-wrap--tall { max-height: calc(100vh - 320px); }
+.leave-why { color: var(--color-danger-text); display: flex; gap: 6px; }  /* why Save is not offered, in a leave dialog */
+.checklist .cl-text { color: var(--color-text); }
+a.bar-btn { text-decoration: none; }
 .bar-btn { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; background: transparent; color: var(--color-on-bar); border: 1px solid color-mix(in srgb, var(--color-on-bar) 35%, transparent); border-radius: var(--radius-sm); font: inherit; font-size: 13px; cursor: pointer; }
 .bar-btn:hover { background: color-mix(in srgb, var(--color-on-bar) 12%, transparent); }
 .bar-btn--icon { width: 32px; padding: 0; justify-content: center; }
@@ -611,8 +625,8 @@ body.is-dragging-dev { user-select: none; }
 .prow-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-1); margin: var(--space-1) 0 0 -7px; min-height: 26px; }
 .prow-err { margin-top: 2px; }
 .dv { display: inline-flex; align-items: center; gap: 4px; }
-.dv-btn { all: unset; box-sizing: border-box; display: inline-flex; align-items: baseline; gap: 4px; height: 24px; padding: 0 5px; border: 1px solid transparent; border-radius: var(--radius-sm); cursor: pointer; font-size: 12px; }
-.dv-btn:hover { border-color: var(--color-border-control); background: var(--color-surface-sunken); }
+.dv-btn { all: unset; box-sizing: border-box; display: inline-flex; align-items: baseline; gap: 4px; height: 24px; padding: 0 5px; border: 1px solid transparent; border-bottom: 1px dotted var(--color-border-control); border-radius: var(--radius-sm); cursor: pointer; font-size: 12px; }  /* the dotted line says it can be pressed (polish-v07 N17.10) */
+.dv-btn:hover { border-color: var(--color-border-control); border-bottom-style: solid; background: var(--color-surface-sunken); }
 .dv-btn:focus-visible { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 0; }
 .dv-label { color: var(--color-text-muted); font-size: 12px; }
 .dv-val { font-family: var(--font-mono); font-size: 12px; color: var(--color-text); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 4px; }
@@ -847,3 +861,66 @@ h3 .pe-head-sub { font-weight: 400; font-size: 13px; }
 /* Home and Project: the library the app ships and the one a project names (plan M129) */
 .home-banner { margin-bottom: var(--space-4); }
 .lib-uses { margin-top: var(--space-2); color: var(--color-warning); }
+/* Library, its device editor and its CSV import (polish-v07 L1.24): the screens' former inline styles, each as it looked */
+.lib-mt-4 { margin-top: var(--space-4); }
+.lib-mb-4 { margin-bottom: var(--space-4); }
+.lib-mt-3 { margin-top: var(--space-3); }
+.lib-mb-3 { margin-bottom: var(--space-3); }
+.lib-mt-2 { margin-top: var(--space-2); }
+.lib-mt-6px { margin-top: 6px; }
+.lib-mt-8px { margin-top: 8px; }
+.lib-lede { margin: var(--space-4) 0 var(--space-3); }
+.lib-lede-tight { margin: var(--space-1) 0 var(--space-2); }
+.lib-badges { margin: var(--space-2) 0 var(--space-3); }
+.lib-my-3 { margin: var(--space-3) 0; }
+.lib-empty-sub { margin: 4px 0 12px; }
+.lib-drop-title { margin: 8px 0 2px; }
+.lib-pad-4 { padding: var(--space-4); }
+.lib-px-4 { padding: 0 var(--space-4); }
+.section.lib-pt-3 { padding-top: var(--space-3); }
+.table td.lib-indent { padding-left: var(--space-6); }
+.lib-w-40 { width: 40px; }
+.lib-w-56 { width: 56px; }
+.lib-w-64 { width: 64px; }
+.lib-w-70 { width: 70px; }
+.lib-w-130 { width: 130px; }
+.lib-w-150 { width: 150px; }
+.lib-w-160 { width: 160px; }
+.lib-w-190 { width: 190px; }
+.lib-w-280 { width: 280px; }
+.lib-minw-130 { min-width: 130px; }
+.lib-progress-40 { width: 40%; }
+.lib-progress-60 { width: 60%; }
+.lib-mw-520 { max-width: 520px; }
+.lib-mw-640 { max-width: 640px; }
+.lib-mw-920 { max-width: 920px; }
+.lib-mw-980 { max-width: 980px; }
+.lib-wrap { overflow-wrap: anywhere; }
+.lib-gap-4px { gap: 4px; }
+.lib-gap-6px { gap: 6px; }
+.lib-gap-8px { gap: 8px; }
+.lib-copy-row { gap: 4px; flex-wrap: nowrap; }
+.lib-review-actions { gap: var(--space-2); flex-wrap: nowrap; justify-content: flex-end; }
+.lib-textarea { height: auto; padding: 8px 10px; }
+.lib-spread-baseline { justify-content: space-between; align-items: baseline; }
+.lib-spread-head { justify-content: space-between; margin: var(--space-5) 0 var(--space-2); }
+.lib-spread-760 { justify-content: space-between; max-width: 760px; }
+.lib-split { display: grid; grid-template-columns: minmax(0,1fr) minmax(340px,400px); gap: var(--space-5); align-items: start; }
+.lib-halves { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: var(--space-6); }
+.lib-left { text-align: left; }
+.section.lib-sources-section { margin-top: var(--space-4); padding-bottom: 0; }
+.lib-sources { margin: var(--space-2) 0 0; padding-left: 18px; }
+.lib-h2-18 { font-size: 18px; }
+.lib-kv-130 { margin-top: var(--space-2); grid-template-columns: 130px 1fr; }
+.lib-kv-150 { margin-top: var(--space-2); grid-template-columns: 150px 1fr; }
+.lib-kv-190 { margin-top: var(--space-2); grid-template-columns: 190px 1fr; }
+.lib-note { margin-top: var(--space-3); max-width: 68ch; }
+.lib-note-mb { max-width: 68ch; margin-bottom: var(--space-3); }
+.lib-note-tight { max-width: 68ch; margin: 4px 0 0; }
+.lib-form-520 { margin-top: var(--space-3); max-width: 520px; }
+.lib-wrap-920 { max-width: 920px; margin-top: 6px; }
+.lib-wrap-760 { max-width: 760px; margin-top: 6px; }
+.lib-why { color: var(--color-danger-text); display: flex; gap: 6px; }
+.lib-block { display: block; }
+.lib-block-label { display: block; margin-bottom: 4px; }
+.lib-choice { justify-content: flex-start; height: auto; padding: 10px 12px; text-align: left; }

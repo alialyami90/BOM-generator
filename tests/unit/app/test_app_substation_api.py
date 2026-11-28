@@ -149,6 +149,19 @@ def test_n11_13_settings_and_parts_get_each_problem_s_label_and_place(
         assert (found["label"], found["where"]) == ("Field IEDs", "Parts")
 
 
+def test_a_problem_on_settings_and_parts_is_marked_as_an_error(app: api.Api, project: Path) -> None:
+    """The fix buttons look for an error among a page's problems (`fixButtons` in ui.js); the
+    page says so itself, as Checks and the failure block do (M145)."""
+    file = project.parent / SUBSTATION
+    file.write_text(file.read_text(encoding="utf-8") + "not_a_field: 1\n", encoding="utf-8")
+
+    for page in (
+        ok(app.open_substation(str(project), "gis01")),
+        ok(app.parts_page(str(project), "gis01")),
+    ):
+        assert [p["level"] for p in page["problems"]] == ["error"]
+
+
 def test_n11_13_settings_and_parts_name_an_unknown_key_by_its_file_and_line(
     app: api.Api, project: Path
 ) -> None:

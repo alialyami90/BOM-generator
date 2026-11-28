@@ -969,9 +969,8 @@ def test_n11_22_a_problem_on_settings_reads_its_place_label_and_message(tmp_path
     count = len(page["problems"])
     assert f"<b>{count} error{'s' if count > 1 else ''} in this substation's files.</b>" in banner
     assert "Parts · Field IEDs: " in banner
-    assert '<button class="btn btn--primary btn--sm" data-action="fix-first">Go to the field' in (
-        banner
-    )
+    named = 'aria-label="Go to the field: Field IEDs, Parts">Go to the field</button>'
+    assert f'data-action="fix-first" {named}' in banner  # the name is polish-v07 C10 (M145)
     assert "<ul" not in banner
     for technical in ("substation.yaml:", "network.ied_count", 'class="mono small"'):
         assert technical not in banner, technical
@@ -987,7 +986,8 @@ def test_n11_22_a_mistyped_key_on_settings_keeps_its_key_its_file_and_its_line(
 
     banner = _m141_banner(html)
     assert f"substation.yaml, line {problem['line']}: not_a_field: " in banner
-    assert 'data-action="fix-first">Show the line</button>' in banner
+    line = f"substation.yaml, line {problem['line']}"
+    assert f'aria-label="Show the line: {line}">Show the line</button>' in banner
 
 
 def test_the_register_rows_are_two_lines() -> None:
@@ -995,7 +995,7 @@ def test_the_register_rows_are_two_lines() -> None:
     proj = (UI_DIR / "screens-projects.js").read_text(encoding="utf-8")
     assert 'after: `<span class="cell-sub mono">${esc(d.key)}</span>`' not in proj
     assert "The issue date${assumed === 1 ? '' : 's'} of ${count(assumed, 'document')}" in proj
-    assert ".replace(`${d.substation}: `, '')" in proj
+    assert "(u.startsWith(own) ? u.slice(own.length) : u)" in proj  # M150: by its name
 
 
 def test_loose_material_wording_from_the_146_review() -> None:
@@ -1752,8 +1752,53 @@ def test_the_deprecated_minimum_branch_mcb_is_shown_read_only_with_why() -> None
     row = re.search(r"\['min_branch_mcb_a', '([^']*)', '(\w+)', '([^']*)'", edit)
     assert row
     assert row.group(2) == "fixed"
-    assert "ADR 0019" in row.group(3)
     assert "no longer" in row.group(3)
+    assert "rated power and the inrush current" in row.group(3)
+
+
+def test_n11_17_the_library_says_why_the_minimum_branch_mcb_is_deprecated_without_an_adr() -> None:
+    """Polish row N11.17: the sentence stands without the ADR number."""
+    edit = (UI_DIR / "screens-libedit.js").read_text(encoding="utf-8")
+    row = re.search(r"\['min_branch_mcb_a', '([^']*)', '(\w+)', '([^']*)'", edit)
+    assert row
+    assert row.group(3).endswith("sized from the rated power and the inrush current.")
+    library = (UI_DIR / "screens-library.js").read_text(encoding="utf-8")
+    assert "(the library's ${esc(d.mcb)} is deprecated)" in library
+    assert "ADR 0019" not in edit + library
+
+
+def test_c15_the_health_tab_says_the_library_check_could_not_run() -> None:
+    """Polish row C15, in the words of states.md section 3: *Checks could not run*."""
+    library = (UI_DIR / "screens-library.js").read_text(encoding="utf-8")
+    assert "<b>The library check could not run.</b> ${esc(HEALTH.failed)}" in library
+    assert "could not be checked" not in library
+
+
+def test_l1_24_the_library_screens_have_no_inline_style() -> None:
+    """polish-v07 L1.24 (M149): the 114 style attributes of the three Library screens are
+    classes of their own section, each of them styled."""
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    section = css[css.index("its CSV import (polish-v07 L1.24)") :]
+    for name in ("screens-library.js", "screens-libedit.js", "screens-libcsv.js"):
+        js = (UI_DIR / name).read_text(encoding="utf-8")
+        assert "style=" not in js, name
+        used = {
+            cls
+            for attr in re.findall(r'class="([^"]*)"', js)
+            for cls in re.findall(r"\blib-[a-z0-9-]+", attr)  # also inside a template's quotes
+        }
+        assert used, name
+        for cls in used:
+            assert re.search(rf"\.{re.escape(cls)}\b[^-]", section), (name, cls)
+
+
+def test_n13_add_a_device_says_the_new_part_is_a_draft() -> None:
+    """Plan N13: a part added in the Library starts as a draft, and the toast says so."""
+    edit = (UI_DIR / "screens-libedit.js").read_text(encoding="utf-8")
+    assert (
+        "toast(`${id} added to pending changes as a draft. It joins the library when you apply"
+        " them.`, 'plus')" in edit
+    )
 
 
 def test_the_panels_board_drags_with_pointer_events_not_html5_drag_and_drop() -> None:
@@ -3533,6 +3578,39 @@ def test_n11_24_the_register_names_a_document_by_its_title_else_its_number(
     assert any("<span>Removed Power sheet</span>" in t for t in toasts)
 
 
+def _m150_used_by_cells(html: str) -> list[str]:
+    """The register's Used by cells, in row order (the cell before each row's Remove)."""
+    return re.findall(
+        r'<td class="small">(.*?)</td>\s*<td><button[^>]*data-action="rg-remove"', html
+    )
+
+
+def test_the_register_names_the_panels_and_sheets_that_use_a_document(tmp_path: Path) -> None:
+    """M150: Used by names the panels by name, without the substation its group names; a
+    document nothing uses reads Not used, and one whose users are not known reads Not known."""
+    page = _m141_project_page(tmp_path)
+    unused = {**page["register"][0], "index": 3, "key": "gis01-spare", "title": "Spare"}
+    unknown = {**unused, "index": 4, "key": "gis01-later", "title": "Later"}
+    page["register"] += [unused | {"used_by": [], "used_by_names": []}]
+    page["register"] += [unknown | {"used_by": None, "used_by_names": None}]
+
+    html = _m141_project(tmp_path, page, "out(await visit('#/project/documents'));")
+
+    assert _m150_used_by_cells(html) == [
+        "workbook, generated panels, PSA Cabinet - 001, PSA Cabinet - 002, PSA Cabinet - 003,"
+        " WS Console",
+        "power consumption sheet",
+        "heat dissipation sheet, heat calculations sheet",
+        '<span class="muted">Not used</span>',
+        '<span class="muted">Not known</span>',
+    ]
+    assert (
+        'title="Used by GIS Substation: power consumption sheet. Pick another document there'
+        ' first."'
+    ) in html
+    assert "panel psa1" not in html
+
+
 def test_n11_25_l1_4_a_vendor_list_reads_its_name_and_deletes_like_every_row(
     tmp_path: Path,
 ) -> None:
@@ -4241,6 +4319,93 @@ def test_l1_5_spares_remove_is_the_one_row_delete_style(tmp_path: Path) -> None:
         '<button class="btn btn--ghost btn--sm btn--del" aria-label="Remove Fuse kit"'
         ' data-action="sp-extra-remove" data-i="0">' in snaps["open"]["html"]
     )
+
+
+def test_g2_spares_shows_the_failure_block_when_its_list_cannot_be_read(tmp_path: Path) -> None:
+    """Plan G2, M148: a failed ``spares`` call was a toast and "Reading the spares list…" for
+    good. Now it is the block; Retry while still broken keeps it and returns the focus."""
+    snaps = _failed_load(
+        tmp_path, ("screens-spares.js",), "#/spares", {"spares": [INTERNAL]}, ("open", "retry")
+    )
+    block = _shows_the_block(snaps, "spares", "Could not read the spares list")
+    assert "Something went wrong inside the app while reading the spares list." in block
+    assert 'href="#/checks">Open Checks</a>' in block
+    assert 'id="failure-copy"' in block
+    assert "Reading the spares list" not in snaps["open"]["html"]
+    assert "psa9" not in snaps["open"]["html"]
+    assert snaps["open"]["toasts"] == []  # the block says it; no toast beside it
+    assert snaps["open"]["focus"] == ["failure"]
+    assert snaps["retried"]["focus"][-1] == "failure-retry"
+    assert snaps["retried"]["live"] == "Still could not read the spares list."
+    assert snaps["retried"]["toasts"] == []
+
+
+def test_g2_spares_once_recovered_shows_the_page_with_the_focus_on_its_heading(
+    tmp_path: Path,
+) -> None:
+    snaps = _failed_load(
+        tmp_path,
+        ("screens-spares.js",),
+        "#/spares",
+        {"spares": [INTERNAL, _M143_SPARES]},
+        ("open", "retry"),
+    )
+    html = snaps["retried"]["html"]
+    assert 'class="failure"' not in html
+    assert "<h1>Spares</h1>" in html
+    assert "The Spare Parts sheet." in html
+    assert snaps["retried"]["focus"] == ["h1"]
+
+
+def test_g2_a_spares_failure_caused_by_an_input_leads_to_its_field(tmp_path: Path) -> None:
+    snaps = _failed_load(tmp_path, ("screens-spares.js",), "#/spares", {"spares": [LOCATED]})
+    block = _block(snaps["open"]["html"])
+    assert 'id="failure-go" data-action="failure-go"' in block
+    assert "Design basis: the DC supply voltage is 0 V. Enter the battery voltage." in block
+
+
+_M148_STOPPED = "The spares list stopped inside the app. Nothing was changed."
+_M148_DETAIL = "psa1: busbar 'x' is not in the library catalogue"
+
+
+def _m148_spares(reason: str, detail: str | None) -> dict[str, Any]:
+    """The ``spares`` reply of a substation with nothing to show, and why."""
+    data = {**_M143_SPARES["data"], "reason": reason, "detail": detail, "lines": []}
+    return {"ok": True, "data": data}
+
+
+def test_an_engine_stop_on_spares_says_so_in_words_and_keeps_the_engines_text(
+    tmp_path: Path,
+) -> None:
+    """M148: as on Checks (polish-v07 N11.14), the sentence in words, then the engine's own
+    text under it, as it often names what to fix; Copy details copies both."""
+    snaps = _m143_load(
+        tmp_path,
+        ("screens-spares.js",),
+        "#/spares",
+        {"spares": [_m148_spares(_M148_STOPPED, _M148_DETAIL)]},
+        ("open", "call:act=sp-copy"),
+    )
+    html = snaps["open"]["html"]
+
+    assert f"<b>Nothing to show.</b> {_M148_STOPPED}<" in html
+    assert "Nothing was changed.." not in html
+    assert f'<div class="small muted">{_M148_DETAIL}</div>' in html
+    assert "The engine stopped" not in html
+    assert '<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>' in html
+    assert 'data-action="sp-copy">Copy details</button>' in html
+    assert snaps["call"]["copied"] == [f"{_M148_STOPPED}\n{_M148_DETAIL}"]
+    assert any("Copied" in t for t in snaps["call"]["toasts"])
+
+
+def test_spares_with_input_errors_still_says_how_many_and_offers_no_copy(tmp_path: Path) -> None:
+    reply = _m148_spares("2 errors in the input files", None)
+    snaps = _failed_load(tmp_path, ("screens-spares.js",), "#/spares", {"spares": [reply]})
+    html = snaps["open"]["html"]
+
+    assert "<b>Nothing to show.</b> 2 errors in the input files.</div>" in html
+    assert "sp-copy" not in html
+    assert 'href="#/checks">Open checks</a>' in html
 
 
 def test_l1_26_checks_build_preview_and_spares_have_no_inline_style() -> None:
@@ -5242,6 +5407,127 @@ def _m137_shell(steps: str, tmp_path: Path) -> Any:
     return json.loads(run.stdout)
 
 
+def test_c10_the_fix_button_names_the_field_and_its_place_for_a_screen_reader(
+    tmp_path: Path,
+) -> None:
+    """polish-v07 C10 (M145): "Go to the field" alone says nothing to a screen reader; the
+    button on Settings, Parts and every other page names what it leads to. A problem with
+    nothing to name keeps its visible text as its name."""
+    steps = """
+      open('gis01');
+      const at = { level: 'error', file: 'gis01/substation.yaml', message: 'm' };
+      const button = (p) => {
+        const m = /<button[^>]*data-action="fix-first"([^>]*)>([^<]*)</.exec(App.fixButtons([p]));
+        return [(/aria-label="([^"]*)"/.exec(m[1]) || [])[1] || null, m[2]];
+      };
+      out.field = button({ ...at, location: 'spares.sfp_per_l1', label: 'Spare SFPs',
+        where: 'Settings, Design basis' });
+      out.noLabel = button({ ...at, location: 'not_a_field', line: 142, label: null,
+        where: 'substation.yaml, line 142' });
+      out.nothing = button({ ...at, location: '' });
+    """
+
+    out = _m137_shell(steps, tmp_path)
+
+    name, text = out["field"]
+    assert name == f"{text}: Spare SFPs, Settings, Design basis"
+    name, text = out["noLabel"]
+    assert name == f"{text}: substation.yaml, line 142"
+    assert out["nothing"][0] is None
+
+
+def test_c14_the_import_checklist_reads_skipped_and_not_checked(tmp_path: Path) -> None:
+    """polish-v07 C14 (M145), in the words of states.md section 3."""
+    steps = """
+      const text = (checks) => App.checkList(checks).replace(/<svg.*?<\\/svg>/g, '')
+        .replace(/<[^>]+>/g, '|').split('|').filter(Boolean);
+      const sig = { id: 'signature', status: 'skipped', label: 'Signature', detail: '' };
+      out.unsigned = text([{ id: 'format', status: 'ok', label: 'Format' }, sig]);
+      out.one = text([{ id: 'format', status: 'failed', label: 'Format' }, sig]);
+      out.two = text([{ id: 'format', status: 'failed', label: 'Format' }, sig,
+        { id: 'parts', status: 'skipped', label: 'Parts' }]);
+    """
+
+    assert _m137_shell(steps, tmp_path) == {
+        "unsigned": ["Format", "Signature: Skipped. Packages are not signed."],
+        "one": ["Format", "1 later check: Not checked"],
+        "two": ["Format", "2 later checks: Not checked"],
+    }
+
+
+def test_l1_14_the_help_stub_is_gone_until_its_dialog_is_built(tmp_path: Path) -> None:
+    """polish-v07 L1.14 (M145), decision D7 (a): a button that only says "not written yet" is
+    not shown; the keys and words dialog (M140) brings it back."""
+    steps = """
+      App.S.backend = 'yes'; App.render();
+      out.button = T.els.bar.innerHTML.includes('data-action="help"');
+      out.action = typeof App.ACTIONS.help;
+    """
+
+    assert _m137_shell(steps, tmp_path) == {"button": False, "action": "undefined"}
+
+
+def test_l1_19_the_rails_project_name_has_its_full_text_and_library_no_version(
+    tmp_path: Path,
+) -> None:
+    """polish-v07 L1.19 (M145): a name cut by an ellipsis can be read in full, and the rail
+    does not repeat the library version the top bar shows."""
+    steps = """
+      open('gis01');
+      App.S.project.name = 'JAFURAH JFGP2 PKG.3 UTILITIES, SULFUR and INTERCONNECTING SYSTEMS';
+      App.render();
+      const label = /<a href="#\\/project"[^>]*>.*?<span title="([^"]*)">/;
+      out.project = label.exec(T.els.nav.innerHTML)[1];
+    """
+
+    assert _m137_shell(steps, tmp_path) == {
+        "project": "JAFURAH JFGP2 PKG.3 UTILITIES, SULFUR and INTERCONNECTING SYSTEMS"
+    }
+    ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    assert "navItem('#/library', 'library', 'Library', '', '', false, r === 'library')" in ui
+
+
+def test_n17_10_a_derived_value_shows_it_can_be_pressed() -> None:
+    """polish-v07 N17.10 (M145): a dotted underline at rest, the box on hover."""
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    rest = next(line for line in css.splitlines() if line.startswith(".dv-btn {"))
+    hover = next(line for line in css.splitlines() if line.startswith(".dv-btn:hover {"))
+
+    assert "border-bottom: 1px dotted var(--color-border-control);" in rest
+    assert "border-color: var(--color-border-control);" in hover
+    assert "border-bottom-style: solid;" in hover
+
+
+# A screen's style attributes may only go down (polish-v07 L1.22): use a class.
+_STYLE_ATTRIBUTES = {
+    "screens-device-preview.js": 7,  # sizes computed from rack units
+    "screens-libcsv.js": 24,
+    "screens-libedit.js": 29,
+    "screens-library.js": 61,
+    "screens-panels.js": 6,  # sizes computed from rack units
+    "screens-projects.js": 53,
+    "screens-substation.js": 26,
+}
+
+
+@pytest.mark.parametrize("script", sorted(p.name for p in UI_DIR.glob("*.js")))
+def test_l1_22_a_screens_style_attributes_only_go_down(script: str) -> None:
+    js = (UI_DIR / script).read_text(encoding="utf-8")
+
+    assert js.count('style="') <= _STYLE_ATTRIBUTES.get(script, 0)
+
+
+def test_l1_22_the_shared_spacing_classes_exist() -> None:
+    """polish-v07 L1.22 (M145): the classes a screen uses in place of a style attribute."""
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+
+    for name in ("mt-2", "mt-3", "mt-4", "mt-5", "mt-6", "mb-3", "mb-4"):
+        side = "top" if name.startswith("mt") else "bottom"
+        assert f".{name} {{ margin-{side}: var(--space-{name[-1]}) !important; }}" in css
+    assert ".lede-block { max-width: 68ch; margin-bottom: var(--space-4); }" in css
+    assert ".table-wrap--tall { max-height: calc(100vh - 320px); }" in css
+
+
 def test_n16_the_theme_follows_windows_until_one_is_chosen(tmp_path: Path) -> None:
     """Gap closure N16 (M137, UI 24): with no theme chosen the app takes Windows' light or dark
     setting, and follows it when Windows changes while the app is open."""
@@ -5367,7 +5653,7 @@ def test_n16_a_screen_change_names_the_page_in_the_title_and_focuses_its_heading
 def test_n16_every_screen_has_the_title_its_rail_item_shows(tmp_path: Path) -> None:
     steps = """
       open('gis01'); App.sub = { peek: () => ({ equipment: [{}] }) }; App.render(); await tick();
-      const item = /<a href="#\\/([\\w-]+)"[^>]*>.*?<span>([^<]*)<\\/span>/g;
+      const item = /<a href="#\\/([\\w-]+)"[^>]*>.*?<span[^>]*>([^<]*)<\\/span>/g;
       out.rail = [...T.els.nav.innerHTML.matchAll(item)].map((m) => [m[1], m[2]]);
       out.titles = {};
       for (const [screen] of out.rail) {
@@ -5722,7 +6008,7 @@ def test_the_library_detail_pane_shows_a_parts_function_tags(tmp_path: Path) -> 
     )
 
     assert shown == [
-        '<dt>Function tags</dt><dd class="row" style="gap:4px"><plain>RTAC<plain>SFP</dd>',
+        '<dt>Function tags</dt><dd class="row lib-gap-4px"><plain>RTAC<plain>SFP</dd>',
         "",
     ]
     js = LIBRARY.read_text(encoding="utf-8")

@@ -63,6 +63,12 @@ OUT_FOLDER = "out"
 WORKBOOK_SUFFIX = ".xlsx"
 
 
+def stopped(what: str) -> str:
+    """An engine stop in words, one wording for Checks and Spares (polish-v07 N11.14, M148);
+    the page shows the engine's own text under it and copies both."""
+    return f"The {what} stopped inside the app. Nothing was changed."
+
+
 class OutputRefusedError(Exception):
     """A build that cannot go ahead; ``kind`` names why for the page."""
 
@@ -196,7 +202,7 @@ def _checks(project_file: Path, found: Resolved, store: LibraryStore) -> dict[st
         try:
             report = check_report(found.loaded, build_bom(found.loaded))
         except EngineError as exc:  # polish-v07 N11.14: the engine's text is for Copy details
-            engine["reason"] = "The checks stopped inside the app. Nothing was changed."
+            engine["reason"] = stopped("checks")
             engine["detail"] = str(exc)
         else:
             engine = {"run": True, "reason": None, "failed": report.failed, "items": report.items}
