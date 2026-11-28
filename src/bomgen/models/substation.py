@@ -20,6 +20,7 @@ from pydantic import (
     StringConstraints,
     TypeAdapter,
     ValidationError,
+    ValidatorFunctionWrapHandler,
     field_validator,
     model_validator,
 )
@@ -386,6 +387,20 @@ class SparesPolicy(InputModel):
     minimum_per_part: NonNegativeInt = 1  # Q65: at least one spare per policy line
     categories: list[Category] = Field(default_factory=list)
 
+    @field_validator("percent", mode="wrap")
+    @classmethod
+    def _percent_in_words(
+        cls, value: Any, handler: ValidatorFunctionWrapHandler
+    ) -> dict[Category, float]:
+        """A bad percentage in the engineer's words (plan M123); a bad kind keeps its own."""
+        try:
+            result: dict[Category, float] = handler(value)
+        except ValidationError as exc:
+            if any(e["loc"][-1:] == ("[key]",) for e in exc.errors()):
+                raise
+            raise ValueError("Enter a percentage of 0 or more, for example 10.") from None
+        return result
+
 
 class SpareExtra(InputModel):
     """A spare the policy does not give: a library part or a free-text item (plan M64)."""
@@ -420,6 +435,15 @@ class CableDefaults(InputModel):
     in_cabinet_m: PositiveFloat = 2
     inter_cabinet_m: PositiveFloat = 5
     external_m: PositiveFloat | None = None
+
+    @field_validator("in_cabinet_m", "inter_cabinet_m", "external_m", mode="wrap")
+    @classmethod
+    def _length_in_words(cls, value: Any, handler: ValidatorFunctionWrapHandler) -> Any:
+        """A refused cord length in the engineer's words (plan M123)."""
+        try:
+            return handler(value)
+        except ValidationError:
+            raise ValueError("Enter a length in metres above 0, for example 2.") from None
 
 
 class DesignBasis(InputModel):

@@ -108,8 +108,15 @@
   const LEVELS = ['L2', 'L1', 'L3'];
   /* plan M75: the nameplate text per category; {tag} is today's text */
   const PLATES = [['network_switch', 'Switches'], ['firewall', 'Firewalls'], ['gateway', 'Gateways'], ['redbox', 'RedBoxes'], ['media_converter', 'Media converters'], ['patch_panel', 'Patch panels'], ['gps_clock', 'GPS clocks'], ['rtac', 'RTACs'], ['io_chassis', 'I/O chassis'], ['workstation', 'Workstations'], ['monitor', 'Monitors'], ['kvm', 'KVMs'], ['console', 'Consoles']];
+  /* plan M123: the spares policy's kinds of part (every library category) and the cord lengths of Suggest cables */
+  const SPARE_KINDS = [['network_switch', 'switches'], ['firewall', 'firewalls'], ['gateway', 'gateways'], ['redbox', 'RedBoxes'], ['media_converter', 'media converters'], ['sfp', 'SFPs'], ['patch_panel', 'patch panels'], ['gps_clock', 'GPS clocks'], ['rtac', 'RTACs'], ['io_chassis', 'I/O chassis'], ['workstation', 'workstations'], ['monitor', 'monitors'], ['kvm', 'KVMs'], ['console', 'consoles'], ['peripheral', 'keyboards and mice'], ['cable', 'cables and cords'], ['serial_cable', 'serial cables'], ['cable_manager', 'cable managers'], ['annunciator', 'annunciators'], ['relay', 'relays'], ['fan', 'fans'], ['vent_filter', 'vent filters'], ['thermostat', 'thermostats'], ['lamp', 'cabinet lamps'], ['door_switch', 'door switches'], ['socket', 'sockets'], ['change_over_diode', 'change-over diodes'], ['component', 'other components'], ['accessory', 'accessories'], ['software', 'software']];
+  const CORDS = [['in_cabinet_m', 'Patch cord length inside a cabinet', 'Between two devices in the same cabinet.'], ['inter_cabinet_m', 'Patch cord length between cabinets', 'Between devices in two cabinets of the line-up.'], ['external_m', 'Cord length to the L3 network and external links', 'Used when an external link on Parts gives no cable length. Empty: those cords get no length and stay free text.']];
   const DB = {
     dc_voltage_v: [['design_basis', 'dc_voltage_v'], 'num'], ac_voltage_v: [['design_basis', 'ac_voltage_v'], 'num'],
+    spares_minimum: [['design_basis', 'spares_policy', 'minimum_per_part'], 'int'],
+    spares_categories: [['design_basis', 'spares_policy', 'categories'], 'list'],
+    ...Object.fromEntries(SPARE_KINDS.map(([c]) => [`spares_percent_${c}`, [['design_basis', 'spares_policy', 'percent', c], 'num']])),
+    ...Object.fromEntries(CORDS.map(([k]) => [`cables_${k}`, [['design_basis', 'cables', k], 'num']])),
     purdue_scope: [['design_basis', 'purdue_scope'], 'list'], time_sync: [['design_basis', 'time_sync'], 'choice'],
     side_letters: [['design_basis', 'tagging', 'side_letters'], 'list'], notes: [['design_basis', 'notes'], 'text'],
     vendor_list: [['design_basis', 'vendor_list'], 'choice'],
@@ -123,8 +130,41 @@
     if (rest === 'side_letters') return t.side_letters ? t.side_letters.join(',') : '';
     if (rest.startsWith('first_')) return (t.first_numbers || {})[rest.slice(6)] ?? '';
     if (rest.startsWith('nameplate_pattern_')) return (t.nameplate_pattern || {})[rest.slice(18)] ?? '';
+    const sp = w.spares_policy || {};
+    if (rest === 'spares_minimum') return sp.minimum_per_part ?? '';
+    if (rest === 'spares_categories') return spareKinds(sp.categories || []).join(',');
+    if (rest.startsWith('spares_percent_')) return (sp.percent || {})[rest.slice(15)] ?? '';
+    if (rest.startsWith('cables_')) return (w.cables || {})[rest.slice(7)] ?? '';
     return w[rest] ?? '';
   }
+  /* The ticked kinds in the table's order, so a tick undone leaves no change behind. */
+  const spareKinds = (on) => SPARE_KINDS.map(([c]) => c).filter((c) => on.includes(c));
+  const ticked = (v) => String(v ?? '').split(',').filter(Boolean);
+  /* One row per kind: the tick puts it in the policy's list, the percentage is its own field (off while unticked). */
+  function sparesTable(p) {
+    const saved = ticked(dbSaved(p, 'spares_categories')), on = ticked(ST.shown('db_spares_categories'));
+    const rows = SPARE_KINDS.map(([c, l]) => {
+      const key = `db_spares_percent_${c}`, has = on.includes(c), tick = App.changedCell(has !== saved.includes(c)), pct = App.changedCell(key in ST.draft);
+      return `<tr><td${tick[0]}>${tick[1]}<label class="check"><input type="checkbox" data-spares-kind="${c}" ${has ? 'checked' : ''} data-dirty="1">Spares for ${esc(l)}</label></td>
+        <td${pct[0]}>${pct[1]}<label class="sr-only" for="st-${key}">Percent of the installed ${esc(l)}</label><div class="input-affix db-pct">${text(key, { num: true, mono: true, placeholder: '0' }).replace('<input', has ? '<input' : '<input disabled')}<span class="affix">%</span></div>${ST.errors[key] ? `<span class="err small">${icon('error')}<span>${ST.err(key)}</span></span>` : ''}</td></tr>`;
+    }).join('');
+    return `<div class="table-wrap db-spares"><table class="table"><thead><tr><th>Kind of part</th><th>Percent of the installed quantity</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="table-foot"><span>${plural(on.length, 'kind')} with spares · a ticked kind with no percentage gets the minimum</span></div></div>`;
+  }
+  /* The ticks are one field, spares_policy.categories: a change drafts the whole list. */
+  document.addEventListener('change', (e) => {
+    if (!e.target.dataset || !e.target.dataset.sparesKind || App.route().a !== 'settings') return;
+    const on = [...document.querySelectorAll('[data-spares-kind]')].filter((x) => x.checked).map((x) => x.dataset.sparesKind);
+    ST.apply('db_spares_categories', spareKinds(on).join(','));
+    queueMicrotask(App.render);
+  });
+  /* The Spares page's Edit the policy opens #/settings/basis/spares: land on the section once. */
+  SCREENS.settingsAfter = () => {
+    const h = App.route().c === 'spares' && document.getElementById('db-spares');
+    if (!h) return;
+    history.replaceState(null, '', '#/settings/basis');
+    h.scrollIntoView({ block: 'start' }); h.focus({ preventScroll: true });
+  };
   const SCOPES = [['', 'Not stated'], ['L1,L2', 'L1 and L2'], ['L1,L2,EXT', 'L1, L2 and EXT'], ['L2', 'L2 only'], ['L2,EXT', 'L2 and EXT']];
   const SYNC = [['', 'Not stated'], ['gps_clock', 'GPS clock'], ['ptp_from_clock', 'PTP from the clock'], ['none', 'None']];
   const feedLine = (p, key) => { const f = p.design_basis.feeds[key]; return f === 'substation' ? 'This substation sets its own value under Design constants, which wins.' : 'Design constants use it unless this substation sets its own.'; };
@@ -145,6 +185,11 @@
       <div class="form form--3" style="margin-top:var(--space-3)">
       ${PLATES.map(([c, l]) => edit(`db_nameplate_pattern_${c}`, esc(l), text(`db_nameplate_pattern_${c}`, { mono: true, placeholder: '{tag}' }))).join('')}
       </div></div>
+    <div class="span-2 section db-section"><h3 id="db-spares" tabindex="-1">Spare parts</h3><p class="lede">What the Spare Parts sheet gives each ticked kind of library part: the percentage of the installed quantity, rounded up, and never fewer than the minimum. Breakers and terminal blocks get spares on the Spares page.</p>
+      <div class="form form--2">${edit('db_spares_minimum', 'Minimum spares per part', text('db_spares_minimum', { num: true, mono: true, placeholder: String(p.design_basis.defaults.spares_policy.minimum_per_part) }), 'Each part of a ticked kind gets at least this many.')}</div>
+      ${sparesTable(p)}</div>
+    <div class="span-2 section db-section"><h3>Cord lengths</h3><p class="lede">The lengths Suggest cables on Loose material gives a cord. Empty uses the standard length.</p>
+      <div class="form form--3">${CORDS.map(([k, l, help]) => { const d = p.design_basis.defaults.cables[k]; return edit(`db_cables_${k}`, esc(l), `<div class="input-affix">${text(`db_cables_${k}`, { num: true, mono: true, placeholder: d == null ? 'Not stated' : String(d) })}<span class="affix">m</span></div>`, help); }).join('')}</div></div>
     <div class="span-2">${edit('db_notes', 'Notes', text('db_notes', { placeholder: 'For example, the client specification and its revision' }))}</div>
     </div>`; };
   const general = (p) => `<div class="form form--2">
