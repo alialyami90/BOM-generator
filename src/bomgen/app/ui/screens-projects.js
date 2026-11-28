@@ -27,10 +27,10 @@
   }
   const defaultsRows = (d) => [
     { label: 'Power margin', value: d.constants.power_margin, unit: '×' },
-    { label: 'Spare ports on each switch', value: Math.round(d.spares.port_fraction * 100), unit: '%' },
-    { label: 'Spare SFPs per L1 switch', value: d.spares.sfp_per_l1, unit: '' },
+    { label: 'Ports kept free on each switch', value: Math.round(d.spares.port_fraction * 100), unit: '%' },
+    { label: 'Spare SFPs on each L1 switch', value: d.spares.sfp_per_l1, unit: '' },
     { label: 'Rack space kept free', value: d.spares.rack_u_reserved, unit: 'U' },
-    { label: 'Spare DC branches per feed', value: d.spares.dc_branches_per_feed, unit: 'per feed' },
+    { label: 'Spare DC branches per feed', value: d.spares.dc_branches_per_feed, unit: '' },
     { label: 'Spare AC branches', value: d.spares.ac_branches, unit: '' }
   ];
   /* plan G9: a list's Status is the readiness Checks gives (docs/ui/states.md 4 and 5.4), in the words of the rail's
@@ -147,13 +147,13 @@
     Bridge.call('choose_project_folder').then((file) => file && openProject(file)).catch(fail);
   };
   window.addEventListener('hashchange', () => { if (App.route().a !== 'home' && PROJECTS.state === 'loaded') PROJECTS.state = 'idle'; });  // re-read on the next visit
-  document.addEventListener('keydown', (e) => { const r = e.target.closest && e.target.closest('tr.clickable[data-action]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); r.click(); } });
+  document.addEventListener('keydown', (e) => { const r = e.target.closest && e.target.closest('tr.clickable[data-action]'); if (r && r === e.target && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); r.click(); } });  // a button in the row keeps its own Enter (N17.11)
 
   /* ---------- Project page ---------- */
   SCREENS.project = () => {
     const p = curProject();
     if (S.backend === 'yes' && p.real && PAGE.state === 'idle') rereadProject();
-    const tabList = [['info', 'Overview'], ['substations', 'Substations', `<span class="count">${p.substations.length}</span>`], ['documents', 'Documents'], ['vendors', 'Vendor lists'], ['share', 'Backup and share']];
+    const tabList = [['info', 'Overview', ...tabMark(PO, 'Overview')], ['substations', 'Substations', `<span class="count">${p.substations.length}</span>`], ['documents', 'Documents', ...tabMark(RG, 'Documents')], ['vendors', 'Vendor lists'], ['share', 'Backup and share']];
     const rb = App.route().b; if (tabList.some(([k]) => k === rb)) S.tab.project = rb;
     const t = S.tab.project;
     const actions = {
@@ -161,24 +161,32 @@
       share: `<button class="btn btn--primary" data-action="export-project">${icon('upload')}Export project…</button>`,
       vendors: `<button class="btn btn--primary" data-action="vl-edit">${icon('plus')}New vendor list…</button>` }[t] || '';
     const body = { info: projectInfo, substations: projectSubs, documents: projectDocs, vendors: projectVendors, share: projectShare }[t](p);
-    const problems = p.problems && p.problems.length ? `<div style="margin-bottom:var(--space-4)">${banner('bad', `<b>${p.problems.length} ${p.problems.length === 1 ? 'problem' : 'problems'} in the project files.</b> ${problemList(p.problems)}`)}</div>` : '';
+    const problems = p.problems && p.problems.length ? `<div style="margin-bottom:var(--space-4)">${banner('bad', `<b>${count(p.problems.length, 'error')} in the project files.</b> ${problemList(p.problems)}`)}</div>` : '';
     return `<div class="page">${pageHead(esc(p.name), `${p.client ? esc(p.client) + ' · ' : ''}<span class="mono one-line" title="${esc(p.path)}">${esc(p.path)}</span>`, actions, `<a href="#/home">Projects</a>${icon('chevr')}<span>${esc((tabList.find(([k]) => k === t) || [, ''])[1])}</span>`)}
       ${problems}${tabs('project', tabList, t, 'Project sections')}
       <div role="tabpanel" aria-labelledby="tab-project-${t}">${body}</div></div>`;
   };
   const MAX_PROBLEMS = 8;
-  const problemList = (list) => `<ul style="margin:6px 0 0;padding-left:18px">${list.slice(0, MAX_PROBLEMS).map((x) => `<li><span class="mono small">${esc(x.file.split(/[\\/]/).slice(-2).join('/'))}${x.line ? ':' + x.line : ''}</span>${x.location ? ` <span class="mono small">${esc(x.location)}</span>` : ''}: ${esc(x.message)}</li>`).join('')}</ul>${list.length > MAX_PROBLEMS ? `<div class="small">and ${list.length - MAX_PROBLEMS} more; the Checks screen lists them all.</div>` : ''}`;
+  /* polish-v07 N11.22: each problem in Settings' words (App.sub.problemLine). Unlike Settings (L1.10) the list stays:
+     no one substation's Checks holds every project problem. */
+  const problemList = (list) => `<ul style="margin:6px 0 0;padding-left:18px">${list.slice(0, MAX_PROBLEMS).map((x) => `<li>${App.sub.problemLine(x)}</li>`).join('')}</ul>${list.length > MAX_PROBLEMS ? `<div class="small">and ${list.length - MAX_PROBLEMS} more; the Checks screen lists them all.</div>` : ''}`;
+  /* N17.7: a tab with unsaved or refused values says so, as Settings' tabs do: [the mark, the tab's title]. */
+  const tabMark = (form, tab) => {
+    const bad = Object.keys(form.errors).length, n = Object.keys(form.draft).length;
+    if (bad) return [` <span class="dot dot--bad" aria-hidden="true"></span><span class="sr-only">(${bad} to fix)</span>`, `${count(bad, 'value')} to fix in ${tab}`];
+    return n ? [` <span class="dot dot--warn" aria-hidden="true"></span><span class="sr-only">(${n} unsaved)</span>`, `${count(n, 'unsaved change')} in ${tab}`] : ['', ''];
+  };
 
   /* ---------- Overview: the project's own fields, saved together (docs/ui/editing.md, Project › Overview) ---------- */
   /* [key, label, path, kind, unit, help]; pct shows a fraction as a percentage. The model checks every value. */
   const OV = [
     ['client', 'Client', ['project', 'client'], 'text', '', 'Optional. Printed under the project name.'],
     ['power_margin', 'Power margin', ['defaults', 'constants', 'power_margin'], 'pct', '%', 'Added to the power total.'],
-    ['port_fraction', 'Spare ports on each switch', ['defaults', 'spares', 'port_fraction'], 'pct', '%'],
-    ['terminals_fraction', 'Spare terminals', ['defaults', 'spares', 'terminals_fraction'], 'pct', '%', 'Added to each wiring strip, rounded up (ADR 0033).'],
-    ['sfp_per_l1', 'Spare SFPs per L1 switch', ['defaults', 'spares', 'sfp_per_l1'], 'int'],
+    ['port_fraction', 'Ports kept free on each switch', ['defaults', 'spares', 'port_fraction'], 'pct', '%'],
+    ['terminals_fraction', 'Spare terminals on each wiring strip', ['defaults', 'spares', 'terminals_fraction'], 'pct', '%', 'Added to each wiring strip, rounded up.'],
+    ['sfp_per_l1', 'Spare SFPs on each L1 switch', ['defaults', 'spares', 'sfp_per_l1'], 'int'],
     ['rack_u_reserved', 'Rack space kept free', ['defaults', 'spares', 'rack_u_reserved'], 'int', 'U'],
-    ['dc_branches_per_feed', 'Spare DC branches', ['defaults', 'spares', 'dc_branches_per_feed'], 'int', 'per feed'],
+    ['dc_branches_per_feed', 'Spare DC branches per feed', ['defaults', 'spares', 'dc_branches_per_feed'], 'int'],
     ['ac_branches', 'Spare AC branches', ['defaults', 'spares', 'ac_branches'], 'int'],
     ['waist_height_mm', 'Waist height', ['defaults', 'layout', 'waist_height_mm'], 'int', 'mm', 'Bottom edge of the KVM and console, above the floor.'],
     ['rack_start_mm', 'Rack start', ['defaults', 'layout', 'rack_start_mm'], 'int', 'mm', 'Lowest rack unit above the floor, base frame included.']
@@ -250,13 +258,36 @@
   ACTIONS['po-logo-remove'] = () => relogo(Bridge.call('set_project_field', curProject().file, ['project', 'logo'], null));
 
   const projectSubs = (p) => `<p class="muted" style="max-width:68ch;margin-bottom:var(--space-4)">Each substation has its own network, panels, checks and workbook. To start a new one from an existing one, use “Create from this”.</p>
-    <div class="table-wrap"><table class="table table--comfort"><thead><tr><th>Substation</th><th class="num">Panels</th><th>Last changed</th><th>Status</th><th style="width:430px"><span class="sr-only">Actions</span></th></tr></thead>
+    <div class="table-wrap"><table class="table table--comfort"><thead><tr><th>Substation</th><th class="num">Panels</th><th>Last changed</th><th>Status</th><th style="width:150px"><span class="sr-only">Actions</span></th></tr></thead>
       <tbody>${p.substations.map((s) => `<tr class="clickable" tabindex="0" data-action="open-sub" data-id="${esc(s.id)}">
-        <td><b style="font-weight:500">${esc(s.name)}</b><span class="cell-sub mono">${esc(s.folder)}</span>${s.from ? `<span class="cell-sub">Created from ${esc(s.from)}</span>` : ''}</td>
+        <td><b style="font-weight:500">${esc(s.name)}</b>${s.from ? `<span class="cell-sub">Created from ${esc(s.from)}</span>` : ''}</td>
         <td class="num">${esc(s.panels)}</td><td>${esc(s.changed)}</td><td>${readyCell(s.readiness, PAGE.slow, s.why)}</td>
-        <td><div class="row-actions"><button class="btn btn--secondary btn--sm" data-action="open-sub" data-id="${esc(s.id)}">Open</button><button class="btn btn--ghost btn--sm" data-action="new-substation" data-from="${esc(s.id)}">${icon('copy')}Create from this…</button><button class="btn btn--ghost btn--sm" data-action="rename-substation" data-id="${esc(s.id)}">Rename…</button><button class="btn btn--ghost btn--sm" data-action="delete-substation" data-id="${esc(s.id)}">${icon('trash')}Delete…</button></div></td></tr>`).join('')}</tbody></table>
+        <td><div class="row-actions"><button class="btn btn--secondary btn--sm" data-action="open-sub" data-id="${esc(s.id)}">Open</button>${rowMenu(s)}</div></td></tr>`).join('')}</tbody></table>
       <div class="table-foot"><span>${count(p.substations.length, 'substation')}</span></div></div>`;
-  ACTIONS['open-sub'] = (el, e) => { if (e && e.target.closest('button') && e.target.closest('button') !== el) return; S.sub = el.dataset.id; S.dirty = false; go('#/panels'); };
+  ACTIONS['open-sub'] = (el, e) => { if (e && ((e.target.closest('button') && e.target.closest('button') !== el) || e.target.closest('[role="menu"]'))) return; S.sub = el.dataset.id; S.dirty = false; go('#/panels'); };
+  /* polish-v07 N17.11, components.md "Row menu": Open stays in the row, the rest is behind "⋯". ↑ ↓ move, Enter acts,
+     Esc closes and gives the focus back to the button; any other click closes it. One menu is open at a time. */
+  const SM = { open: null };  // the substation id whose menu is open
+  const rowMenu = (s) => `<div class="prow-menu-wrap"><button class="btn btn--ghost btn--icon btn--sm" id="sm-more-${esc(s.id)}" data-action="sm-menu" data-id="${esc(s.id)}" aria-haspopup="menu" aria-expanded="${SM.open === s.id}" aria-label="More for ${esc(s.name)}">${icon('dots')}</button>
+    ${SM.open === s.id ? `<div class="menu prow-menu" role="menu" aria-label="More for ${esc(s.name)}"><button role="menuitem" id="sm-item-0" data-action="rename-substation" data-id="${esc(s.id)}">Rename…</button><button role="menuitem" id="sm-item-1" data-action="new-substation" data-from="${esc(s.id)}">${icon('copy')}Create from this…</button><hr><button role="menuitem" id="sm-item-2" class="danger" data-action="delete-substation" data-id="${esc(s.id)}">${icon('trash')}Delete…</button></div>` : ''}</div>`;
+  const SM_ITEMS = 3;
+  const smClose = (focus) => { const id = SM.open; SM.open = null; App.render(); if (focus) { const b = document.getElementById(`sm-more-${id}`); if (b) b.focus(); } };
+  ACTIONS['sm-menu'] = (el) => {
+    if (SM.open === el.dataset.id) return smClose(true);
+    SM.open = el.dataset.id; App.render();
+    const first = document.getElementById('sm-item-0'); if (first) first.focus();
+  };
+  document.addEventListener('click', (e) => { if (SM.open && !(e.target.closest && e.target.closest('[data-action="sm-menu"]'))) queueMicrotask(() => smClose(false)); });
+  document.addEventListener('keydown', (e) => {
+    const at = /^sm-item-(\d)$/.exec((e.target && e.target.id) || '');
+    if (!SM.open || !at) return;
+    if (e.key === 'Escape') { e.preventDefault(); smClose(true); return; }
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const next = document.getElementById(`sm-item-${(Number(at[1]) + step + SM_ITEMS) % SM_ITEMS}`); if (next) next.focus();
+  });
+  window.addEventListener('hashchange', () => { SM.open = null; });
 
   /* ---------- Documents: the register, edited in place (docs/ui/editing.md, Project › Documents) ---------- */
   const RG_FIELDS = ['doc_no', 'rev', 'issue_date', 'title', 'prepared', 'checked', 'approved'];
@@ -269,18 +300,19 @@
     write: (path, value) => Bridge.call('set_project_field', curProject().file, path, value),
     done: (page) => { S.project = view(page); S.tab.project = 'documents'; }
   });
+  const docName = (d) => d.title || d.doc_no || d.key;  // polish-v07 N11.24: the title, else the number
   const rgCell = (d, f, label, o = {}) => {
     const key = `d${d.index}_${f}`, v = RG.shown(key), [cls, dot] = App.changedCell(key in RG.draft);
-    return `<td${cls}>${dot}<label class="sr-only" for="rg-${key}">${label}, ${esc(d.key)}</label>${input('rg-' + key, v == null ? '' : String(v), { mono: !o.plain, invalid: !!RG.errors[key], placeholder: o.placeholder || '' })}${RG.errors[key] ? `<span class="err small">${icon('error')}<span>${RG.err(key)}</span></span>` : ''}${o.after || ''}</td>`;
+    return `<td${cls}>${dot}<label class="sr-only" for="rg-${key}">${label}, ${esc(docName(d))}</label>${input('rg-' + key, v == null ? '' : String(v), { mono: !o.plain, invalid: !!RG.errors[key], placeholder: o.placeholder || '' })}${RG.errors[key] ? `<span class="err small">${icon('error')}<span>${RG.err(key)}</span></span>` : ''}${o.after || ''}</td>`;
   };
   function rgRow(p, d) {
     const used = d.used_by, why = used === null ? 'Fix the project\'s problems first: what uses it is not known.' : used.length ? `Used by ${used.join(', ')}. Pick another document there first.` : '';
     const assumed = d.assumed.includes('issue_date') && !(`d${d.index}_issue_date` in RG.draft);
-    return `<tr>${rgCell(d, 'title', 'Name', { plain: true, placeholder: d.key })}${rgCell(d, 'doc_no', 'Document no.')}${rgCell(d, 'rev', 'Revision')}
+    return `<tr>${rgCell(d, 'title', 'Name', { plain: true, placeholder: 'e.g. BOM sheets' })}${rgCell(d, 'doc_no', 'Document no.')}${rgCell(d, 'rev', 'Revision')}
       ${rgCell(d, 'issue_date', 'Issue date', { after: assumed ? `<span class="row" style="gap:var(--space-2);margin-top:4px;flex-wrap:nowrap">${badge('warn', 'Assumed date', 'warn')}<button class="btn btn--ghost btn--sm" data-action="rg-confirm" data-i="${d.index}">Confirm</button></span>` : '' })}
       ${['prepared', 'checked', 'approved'].map((f) => rgCell(d, f, f[0].toUpperCase() + f.slice(1), { plain: true })).join('')}
       <td class="small">${used && used.length ? esc(used.map((u) => u.replace(`${d.substation}: `, '')).join(', ')) : '<span class="muted">Not used</span>'}</td>
-      <td><button class="btn btn--ghost btn--sm btn--icon btn--del" data-action="rg-remove" data-i="${d.index}" aria-label="Remove ${esc(d.key)}" title="${esc(why || (RG.dirty() ? 'Save or discard the changes first' : 'Remove'))}" ${why || RG.dirty() ? 'disabled' : ''}>${icon('trash')}</button></td></tr>`;
+      <td><button class="btn btn--ghost btn--sm btn--icon btn--del" data-action="rg-remove" data-i="${d.index}" aria-label="Remove ${esc(docName(d))}" title="${esc(why || (RG.dirty() ? 'Save or discard the changes first' : 'Remove'))}" ${why || RG.dirty() ? 'disabled' : ''}>${icon('trash')}</button></td></tr>`;
   }
   const projectDocs = (p) => {
     const ids = [...new Set([...p.substations.map((s) => s.id), ...p.register.map((d) => d.substation)])];
@@ -298,10 +330,10 @@
   const words = (t) => t.split(/[\s,]+/).filter(Boolean);
   const projectVendors = (p) => `<p class="lede muted" style="max-width:68ch;margin-bottom:var(--space-4)">The makes, brand sets and parts a client allows. A substation picks one on its Design basis tab; Parts marks a part off the list and Checks warns. Nothing stops a build.</p>
     ${p.vendorLists.length ? `<div class="table-wrap"><table class="table"><caption class="sr-only">Vendor lists</caption><thead><tr><th>List</th><th>Makes</th><th style="width:110px">Brand sets</th><th style="width:150px">Parts allowed / banned</th><th>Used by</th><th style="width:150px"><span class="sr-only">Actions</span></th></tr></thead><tbody>
-    ${p.vendorLists.map((v, i) => `<tr><td><b>${esc(v.name)}</b> <span class="mono small muted">${esc(v.key)}</span></td><td class="wrap">${v.makes.length ? esc(v.makes.join(', ')) : '<span class="muted">Any</span>'}</td>
+    ${p.vendorLists.map((v, i) => `<tr><td><b>${esc(v.name)}</b></td><td class="wrap">${v.makes.length ? esc(v.makes.join(', ')) : '<span class="muted">Any</span>'}</td>
       <td>${Object.keys(v.brands).length ? count(Object.keys(v.brands).length, 'catalogue') : '<span class="muted">Any</span>'}</td><td class="mono">${v.parts_allowed.length} / ${v.parts_banned.length}</td>
       <td class="wrap">${v.used_by == null ? '<span class="muted">Not known</span>' : v.used_by.length ? esc(v.used_by.join(', ')) : '<span class="muted">No substation</span>'}</td>
-      <td style="text-align:right"><button class="btn btn--secondary btn--sm" data-action="vl-edit" data-i="${i}">Edit…</button> <button class="btn btn--ghost btn--sm" data-action="vl-remove" data-i="${i}" aria-label="Remove ${esc(v.name)}">${icon('trash')}</button></td></tr>`).join('')}</tbody></table></div>`
+      <td style="text-align:right"><button class="btn btn--secondary btn--sm" data-action="vl-edit" data-i="${i}">Edit…</button> <button class="btn btn--ghost btn--sm btn--icon btn--del" data-action="vl-remove" data-i="${i}" aria-label="Remove ${esc(v.name)}">${icon('trash')}</button></td></tr>`).join('')}</tbody></table></div>`
     : '<div class="empty"><b>No vendor list yet.</b><span class="muted">Add the client\'s approved vendor list to check the parts against it.</span></div>'}`;
   ACTIONS['vl-edit'] = (el) => {
     const p = curProject(), i = el.dataset.i == null ? null : Number(el.dataset.i), v = i == null ? { key: '', name: '', makes: [], brands: {}, parts_allowed: [], parts_banned: [] } : p.vendorLists[i];
@@ -309,7 +341,7 @@
       ${sets.map((b) => `<label class="small"><input type="checkbox" data-vl-kind="${k}" value="${esc(b.id)}" ${on && on.includes(b.id) ? 'checked' : ''}> ${esc(b.name)}</label>`).join('')}</fieldset>`; };
     dialog({ title: i == null ? 'New vendor list' : `Edit ${v.name}`, body: `<div class="form form--2">
       ${field('Name', input('vl-name', v.name, { placeholder: 'For example, Client AVL rev 3' }))}
-      ${field('Key', input('vl-key', v.key, { mono: true, placeholder: 'client-avl' }), 'What a design basis names. Lower case, digits and dashes.')}
+      ${field('Key', input('vl-key', v.key, { mono: true, placeholder: 'e.g. client-avl' }), 'What a design basis names. Lower case, digits and dashes.')}
       <div class="span-2">${field('Allowed makes', input('vl-makes', v.makes.join(', '), { placeholder: 'Empty: any make' }), `Comma separated. The library has ${esc(p.makes.join(', '))}.`)}</div>
       ${field('Parts allowed whatever their make', input('vl-allowed', v.parts_allowed.join(', '), { mono: true }))}
       ${field('Parts banned', input('vl-banned', v.parts_banned.join(', '), { mono: true }), 'A banned part is off the list even if its make is allowed.')}
@@ -347,10 +379,10 @@
   ACTIONS['rg-confirm'] = (el) => Bridge.call('confirm_project_field', curProject().file, ['documents', Number(el.dataset.i), 'issue_date'])
     .then((page) => { reregister(page); toast('Issue date confirmed', 'check'); }).catch(fail);
   ACTIONS['rg-remove'] = (el) => {
-    const file = curProject().file, i = Number(el.dataset.i), key = curProject().register[i].key;
+    const file = curProject().file, i = Number(el.dataset.i), name = docName(curProject().register[i]);
     Bridge.call('remove_document', file, i).then((r) => {
       reregister(r.page);
-      toast(`Removed ${key}`, 'trash', () => Bridge.call('restore_document', file, r.row, i).then(reregister).catch(fail));
+      toast(`Removed ${name}`, 'trash', () => Bridge.call('restore_document', file, r.row, i).then(reregister).catch(fail));
     }).catch(fail);
   };
   ACTIONS['rg-add'] = (el) => {
@@ -493,7 +525,7 @@
   ACTIONS['delete-project'] = () => {
     const p = curProject();
     dialog({ title: 'Delete this project?', body: `<div class="stack"><p>The folder <span class="mono">${esc(p.path)}</span> and its ${count(p.substations.length, 'substation')} are removed from this PC. A copy is saved first as a <span class="mono">.bomproj</span> file that Import project file brings back.</p>
-      ${field('Type the project name to confirm', input('dp-name', '', { placeholder: p.name }))}<div id="dp-err"></div></div>`,
+      ${field(`Type ${esc(p.name)} to confirm`, input('dp-name', ''))}<div id="dp-err"></div></div>`,
       actions: '<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--danger" data-action="delete-project-do" disabled>Delete project</button>' });
   };
   document.addEventListener('input', (e) => { if (e.target.id === 'dp-name') { const b = $('[data-action="delete-project-do"]'); if (b) b.disabled = e.target.value.trim() !== curProject().name.trim(); } });
@@ -534,7 +566,7 @@
     const p = curProject();
     dialog({ title: 'Export project', body: `<div class="stack">
       <p>One file with the whole project. Send it to a colleague; they choose Import project file.</p>
-      <ul class="checklist"><li>${icon('check')}<span>project.yaml and the document register</span></li><li>${icon('check')}<span>${count(p.substations.length, 'substation')}: network, equipment, panels, settings</span></li><li>${icon('check')}<span>The library version it was built with, <span class="mono">${esc(p.library.name)} ${esc(p.library.builtWith)}</span>, recorded in the file</span></li><li class="no">${icon('x')}<span>Build outputs and the Backups folder are left out</span></li></ul></div>`,
+      <ul class="checklist"><li>${icon('check')}<span>The project's settings and the document register</span></li><li>${icon('check')}<span>${count(p.substations.length, 'substation')}: network, equipment, panels, settings</span></li><li>${icon('check')}<span>The library version it was built with, <span class="mono">${esc(p.library.name)} ${esc(p.library.builtWith)}</span>, recorded in the file</span></li><li class="no">${icon('x')}<span>Build outputs and the Backups folder are left out</span></li></ul></div>`,
       actions: '<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="export-save">Choose where to save…</button>' });
   };
   ACTIONS['export-save'] = () => {
@@ -550,10 +582,10 @@
   }
   function reviewDialog() {
     const { preview: v, restore } = PENDING, m = v.manifest;
-    const facts = `<dl class="kv" style="grid-template-columns:130px 1fr"><dt>File</dt><dd class="mono">${esc(v.file_name)}</dd><dt>Size</dt><dd>${kb(v.package_size)}</dd>${m ? `<dt>Project</dt><dd class="mono">${esc(m.project_id)}</dd><dt>Contains</dt><dd>${count(Object.keys(m.files).length, 'file')}</dd><dt>Built with</dt><dd>${esc([m.library_name, m.library_version].filter(Boolean).join(' ') || '—')}</dd><dt>Saved</dt><dd>${esc(day(m.created))}</dd>` : ''}</dl>`;
+    const facts = `<dl class="kv" style="grid-template-columns:130px 1fr"><dt>File</dt><dd class="mono">${esc(v.file_name)}</dd><dt>Size</dt><dd>${kb(v.package_size)}</dd>${m ? `<dt>Project</dt><dd>${esc(v.name || m.project_id)}</dd><dt>Contains</dt><dd>${count(Object.keys(m.files).length, 'file')}</dd><dt>Built with</dt><dd>${esc([m.library_name, m.library_version].filter(Boolean).join(' ') || '—')}</dd><dt>Saved</dt><dd>${esc(day(m.created))}</dd>` : ''}</dl>`;
     const both = !restore && v.exists && v.suggested_id;  // keep both: import under a free id
     const clash = !v.can_import || !v.exists ? '' : restore ? banner('warn', '<b>Restoring replaces the project as it is now.</b> A backup of the current state is made first.')
-      : banner('warn', `<b>This PC already has the project <span class="mono">${esc(v.project_id)}</span>.</b> ${both ? `Keep both imports this one as <span class="mono">${esc(v.suggested_id)}</span>. Replace backs up your project first.` : 'Importing replaces it and backs up your project first.'}`);
+      : banner('warn', `<b>This PC already has the project ${esc(v.name || v.project_id)}.</b> ${both ? 'Keep both imports this one as a second copy. Replace backs up your project first.' : 'Importing replaces it and backs up your project first.'}`);
     const primary = !v.can_import ? '' : both
       ? '<button class="btn btn--secondary" data-action="import-confirm" data-mode="replace">Replace my project</button><button class="btn btn--primary" data-action="import-confirm" data-mode="keep">Keep both</button>'
       : `<button class="btn btn--primary" data-action="import-confirm" data-mode="replace">${restore ? 'Restore' : v.exists ? 'Replace my project' : 'Import'}</button>`;
@@ -573,7 +605,7 @@
       : keep ? Bridge.call('import_project', path, false, preview.suggested_id) : Bridge.call('import_project', path, !!preview.exists);
     call.then((result) => {
       if (S.app && path === S.app.project_file) S.launch = 'normal';
-      toast(restore ? 'Backup restored. The previous state was backed up first.' : `Imported ${result.manifest.project_id}`);
+      toast(restore ? 'Backup restored. The previous state was backed up first.' : `Imported ${preview.name || result.manifest.project_id}`);
       if (result.library_note) toast(result.library_note, 'warn');
       return openProject(result.project_file, restore ? 'share' : 'substations');
     }).catch(fail);

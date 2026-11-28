@@ -6,6 +6,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+import yaml
+
 from bomgen.bundle.checks import Check, CheckStatus
 from bomgen.bundle.container import inspect_bundle
 from bomgen.bundle.errors import LibraryPackageError
@@ -17,7 +19,7 @@ from bomgen.project_store.importer import (
     parse_project_manifest,
     refuse_build_output,
 )
-from bomgen.project_store.manifest import ProjectManifest
+from bomgen.project_store.manifest import PROJECT_FILE, ProjectManifest
 from bomgen.project_store.rename import suggest_project_id
 from bomgen.project_store.workspace import default_workspace
 
@@ -45,6 +47,7 @@ class ProjectImportPreview:
     library_note: str | None
     library_hint: str | None = None
     suggested_id: str | None = None  # a free id for "keep both", set when the project exists
+    name: str | None = None  # the project's name, as the review says it (polish-v07 N11.26)
 
     @property
     def can_import(self) -> bool:
@@ -95,7 +98,16 @@ def preview_project_import(
         note.text if note else None,
         note.hint if note else None,
         suggest_project_id(manifest.project_id, workspace) if manifest and exists else None,
+        _project_name(verified) if ready and verified is not None else None,
     )
+
+
+def _project_name(files: dict[str, bytes]) -> str | None:
+    """The packed ``project.yaml``'s ``project.name``; the identity check has read it."""
+    document = yaml.safe_load(files[PROJECT_FILE].decode("utf-8", "replace"))
+    project = document.get("project") if isinstance(document, dict) else None
+    name = project.get("name") if isinstance(project, dict) else None
+    return name if isinstance(name, str) else None
 
 
 def _run(
