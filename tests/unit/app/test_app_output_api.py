@@ -5,6 +5,7 @@ import io
 import json
 import os
 import shutil
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -442,7 +443,8 @@ def substation_yaml(project: Path) -> dict[str, Any]:
 
 def test_build_target_has_no_record_before_the_first_issue(app: api.Api, project: Path) -> None:
     target = ok(app.build_target(str(project), "gis01"))
-    assert target["issue"] == {"refusal": None, "record": None}
+    assert target["issue"]["refusal"] is None
+    assert target["issue"]["record"] is None
 
 
 def test_build_as_issued_records_the_issue(app: api.Api, project: Path) -> None:
@@ -529,6 +531,76 @@ def test_a_chosen_previous_issue_wins_over_the_record(
     )
 
     assert result["revisions"]["previous"] == "x.xlsx"
+
+
+# -- The issue line and the last result (plan G11, docs/ui/states.md 5.5) --
+
+
+def issue_facts(app: api.Api, project: Path) -> dict[str, Any]:
+    issue = ok(app.build_target(str(project), "gis01"))["issue"]
+    return {key: issue[key] for key in ("issued", "last", "edited")}
+
+
+def issue_rev_02(app: api.Api, project: Path) -> Any:
+    folder = project.parent / "substations" / "gis01" / "out"
+    return ok(app.build_workbook(str(project), "gis01", str(folder), issue="For review"))
+
+
+TODAY = {"rev": "02", "date": date.today().isoformat()}
+
+
+def test_g11_before_any_issue_the_rev_is_not_issued_yet(app: api.Api, project: Path) -> None:
+    assert issue_facts(app, project) == {"issued": None, "last": None, "edited": None}
+
+
+def test_g11_after_an_issue_nothing_has_changed_since(app: api.Api, project: Path) -> None:
+    issue_rev_02(app, project)
+    assert issue_facts(app, project) == {"issued": TODAY, "last": TODAY, "edited": False}
+
+
+def test_g11_a_save_after_the_issue_is_edited_since(app: api.Api, project: Path) -> None:
+    issue_rev_02(app, project)
+    ok(app.set_substation_field(str(project), "gis01", ["substation", "name"], "GIS 2"))
+    assert issue_facts(app, project) == {"issued": TODAY, "last": TODAY, "edited": True}
+
+
+def test_g11_a_file_edited_behind_the_app_is_edited_since(app: api.Api, project: Path) -> None:
+    issue_rev_02(app, project)
+    edit(project.parent / SUBSTATION, 'name: "GIS Substation"', 'name: "GIS 2"')
+    assert issue_facts(app, project)["edited"] is True
+
+
+def test_g11_a_comment_is_not_an_edit(app: api.Api, project: Path) -> None:
+    """The fingerprint is of the inputs as the engine reads them, not of the file's text."""
+    issue_rev_02(app, project)
+    edit(project.parent / SUBSTATION, 'name: "GIS Substation"', 'name: "GIS Substation"  # x')
+    assert issue_facts(app, project)["edited"] is False
+
+
+def test_g11_a_new_rev_in_the_register_is_not_issued_yet(app: api.Api, project: Path) -> None:
+    issue_rev_02(app, project)
+    edit(project, 'rev: "02"', 'rev: "03"')
+    assert issue_facts(app, project) == {"issued": None, "last": TODAY, "edited": None}
+
+
+def test_g11_the_build_says_which_inputs_it_was_built_from(
+    app: api.Api, project: Path, tmp_path: Path
+) -> None:
+    """Build clears its last result when the target's inputs are no longer the build's."""
+    target = ok(app.build_target(str(project), "gis01"))
+    built = ok(app.build_workbook(str(project), "gis01", str(tmp_path)))
+    assert built["inputs"] == target["inputs"]
+    ok(app.set_substation_field(str(project), "gis01", ["substation", "name"], "GIS 2"))
+    assert ok(app.build_target(str(project), "gis01"))["inputs"] != built["inputs"]
+
+
+def test_g11_an_issue_is_built_from_the_inputs_the_next_target_reads(
+    app: api.Api, project: Path
+) -> None:
+    mark = {"panel_id": "psa1", "tag": L2, "reason": "New firmware"}
+    ok(app.set_substation_field(str(project), "gis01", ["revision_marks"], [mark]))
+    issued = issue_rev_02(app, project)  # records the issue and clears the mark
+    assert issued["inputs"] == ok(app.build_target(str(project), "gis01"))["inputs"]
 
 
 def first_warning(app: api.Api, project: Path) -> dict[str, Any]:

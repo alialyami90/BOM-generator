@@ -530,6 +530,7 @@ class IssueRecord(InputModel):
     accepted_warnings: list[AcceptedWarning] = Field(default_factory=list)
     overrides: list[OverrideNote] = Field(default_factory=list)  # the risky ones (ADR 0040)
     marked: list[RowMark] = Field(default_factory=list)  # plan M79: the rows marked for it
+    inputs_sha256: Sha256 | None = None  # plan G11: the inputs it was built from
 
 
 class Substation(InputModel):
