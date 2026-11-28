@@ -43,6 +43,19 @@ workbook or the spec. Those are open questions for Ali, not changes.
 | `electrical.yaml` | MCBs, auxiliary contact, terminal blocks, grounding busbars |
 | `redbox-media-converter.yaml` | A PRP/HSR RedBox and a media converter for the ADR 0038 roles; not in the example library, so the check lists them as not yet in the library |
 | `workstation-loose.yaml` | Monitor, annunciator and mount, keyboard, software, loose cables, patch cords |
+| `fibre-feature-parts.yaml` | Plan M102: LC-LC patch cords (2 m and 5 m, multimode and single-mode), SFPs for the SEL, Siemens, Cisco and Fortinet hosts, the fibre count of the Hubbell FEUR shelves |
+| `housekeeping-feature-parts.yaml` | Plan M102: enclosure heater, hygrostat and door switch for the housekeeping roles (ADR 0032) |
+| `mcb-ratings.yaml` | Plan M102: the 20, 25, 32, 40 and 63 A ratings of the six shipped MCB sets (Q111) |
+
+The three plan M102 files hold new records: parts the example library does not have (the shipped
+library gets them in M103). A new record may have none, one or two other brands, and a tier only
+where a distinct part exists; a tier that repeats a lower one says so with `same_as` (Q112 (a)). The
+rule "two other brands, each with low, mid and high" stays for the records of the example's parts.
+A new device record holds its model and ordering code in `datasheet.full_name` and, for a cable,
+`datasheet.ordering_code_decoded`, and names the library parts that can host it in
+`datasheet.ratings.library_hosts` (by part id). An MCB record of a rating the example library lacks
+carries the codes of every shipped set: the C60H-DC and Hager codes in `datasheet.ratings`, ABB and
+Siemens as the two alternatives.
 
 `contractor-2026-10-31/` holds the contractor's consolidated library for reference only: CSV
 tables, evidence ledgers and manifests. It is the second version (v2), the contractor's answer to
@@ -67,7 +80,7 @@ records:
     kind: device                  # device (a library part) | catalogue (MCBs, terminals, enclosures, busbars)
     library_refs: [mcb.16]        # catalogue records only: the library catalogue entries covered
     description: ...              # BOM description, for reading the file on its own
-    make: Ruggedcom               # brand as in the BOM, left out when the BOM has none
+    make: Siemens                 # brand as in the BOM, left out when the BOM has none
     verified: confirmed           # confirmed | partial | unverified (the original part's facts)
     datasheet:                    # whatever could be confirmed; keys are left out when unknown
       full_name, manufacturer, summary,
@@ -81,7 +94,7 @@ records:
       port_groups:                # switches only: what the layout sizer may use each port for
         - {ports: "slots 1-6", count: 24, speed: 100M, media: MM, kind: fixed, usable_for: ied}
         - {ports: "slot 0", count: 4, speed: 10G, media: SFP+, kind: sfp_slot, usable_for: uplink}
-    alternatives:                 # exactly two brands, neither the original's
+    alternatives:                 # two brands, neither the original's (a new M102 record: none, one or two)
       - make: Moxa
         manufacturer: ...
         tiers:
@@ -194,7 +207,8 @@ these are the researched source for them.
 `examples/library.yaml` match both ways, that catalogue records cover every library
 catalogue entry, that each
 record cites a source and repeats no library field, that each has two other brands
-with low, mid and high parts (a repeated part only when marked `same_as`), that each
+with low, mid and high parts (a repeated part only when marked `same_as`; a record of the plan
+M102 files may have none, one or two brands, Q112 (a)), that each
 record gives its mounting and a whole `height_u` (non-zero only for rack parts), and
 that every library switch, and only a switch, lists port groups with a known role.
 They also check that every alternative states its mounting and supply, that a powered

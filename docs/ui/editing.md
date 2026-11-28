@@ -93,7 +93,7 @@ compares the modified time of the open project and substation files.
 | Hand-written panel | Panels › **Add hand-written panel…** | Name, cabinet number, kind | Tag prefix, empty devices |
 
 A new substation opens on **Parts** with a **setup card** that lists what is left, in order: the number of
-field IEDs, a part for each device row, then "Generate preview". Each step is done when its data exists.
+field IEDs, a part for each device row, then "Show panel layout" (was "Generate preview"). Each step is done when its data exists.
 Creating never needs a path, a file name or YAML. The folder name of a substation is fixed once it
 exists; its **name** can change at any time (Rename), so file paths in a `.bomproj` do not move.
 
@@ -106,6 +106,7 @@ exists; its **name** can change at any time (Rename), so file paths in a `.bompr
 | Delete a substation | Dialog that states what goes (network, N panels, settings, its documents) and needs a tick box | A backup of the whole project is saved first and named in the toast |
 | Delete a project | Dialog; the project name must be typed | A `.bomproj` is saved first in the app's Deleted folder; Home keeps "Restore deleted project" for 30 days |
 | Board move, pin, delete | None | Undo (button, toast, Ctrl+Z) and "Reset to automatic" |
+| Remove a vendor list | Dialog naming the substations that use it, when any do; Cancel is the default | Toast with Undo: the list and its substations' choice come back |
 
 ## Panels board: drag, drop, pin, delete
 
@@ -168,7 +169,7 @@ yet. To move one, add it to layout.overrides in substation.yaml." and the blocks
   goes to an odd panel, a B unit only to an even one.
 - The position is the gap the pointer is in. Dropping into the same panel only changes the position.
 - Moves never re-flow other devices silently. If a move does not fit, it is refused.
-- **Device preview (M22)** uses the same contract on its front views, with pointer events as on the board
+- **Panel layout (M22; was Device preview)** uses the same contract on its front views, with pointer events as on the board
   (M19). A drop at a U writes a pin with that position. A KVM or console may be dropped away from waist
   height: the pin wins, and the unit is marked "Pinned away from waist height". Its keyboard path is the
   selected unit bar: Up 1 U, Down 1 U and Unpin, or Arrow Up and Down on the selected unit; a move
@@ -284,13 +285,14 @@ substations whose design basis names it). **New vendor list…** and **Edit…**
 | Allowed makes | Text, comma separated | Empty allows any make; the help lists the library's makes |
 | Parts allowed, parts banned | Text, mono, comma separated | Allowed wins over the makes; banned wins over everything |
 | Brand sets | Per catalogue: *Any brand set*, or checkboxes of the library's sets | |
-| Remove | Trash per row | Refused while a substation names the list |
+| Remove | Trash per row | A list a substation names asks first, naming the substations, and clears it from their design basis; every removal offers Undo, which puts the list and its substations back (G6, M111) |
 
 ### Substation › Settings
 
 | Tab | Fields |
 | --- | --- |
 | Design basis | DC and AC supply voltage ("Design constants use it unless this substation sets its own"), LAN redundancy (read-only: duplicated LAN, A and B), time synchronisation and Purdue scope (selects, "Not stated" first), vendor list (a select of the project's lists, "None" first; plan M53a), **Device tags**: side letters and the first number of L2, L1 and L3, and notes; an emptied field is removed (ADR 0031, plan M52b) |
+| Design basis, spares and cords (plan M123) | **Spare parts** (the Spares page's *Edit the policy* opens the tab here, `#/settings/basis/spares`): *Minimum spares per part* (whole number; empty uses the model's 1), then a table with one row per kind of library part: a checkbox *Spares for SFPs*, *Spares for switches* and so on, and the percentage of the installed quantity (number with a **%** affix, off while its kind is unticked; empty is 0, so a ticked kind gets the minimum). The ticks are one list, `design_basis.spares_policy.categories`; each percentage is `spares_policy.percent.<kind>`. **Cord lengths** for *Suggest cables*: *Patch cord length inside a cabinet* (empty uses 2 m), *Patch cord length between cabinets* (5 m) and *Cord length to the L3 network and external links* (empty: those cords get no length and stay free text), under `design_basis.cables`. An empty field shows the model's default, which the page gives (`design_basis.defaults`), so the screen repeats no number. A percentage below 0 or a length of 0 m or less is marked at the field in words ("Enter a percentage of 0 or more, for example 10.", "Enter a length in metres above 0, for example 2.") before anything is written |
 | General | Substation name (editable; it is also the second line of each BOM title, so there is no separate title-line field), substation id (read-only: "Names the substation in the register and in tags"), **Catalogue brands** (one select each for MCBs, aux contacts and terminal blocks; the first option is "Same as the project (ABB S200)"), the read-only **From the project** block with a link to the overview |
 | Documents | One select per calculation sheet (Power, Heat dissipation, Heat calculations) from the register, with its number, revision and date shown |
 | Output | Main document (select), file name pattern with the resulting name shown, the sheet names (Loose Material, Power, Heat dissipation, Heat calculations, Summary BOM). Whether the Summary BOM is written (`output.include`, ADR 0035) is a switch on the Build page, saved at once |
@@ -319,6 +321,7 @@ Part picking design §3 and §4 (ADR 0024 when M20 lands). All fields write `sub
 | BOM text (M59) | A disclosure per row: purpose, tag, type code, first number, HWIO points; the placeholders are the generated tags and the library's values; a tag another unit has shows the duplicate-tag sentence on the row | `equipment[i].purpose`, `.tag`, `.tag_type`, `.first_nn`, `.hwio_points` | "Enter a whole number, for example 2." for the numbers |
 | SFP per media and speed | Select, first option automatic | `equipment[i].sfp[]` | "Pick an SFP for 1G multi-mode, or leave it automatic." |
 | SFP spare and extra (M49) | Derived values under each SFP select: Links (read-only), Spare (automatic: the project's spares on L1 rows, else 0), Extra, the total of each BOM row and its rule | `equipment[i].sfp[].spare`, `.extra`; empty spare and extra 0 remove the key | "Enter a whole number, for example 2." |
+| SFP part and total on any row with fibre (M88, ADR 0041) | The same SFP select and derived values on every row whose port plan has fibre (a firewall, an EXT switch, any other row); none on a row without, such as a monitor or a KVM | `equipment[i].sfp[].part_id`, `.extra`; the total's spare goes in the row's own `equipment[i].port_plan` (per unit, on the first allocation of that speed and media), or in `equipment[i].sfp[].spare` when the row has no such allocation (an EXT switch's external links) | "Enter at least 2: PSA1-EXT-FW-A01 has 2 1G MM links, and each link needs an SFP." · "Enter 6 or 8: … has 2 units, and each takes the same spare SFPs." · Checks warns "SFP choice for 1G SM is not used" |
 | Time accessories | The library part's own accessories, read-only; added ones: quantity, remove; *Add accessory* | `loose_material.items` rows, linked to the time server row by part (M23 decision 2); no `time_accessory` role is written | "Enter a whole number, 1 or more." |
 | Row order | Move up / Move down in the row menu | the order of `equipment` | — |
 | MCB make and series | Two selects (AC, DC) | `catalogue_choice.mcb`, `catalogue_choice.mcb_dc` | As in Settings |
@@ -329,7 +332,7 @@ the library value back removes the override on save, and *Reset* or *Reset all* 
 override on a sized switch row with no part is not offered (the M20 loader refuses it with "pick the
 switch to override its data"). Overrides never change the library.
 
-**Generate preview** needs saved parts: with unsaved changes it is disabled with the reason.
+**Show panel layout** (was *Generate preview*) needs saved parts: with unsaved changes it is disabled with the reason.
 
 ### Panel (hand-written; generated panels keep their read-only tabs)
 

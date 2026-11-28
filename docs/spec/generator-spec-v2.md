@@ -79,7 +79,7 @@ Each material row has 7 columns (A–G) on issued sheets and 8 (A–H) on hidden
 | B | ITEM DESIGNATION | Tag of the device or circuit (rules in the next section). Blank on child rows; the parent tag cell is merged down over its children (e.g. B4:B7, B22:B25). Non-tagged commodity rows use a plain label | PSA1-L2-ESW-A01, PSA1-Q1.3, Cable Manager |
 | C | DESCRIPTION | Function + key rating, written "\<rating>, \<poles> MCB For \<load>" for breakers and "Terminal Blocks For \<circuit>" for strips. Devices state LAN, Purdue level and port mix | 2A,2P MCB For L1\_ESW\_A11 PS1 |
 | D | QUANTITY | Integer, or "1 Lot". May be a formula when built from a count (SFP qty `=24+3`) | 27 |
-| E | MAKE | Manufacturer short name | Ruggedcom, SEL, Schneider |
+| E | MAKE | Manufacturer short name | Siemens, SEL, Schneider |
 | F | MODEL | Catalogue model or family; for SFPs and simple parts it equals the ordering code | RST-2228, SEL-3555, UT-2.5-MTD |
 | G | ORDERING CODE | Full order string including option suffixes; equal to MODEL when no options. Merged F/G cells allowed over child rows with no code | 6GK6222-6AB00-5CC0-Z A05+B05+C05+D05+E05+F05+G05 |
 | H | HWIO (masters only, hidden) | Number of hardwired alarm inputs this row sends to the Axion DI cards. H1 = SUM(H3:Hn) gives the panel's HWIO total | Switch = 1 per unit, AC aux contacts = 3, DC aux contacts = 2 |
@@ -175,7 +175,7 @@ Part numbers come from the chosen catalogue brand (ADR 0017). The quantities bel
 
 - FOPP: 96-core SM patch panel → child rows spool (1), splice holder (1), LC SM pigtails (qty = cores, 96).
 - SFPs are sized per host switch from its port allocation: L2 switch = 2 × 1000BASE-LX SM for the L3 uplink, 1G MM per 1G downlink, 100BASE-FX MM per 100 Mb device (GPS). L1 switches: 27 × 1000BASE-SX MM, entered as `=24+3` (24 uplink ports + 3 spare). Firewall: 2 MM SFPs.
-- Cable managers: 9 per network cabinet (roughly one per rack-mounted switch/patch panel).
+- Cable managers: 9 per network cabinet (roughly one per rack-mounted switch/patch panel). Every panel counts them by the layout's rule: one under each rack-mounted switch, firewall or patch panel unless the row's `cable_manager` says otherwise. The example's firewall row turns it off, which gives the 9 (ADR 0013, amended 2026-11-27).
 - RTAC serial cables (SEL-C607): one per used COM port (6), matching the 6 XRTAC strips.
 
 **Device nameplates (last row of group H before any miscellaneous rows, ADR 0026).** When the library names a `nameplate` housekeeping part, each panel BOM ends with one row of it whose quantity is the panel's tagged group B units: one per unit, DIN rail included, kit children, housekeeping parts, MCBs, strips and loose items excluded. The plate text is the unit's tag as its MCB rows print it, without the panel prefix and with underscores (L2_ESW_A01, L2_GW_A01, L2_GPS_A01); a tag override is printed as written. In the example: 11 in Cabinets 001/002, 3 in Cabinet 003 and the WS console. The row has no HWIO and no power line.
@@ -406,7 +406,7 @@ Three input sets rebuild the whole workbook: a device library (one record per pa
 | --- | --- | --- |
 | part\_id | Key used by panels | RST2228-L1-24MM |
 | category | Decides BOM group (A–H) and which rules apply | network\_switch |
-| make | BOM col E | Ruggedcom |
+| make | BOM col E | Siemens |
 | model | BOM col F, Power col H | RST-2228 |
 | ordering\_code | BOM col G (full option string) | 6GK6222-6AB00-5CC0-Z A05+B05+C05+D05+E05+F05+G05 |
 | description\_template | BOM col C, with {lan}, {level} placeholders | LAN-{lan} Industrial Ethernet switch (Level-1) (24 MM FO Ports) |
@@ -438,7 +438,7 @@ The library also holds the commodity catalogues: MCBs by rating (1/2/6/10/16 A �
 - Network port plan for each switch: downlinks by speed and media (feeds SFP counts), uplinks to L3 (SM).
 - Options: aux socket (rating), smoke detector, change-over diodes (auto when single-PSU DC loads exist), ventilation mode (auto from heat check, or forced), spare branches per DC feed and on AC, main MCB override, inter-panel terminal count, grounding busbars.
 - Catalogue choice: `catalogue_choice` with a brand id or `default` per catalogue (`mcb`, `mcb_dc`, `aux_contact`, `terminal_blocks`, `busbars`, `housekeeping`); unset keys follow the project's choice, and `mcb_dc` must be a DC-rated set (ADR 0023).
-- Equipment: per device, a library `part_id` and optionally `ordering_code` (the part number printed in BOM col G instead of the library's), `overrides` of the library's `height_u`, `unit_power_w`, `supply_type`, `voltage_v`, `power_supplies`, `inrush_a` and `load_type` for this design, and, on the L1 and L2 switches, `sfp`: one SFP part per port speed and media (ADR 0024). On a switch, patch panel, firewall, gateway, RedBox or media converter, `cable_manager` true or false gives or removes its 1U cable manager in the panel and on the BOM; unset keeps the category's rule (ADR 0013). A `redbox` or `media_converter` row (ADR 0038) is sized as any other device and reaches the L2 switches through its own L2 link; it is not an IED, and PRP and HSR stay refused.
+- Equipment: per device, a library `part_id` and optionally `ordering_code` (the part number printed in BOM col G instead of the library's), `overrides` of the library's `height_u`, `unit_power_w`, `supply_type`, `voltage_v`, `power_supplies`, `inrush_a` and `load_type` for this design, and `sfp`: one SFP part per port speed and media of the row's fibre ports (ADR 0024; since ADR 0041, accepted 2026-11-27, on any device with a `part_id`, not only the L1 and L2 switches; a choice no port of the row uses is kept and Checks warns). On a switch, patch panel, firewall, gateway, RedBox or media converter, `cable_manager` true or false gives or removes its 1U cable manager in the panel and on the BOM; unset keeps the category's rule (ADR 0013). A `redbox` or `media_converter` row (ADR 0038) is sized as any other device and reaches the L2 switches through its own L2 link; it is not an IED, and PRP and HSR stay refused.
 - Network: `network.ied_count`, or `network.ied_schedule`, one row per bay and IED type with its quantity, ports per side (count, speed, media), attachment (dual, side A or side B only) and whether it lands on L1 or L2; a substation gives one or the other (ADR 0034). `network.l1_per_side` and `network.l2_per_side` set the switch counts per side in place of the sizing's; a count below the sizing's stops the sizing and names the ports it is short of (Q72).
 - Layout: `layout.blank_plate_u`, `layout.overrides` (device and pair moves with an optional `position` or `top_u`) and `layout.removed`, for the automatic panel layout.
 - Loose material: `loose_material.host_panel`, the panel whose document the Loose Material sheet is issued under, and `items[]`, each a library `part_id` with quantity, tag, children and `fed_from`, or a free-text `description` with quantity and tag (ADR 0022).

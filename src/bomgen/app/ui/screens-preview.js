@@ -34,15 +34,15 @@
 
   let grp = 'all'; let q = ''; let showHwio = false; let viewKey = '';
   SCREENS.preview = () => {
-    if (!real()) return `<div class="page">${pageHead('Preview')}<div class="empty"><b>Open a substation first.</b></div></div>`;
+    if (!real()) return `<div class="page">${pageHead('Workbook preview')}<div class="empty"><b>Open a substation first.</b></div></div>`;
     const p = page();
-    if (!p || !p.data) return `<div class="page">${pageHead('Preview', p && p.error ? esc(p.error.message) : 'Running the engine…')}</div>`;
+    if (!p || !p.data) return `<div class="page">${pageHead('Workbook preview', p && p.error ? esc(p.error.message) : 'Running the engine…')}</div>`;
     const d = p.data;
     if (viewKey !== p.key) { grp = 'all'; q = ''; viewKey = p.key; }  // each substation opens unfiltered
     const errors = d.problems.filter((x) => x.level === 'error').length;
     if (d.reason) {
-      return `<div class="page">${pageHead('Preview', 'What the workbook will contain.')}
-        ${banner('bad', `<b>Nothing to preview.</b> ${esc(d.reason)}${errors ? ' must be fixed first' : ''}.`, '<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>')}</div>`;
+      return `<div class="page">${pageHead('Workbook preview', 'What the workbook will contain.')}
+        ${banner('bad', `<b>No workbook preview.</b> ${esc(d.reason)}${errors ? ' must be fixed first' : ''}.`, '<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>')}</div>`;
     }
     // short labels keep all tabs in view; the cabinet is the tooltip and the sheet's title block
     // the workbook's order: panel sheets, loose material, nameplates, then the calculations (ADR 0020, 0026)
@@ -63,7 +63,7 @@
     S.tab.preview = t;
     const panel = t === LOOSE ? d.loose : d.panels.find((x) => x.panel_id === t);
     const body = panel ? bomView(panel, t === LOOSE, d.revision_marks) : t === PLATES ? nameplatesView(d.nameplates) : t === SUMMARY ? summaryView(d.summary) : t === SPARES ? sparesView(d.spares) : t === CABLES ? cablesView(d.cables) : t === NOTES ? notesView(d.notes) : t === IEDS ? iedView(d.ied_schedule) : t === HISTORY ? historyView(d.history) : t === 'power' ? powerView(d) : t === 'heatdiss' ? heatDissView(d) : heatCalcView(d);
-    return `<div class="page">${pageHead('Preview', 'What the workbook will contain. Values are calculated by the engine; only Mark as revised is set here.',
+    return `<div class="page">${pageHead('Workbook preview', 'What the workbook will contain. Values are calculated by the engine; only Mark as revised is set here.',
       `<a class="btn btn--primary" href="#/build">${icon('build')}Continue to Build</a>`)}
       ${tabs('preview', sheets, t, 'Workbook sheets')}
       <div role="tabpanel" aria-labelledby="tab-preview-${esc(t)}">${body}</div></div>`;

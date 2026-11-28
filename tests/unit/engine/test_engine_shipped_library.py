@@ -12,10 +12,11 @@ from pathlib import Path
 import pytest
 
 from bomgen.checks import check_report
+from bomgen.engine.network import automatic_sfp
 from bomgen.engine.pipeline import build
-from bomgen.io.loader import load_substation
+from bomgen.io.loader import load_library, load_substation
 from bomgen.models.bom import BuildResult, Group
-from bomgen.models.library import SfpChoice
+from bomgen.models.library import Media, PortSpeed, SfpChoice
 from bomgen.models.report import CheckReport, CheckStatus
 
 REPO = Path(__file__).resolve().parents[3]
@@ -137,6 +138,25 @@ def test_m85_the_alternative_sfps_leave_the_automatic_picks_as_the_examples(
 
     assert picks
     assert picks == _sfp_lines(example[0])
+
+
+def test_m93_no_automatic_sfp_pick_is_a_retired_duplicate() -> None:
+    library = load_library(SHIPPED)
+    links = {(p.speed, p.media) for d in library.devices if d.category == "sfp" for p in d.ports}
+    hosts = [d for d in library.devices if d.category in ("network_switch", "firewall")]
+
+    picks = {
+        (host.make, speed, media): automatic_sfp(host, speed, media, library)
+        for host in hosts
+        for speed, media in links
+        if media is not None
+    }
+
+    assert picks
+    assert [key for key, pick in picks.items() if pick and pick.state == "obsolete"] == []
+    fortinet = picks[("Fortinet", PortSpeed.G1, Media.MM)]
+    assert fortinet is not None
+    assert fortinet.part_id == "FR-TRAN-SX"  # the Fortinet firewall keeps its own SFP
 
 
 def test_m85_a_switch_takes_a_chosen_alternative_sfp(tmp_path: Path) -> None:

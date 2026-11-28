@@ -9,7 +9,7 @@ the screen only shows it.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from pydantic import ValidationError
 
@@ -28,13 +28,14 @@ from bomgen.engine.layout import (
 from bomgen.engine.mcb import has_branch_mcb
 from bomgen.engine.network import automatic_sfp, port_plan, unserved_links
 from bomgen.engine.rules_text import sfp_rule, sfp_spare_rule, sfp_total_rule
+from bomgen.engine.sizing import external_sides
 from bomgen.engine.units import expand_devices
 from bomgen.io import ied_csv
 from bomgen.io.derived import effective_part_id
 from bomgen.io.edit import EditError
 from bomgen.io.errors import InputError
 from bomgen.io.loader import LoadedSubstation
-from bomgen.io.parts_edit import ROLE_IDS, has_l2_link
+from bomgen.io.parts_edit import ROLE_IDS, SfpBasis, has_l2_link
 from bomgen.io.references import NETWORK_DEVICES
 from bomgen.io.yaml_source import read_yaml
 from bomgen.library_store.store import LibraryStore
@@ -216,14 +217,24 @@ def row_label(entry: Equipment, library: Library) -> str:
     return _label(entry, _category(entry, part))
 
 
-SfpRow = tuple[str, int, int]  # one BOM row of a switch entry: cabinet name, links, spare
+class SfpRow(NamedTuple):
+    """One BOM row of an entry, for one speed and media of its SFPs (plan M87)."""
+
+    cabinet: str
+    links: int
+    spare: int  # the port plan's: a sized switch's automatic spare, else the written one
+    units: int = 1  # the entry's units on the row: a written spare is per unit (ADR 0041)
+    tag: str | None = None  # the row's tag, as the BOM prints it
+    external: tuple[str, ...] = ()  # the external links among the links (plan M61)
+
+
 SfpCounts = dict[tuple[str, str], list[SfpRow]]  # (speed, media) -> its BOM rows, panel order
 
 
 def _typed_on(rows: list[SfpRow]) -> SfpRow:
     """The BOM row a typed SFP total is computed on: the one with the most links, the first
     of equals (plan M87), so the spare it implies leaves no row short of its links."""
-    return max(rows, key=lambda r: r[1])
+    return max(rows, key=lambda r: r.links)
 
 
 NOT_LOADED = (
@@ -302,26 +313,47 @@ def _built_panels(loaded: LoadedSubstation, result: LayoutResult) -> tuple[Panel
     return (*result.panels, *manual)
 
 
+def _own_links(entry: Equipment, pair: tuple[str, str]) -> int:
+    """The links of ``pair`` in the entry's own port plan, per unit."""
+    plan = entry.port_plan
+    allocations = (*plan.uplinks_l3, *plan.uplinks, *plan.downlinks) if plan else ()
+    return sum(a.count for a in allocations if (a.speed.value, a.media.value) == pair)
+
+
+def _external(
+    loaded: LoadedSubstation, entry: Equipment, side: Side, pair: tuple[str, str]
+) -> tuple[str, ...]:
+    """The names of the external links of ``pair`` landing on EXT switch ``entry``'s unit
+    of ``side`` (plan M61); none on any other row."""
+    if entry.role is not EquipmentRole.EXT_SWITCH:
+        return ()
+    return tuple(
+        x.name
+        for x in loaded.substation.network.external_links
+        if x.lands_on == "ext"
+        and (x.speed.value, x.media.value) == pair
+        and (side is Side.NONE or side.value in external_sides(x))
+    )
+
+
 def _sfp_needs(loaded: LoadedSubstation, result: LayoutResult) -> dict[str, SfpCounts]:
-    """The (speed, media) pairs each sized switch entry's ports use, with the links and
-    automatic spare of every BOM row that hosts it (plan M49), read from the panels the
-    build uses, as the BOM reads them (plan M87). An L1 row with no part has those of the
-    switch the sizing picked (plan M86); hand-written files place the library part. A
-    generated panel gives an entry only the rows the layout made from it, so two rows of
-    one part each count their own links (plan M96)."""
+    """The (speed, media) pairs of fibre each entry's ports use, with the links and spare
+    of every BOM row that hosts it (plan M49), read from the panels the build uses, as the
+    BOM reads them (plan M87); any row with fibre, not only a switch (ADR 0041). An L1 row
+    with no part has those of the switch the sizing picked (plan M86); hand-written files
+    place the library part. A generated panel gives an entry only the rows the layout made
+    from it, so two rows of one part each count their own links (plan M96)."""
     hand = _hand_written(loaded)
     built = [
         (panel, expand_devices(panel, loaded.library, tagging=loaded.tagging))
         for panel in _built_panels(loaded, result)
     ]
-    # the entry of each row of the layout's panels, which come first unless hand-written
+    # the units of each row of the layout's panels, which come first unless hand-written
     fills = [] if hand else [f for f in result.fills if f.units]
-    owners = [[run[0].device for run in runs(fill)] for fill in fills]
+    made = [runs(fill) for fill in fills]
     needs: dict[str, SfpCounts] = {}
     for entry in loaded.substation.equipment:
-        if entry.role not in SIZED or (
-            entry.role is EquipmentRole.L2_SWITCH and entry.part_id is None
-        ):
+        if entry.part_id is None and entry.role is not EquipmentRole.L1_SWITCH:
             continue
         key = (
             result.plan.l1_part_id
@@ -330,9 +362,9 @@ def _sfp_needs(loaded: LoadedSubstation, result: LayoutResult) -> dict[str, SfpC
         )
         keys = {key, entry.part_id} if hand else {key}
         for n, (panel, rows) in enumerate(built):
-            made = owners[n] if n < len(owners) else None
             for i, row in enumerate(rows):
-                ours = made[i] == entry.id if made is not None else row.device.part_id in keys
+                units = made[n][i] if n < len(made) else None
+                ours = units[0].device == entry.id if units else row.device.part_id in keys
                 plan = port_plan(panel, row) if ours else None
                 if plan is None:
                     continue
@@ -341,23 +373,35 @@ def _sfp_needs(loaded: LoadedSubstation, result: LayoutResult) -> dict[str, SfpC
                     if a.media is not Media.RJ45:
                         links, spare = counts.get((a.speed.value, a.media.value), (0, 0))
                         counts[(a.speed.value, a.media.value)] = (links + a.count, spare + a.spare)
+                side = units[0].side if units else Side.NONE
                 found = needs.setdefault(entry.id, {})
                 for pair, (links, spare) in counts.items():
-                    found.setdefault(pair, []).append((panel.cabinet_name, links, spare))
+                    # links past the row's own are the external links its unit carries (M61)
+                    more = units and links > _own_links(entry, pair) * len(units)
+                    external = _external(loaded, entry, side, pair) if more else ()
+                    found.setdefault(pair, []).append(
+                        SfpRow(
+                            panel.cabinet_name,
+                            links,
+                            spare,
+                            len(units) if units else row.instance.qty,
+                            row.tag,
+                            external,
+                        )
+                    )
     return needs
 
 
-def sfp_links(
+def sfp_basis(
     project_file: Path,
     substation_id: str,
     store: LibraryStore,
     index: int,
     speed: str,
     media: str,
-) -> int:
-    """The ``speed`` ``media`` links of the BOM row of switch row ``index`` a typed total is
-    computed on, as its SFP row on the page counts them (plan M87); an ``EditError`` says
-    why there are none."""
+) -> SfpBasis:
+    """The BOM row of row ``index`` a typed ``speed`` ``media`` total is computed on, as its
+    SFP row on the page counts it (plan M87, M88); an ``EditError`` says why there is none."""
     _substation, _lib, loaded, _project = _source(project_file, substation_id, store)
     result, reason = _preview(loaded)
     if loaded is None or result is None:
@@ -370,7 +414,10 @@ def sfp_links(
     counts = _sfp_needs(loaded, result).get(rows[index].id, {}).get((speed, media))
     if counts is None:
         raise EditError(f"Equipment row {index + 1} has no {speed} {media} SFPs to count.")
-    return _typed_on(counts)[1]
+    on = _typed_on(counts)
+    sized = rows[index].role in SIZED
+    host = None if sized else on.tag or row_label(rows[index], loaded.library)
+    return SfpBasis(on.links, on.units, host, on.external)
 
 
 def _sfp(
@@ -383,15 +430,39 @@ def _sfp(
     *,
     hand: bool = False,
 ) -> dict[str, Any]:
-    """One SFP sub-row of a switch: its part choice, the part the engine takes without
-    one (``pick``, plan M86) and its quantity, computed on the BOM row a typed total is
-    computed on, then on each BOM row (plan M87). On ``hand``-written panels the BOM takes
-    none of the entry's choices, so neither does the row (plan M87)."""
+    """One SFP sub-row of a row with fibre: its part choice, the part the engine takes
+    without one (``pick``, plan M86) and its quantity, computed on the BOM row a typed
+    total is computed on, then on each BOM row (plan M87). On ``hand``-written panels the
+    BOM takes none of the entry's choices, so neither does the row (plan M87). Off a sized
+    switch nothing sizes a spare: the port plan's is the one written (ADR 0041 (ii))."""
     choices = () if hand else entry.sfp
     choice = next((c for c in choices if (c.speed.value, c.media.value) == (speed, media)), None)
-    on, used, auto = _typed_on(counts)
-    override = choice.spare if choice is not None else None
+    sized = entry.role in SIZED
     extra = choice.extra if choice is not None else 0
+
+    def spares(row: SfpRow) -> tuple[int, int | None]:
+        """The row's automatic spare, and the spare written over it, if any."""
+        if choice is not None and choice.spare is not None:
+            return (row.spare if sized else 0), choice.spare
+        return (row.spare, None) if sized else (0, row.spare or None)
+
+    def cabinet(row: SfpRow) -> dict[str, Any]:
+        row_auto, written = spares(row)
+        row_spare = row_auto if written is None else written
+        return {
+            "cabinet": row.cabinet,
+            "tag": row.tag,
+            "links": row.links,
+            "auto_spare": row_auto,
+            "spare": row_spare,
+            "extra": extra,
+            "quantity": row.links + row_spare + extra,
+            "rule": sfp_rule(row.links, row_spare, extra),
+        }
+
+    typed_on = _typed_on(counts)
+    on, used = typed_on.cabinet, typed_on.links
+    auto, override = spares(typed_on)
     spare = auto if override is None else override
     l1 = entry.role is EquipmentRole.L1_SWITCH
     rule = sfp_spare_rule(auto, l1=l1)
@@ -416,19 +487,13 @@ def _sfp(
         # M87: the BOM rows that carry these SFPs, each with what it prints; the typed total
         # is computed on ``on``, and the spare it implies goes on every row
         "on": on,
-        "agree": len({(n, s) for _cabinet, n, s in counts}) == 1,
-        "rows": [
-            {
-                "cabinet": cabinet,
-                "links": n,
-                "auto_spare": s,
-                "spare": (row_spare := s if override is None else override),
-                "extra": extra,
-                "quantity": n + row_spare + extra,
-                "rule": sfp_rule(n, row_spare, extra),
-            }
-            for cabinet, n, s in counts
-        ],
+        "agree": len({(r.links, r.spare) for r in counts}) == 1,
+        # M88: where the links come from, for the Links value's title
+        "links_from": "From the switch sizing"
+        if sized
+        else "From the row's ports on the Ports tab of Panels"
+        + (" and its external links" if typed_on.external else ""),
+        "rows": [cabinet(r) for r in counts],
     }
 
 
@@ -537,7 +602,7 @@ def _row(
         "sfp_reason": None
         if entry.role not in SIZED
         else sfp_reason or (NOT_PLACED if hand and not needs else None),
-        "sfp_hand": HAND_WRITTEN if hand and needs and entry.role in SIZED else None,
+        "sfp_hand": HAND_WRITTEN if hand and needs else None,  # M88: any row with fibre
         "bom_text": {k: getattr(entry, k) for k in BOM_TEXT} if racked else None,  # M59
         # M74: a common row may be steered to a panel; a redundant or one-side row follows its LAN
         "placement": {

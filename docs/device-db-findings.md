@@ -197,7 +197,9 @@ height, ports) and the MCB brand sets. Ali chose to keep the iC60N as the defaul
     licence listing the EDR-G9010 series). With that licence added to the code they would no longer be
     one orderable item. The record keeps the hardware code, because `examples/library.yaml` holds
     these alternatives and `test_device_db_tools` requires the two to match; the IPS licence SKU is
-    still not confirmed.
+    still not confirmed. *Changed 2026-11-28 (Ali's Q98 (a)):* the high tier's code adds the
+    licence, `EDR-G9010-VPN-2MGSFP-HV-T + LIC-MXsecurity-NEW-XN-SR`, in the record and the example
+    library, so the two tiers are no longer one orderable item.
     *Defects found.* (a) and (b) were changed in the records and in `examples/library.yaml`
     together (`test_device_db_tools` requires the two to match), and (e) in `build.py`, by M93's
     library half (psa-devices 1.20.0). (a) `SEL-2241` high (CP-8050
@@ -211,7 +213,8 @@ height, ports) and the MCB brand sets. Ali chose to keep the iC60N as the defaul
     non-standard length is given at order). (d) The make "Ruggedcom" on the five RUGGEDCOM
     originals (RST2228 L2 and L1, the three SFPs) should be "Siemens", the make of the 30 other
     Siemens-family parts (RUGGEDCOM stays in the model name). Not changed here: the example
-    library, the golden values and a UI test
+    library, the golden values and a UI test (changed on 2026-11-28 after Ali's Q99 (a), with
+    ADR 0043: the five records, the example library and the golden MAKE cells read "Siemens")
     (`test_a_library_row_is_named_by_make_and_model_not_by_its_id`) read "Ruggedcom". (e) The tag "Rtac" (also "Sfp") came from
     `data/library/build.py` `_tags()` capitalising the category; it now reads "RTAC" (and "SFP",
     "GPS clock", "IO chassis"). That was a build.py change, not a record. Not confirmed: the
@@ -235,3 +238,28 @@ height, ports) and the MCB brand sets. Ali chose to keep the iC60N as the defaul
     RLMCSFP-HV; an inrush figure for any part; a Hirschmann RedBox with 125 VDC and -40 C (the
     RED25 takes 12-48 VDC and 0 to 60 C). The RMC30, named in the task, is a serial device
     server, not a media converter; Moxa IMC-21GA takes 12-48 VDC only, so it was not recorded.
+35. **Parts that complete features (plan M102, researched 2026-11-28).** New records in
+    `fibre-feature-parts.yaml`, `housekeeping-feature-parts.yaml` and `mcb-ratings.yaml`
+    (Q111 (a), Q112 (a)). Things that disagree with the plan or the library: (a) The shipped
+    Schneider C60H-DC set cannot take a 32 A rating: the 2P C range has 20 A (A9N61532), 25 A
+    (A9N61533), 30 A (A9N61534, a Schneider eshop listing), 40 A (A9N61537) and 63 A (A9N61539),
+    no 32 A. (b) The ABB S200M UC 2P 32 A code 2CDS272061R0324 was not found (ABB's catalogue
+    shows only the 1-pole S201M-C32UC, 2CDS271061R0324); it is recorded built from the pattern,
+    `verified: false`. Hager MCN225, MCN232, NCN232A and NCN240A were not seen on a Hager page
+    either. (c) The two single-mode parts in the 100M multimode record `SFP-100M-FX-MM` (Cisco
+    GLC-FE-100LX-RGD, Moxa SFP-1FESLC-T) are copied as the alternatives of the new
+    `SFP-100M-LX-SM`; the old tiers were left in place so the shipped library stays as built, and
+    M103 should replace them with `same_as` when it moves them. (d) Siemens publishes no
+    RUGGEDCOM 10GBASE-SR SFP+ for the RST2228 (the brochure's accessories list has 10G LR, ER and ZR
+    only), so the multimode 10G record is Cisco's SFP-10G-SR-X with a Fortinet alternative. (e)
+    SEL's SFP page gives no operating temperature per part (only +50 C for CWDM) and the SEL
+    data sheets could not be fetched, so the six SEL SFP records leave `operating_temp_c` out.
+    (f) Fortinet's current transceiver data sheet no longer lists the FR-series; FN-TRAN-LX has the
+    same rating as FR-TRAN-LX. (g) DigiKey shows the Panduit cord FX2ELLNLNSNM005 as 13.1 ft
+    (4.0 m) although the code's M005 and the riser sibling at Element14 say 5 m; treated as a
+    DigiKey error. (h) No smoke detector is recorded: Rittal's only one (CMC III DK 7030.400) is
+    powered from the CAN bus of a CMC III processing unit and gives no power figure. The Rittal
+    hygrostat SK 3118.000 and door switch SZ 4127.010 sheets give no power consumption and no
+    operating temperature; none is invented. (i) The fibre count of the 20 loaded Hubbell FEUR
+    shelves comes from the catalogue extract (VD-EL0009-007 p. 341, via the contractor CSV), not a
+    re-read of the catalogue.

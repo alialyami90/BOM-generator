@@ -174,6 +174,9 @@ records:
         operating_temp_c:
           min: 0
           max: 60
+        port_groups:
+        - {ports: "combo ports 1-4", count: 4, speed: 1G, media: SFP, kind: sfp_slot, usable_for: any, note: "Fast/Gigabit combo ports; the page does not say which of RJ45 or SFP each takes"}
+        - {ports: "TX ports", count: 8, speed: 100M, media: RJ45, kind: fixed, usable_for: ied}
         ratings:
           ports: 12 (4 Gigabit combo + 8 Fast Ethernet TX), expandable with two 8-port media modules
           dimensions_mm: 209 x 164 x 120 (w x h x d)
@@ -369,6 +372,9 @@ records:
         power_basis: datasheet_max
         power_note: Search-result summary of the RLMC1005 spec sheet, "Power Consumption 5 W (max)"; page not opened.
         inrush_basis: not_given
+        port_groups:
+        - {ports: "copper port", count: 1, speed: 100M, media: RJ45, kind: fixed, usable_for: ied}
+        - {ports: "ST fibre pair", count: 1, speed: 100M, media: MM, kind: fixed, usable_for: uplink, note: "Retailer listings give 1 x RJ45 and 2 x ST ports (one TX and one RX connector = one duplex fibre port) and 'Multimode 10 dB 3 km'; the ComNet manual was not readable (expired certificate)"}
         sources:
         - https://manualmachine.com/comnet/rlmc1005s2hv/6977335-specsheet
       mid:

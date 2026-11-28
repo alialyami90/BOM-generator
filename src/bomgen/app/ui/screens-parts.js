@@ -190,8 +190,8 @@
     const dirty = PF.dirty(), help = `pp-pinhelp-${r.index}`;
     const rows = r.sfp.map((f) => `<div class="prow-sub"><span class="prow-sub-what">${esc(f.speed)} · ${esc(f.media)} SFP</span><span class="small">${esc(autoText(f))}</span></div>
       ${f.agree ? `<div class="prow-strip prow-sfp" role="group" aria-label="${esc(`${f.speed} ${f.media} SFPs, ${r.label}`)}">
-        <span class="dv" title="From the switch sizing"><span class="dv-label">Links</span><span class="dv-val">${f.used}</span></span>
-        <span class="dv"><span class="dv-label">Spare</span><span class="dv-val">${f.spare.value}</span></span>
+        <span class="dv" title="${esc(f.links_from)}"><span class="dv-label">Links</span><span class="dv-val">${f.used}</span></span>
+        <span class="dv"><span class="dv-label">Spare</span><span class="dv-val">${f.spare.override == null ? f.spare.value : f.spare.override}</span></span>
         <span class="dv" title="${esc(f.rule)}"><span class="dv-label">Each BOM row</span><span class="dv-val">${f.total}</span></span>
         <span class="dv-rule">${esc(f.rule)}. Automatic spare ${esc(f.spare.rule)}.</span>
       </div>` : cabinetRows(r, f)}${f.candidates.length ? '' : `<div class="prow-err">${noSfp(f.speed, f.media)}</div>`}`).join('');
@@ -232,7 +232,7 @@
           : f.quantity.override != null ? `${esc(f.rule)}: ${leaves}`
             : `${esc(f.quantity.rule)}.`;
     return `<div class="prow-strip prow-sfp" role="group" aria-label="${esc(what)}">
-      <span class="dv" title="From the switch sizing"><span class="dv-label">Links</span><span class="dv-val">${f.used}</span></span>
+      <span class="dv" title="${esc(f.links_from)}"><span class="dv-label">Links</span><span class="dv-val">${f.used}</span></span>
       ${total}${dv(xk, 'Extra', 0)}
       <span class="dv-rule">${why} Extra SFPs add to the BOM, not to the port budget.</span>
     </div>${errs ? `<div class="prow-err">${errs}</div>` : ''}${cabinetRows(r, f)}`;
@@ -487,7 +487,7 @@
     const fresh = !p.equipment.length, rows = fresh ? freshRows(p) : p.parts.rows, topo = shown('n.topology');
     const schedule = !fresh && (UI.iedMode || (p.parts.ieds.length ? 'schedule' : 'count')) === 'schedule';
     const unset = !schedule && !shown('n.ied_count');
-    const gen = fresh ? '' : PF.dirty() ? `<button class="btn btn--secondary" disabled title="Save your changes first." aria-describedby="pp-gen-why">${icon('elevation')}Generate preview</button><span id="pp-gen-why" class="sr-only">Save your changes first.</span>` : `<a class="btn btn--secondary" href="#/device-preview">${icon('elevation')}Generate preview</a>`;
+    const gen = fresh ? '' : PF.dirty() ? `<button class="btn btn--secondary" disabled title="Save your changes first." aria-describedby="pp-gen-why">${icon('elevation')}Show panel layout</button><span id="pp-gen-why" class="sr-only">Save your changes first.</span>` : `<a class="btn btn--secondary" href="#/device-preview">${icon('elevation')}Show panel layout</a>`;
     return `<div class="page">${pageHead('Parts', 'Pick a library part for each device. The panels, MCBs, power and heat follow from these picks.', gen)}
       ${sub().problems(p)}${fresh ? setupCard(p, rows) : ''}
       <div class="net-grid">

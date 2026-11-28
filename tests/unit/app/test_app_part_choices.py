@@ -191,7 +191,7 @@ def test_an_alternative_names_its_tier_and_the_part_it_replaces(
     assert choices["RST2228-L2.MOXA-LOW"]["tier"] == "low"
     assert choices["RST2228-L2.MOXA-LOW"]["replaces"] == {
         "part_id": "RST2228-L2",
-        "make": "Ruggedcom",
+        "make": "Siemens",
         "model": "RST-2228",
     }
     assert choices["RST2228-L2"]["tier"] is None

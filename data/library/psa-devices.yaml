@@ -67,7 +67,7 @@ devices:
     input_v_min: 88        # datasheet (data/device-db)
     input_v_max: 300
     height_u: 1  # device database (PR #18)
-    make: Ruggedcom
+    make: Siemens
     model: RST-2228
     ordering_code: "6GK6222-6AB00-5CC0-Z A00+B06+C06+D06+E06+F06+G00"
     description_template: "LAN-{lan} Industrial Ethernet switch (Level-2)"
@@ -113,7 +113,7 @@ devices:
     input_v_min: 88             # datasheet (data/device-db)
     input_v_max: 300
     height_u: 1  # device database (PR #18)
-    make: Ruggedcom
+    make: Siemens
     model: RST-2228
     ordering_code: "6GK6222-6AB00-5CC0-Z A05+B05+C05+D05+E05+F05+G05"
     description_template: "LAN-{lan} Industrial Ethernet switch (Level-1) (24 MM FO Ports)"
@@ -596,7 +596,7 @@ devices:
   - part_id: SFP-1G-LX-SM  # 'Panel 1' row 13: L2-ESW-A01 SFP (SM)
     category: sfp
     alt_group: SFP-1G-LX-SM  # M14 (ADR 0017)
-    make: Ruggedcom
+    make: Siemens
     model: 6GK6000-8FG52-0AA0
     ordering_code: 6GK6000-8FG52-0AA0
     description_template: "1000BASE-LX SM SFP (1310nm, 10 Km)"
@@ -616,7 +616,7 @@ devices:
   - part_id: SFP-1G-SX-MM  # 'Panel 1' rows 14 and 16: L2-ESW-A01 / L1-ESW-A11 to A16 SFP (MM)
     category: sfp
     alt_group: SFP-1G-SX-MM  # M14 (ADR 0017)
-    make: Ruggedcom
+    make: Siemens
     model: 6GK6000-8FG51-0AA0
     ordering_code: 6GK6000-8FG51-0AA0
     description_template: "1000BASE-SX MM SFP (850nm, <500m)"
@@ -638,7 +638,7 @@ devices:
   - part_id: SFP-100M-FX-MM  # 'Panel 1' row 15: L2-ESW-A01 SFP (MM)
     category: sfp
     alt_group: SFP-100M-FX-MM  # M14 (ADR 0017)
-    make: Ruggedcom
+    make: Siemens
     model: 6GK6000-8FE51-0AA0
     ordering_code: 6GK6000-8FE51-0AA0
     description_template: "100BASE-FX MM SFP (1310nm, <2km)"
@@ -2743,7 +2743,7 @@ devices:
     height_u: 0
     make: Moxa
     model: EDR-G9010 series + MXsecurity
-    ordering_code: EDR-G9010-VPN-2MGSFP-HV-T
+    ordering_code: EDR-G9010-VPN-2MGSFP-HV-T + LIC-MXsecurity-NEW-XN-SR
     description_template: Industrial Firewall for External Systems
     tag_type: FW
     purdue_level: EXT
@@ -4480,6 +4480,8 @@ devices:
     ports:
       - { count: 1, speed: 1G, media: MM, kind: fixed }
     alt_group: FR-TRAN-SX
+    state: obsolete  # override (data/library/additions.yaml)
+    successor: SFP-1G-SX-MM.CISCO-LOW  # override (data/library/additions.yaml)
     tier: low
     operating_temp_c:
       min: -5
@@ -4505,6 +4507,8 @@ devices:
     ports:
       - { count: 1, speed: 1G, media: MM, kind: fixed }
     alt_group: FR-TRAN-SX
+    state: obsolete  # override (data/library/additions.yaml)
+    successor: SFP-1G-SX-MM.CISCO-MID  # override (data/library/additions.yaml)
     tier: mid
     operating_temp_c:
       min: -5
@@ -4530,6 +4534,8 @@ devices:
     ports:
       - { count: 1, speed: 1G, media: MM, kind: fixed }
     alt_group: FR-TRAN-SX
+    state: obsolete  # override (data/library/additions.yaml)
+    successor: SFP-1G-SX-MM.CISCO-HIGH  # override (data/library/additions.yaml)
     tier: high
     operating_temp_c:
       min: -40
@@ -4555,6 +4561,8 @@ devices:
     ports:
       - { count: 1, speed: 1G, media: MM, kind: fixed }
     alt_group: FR-TRAN-SX
+    state: obsolete  # override (data/library/additions.yaml)
+    successor: SFP-1G-SX-MM.MOXA-LOW  # override (data/library/additions.yaml)
     tier: low
     operating_temp_c:
       min: 0
@@ -4580,6 +4588,8 @@ devices:
     ports:
       - { count: 1, speed: 1G, media: MM, kind: fixed }
     alt_group: FR-TRAN-SX
+    state: obsolete  # override (data/library/additions.yaml)
+    successor: SFP-1G-SX-MM.MOXA-MID  # override (data/library/additions.yaml)
     tier: mid
     operating_temp_c:
       min: -40
@@ -4605,6 +4615,8 @@ devices:
     ports:
       - { count: 1, speed: 1G, media: MM, kind: fixed }
     alt_group: FR-TRAN-SX
+    state: obsolete  # override (data/library/additions.yaml)
+    successor: SFP-1G-SX-MM.MOXA-HIGH  # override (data/library/additions.yaml)
     tier: high
     operating_temp_c:
       min: -40

@@ -482,8 +482,29 @@ def test_every_shipped_part_has_a_source_or_assumed(shipped: Library) -> None:
     assert missing == []
 
 
-def test_the_shipped_library_is_all_released(shipped: Library) -> None:
-    assert {part.state for part in shipped.devices} == {"released"}
+def test_the_shipped_library_is_released_but_for_the_retired_duplicates(shipped: Library) -> None:
+    retired = {part.part_id for part in shipped.devices if part.state != "released"}
+
+    assert retired == set(RETIRED)  # plan M93
+
+
+# plan M93 (Q80 (a), finding 33): the FR-TRAN-SX alternatives are the SFP-1G-SX-MM ones
+RETIRED = {
+    f"FR-TRAN-SX.{tier}": f"SFP-1G-SX-MM.{tier}"
+    for tier in ("CISCO-LOW", "CISCO-MID", "CISCO-HIGH", "MOXA-LOW", "MOXA-MID", "MOXA-HIGH")
+}
+
+
+def test_m93_the_six_duplicate_sfps_are_obsolete_with_their_successor(shipped: Library) -> None:
+    for part_id, successor_id in RETIRED.items():
+        part, successor = shipped.get(part_id), shipped.get(successor_id)
+        assert part is not None
+        assert successor is not None
+
+        assert (part.state, part.successor) == ("obsolete", successor_id)
+        assert successor.state == "released"
+        same = (part.make, part.model, part.ordering_code)
+        assert same == (successor.make, successor.model, successor.ordering_code)
 
 
 def test_m93_a_tier_of_two_modules_orders_two(shipped: Library) -> None:
@@ -926,3 +947,19 @@ def test_adr_0038_a_redbox_and_a_media_converter_build_with_their_l2_link_and_mc
         for line in lines:
             assert line.tag is not None
             assert [m for m in built.branch_mcbs if m.unit_tag == line.tag], line.tag
+
+
+def test_adr_0043_the_ruggedcom_family_carries_the_make_siemens(shipped: Library) -> None:
+    """One make name: RUGGEDCOM is the product line and stays in a model, never the make."""
+    for library in (shipped, load_library(EXAMPLE)):
+        assert not [d.part_id for d in library.devices if d.make and d.make.lower() == "ruggedcom"]
+    by_id = {device.part_id: device for device in shipped.devices}
+    for part in ("RST2228-L2", "RST2228-L1-24MM", "SFP-1G-LX-SM", "SFP-1G-SX-MM", "SFP-100M-FX-MM"):
+        assert by_id[part].make == "Siemens"
+    assert by_id["RST2228-L2"].model == "RST-2228"  # the model and the code did not change
+
+
+def test_q98_the_fgr_60f_moxa_high_tier_orders_the_mxsecurity_licence(shipped: Library) -> None:
+    by_id = {device.part_id: device for device in shipped.devices}
+    mid, high = by_id["FGR-60F.MOXA-MID"], by_id["FGR-60F.MOXA-HIGH"]
+    assert high.ordering_code == f"{mid.ordering_code} + LIC-MXsecurity-NEW-XN-SR"

@@ -172,10 +172,12 @@ def test_r3_generated_panels_whose_rows_share_a_part_load_back(substation: Path)
 
 
 def _page_needs(substation: Path) -> dict[str, Any]:
-    """The Parts page's SFP links per switch entry, read from freshly generated panels."""
+    """The Parts page's SFP links per switch entry, read from freshly generated panels:
+    each BOM row's cabinet, links and spare."""
     loaded = load_substation(substation)
     result = layout_preview(loaded)
-    return _sfp_needs(replace(loaded, panels=tuple(result.panels)), result)
+    needs = _sfp_needs(replace(loaded, panels=tuple(result.panels)), result)
+    return {e: {k: [r[:3] for r in rows] for k, rows in n.items()} for e, n in needs.items()}
 
 
 def test_r3_the_parts_page_counts_each_switch_rows_own_sfp_links(substation: Path) -> None:
@@ -219,4 +221,4 @@ def test_r3_a_manual_panel_beside_generated_ones_gives_the_switch_rows_of_its_pa
 
     needs = _sfp_needs(built, result)
 
-    assert ("Manual", 2, 0) in needs["l2"][("1G", "SM")]
+    assert ("Manual", 2, 0) in [r[:3] for r in needs["l2"][("1G", "SM")]]

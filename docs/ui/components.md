@@ -47,14 +47,19 @@ substation, otherwise opens Panels.
 | Disabled (no project, or no substation) | 45% opacity, not focusable, tooltip "Open a project first" or "Open a substation first". |
 
 Tail status types: tick (complete), count (neutral), version (neutral), error
-count (red with icon), `Not set up` (amber with icon), `Blocked` (red), `Ready` (green). The status is text, so
-it does not rely on colour.
+count (red with icon), `Not set up` (amber with icon), and on Checks and Build the words of
+[`states.md`](states.md) (`2 errors`, `3 failed`, `4 warnings`, `5 skipped`, `Passed`, `Blocked`, `Do not
+issue`, `Partly checked`, `Ready`, `Not checked`, `Checking…`, `Could not run`). The status is text, so it does not
+rely on colour. Items are named **Panel layout** (was Device preview) and **Workbook preview** (was
+Preview).
 
 ### Status bar
 28 px, `surfaceSunken`. Left: save state ("Saved 10:02" or "Unsaved changes" in
-amber) and the project path in mono. Right: one button with the error and
-warning counts that opens Checks. In the prototype a "Prototype states" control
-also sits here; it is not part of the app.
+amber) and the project path in mono. Right: one button, shown while a substation is open, with the
+count line of the open substation's checks (`2 errors · 3 failed · 4 warnings`, or `Ready`, `Not checked`,
+`Checking…`, `Checks could not run`) that opens Checks; its words and states are in
+[`states.md`](states.md) section 5.3. In the prototype a "Prototype states" control also sits here; it is
+not part of the app.
 
 ## Actions
 
@@ -205,7 +210,7 @@ rules, 13 px text, tabular numerals, 10 px cell padding.
 | Two-line cell | Primary text, then a 12 px muted sub-line (mono for ids). |
 | Group separator | An empty bordered row (spec: groups E–H) or a `surfaceBand` row. |
 | Merged cell | `rowspan` for a parent tag over its child rows; the issued sheet merges them too. |
-| Revised cell | `#FFFF00` fill with dark text, in the Preview, on cells the engine marks as revised (there is no switch for it). |
+| Revised cell | `#FFFF00` fill with dark text, in the Workbook preview, on cells the engine marks as revised (there is no switch for it). |
 | Empty | One row with a sentence that says what to do ("Clear the filter to see all 71 rows."). |
 | Footer | 12 px strip with row counts or notes. |
 
@@ -218,6 +223,12 @@ Sortable columns (library, projects) show a sort button in the header with
 ### Badge
 20 px, 12 px medium text, 2 px radius, soft fill, optional 12 px icon. Kinds:
 ok, warn, bad, info, plain. Always text, never a bare coloured dot.
+
+**State badge.** The badge that shows the state of a check uses only the six words of
+[`states.md`](states.md) (Error, Failed, Warning, Passed, Skipped, Not checked): `bad` with the `error`
+icon for Error and Failed, `warn` with `warn`, `ok` with `check`, `plain` with `info` for Skipped and
+`plain` with `help` for Not checked. "Accepted" (`info`, `check`) replaces Warning on an accepted
+warning.
 
 Data-quality badges map the device-database `verified` level:
 Confirmed (ok), Partial (warn), Unverified (plain).
@@ -257,21 +268,114 @@ sentence, and an optional action on the right. Kinds: info, ok, warn, bad. Bad
 uses `role="alert"`, the rest `role="status"`. One banner per message; never
 inside a card.
 
+### Failure block (plan G2)
+The block a page shows when it asked the app for its data and the call failed. It replaces the
+"Reading…", "Generating…" or "Running the engine…" line that today stays for good, and the error text
+that today sits in the page's lede. A failed load is never a dead end: the engineer can try again,
+see what the problem is, and go to the input that caused it.
+
+It is not an empty state (those are never for errors), not a toast (an error toast is for an action
+that failed, not a page with nothing to show) and not the **banner** (a banner sits above content;
+this block *is* the content). The page head (title and lede) stays above it, so the screen is still
+named and the rail still shows where the engineer is.
+
+**Anatomy**, top to bottom, in one bordered box (`dangerSoft` fill, 1 px `danger` border, 2 px radius,
+16 px padding, 12 px between parts, 640 px wide at most, left-aligned under the page head):
+
+1. **Icon and title** on one line: the `error` icon in `dangerText` and a semibold 15 px title naming
+   what could not be done, in the engineer's words: "Could not read the substation".
+2. **Message**, 14 px, at most 70 characters wide: what is wrong and what to do, by the pattern in
+   [`states.md`](states.md) section 7 ("Panel PSA Cabinet - 001: the main MCB is set to 7 A, but the
+   MCB set has only 6, 10 and 16 A. Choose one of them."). Names, not keys: no file name, no YAML key, no
+   panel id. When the app has only an internal error the message is the fixed sentence "Something went
+   wrong inside the app while reading the substation. Nothing was changed. Try again."
+3. **Actions**, a row of up to four, in this order:
+   - **Go to the field** (only when an input caused the failure), a button that names the field in
+     its accessible name ("Go to the field: Main MCB rating, PSA Cabinet - 001"); it uses the same
+     place-finding as the Checks table's *Go to the field*.
+   - **Retry**, which calls the page's endpoint again.
+   - **Open Checks**, a link to `#/checks`. Left out on Checks itself, and on a page whose failure is
+     "Checks could not run".
+   - **Copy details**, a ghost button that copies the technical text (exception, key, file, line) to the
+     clipboard for the person who supports the app, and says "Copied" in a toast. The technical text
+     is never shown on the screen. Shown only when the app has technical text.
+
+**Primary button.** One primary per block (the rule for the screen area): **Go to the field** when
+present, because Retry cannot fix an input; otherwise **Retry**. The other actions are secondary or
+a link.
+
+**Titles.** One per page; the message follows from the failure.
+
+| Page | Title |
+| --- | --- |
+| Substation (Settings) | Could not read the substation |
+| Checks | Checks could not run |
+| Workbook preview | Could not build the workbook preview |
+| Panels | Could not lay out the panels |
+| Loose material | Could not read the loose material |
+| Panel layout | Could not draw the panel layout |
+| Build (also; `waiting()` is shared with Checks) | Could not read the substation for the build |
+
+**States**
+
+| State | Appearance and behaviour |
+| --- | --- |
+| Loading | Not this component: the page's own line with `aria-busy="true"` ("Reading the substation…"). It lasts only while the call runs |
+| Failed | The block. `role="alert"`, so the title and message are announced once. Focus moves to the block (a `tabindex="-1"` container) when the page was just opened, and stays where it is when the block replaced a page the engineer was already using |
+| Retrying | The Retry button is busy (spinner, "Trying again…", `aria-busy`, clicks ignored). The block, the message and the other actions stay; the page does not flash. A polite live region announces "Trying again." |
+| Failed again | The message is replaced by the new one. Focus returns to Retry. The live region announces "Still could not read the substation." The block never counts attempts |
+| Recovered | The block is replaced by the page and focus goes to the page's heading. No toast: the page itself is the confirmation |
+| Left and came back | Leaving the page forgets the failure: coming back loads again. The block is never remembered across visits |
+| Offline engine | Not this component. "BOM Generator could not reach its engine" keeps its own page |
+| An expected "no" | Not this component. An answer such as "No panel layout: 2 errors block it" is a banner with its own text; the block is for a call that failed |
+
+**Focus order** inside the block: the title is not focusable; Tab goes Go to the field, Retry, Open Checks,
+Copy details, then on to the page behind the block (the rail and bar come before it as usual). The
+focus ring is the standard 2 px `focus` ring, offset 1 px. Every action is at least 24 × 24 px (the
+buttons are 32 px).
+
+**Replaces, page by page**
+
+| Page | Today (built app) | With the block |
+| --- | --- | --- |
+| Substation (`screens-substation.js`, `waiting()`) | The page head's lede shows the error text and a toast; the page never loads | Block under the head |
+| Checks (`screens-verify.js`, `waiting()`) | Same, lede and toast | Block, no Open Checks link, title "Checks could not run" |
+| Workbook preview (`screens-preview.js`) | Lede "Running the engine…" is replaced by the error text, no way to retry | Block |
+| Panels (`screens-panels.js`) | Lede "Laying out the panels…" is replaced by the error text | Block |
+| Loose material (`screens-loose.js`) | Lede "Reading the list…" is replaced by the error text | Block |
+| Panel layout (`screens-device-preview.js`) | "Generating the preview…" stays for good; the failed call marks the page loaded with nothing to show | Block |
+| Build (`screens-verify.js`, shared `waiting()`) | Same as Checks | Block |
+
+**For the owners.** `ui.js` holds one `App.failure({ title, message, field, retry, checks })` that
+returns the block; each page asks it when its cache holds an error, and its Retry sets the cache back to
+idle and renders. The message passes through the pattern in `states.md` section 7 before it is shown.
+The component adds no colour and no icon to the design; it uses `banner--bad`'s tokens.
+
 ### Toast
 Bottom right, navy, 3.6 s, for confirmations of a completed action ("Saved
-project.yaml", "Deleted GIS Substation 02. Backup saved."). Not used for errors or anything the user must act on. Announced
+project.yaml", "Deleted GIS Substation 02. Backup saved."). Announced
 politely in a live region. A toast for an undoable action carries an **Undo** link
-button and stays 8 s ("Pinned Gateway (pair) to panels 3 and 4").
+button and stays 8 s ("Pinned Gateway (pair) to panels 3 and 4"). The time left is kept
+while the pointer is over a toast or the focus is on its Undo. The toasts come first in the
+tab order, so after a removal redraws the page the next Tab is Undo.
+
+An **error** toast (a refused save, a call that failed) does not go by itself: it stays until
+its **Dismiss** button (the `x` icon) closes it, and it is announced as an alert (plan G3).
+Anything the user must act on in place still belongs in a banner or on the field.
 
 ### Dialog
 Modal, 520 px wide, 4 px radius, scrim over the window. Used only when the task
 needs protected focus: creating a project or substation, importing or exporting
 a project file, adding a hand-written panel, choosing a move destination,
 confirming a reset, a rollback or an overwrite. Anatomy: title, body, footer with
-a secondary "Cancel" and a primary action named for what it does. Focus moves
-to the first button on open, is trapped inside, Esc cancels, focus returns to
-the trigger. A dialog never holds a form longer than five fields; use a screen
-for more.
+a secondary "Cancel" and a primary action named for what it does. On open the
+focus moves to the dialog's first text field, so a name can be typed at once; a
+dialog with no field (a delete, a confirmation) opens on its first button, which
+is Cancel. Enter in a text field presses the primary action; a delete has no
+primary action, so Enter never deletes. Focus is trapped inside, the page behind
+is inert, Esc cancels, and focus returns to the trigger. A click beside the
+dialog closes it only while nothing has been typed in it (plan G4). A dialog
+never holds a form longer than five fields; use a screen for more.
 
 ### Save bar
 Fixed to the foot of the content area while a form page has unsaved changes; it has a
@@ -411,7 +515,7 @@ selectable, the reason it does not fit. The current location is marked "(now)".
 The text above says what moves: both units, or one unit and why it stays on its
 side.
 
-## Parts and Device preview (M22)
+## Parts and Panel layout (M22; Panel layout was Device preview)
 
 ### Part row
 One device type on the Parts page. A bordered row on `surface`, 4 px radius, 8 px between rows, three lines:
@@ -501,7 +605,7 @@ right; `aria-expanded`. Open, the fields follow in the three-column form grid. I
 of its fields is invalid or named by a Go to link.
 
 ### Rack elevation
-A scaled front view of one panel in Device preview, 268 px wide. 1 U is 18 px, as on the board, so the
+A scaled front view of one panel on Panel layout (was Device preview), 268 px wide. 1 U is 18 px, as on the board, so the
 32 U that may be used are 576 px tall. Front views sit side by side with their frames aligned, so the
 waist-height lines meet across panels.
 

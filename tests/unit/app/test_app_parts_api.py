@@ -300,7 +300,7 @@ def test_options_carry_what_the_device_picker_shows(project: Path, store: Librar
     l2 = next(o for o in switches if o["part_id"] == "RST2228-L2")
     assert l2 == {
         "part_id": "RST2228-L2",
-        "make": "Ruggedcom",
+        "make": "Siemens",
         "model": "RST-2228",
         "tags": [],  # the example library tags no part (plan M81)
         "supply_type": "VDC",
@@ -504,7 +504,7 @@ def test_picker_groups_vendor_list_parts_first(
     edit(
         project,
         "substations:",
-        "vendor_lists:\n  - { key: avl, name: Client AVL, makes: [Siemens] }\nsubstations:",
+        "vendor_lists:\n  - { key: avl, name: Client AVL, makes: [Moxa] }\nsubstations:",
     )
     with substation.open("a", encoding="utf-8") as f:
         f.write("design_basis:\n  vendor_list: avl\n")
@@ -513,8 +513,8 @@ def test_picker_groups_vendor_list_parts_first(
     switches = found["options"]["network_switch"]
     on = [o["on_list"] for o in switches]
     assert on == sorted(on, reverse=True)  # the list's parts first
-    assert {o["make"] for o in switches if o["on_list"]} == {"Siemens"}
-    assert not row(found, "l1")["on_list"]  # Ruggedcom: the warning chip
+    assert {o["make"] for o in switches if o["on_list"]} == {"Moxa"}
+    assert not row(found, "l1")["on_list"]  # Siemens: the warning chip
     assert found["vendor_list"] == "Client AVL"
 
 
@@ -661,7 +661,7 @@ def test_m49_a_sized_l1_row_shows_the_sfp_rows_of_the_switch_the_sizing_picked(
     assert l1["part_id"] is None
     # the sizing picks the example's own switch, so the numbers are the pinned row's
     assert l1["pin"]["part_id"] == "RST2228-L1-24MM"
-    assert (l1["pin"]["make"], l1["pin"]["model"]) == ("Ruggedcom", "RST-2228")
+    assert (l1["pin"]["make"], l1["pin"]["model"]) == ("Siemens", "RST-2228")
     assert counts(l1["sfp"]) == counts(pinned["sfp"]) == [("1G", "MM", 6, 3, 9)]
     assert l1["sfp"][0]["rule"] == pinned["sfp"][0]["rule"]
     assert l1["sfp"][0]["choice"] is None
@@ -724,11 +724,11 @@ def test_m49_an_sfp_row_names_the_automatic_part(project: Path, store: LibrarySt
     names = {o["part_id"]: (o["make"], o["model"]) for o in found["options"]["sfp"]}
 
     mm = sfps[("1G", "MM")]
-    assert mm["auto"] == "SFP-1G-SX-MM"  # the Ruggedcom switch takes the Ruggedcom SFP
-    assert names[mm["auto"]] == ("Ruggedcom", "6GK6000-8FG51-0AA0")
+    assert mm["auto"] == "SFP-1G-SX-MM"  # the RUGGEDCOM switch takes the RUGGEDCOM SFP
+    assert names[mm["auto"]] == ("Siemens", "6GK6000-8FG51-0AA0")
     # the other parts are named the same way, by make and model
     assert [names[c] for c in mm["candidates"]] == [
-        ("Ruggedcom", "6GK6000-8FG51-0AA0"),
+        ("Siemens", "6GK6000-8FG51-0AA0"),
         ("Fortigate", "FR-TRAN-SX"),
     ]
     assert {s["auto"] for s in sfps.values()} <= set(names)
@@ -1060,3 +1060,259 @@ def test_m97_the_automatic_sfp_of_a_cisco_or_moxa_switch_is_the_one_the_bom_take
 
     assert {f["auto"] for f in row(page["parts"], "l2")["sfp"]} == expected
     assert page_sfps(page) == bom_sfps(substation)
+
+
+# plan M88, ADR 0041: an SFP part and quantity on a firewall, an EXT switch and any row with
+# fibre ports. The example's firewall has 2 1G MM ports per unit; the fixture lands two
+# external links on the EXT switch (3 1G MM links on each side's first unit) and gives the
+# RTAC one 1G MM port of its own.
+EXT_LINKS = (
+    "  external_links: [{ name: pcc, lands_on: ext, count: 2, media: MM },"
+    " { name: ncc, lands_on: ext, media: MM }]\n"
+)
+RTAC_PLAN = (
+    "    port_plan: { serial_ports: 6 }",
+    "    port_plan: { serial_ports: 6, uplinks: [{ count: 1, speed: 1G, media: MM }] }",
+)
+FIBRE_ROWS = ("ext-fw", "ext-esw", "rtac")
+
+
+def with_fibre(substation: Path) -> None:
+    text = substation.read_text("utf-8")
+    assert "\nnetwork:\n" in text
+    assert RTAC_PLAN[0] in text
+    text = text.replace("\nnetwork:\n", "\nnetwork:\n" + EXT_LINKS).replace(*RTAC_PLAN)
+    substation.write_text(text, "utf-8")
+
+
+@pytest.fixture
+def fibre(app: api.Api, project: Path, substation: Path) -> Path:
+    """The example with ``with_fibre``, laid out: generated panels, one side each."""
+    text = substation.read_text("utf-8")
+    substation.write_text(text[: text.index("\nloose_material:") + 1], "utf-8")
+    with_fibre(substation)
+    ok(app.generate_panels(str(project), "gis01"))
+    return project
+
+
+def entry_of(substation: Path, entry_id: str) -> Any:
+    return next(e for e in read_yaml(substation).data["equipment"] if e["id"] == entry_id)
+
+
+def index_of(app: api.Api, project: Path, entry_id: str) -> int:
+    found: int = row(ok(app.parts_page(str(project), "gis01"))["parts"], entry_id)["index"]
+    return found
+
+
+@pytest.mark.usefixtures("fibre")
+def test_m88_each_row_with_fibre_shows_its_sfp_rows(project: Path, store: LibraryStore) -> None:
+    found = parts(project, store)
+
+    assert counts(row(found, "ext-fw")["sfp"]) == [("1G", "MM", 2, 0, 2)]
+    assert counts(row(found, "ext-esw")["sfp"]) == [("1G", "MM", 3, 0, 3)]
+    assert counts(row(found, "rtac")["sfp"]) == [("1G", "MM", 1, 0, 1)]
+    for entry in ("gw", "gps", "hwio", "fopp"):  # no fibre of their own
+        assert row(found, entry)["sfp"] == []
+    for entry in FIBRE_ROWS:  # edited as on a switch, never pinned
+        assert (row(found, entry)["pin"], row(found, entry)["sfp_hand"]) == (None, None)
+    fw = row(found, "ext-fw")["sfp"][0]
+    assert fw["auto"] == "FR-TRAN-SX"  # the part the BOM prints today
+    assert [x["tag"] for x in fw["rows"]] == ["PSA1-EXT-FW-A01", "PSA2-EXT-FW-B01"]
+
+
+def test_m88_a_monitor_or_kvm_row_keeps_no_sfp_rows(
+    app: api.Api, project: Path, store: LibraryStore
+) -> None:
+    monitor = {"id": "mon", "part_id": "NAP-F23", "role": "other"}
+    ok(app.add_equipment(str(project), "gis01", monitor, None, True))
+
+    assert row(parts(project, store), "mon")["sfp"] == []
+
+
+@pytest.mark.usefixtures("fibre")
+def test_m88_a_typed_total_on_a_firewall_is_stored_as_the_spare_of_its_own_port_plan(
+    app: api.Api, project: Path, substation: Path
+) -> None:
+    fw = index_of(app, project, "ext-fw")
+
+    page = ok(app.set_sfp_total(str(project), "gis01", fw, "1G", "MM", 5))
+
+    written = entry_of(substation, "ext-fw")
+    assert written["port_plan"] == {
+        "downlinks": [{"count": 2, "speed": "1G", "media": "MM", "spare": 3}]
+    }
+    assert "sfp" not in written
+    sfp = sfp_of(page, "ext-fw")
+    assert (sfp["used"], sfp["spare"]["override"], sfp["total"]) == (2, 3, 5)
+    assert sfp["quantity"]["override"] == 5
+    assert sfp["rule"] == "2 links + 3 spare"
+
+
+@pytest.mark.usefixtures("fibre")
+def test_m88_resetting_a_firewalls_total_clears_its_port_plan_spare(
+    app: api.Api, project: Path, substation: Path
+) -> None:
+    fw = index_of(app, project, "ext-fw")
+    ok(app.set_sfp_total(str(project), "gis01", fw, "1G", "MM", 5))
+
+    page = ok(app.set_sfp_total(str(project), "gis01", fw, "1G", "MM", None))
+
+    assert entry_of(substation, "ext-fw")["port_plan"] == {
+        "downlinks": [{"count": 2, "speed": "1G", "media": "MM"}]
+    }
+    sfp = sfp_of(page, "ext-fw")
+    assert (sfp["quantity"]["override"], sfp["total"]) == (None, 2)
+
+
+@pytest.mark.usefixtures("fibre")
+def test_m88_a_firewall_total_below_its_links_is_refused_naming_the_row(
+    app: api.Api, project: Path, substation: Path
+) -> None:
+    fw = index_of(app, project, "ext-fw")
+    before = substation.read_text(encoding="utf-8")
+    said = "Enter at least 2: PSA1-EXT-FW-A01 has 2 1G MM links, and each link needs an SFP."
+
+    refused = app.set_sfp_total(str(project), "gis01", fw, "1G", "MM", 1)
+
+    assert refused["ok"] is False
+    assert said in str(refused["error"])
+    assert substation.read_text(encoding="utf-8") == before
+    assert ok(app.check_sfp_total(str(project), "gis01", fw, "1G", "MM", 1)) == said
+    assert ok(app.check_sfp_total(str(project), "gis01", fw, "1G", "MM", 2)) is None
+
+
+@pytest.mark.usefixtures("fibre")
+def test_m88_the_ext_switchs_external_links_stay_and_only_the_spare_is_typed(
+    app: api.Api, project: Path, substation: Path
+) -> None:
+    """ADR 0041 (ii) (a): the links are set under External links; the EXT row has no port
+    plan of its own for them, so the spare its total implies is the row's SFP spare."""
+    ext = index_of(app, project, "ext-esw")
+    links = read_yaml(substation).data["network"]["external_links"]
+
+    said = ok(app.check_sfp_total(str(project), "gis01", ext, "1G", "MM", 2))
+    page = ok(app.set_sfp_total(str(project), "gis01", ext, "1G", "MM", 5))
+
+    assert said == (
+        "Enter at least 3: PSA1-EXT-ESW-A01 has 3 1G MM links, the external links pcc and "
+        "ncc among them (set under External links), and each link needs an SFP."
+    )
+    assert entry_of(substation, "ext-esw")["sfp"] == [{"speed": "1G", "media": "MM", "spare": 2}]
+    assert "port_plan" not in entry_of(substation, "ext-esw")
+    assert read_yaml(substation).data["network"]["external_links"] == links
+    assert (sfp_of(page, "ext-esw")["used"], sfp_of(page, "ext-esw")["total"]) == (3, 5)
+
+
+def fibre_bom(substation: Path) -> dict[tuple[str, str, str, str], int]:
+    """The SFP quantity the build prints for each fibre row's BOM row: cabinet, the row's
+    tag, media and SFP part."""
+    from bomgen.engine.layout import with_layout
+    from bomgen.engine.pipeline import build
+    from bomgen.io.loader import load_substation
+    from bomgen.models.bom import Group, QtySum
+
+    built = with_layout(load_substation(substation))[0]
+    names = {p.id: p.cabinet_name for p in built.panels}
+    return {
+        (names[panel.panel_id], line.tag.split(" SFP")[0], line.tag[-3:-1], str(line.part_id)): (
+            line.qty.value if isinstance(line.qty, QtySum) else int(str(line.qty))
+        )
+        for panel in build(built).panels
+        for line in panel.lines
+        if line.group is Group.C and line.tag and line.tag.startswith(("EXT-", "L2-RTAC"))
+    }
+
+
+def fibre_page(found: Any) -> dict[tuple[str, str, str, str], int]:
+    """The quantity the page gives each fibre row's SFP rows on each BOM row, keyed as
+    ``fibre_bom``."""
+    return {
+        (x["cabinet"], x["tag"].split("-", 1)[1], f["media"], f["choice"] or f["auto"]): x[
+            "quantity"
+        ]
+        for r in found["parts"]["rows"]
+        if r["id"] in FIBRE_ROWS
+        for f in r["sfp"]
+        for x in f["rows"]
+    }
+
+
+@pytest.mark.parametrize("panels", ["hand-written", "generated"])
+def test_m88_the_part_and_total_on_the_page_are_the_sfp_line_in_the_bom(
+    app: api.Api, project: Path, substation: Path, panels: str, request: pytest.FixtureRequest
+) -> None:
+    """plan M88 as M87: on the firewall, the EXT switch with its external links and the
+    RTAC, a chosen SFP part and a typed total are the SFP line the BOM prints."""
+    if panels == "generated":
+        request.getfixturevalue("fibre")
+    else:
+        with_fibre(substation)
+    found = ok(app.parts_page(str(project), "gis01"))
+    assert fibre_page(found) == fibre_bom(substation)
+    totals = {"ext-fw": 4, "ext-esw": 6, "rtac": 2}
+
+    replies, picks = [], {}
+    for entry, total in totals.items():
+        at = row(found["parts"], entry)
+        for f in at["sfp"]:  # the other part the row offers for its fibre
+            picks[entry] = next(c for c in f["candidates"] if c != f["auto"])
+            args = (str(project), "gis01", at["index"], f["speed"], f["media"])
+            replies.append(app.set_sfp_choice(*args, picks[entry]))
+            replies.append(app.set_sfp_total(*args, total))
+
+    page = ok(app.parts_page(str(project), "gis01"))
+    if panels == "generated":
+        assert all(r["ok"] for r in replies), replies
+        assert (
+            fibre_page(page)
+            == fibre_bom(substation)
+            == {
+                ("PSA Cabinet - 001", "EXT-FW-A01", "MM", picks["ext-fw"]): 4,
+                ("PSA Cabinet - 002", "EXT-FW-B01", "MM", picks["ext-fw"]): 4,
+                ("PSA Cabinet - 001", "EXT-ESW-A01", "MM", picks["ext-esw"]): 6,
+                ("PSA Cabinet - 002", "EXT-ESW-B01", "MM", picks["ext-esw"]): 6,
+                ("PSA Cabinet - 002", "L2-RTAC-B01", "MM", picks["rtac"]): 2,
+            }
+        )
+    else:
+        # Q87: the hand-written files name the library part, which no choice made on Parts
+        # reaches (ADR 0024); only the firewall has fibre in them. The choice is written,
+        # the total refused, and the page keeps showing what the BOM prints: the files'
+        # own port plans and the automatic part.
+        assert list(picks) == ["ext-fw"]
+        assert [r["ok"] for r in replies] == [True, False]
+        assert "hand-written" in str(replies[1]["error"])
+        assert entry_of(substation, "ext-fw")["sfp"] == [
+            {"speed": "1G", "media": "MM", "part_id": picks["ext-fw"]}
+        ]
+        assert (
+            fibre_page(page)
+            == fibre_bom(substation)
+            == {
+                ("PSA Cabinet - 001", "EXT-FW-A01", "MM", "FR-TRAN-SX"): 2,
+                ("PSA Cabinet - 002", "EXT-FW-B01", "MM", "FR-TRAN-SX"): 2,
+            }
+        )
+        assert row(page["parts"], "ext-fw")["sfp_hand"] is not None
+
+
+@pytest.mark.usefixtures("fibre")
+def test_m88_a_choice_the_row_no_longer_uses_is_kept_and_checks_warn(
+    app: api.Api, project: Path, substation: Path
+) -> None:
+    """ADR 0041 (i) (a): the RTAC loses its fibre after its SFP was chosen; the project
+    still loads, the choice stays and Checks names it."""
+    rtac = index_of(app, project, "rtac")
+    ok(app.set_sfp_choice(str(project), "gis01", rtac, "1G", "MM", "FR-TRAN-SX"))
+    edit(substation, RTAC_PLAN[1], RTAC_PLAN[0])
+
+    found = ok(app.parts_page(str(project), "gis01"))
+    report = ok(app.run_checks(str(project), "gis01"))
+
+    assert row(found["parts"], "rtac")["sfp"] == []
+    assert entry_of(substation, "rtac")["sfp"] == [
+        {"speed": "1G", "media": "MM", "part_id": "FR-TRAN-SX"}
+    ]
+    (item,) = [i for i in report["engine"]["items"] if i["check"] == "sfp_choice"]
+    assert (item["status"], item["subject"]) == ("warn", "rtac")
+    assert item["message"].startswith("SFP choice for 1G MM is not used: PSA2-L2-RTAC-B01 has")

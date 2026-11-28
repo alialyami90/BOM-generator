@@ -10,7 +10,7 @@ records:
 - part_id: RST2228-L2
   kind: device
   description: LAN-{lan} Industrial Ethernet switch (Level-2)
-  make: Ruggedcom
+  make: Siemens
   verified: confirmed
   datasheet:
     full_name: SIMATIC NET RUGGEDCOM RST2228 managed Layer 2 19" rack switch with 10 Gbit/s uplinks
@@ -422,7 +422,7 @@ records:
 - part_id: RST2228-L1-24MM
   kind: device
   description: LAN-{lan} Industrial Ethernet switch (Level-1) (24 MM FO Ports)
-  make: Ruggedcom
+  make: Siemens
   verified: confirmed
   datasheet:
     full_name: SIMATIC NET RUGGEDCOM RST2228 managed Layer 2 19" rack switch with 10 Gbit/s uplinks
@@ -1486,7 +1486,7 @@ records:
         - https://uk.rs-online.com/web/p/routers/0288917
       high:
         model: EDR-G9010 series + MXsecurity
-        ordering_code: EDR-G9010-VPN-2MGSFP-HV-T
+        ordering_code: EDR-G9010-VPN-2MGSFP-HV-T + LIC-MXsecurity-NEW-XN-SR
         description: HV model with IPS/DPI licence and MXsecurity management
         url: https://uk.rs-online.com/web/p/routers/0288917
         notes: 'Hardware code seen at RS (0288917); same hardware as mid. The high tier adds software only.
@@ -1494,7 +1494,7 @@ records:
           lists the EDR-G9010 series (firmware 3.0 or later) as supported (Moxa product page, moxa.com
           mxsecurity-series lic-mxsecurity-new-xn-sr). The IPS licence SKU is still not confirmed
           (Moxa lists IPS licences separately, e.g. LIC-IPS-MGMT-X-POINT-SR; not matched to this
-          router). The ordering code stays the hardware code (it is copied into examples/library.yaml); the lead decides whether to add the licence there.'
+          router). Q98 (a), Ali 2026-11-27: the ordering code adds the MXsecurity licence to the hardware code, so the high tier is no longer the same orderable item as the mid tier.'
         verified: true
         height_u: 0
         mounting_kind: din_rail
@@ -1534,7 +1534,7 @@ records:
 - part_id: SFP-1G-LX-SM
   kind: device
   description: 1000BASE-LX SM SFP (1310nm, 10 Km)
-  make: Ruggedcom
+  make: Siemens
   verified: partial
   datasheet:
     full_name: RUGGEDCOM SFP transceiver 1 x 1000BASE-LX, single-mode, 1310 nm, LC, 10 km (legacy code
@@ -1662,7 +1662,7 @@ records:
 - part_id: SFP-1G-SX-MM
   kind: device
   description: 1000BASE-SX MM SFP (850nm, <500m)
-  make: Ruggedcom
+  make: Siemens
   verified: partial
   datasheet:
     full_name: RUGGEDCOM SFP transceiver 1 x 1000BASE-SX, multimode, 850 nm, LC, 500 m (legacy code 1FG51)
@@ -1788,7 +1788,7 @@ records:
 - part_id: SFP-100M-FX-MM
   kind: device
   description: 100BASE-FX MM SFP (1310nm, <2km)
-  make: Ruggedcom
+  make: Siemens
   verified: partial
   datasheet:
     full_name: RUGGEDCOM SFP transceiver 1 x 100BASE-FX, multimode, 1310 nm, LC, 2 km

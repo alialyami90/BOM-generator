@@ -268,6 +268,39 @@ def test_a_failed_check_still_writes_the_workbook(
     assert result["checks"]["failed"] is True
 
 
+def test_g10_a_build_gives_the_engines_count_of_failed_checks(
+    app: api.Api, project: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Plan G10: Build says "Written with N failed checks"; N is the engine's, not the screen's.
+    report = CheckReport(
+        items=(
+            CheckItem(check="dc_main", status=CheckStatus.FAIL, panel_id="psa1", message="x"),
+            CheckItem(check="ac_main", status=CheckStatus.FAIL, panel_id="psa1", message="y"),
+            CheckItem(check="dc_main", status=CheckStatus.WARN, panel_id="psa2", message="z"),
+            CheckItem(check="dc_main", status=CheckStatus.PASS, panel_id="psa3", message="ok"),
+        )
+    )
+    monkeypatch.setattr(build, "check_report", lambda loaded, result: report)
+
+    result = ok(app.build_workbook(str(project), "gis01", str(tmp_path)))
+
+    assert result["checks"]["failed_count"] == 2
+
+
+def test_g10_a_build_with_no_failed_check_counts_none(
+    app: api.Api, project: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report = CheckReport(
+        items=(CheckItem(check="dc_main", status=CheckStatus.WARN, panel_id="psa1", message="z"),)
+    )
+    monkeypatch.setattr(build, "check_report", lambda loaded, result: report)
+
+    result = ok(app.build_workbook(str(project), "gis01", str(tmp_path)))
+
+    assert result["checks"]["failed"] is False
+    assert result["checks"]["failed_count"] == 0
+
+
 def test_build_compares_with_a_previous_issue(app: api.Api, project: Path, tmp_path: Path) -> None:
     first = ok(app.build_workbook(str(project), "gis01", str(tmp_path / "rev01")))
 
@@ -451,7 +484,7 @@ def test_a_failed_check_writes_the_workbook_but_records_nothing(
 
     assert Path(result["path"]).is_file()
     assert result["issued"] is None
-    assert result["not_issued"] == "Not recorded as issued: a check failed."
+    assert result["not_issued"] == "Rev 02 was not recorded as issued."  # docs/ui/states.md 6.1
     assert "issues" not in substation_yaml(project)
 
 

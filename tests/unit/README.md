@@ -92,7 +92,7 @@ A milestone with several modules may group them in a subfolder,
 | `engine/test_layout_write.py` | M19 | `write_generated_panels`: the panel files `bomgen layout` and the app's Lay out panels button write |
 | `test_derived_parts.py` | M20 | derived parts: an equipment entry's part number, overrides and SFP choice (ADR 0024) |
 | `test_parts_edit.py`, `app/test_app_parts_api.py` | M23 | the Parts page: its writers and its API (ADR 0024) |
-| `engine/test_preview.py`, `app/test_app_device_preview_api.py` | M24 | the device preview: every generated unit with its U, MCBs and strips, and the page's API |
+| `engine/test_preview.py`, `app/test_app_device_preview_api.py` | M24 | the panel layout: every generated unit with its U, MCBs and strips, and the page's API |
 | `engine/test_engine_nameplates.py`, `sheets/test_nameplate_sheet.py` | M26 | device nameplates: one BOM row per panel, the plates' text and the Nameplates sheet (ADR 0026) |
 | `test_ci_workflow.py` | CI | the CI workflow's docs-only gating keeps `docs/ui/` and `data/` out of the skip (ADR 0006) |
 | `app/test_app_panel_page.py` | M32a | the panel editor's page: header facts, enclosure, document, options, devices and their source, port plans, YAML |
@@ -110,12 +110,14 @@ A milestone with several modules may group them in a subfolder,
 | `engine/test_overrides.py`, `engine/test_rules_text.py`, `app/test_app_derived_values.py` | M77 | every override a build applied, the Overrides check group and its reasons, the recorded risky overrides (ADR 0040); the rule texts; the app's derived values and their rules |
 | `sheets/test_notes_sheet.py` | M71 | row notes reach their BOM lines, print nowhere on a BOM sheet, and the optional Notes sheet |
 | `sheets/test_ied_sheet.py` | M80 | the optional IED Schedule sheet: one row per schedule row and port need, side ports as formulas, totals per speed, media and landing |
-| `test_pdf.py` | M78 | PDF export (ADR 0039): the built-in renderer's pages, paper, headers, repeated title rows and hidden columns, chosen sheets, and the Excel script and its refusals |
+| `test_pdf.py` | M78 | PDF export (ADR 0039): the built-in renderer's pages, paper, headers and the header logo, repeated title rows and hidden columns, chosen sheets, and the Excel script and its refusals |
 | `test_revision_marks.py` | M79 | rows marked as revised: highlighted on their sheet, the change list before issuing, recorded with the issue and cleared |
 | `app/test_app_part_choices.py` | M83 | the parts a Parts row offers: its role's level for a switch, the alternatives of its own part only, no obsolete part, its current part always, the whole category still searchable, Add a device's switch list, and the choices that share a make and model in the shipped library |
 | `app/test_app_l2_link_rows.py` | M89 | which Parts rows have a link to the L2 switch: none for a monitor, a keyboard or a KVM with no network port; one for a part that lists a network port, the I/O chassis and the EXT switch; a written link always shown |
 | `app/test_app_parts_row_controls.py` | M90 | the controls a Parts row offers: no cable manager on a 0 U part unless one is written, its height override deciding; no A and B box on the L1 and L2 rows; no A and B, panel, rack priority, BOM text or alarm on an annunciator row; the alarm from the row's supply overrides |
 | `app/test_app_add_a_device.py` | M91 | Add a device offers each default row's role (time server while there is none, workstations, KVM, console, annunciator), then the categories, never a sized switch; an added row is the set-up card's row in the file; an added workstation's tag takes its role's OWS, EWS or SRV; A and B only where the row offers it |
+| `test_mcb_rating_not_in_set.py` | M106 | an MCB rating the catalogue set lacks (main MCB, DC and AC spares, a housekeeping branch), in a panel file or the generated panels' shared or own options: refused by `bomgen validate` and the panel editor's field check, one located line from `bomgen build`, and a file that holds one still opens in the panel editor with the message on the field |
+| `app/test_app_design_basis_fields.py` | M123 | the spares policy and the cord lengths on Settings › Design basis (G18): each field set, changed and cleared back to the default byte for byte; the defaults an empty field shows; a bad percentage or length refused in words before anything is written |
 
 `builders.py`, `engine/engine_factories.py`, `project_store/project_builders.py`
 and `writer/writer_helpers.py` hold the small builders those tests share.
