@@ -9,6 +9,7 @@ import pytest
 
 from bomgen.app import api
 from bomgen.app.device_preview import device_preview_page
+from bomgen.app.parts import parts_page
 from bomgen.io import lifecycle
 from bomgen.library_store.store import LibraryStore
 
@@ -182,3 +183,46 @@ def test_the_page_counts_the_panel_files_so_no_panels_is_not_called_hand_written
     assert page["panel_files"] == 0
     assert page["generated"] is False
     assert page["panels"]  # what the layout would place
+
+
+# Design ruling 4 of M135 (M139): Panel layout names a unit as Parts names its row
+# (docs/ui/components.md "Names of rows")
+
+
+def test_m135_ruling_4_panel_layout_numbers_shared_labels_as_parts_does(
+    tmp_path: Path, project: Path
+) -> None:
+    substation = project.parent / "substations" / "gis01" / "substation.yaml"
+    row = "  - { id: hwio, part_id: SEL-2240, role: other }"
+    text = substation.read_text(encoding="utf-8")
+    assert row in text
+    substation.write_text(
+        text.replace(row, row + "\n  - { id: hwio-2, part_id: SEL-2240, role: other }", 1),
+        encoding="utf-8",
+    )
+    store = LibraryStore(tmp_path / "libraries")
+    parts = {r["id"]: r["label"] for r in parts_page(project, "gis01", store)["parts"]["rows"]}
+
+    page = device_preview_page(project, "gis01", store)
+
+    units = [u for p in page["panels"] for u in p["units"]]
+    assert {u["device"]: u["label"] for u in units} == {
+        u["device"]: parts[u["device"]] for u in units
+    }
+    names = {u["device"]: u["name"] for u in units}
+    assert (names["hwio"], names["hwio-2"]) == ("I/O rack 1", "I/O rack 2")
+    no_number = next(
+        i for i in page["issues"] if i["kind"] == "part_number" and i["device"] == "hwio-2"
+    )
+    assert no_number["message"].startswith("I/O rack 2: ")
+
+
+def test_m135_ruling_4_a_unit_of_a_pair_reads_2_of_3_on_panel_layout(
+    tmp_path: Path, project: Path
+) -> None:
+    page = device_preview_page(project, "gis01", LibraryStore(tmp_path / "libraries"))
+
+    l1 = unit(page, "PSA1-L1-ESW-A12")
+    assert (l1["label"], l1["n"], l1["of"]) == ("L1 switch", 2, 3)
+    assert l1["name"] == "L1 switch (2 of 3)"
+    assert unit(page, "PSA1-L2-ESW-A01")["name"] == "L2 switch"

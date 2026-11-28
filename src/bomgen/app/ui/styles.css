@@ -659,6 +659,11 @@ body.is-dragging-dev { user-select: none; }
 .eu-part { font-family: var(--font-sans); color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .eu-sel { display: inline-flex; color: var(--color-action-text); }  /* L1.9: the selected block's mark */
 .eu-sel svg.i { width: 12px; height: 12px; }
+/* Design rulings 2 and 4 of M135 (M139): a unit is named by its row, its tag on the second line; waist height has its own mark */
+.eu-name { flex: 1; min-width: 0; font-weight: var(--weight-medium); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eu-main .eu-name { flex: none; }
+.eu-main .eu-name + .eu-tag { color: var(--color-text-muted); }
+.eu-flag--waist { color: var(--color-action-text); }
 /* L1.6, L1.7: a refused column or front view is hatched (after .elev.drop-bad, whose background would clear it) */
 .bcol.drop-bad, .elev.drop-bad { border-style: dashed; background-image: repeating-linear-gradient(-45deg, transparent 0 6px, var(--color-surface) 6px 9px); }
 /* L1.7: a refused ghost says why, on a hatched fill */

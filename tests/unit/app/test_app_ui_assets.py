@@ -2029,13 +2029,13 @@ def test_n11_39_l1_9_a_selected_board_unit_shows_its_part_by_name_and_a_check(
     steps = "ACTIONS['pv-select-dev']({ dataset: { uid: '1:l1#2:A' } }); out(board());"
     html = _board_run(_example_layout_replies(tmp_path), steps, tmp_path)
     bar = html[html.index('<div class="sel-bar">') : html.index('<span class="sp">')]
-    assert "<b>L1 switch 2</b> Siemens RST-2228 · Side A" in bar
+    assert "<b>L1 switch (2 of 3)</b> Siemens RST-2228 · Side A" in bar
     assert "RST2228" not in bar
     block = html[html.index('data-uid="1:l1#2:A"') :]
     block = block[: block.index("</div>")]
     assert (
         '<span class="dev-sel"><svg data-icon="check"></svg></span>'
-        '<span class="dev-main"><b>L1 switch 2</b>'
+        '<span class="dev-main"><b>L1 switch (2 of 3)</b>'
     ) in block
     assert 'title="Siemens RST-2228"' in block
     first = html[html.index('data-uid="1:l1#1:A"') :]
@@ -2161,7 +2161,7 @@ def test_n16_a_delete_is_announced_with_undo_and_the_focus_goes_to_the_next_unit
     run = _board_run(_n16_board(tmp_path, ("l1", 2)), steps, tmp_path)
     assert run["toasts"] == [
         [
-            "Deleted L1 switch 2 (Siemens RST-2228, both units) from the BOM. "
+            "Deleted L1 switch (2 of 3, Siemens RST-2228, both units) from the BOM. "
             "Press Ctrl+Z to undo.",
             "trash",
             "function",
@@ -2177,7 +2177,7 @@ def test_n16_deleting_a_panels_last_unit_focuses_the_unit_above(tmp_path: Path) 
         "out({ toasts: toasts.map(([t]) => t), focused });"
     )
     run = _board_run(_n16_board(tmp_path, ("hwio", 1)), steps, tmp_path)
-    assert run["toasts"] == ["Deleted SEL SEL-2240 from the BOM. Press Ctrl+Z to undo."]
+    assert run["toasts"] == ["Deleted I/O rack (SEL SEL-2240) from the BOM. Press Ctrl+Z to undo."]
     assert run["focused"] == ['[data-uid="1:gw#1:A"]']
 
 
@@ -2226,7 +2226,8 @@ def test_n16_delete_and_undo_keys_act_only_on_the_board(tmp_path: Path) -> None:
     assert run["away"] == 0
     assert run["editor"] == 0
     assert run["board"] == [
-        "Deleted L1 switch 2 (Siemens RST-2228, both units) from the BOM. Press Ctrl+Z to undo."
+        "Deleted L1 switch (2 of 3, Siemens RST-2228, both units) from the BOM. "
+        "Press Ctrl+Z to undo."
     ]
 
 
@@ -2234,7 +2235,8 @@ def test_n16_panel_layout_shows_the_keys_its_units_take(tmp_path: Path) -> None:
     html = _layout_screen(_layout_with_units(True, _preview_unit()), tmp_path)
     assert _N16_LAYOUT_KEYS in html
     unit = html[html.index('<button class="eu') :]
-    assert 'aria-describedby="dp-keys"' in unit[: unit.index(">")]
+    # M139: after the tag, which design ruling 4 of M135 makes the unit's description
+    assert 'aria-describedby="dp-tag-1-l1-1-a dp-keys"' in unit[: unit.index(">")]
     assert html.index('class="elev-strip"') < html.index('id="dp-keys"')
     assert html.index('id="dp-keys"') < html.index('class="row dp-filter"')
 
@@ -2259,6 +2261,8 @@ def _preview_unit(**kw: Any) -> dict[str, Any]:
         "role": "l1_switch",
         "tag": "PSA1-L1-ESW-A11",
         "label": "L1 switch",
+        "name": "L1 switch",
+        "of": 1,
         "part_id": "RST2228-L1-24MM",
         "library_part_id": "RST2228-L1-24MM",
         "part_name": "Siemens RST-2228",
@@ -2300,21 +2304,27 @@ def test_n11_39_panel_layouts_part_column_is_make_and_model_with_the_id_under_it
         '<td class="nowrap">Siemens RST-2228<span class="cell-sub mono">RST2228-L1-24MM</span></td>'
         in row
     )
-    assert 'aria-label="PSA1-L1-ESW-A11, Siemens RST-2228, U 29\N{EN DASH}30' in html
-    assert 'title="L1 switch · Siemens RST-2228"' in html
+    assert 'aria-label="L1 switch, Siemens RST-2228, U 29\N{EN DASH}30' in html
+    assert 'title="PSA1-L1-ESW-A11 · Siemens RST-2228"' in html
 
 
-def test_n11_39_a_tall_block_on_panel_layout_prints_make_and_model_under_its_tag(
+def test_m135_ruling_4_a_tall_block_on_panel_layout_prints_its_tag_under_its_name(
     tmp_path: Path,
 ) -> None:
+    """Was N11.39's make and model under the tag: the name is the row's, the tag the second
+    line (components.md "Rack", Unit), and below 2 U the tag is the tile's description."""
     tall = _preview_unit(height_u=3, cable_manager_u=0, top_u=20)
     html = _layout_screen(_layout_with_units(True, tall), tmp_path)
     assert (
-        '<span class="eu-main"><span class="eu-tag">PSA1-L1-ESW-A11</span>'
-        '<span class="eu-part">Siemens RST-2228</span></span>'
+        '<span class="eu-main"><span class="eu-name">L1 switch</span>'
+        '<span class="eu-tag" id="dp-tag-1-l1-1-a">PSA1-L1-ESW-A11</span></span>'
     ) in html
     short = _layout_screen(_layout_with_units(True, _preview_unit()), tmp_path)
     assert "eu-part" not in short
+    assert (
+        '<span class="eu-name">L1 switch</span>'
+        '<span class="sr-only" id="dp-tag-1-l1-1-a">PSA1-L1-ESW-A11</span>'
+    ) in short
 
 
 def test_l1_9_a_selected_unit_on_panel_layout_carries_the_check_icon(tmp_path: Path) -> None:
@@ -2326,7 +2336,9 @@ def test_l1_9_a_selected_unit_on_panel_layout_carries_the_check_icon(tmp_path: P
     block = html[html.index('<button class="eu') :]
     block = block[: block.index("</button>")]
     assert 'aria-pressed="true"' in block
-    assert '<span class="eu-sel"><svg data-icon="check"></svg></span><span class="eu-tag">' in block
+    assert (
+        '<span class="eu-sel"><svg data-icon="check"></svg></span><span class="eu-name">' in block
+    )
 
 
 def test_n11_40_l1_12_panel_layouts_banner_links_to_the_board_explanation(
@@ -5003,3 +5015,112 @@ def test_a_refused_mcb_rating_is_shown_on_its_field_when_the_panel_opens() -> No
     assert "`${all ? 'all' : r.path[2]}.`" in editor
     assert "`hk.${scope}${f.slice(1).join('.')}` : `o.${scope}${f[0]}`" in editor
     assert "D.errors[k] = r.message" in editor
+
+
+# Design rulings 2 and 4 of M135 on the rack screens (M139; docs/ui/components.md "Rack",
+# "Two marks, two meanings", and "Part row", "Names of rows")
+
+_M139_WAIST = '<path d="M2.5 12h4.5M9.75 12h4.5M17 12h4.5"/>'
+
+
+def _m139_kvm(**kw: Any) -> dict[str, Any]:
+    """A 1 U KVM at waist height, U 15, on Panel layout."""
+    kvm: dict[str, Any] = {
+        "device": "kvm",
+        "role": "kvm",
+        "tag": "PSA1-KVM-01",
+        "label": "KVM",
+        "name": "KVM",
+        "part_name": "Raritan DKX4",
+        "side": None,
+        "waist": True,
+        "top_u": 15,
+        "cable_manager_u": 0,
+    }
+    return _preview_unit(**(kvm | kw))
+
+
+def _m139_tile(html: str, uid: str) -> str:
+    start = html.rindex("<button", 0, html.index(f'data-uid="{uid}"'))
+    return html[start : html.index("</button>", start)]
+
+
+def test_m135_ruling_2_the_check_marks_only_the_selected_unit(tmp_path: Path) -> None:
+    page = _layout_with_units(True, _m139_kvm())
+    rest = _m139_tile(_layout_screen(page, tmp_path), "1:kvm#1:")
+    assert 'data-icon="check"' not in rest
+    assert (
+        '<span class="eu-flag eu-flag--waist" title="Bottom edge at waist height">'
+        '<svg data-icon="waist"></svg></span>'
+    ) in rest
+    assert "eu-flag--ok" not in rest
+    assert 'aria-label="KVM, Raritan DKX4, U 15, 1 U, at waist height"' in rest
+
+    steps = "ACTIONS['dp-sel']({ dataset: { uid: '1:kvm#1:' }, tagName: 'TR' });"
+    chosen = _m139_tile(_layout_screen(page, tmp_path, steps), "1:kvm#1:")
+    assert chosen.count('data-icon="check"') == 1
+    assert chosen.index('data-icon="check"') < chosen.index('class="eu-name"')
+    assert chosen.index('class="eu-name"') < chosen.index('data-icon="waist"')
+    assert 'aria-label="KVM, Raritan DKX4, U 15, 1 U, at waist height, selected"' in chosen
+
+
+def test_m135_ruling_2_a_kvm_away_from_waist_height_keeps_the_warning_flag(
+    tmp_path: Path,
+) -> None:
+    page = _layout_with_units(True, _m139_kvm(away_from_waist=True, pinned=True, top_u=20))
+    tile = _m139_tile(_layout_screen(page, tmp_path), "1:kvm#1:")
+    assert 'data-icon="waist"' not in tile
+    assert '<svg data-icon="warn"></svg>' in tile
+    assert ", away from waist height" in tile
+
+
+def test_m135_ruling_2_the_waist_glyph_is_a_short_dashed_rule_in_action_text() -> None:
+    assert _g9_icon("waist") == _M139_WAIST
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    assert re.search(r"^\.eu-flag--waist \{ color: var\(--color-action-text\); \}", css, re.M)
+    js = DEVICE_PREVIEW.read_text(encoding="utf-8")
+    assert "eu-flag--ok" not in js
+
+
+def test_m135_ruling_4_a_panel_layout_unit_is_named_by_its_row_and_its_tag_describes_it(
+    tmp_path: Path,
+) -> None:
+    unit = _preview_unit(n=2, name="L1 switch (2 of 3)", of=3, tag="PSA1-L1-ESW-A12")
+    html = _layout_screen(_layout_with_units(True, unit), tmp_path)
+    tile = _m139_tile(html, "1:l1#2:a")
+    name = re.search(r'aria-label="([^"]*)"', tile)
+    assert name is not None
+    assert name.group(1).startswith("L1 switch (2 of 3), Siemens RST-2228, U 29\N{EN DASH}30,")
+    assert "PSA1-L1-ESW-A12" not in name.group(1)
+    assert 'aria-describedby="dp-tag-1-l1-2-a dp-keys"' in tile
+    assert '<span class="sr-only" id="dp-tag-1-l1-2-a">PSA1-L1-ESW-A12</span>' in tile
+    row = html[html.index('<tr data-uid="1:l1#2:a"') :]
+    assert (
+        '<td class="nowrap">L1 switch (2 of 3)<span class="cell-sub mono">PSA1-L1-ESW-A12</span>'
+        "</td>"
+    ) in row
+
+
+def test_m135_ruling_4_a_board_unit_is_named_n_of_count_with_its_part(
+    tmp_path: Path,
+) -> None:
+    steps = "ACTIONS['pv-select-dev']({ dataset: { uid: '1:l1#2:A' } }); out(board());"
+    html = _board_run(_n16_board(tmp_path, ("l1", 2)), steps, tmp_path)
+    tile = html[html.rindex("<div", 0, html.index('data-uid="1:l1#2:A"')) :]
+    tile = tile[: tile.index(">", tile.index("aria-label"))]
+    assert (
+        'aria-label="L1 switch (2 of 3), Siemens RST-2228, side A, 2 U including a 1 U cable '
+        'manager, selected"'
+    ) in tile
+
+
+def test_m135_ruling_4_the_boards_changes_name_a_unit_n_of_count(tmp_path: Path) -> None:
+    replies = _n16_board(tmp_path, ("l1", 2))
+    page = replies["set_layout_removed"]["page"] | {
+        "removed": [{"device": "l1", "unit": 2, "side": None}],
+        "overrides": [{"pair": "l1", "unit": 3, "panel": [1, 2], "position": None}],
+    }
+    steps = "ACTIONS['pv-changes'](); out(board());"
+    html = _board_run(replies | {"substation_layout": page}, steps, tmp_path)
+    assert "Pinned L1 switch (3 of 3, pair) to panels 1 and 2</span>" in html
+    assert "Deleted L1 switch (2 of 3)</span>" in html
