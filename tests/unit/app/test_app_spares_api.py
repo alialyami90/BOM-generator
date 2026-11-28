@@ -73,3 +73,30 @@ def test_override_exclude_and_extra_through_substation_fields(app: api.Api, proj
     ok(app.set_substation_field(file, sub, ["spares_list", "items", SX], None))
     sx = next(line for line in ok(app.spares(file, sub))["lines"] if line["key"] == SX)
     assert sx["spare"] == 9
+
+
+def test_n11_30_a_left_out_line_is_named_by_make_and_model(app: api.Api, project: Path) -> None:
+    """polish-v07 N11.30: the Left out list names the part, not the key it is stored under;
+    a key no BOM line has any more keeps its own text."""
+    file, sub = str(project), "gis01"
+    ok(app.set_substation_field(file, sub, ["design_basis", "spares_policy"], POLICY))
+    sx = next(line for line in ok(app.spares(file, sub))["lines"] if line["key"] == SX)
+    ok(app.set_substation_field(file, sub, ["spares_list", "excluded"], [SX, "GONE-1"]))
+
+    page = ok(app.spares(file, sub))
+
+    assert page["excluded"] == [SX, "GONE-1"]
+    assert page["left_out"] == [
+        {"key": SX, "name": f"{sx['make']} {sx['model']}"},
+        {"key": "GONE-1", "name": "GONE-1"},
+    ]
+
+
+def test_n11_31_each_library_part_carries_its_make_and_model(app: api.Api, project: Path) -> None:
+    """polish-v07 N11.31: Add item lists a part as make and model, with its description."""
+    parts = ok(app.spares(str(project), "gis01"))["parts"]
+
+    fan = next(p for p in parts if p["part_id"] == "SK3243-FAN")
+    assert set(fan) == {"part_id", "make", "model", "description"}
+    assert fan["make"]
+    assert fan["model"]

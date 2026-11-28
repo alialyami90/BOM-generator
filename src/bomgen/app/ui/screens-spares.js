@@ -40,8 +40,8 @@
       const isExtra = l.installed == null;
       if (isExtra) extra += 1;
       const spare = isExtra ? `<span class="num">${l.spare}</span>`
-        : `<label class="sr-only" for="sp-${i}">Spare quantity, ${esc(l.description.split('\n')[0])}</label>${editable(input('sp-' + i, String(l.spare), { num: true, mono: true })).replace('<input', `<input data-spare="${esc(l.key)}" inputmode="numeric" style="width:72px"`)}`;
-      const action = isExtra ? `<button class="btn btn--ghost btn--sm" data-action="sp-extra-remove" data-i="${extra}">${icon('trash')}Remove</button>`
+        : `<label class="sr-only" for="sp-${i}">Spare quantity, ${esc(l.description.split('\n')[0])}</label>${editable(input('sp-' + i, String(l.spare), { num: true, mono: true })).replace('<input class="input', `<input data-spare="${esc(l.key)}" inputmode="numeric" class="spr-qty input`)}`;
+      const action = isExtra ? `<button class="btn btn--ghost btn--sm btn--del" aria-label="Remove ${esc(l.description.split('\n')[0])}" data-action="sp-extra-remove" data-i="${extra}">${icon('trash')}Remove</button>`
         : `${l.overridden ? `<button class="btn btn--ghost btn--sm" data-action="sp-reset" data-key="${esc(l.key)}">Reset</button>` : ''}<button class="btn btn--ghost btn--sm" data-action="sp-exclude" data-key="${esc(l.key)}">Leave out</button>`;
       return `<tr><td class="num">${i + 1}</td><td class="wrap">${esc(l.description.split('\n')[0])}</td><td class="num">${l.installed == null ? '' : l.installed}</td>
         <td>${spare}</td><td>${esc(l.make || '')}</td><td class="mono">${esc(l.model || '')}</td><td class="mono">${esc(l.ordering_code || '')}</td>
@@ -49,11 +49,11 @@
     }).join('');
     return `<div class="page">${pageHead('Spares', `The ${esc(d.sheet_name)} sheet. ${policyText(d.policy)}`,
       `<a class="btn btn--secondary" href="#/settings/basis/spares">Edit the policy</a><button class="btn btn--primary" data-action="sp-add">${icon('plus')}Add item…</button>`)}
-      <div class="table-wrap"><table class="table"><thead><tr><th class="num">S.No</th><th>Description</th><th class="num">Installed</th><th style="width:96px">Spare</th><th>Make</th><th>Model</th><th>Ordering code</th><th>Basis</th><th style="width:190px"><span class="sr-only">Actions</span></th></tr></thead>
+      <div class="table-wrap"><table class="table"><thead><tr><th class="num">S.No</th><th>Description</th><th class="num">Installed</th><th class="spr-w-96">Spare</th><th>Make</th><th>Model</th><th>Ordering code</th><th>Basis</th><th class="spr-w-190"><span class="sr-only">Actions</span></th></tr></thead>
         <tbody>${rows || '<tr class="empty-row"><td colspan="9">No spares yet. Set a policy in the design basis, or add an item.</td></tr>'}</tbody></table>
         <div class="table-foot"><span>${plural(d.lines.length, 'line')} · type a spare quantity to set it by hand; Reset gives the policy's back</span></div></div>
-      ${d.excluded.length ? `<div class="toolbar" style="margin-top:var(--space-6)"><h2>Left out</h2></div>
-        <ul class="checklist">${d.excluded.map((k, i) => `<li>${icon('x')}<span class="mono">${esc(k)}</span> <button class="btn btn--ghost btn--sm" data-action="sp-include" data-i="${i}">Put back</button></li>`).join('')}</ul>` : ''}</div>`;
+      ${d.excluded.length ? `<div class="toolbar spr-mt-6"><h2>Left out</h2></div>
+        <ul class="checklist">${d.left_out.map((x, i) => `<li>${icon('x')}<span>${esc(x.name)}</span> <button class="btn btn--ghost btn--sm" aria-label="Put back ${esc(x.name)}" data-action="sp-include" data-i="${i}">Put back</button></li>`).join('')}</ul>` : ''}</div>`;  // polish-v07 N11.30: by name
   };
 
   document.addEventListener('change', (e) => {
@@ -74,7 +74,8 @@
     write(['spares_list', 'extra'], rest.length ? rest : null, 'Item removed');
   };
   ACTIONS['sp-add'] = () => {
-    const parts = [['', 'Free text (no library part)'], ...SP.data.parts.map((p) => [p.part_id, `${p.part_id}: ${p.description}`])];
+    const named = (p) => [p.make, p.model || p.part_id].filter(Boolean).join(' ');  // polish-v07 N11.31, as Checks names a part
+    const parts = [['', 'Free text (no library part)'], ...SP.data.parts.map((p) => [p.part_id, `${named(p)}: ${p.description}`])];
     dialog({ title: 'Add a spare item', body: `<div class="form">
       ${field('Library part', editable(select('sa-part', parts, '')))}
       ${field('Description', editable(input('sa-desc', '', { placeholder: 'For a free-text item, e.g. Fuse kit' })))}

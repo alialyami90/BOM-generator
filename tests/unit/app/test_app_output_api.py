@@ -14,9 +14,11 @@ import xlsxwriter.workbook
 
 from bomgen import build, pdf
 from bomgen.app import api, output
+from bomgen.app.projects import load_with_issues
 from bomgen.engine.errors import EngineError
 from bomgen.io import lifecycle
 from bomgen.io.yaml_source import read_yaml
+from bomgen.library_store.store import LibraryStore
 from bomgen.models.report import CheckItem, CheckReport, CheckStatus
 
 EXAMPLES = Path(__file__).parents[3] / "examples"
@@ -108,6 +110,34 @@ def test_a_link_no_library_sfp_serves_is_a_problem_on_its_parts_row(
         assert problem["message"].startswith("no SFP in the library for 10G SM")
     assert checks["engine"]["run"] is False
     assert checks["engine"]["reason"] == checks["problems"][0]["message"]
+
+
+def test_n11_14_a_link_no_sfp_serves_names_its_parts_row_by_label_and_part(
+    app: api.Api, project: Path
+) -> None:
+    sub = project.parent / SUBSTATION
+    edit(sub, "l2_ports: 1, l2_speed: 100M }", "l2_ports: 1, l2_speed: 10G, l2_media: SM }")
+
+    (problem,) = ok(app.run_checks(str(project), "gis01"))["problems"]
+
+    assert problem["message"] == (
+        "no SFP in the library for 10G SM, so the L2 switch cannot take the link of"
+        " Time server clock (SEL SEL-2488): pick another speed or media, or add a 10G SM SFP."
+    )
+
+
+def test_n11_14_an_engine_stop_says_the_checks_stopped_and_keeps_the_text_for_copy(
+    app: api.Api, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def stops(loaded: object) -> object:
+        raise EngineError("psa1: busbar 'x' is not in the library catalogue")
+
+    monkeypatch.setattr(output, "build_bom", stops)
+    engine = ok(app.run_checks(str(project), "gis01"))["engine"]
+
+    assert engine["run"] is False
+    assert engine["reason"] == "The checks stopped inside the app. Nothing was changed."
+    assert engine["detail"] == "psa1: busbar 'x' is not in the library catalogue"
 
 
 def test_checks_list_input_errors_and_do_not_run_the_engine(app: api.Api, project: Path) -> None:
@@ -288,6 +318,58 @@ def test_g9_run_checks_and_build_target_give_the_same_readiness(
     assert target["readiness"] == checks["readiness"]
     items = checks["engine"]["items"]
     assert checks["readiness"]["counts"]["failed"] == sum(i["status"] == "fail" for i in items)
+
+
+def _m143_store(tmp_path: Path) -> LibraryStore:
+    return LibraryStore(tmp_path / "libraries")
+
+
+def _m143_same_readiness(project: Path, store: LibraryStore, substation_id: str) -> Any:
+    """Q149 (1) (a): the readiness from the project already loaded is checks_page's own."""
+    loaded, issues = load_with_issues(project, store)
+    given = output.loaded_readiness(project, substation_id, store, loaded, issues)
+    assert given == output.checks_page(project, substation_id, store)["readiness"]
+    return given["state"]
+
+
+def test_q149_a_loaded_project_gives_checks_readiness_for_a_ready_substation(
+    project: Path, tmp_path: Path
+) -> None:
+    assert _m143_same_readiness(project, _m143_store(tmp_path), "gis01") == "ready"
+
+
+def test_q149_a_loaded_project_gives_checks_readiness_for_a_blocked_substation(
+    project: Path, tmp_path: Path
+) -> None:
+    """Blocked twice: a substation with no parts (the project loads), and one whose file
+    has an error (the project does not load)."""
+    store = _m143_store(tmp_path)
+    lifecycle.create_substation(project, "b", "b")
+    assert _m143_same_readiness(project, store, "b") == "blocked"
+    edit(project.parent / SUBSTATION, "ied_count: 40", "ied_count: lots")
+    assert _m143_same_readiness(project, store, "gis01") == "blocked"
+    assert _m143_same_readiness(project, store, "b") == "blocked"
+
+
+def test_q149_a_loaded_project_gives_checks_readiness_for_a_do_not_issue_substation(
+    project: Path, tmp_path: Path
+) -> None:
+    edit(project, "t_int_c: 25", "t_int_c: 34")  # 1 degree of rise: the airflow fails
+
+    assert _m143_same_readiness(project, _m143_store(tmp_path), "gis01") == "do_not_issue"
+
+
+def test_q149_one_loaded_project_serves_every_substation_unchanged(
+    app: api.Api, project: Path, tmp_path: Path
+) -> None:
+    """The list asks once per substation from one load: each answer is checks_page's."""
+    store = _m143_store(tmp_path)
+    copy = ok(app.create_substation(str(project), "GIS 02", "gis01"))["id"]
+    lifecycle.create_substation(project, "b", "b")
+    loaded, issues = load_with_issues(project, store)
+    for substation_id in ("gis01", copy, "b", "gis01"):
+        given = output.loaded_readiness(project, substation_id, store, loaded, issues)
+        assert given == output.checks_page(project, substation_id, store)["readiness"]
 
 
 def test_g9_a_substation_without_parts_reads_blocked(app: api.Api, project: Path) -> None:
