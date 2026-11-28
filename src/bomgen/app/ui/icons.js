@@ -47,7 +47,8 @@ window.ICONS = {
   elevation: '<rect x="5" y="3.5" width="14" height="17" rx="1"/><path d="M8 7h8M8 10h8"/><path d="M2.5 14.5h19" stroke-dasharray="2 2.5"/>',
   grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>',
   sort: '<path d="M8 5v14M5 16l3 3 3-3M16 19V5M13 8l3-3 3 3"/>',
-  shield: '<path d="M12 3.5 19 6v5.5c0 4.2-2.8 7.4-7 9-4.2-1.6-7-4.8-7-9V6z"/><path d="m9 12 2.2 2.2L15.5 10"/>'
+  shield: '<path d="M12 3.5 19 6v5.5c0 4.2-2.8 7.4-7 9-4.2-1.6-7-4.8-7-9V6z"/><path d="m9 12 2.2 2.2L15.5 10"/>',
+  waist: '<path d="M2.5 12h4.5M9.75 12h4.5M17 12h4.5"/>'
 };
 window.icon = (name, cls = '') =>
   `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${window.ICONS[name] || ''}</svg>`;
