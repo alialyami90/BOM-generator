@@ -9,6 +9,36 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- An MCB rating that the panel's MCB set lacks (main MCB, DC or AC spare, or a housekeeping
+  branch) is refused by `bomgen validate`, by the panel editor's field check and by `bomgen
+  build`, in a hand-written panel, a mirror and the generated panels' options. The message names
+  the panel, the field and the ratings the set has. Before, `build` ended in a traceback and the
+  panel editor, Checks, Preview and Spares stopped with an internal error. A file that already
+  holds such a value opens in the panel editor with the message on the field (G1, M106).
+- An error message in the corner of the window stays until its Dismiss button closes it, instead
+  of going after 3.6 seconds. The other messages keep their time while the pointer is over them
+  or the focus is on Undo, and Undo is the next Tab stop after a removal (G3, M108).
+- A dialog opens with the caret in its first text field, so New project, New substation and
+  Rename can be typed at once, and Enter presses its main button. A delete dialog still opens on
+  Cancel, and Enter never deletes. A click beside a dialog closes it only while nothing has been
+  typed in it, and the page behind cannot be reached while it is open (G4, M109).
+- Removing a vendor list that a substation uses asks first and names those substations; it also
+  clears the list from their design basis. Every removal offers Undo, which brings the list back
+  with its makes and parts and puts it back on the substations that used it. The Vendor lists
+  table's "Used by" shows substation names instead of ids (G6, M111).
+- Build no longer shows a build with failed checks as a success: the result is a red alert,
+  "Written with N failed checks. Do not issue.", with the failed checks listed first. The workbook
+  is not opened by itself; *Open workbook* stays as a button. A refused issue says "Rev 02 was
+  not recorded as issued." in the same banner (G10, M115).
+- The vendor-list and lifecycle checks look at every part on the built BOM, including SFPs, the
+  cable manager, the serial cable, kit children, loose accessories and the housekeeping kit, not
+  just the parts picked on the panels. Their messages name the part by make and model and list
+  its BOM rows (G12, M117).
+- The layout screen no longer contradicts Checks. Its box, "If the panels were laid out
+  automatically", lists what a trial layout from Parts would give, as "Would be an error" and
+  "Would be a warning" rows; it is no longer a red banner or "warnings from the checks", and it
+  feeds no count anywhere else. Device preview is now called **Panel layout** and Preview
+  **Workbook preview** in the rail, titles, buttons and links (G17, M122).
 - *Export PDF…* with the built-in renderer prints the company logo in the page header, at
   Excel's size scaled with the sheet; a logo taller than the header is shrunk to fit (ADR 0039
   amended).
@@ -30,6 +60,18 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- An SFP part and quantity on a firewall, an EXT switch and any row with fibre ports (M88, ADR
+  0041). The Parts page shows SFP rows on every row whose port plan has fibre. A typed total is
+  stored as the spare in the row's own port plan, or as the row's SFP spare for an EXT switch's
+  external links. A total below the links is refused, naming the row and its external links.
+  Checks warns about an SFP choice no port of the row uses, and keeps it. On hand-written panels
+  the rows are read-only, as a Parts choice does not reach a hand-written BOM (Q87).
+- The spares policy and the cord lengths can be typed on Settings › Design basis. Spare parts has
+  the minimum per part and, for each kind of library part, a tick and a percentage of the
+  installed quantity. Cord lengths has the patch cord inside a cabinet, between cabinets, and to
+  the L3 network and external links. The Spares page's *Edit the policy* opens the tab there. A
+  negative percentage or a length of 0 m or less is refused in words before anything is written
+  (G18, M123).
 - Library psa-devices 1.23.0: the six Cisco and Moxa `FR-TRAN-SX` alternatives, which are the
   same orderable items as the `SFP-1G-SX-MM` ones, are obsolete and name their successor. No
   automatic SFP pick changes (M93, Q80 (a), ADR 0037 item 1 amended).

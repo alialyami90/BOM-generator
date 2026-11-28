@@ -141,7 +141,8 @@ recommended option on all seven items in another session.
       Q105 and Q108 confirmed; Q106, Q107 and Q109 to be built.
 - [x] Merge drafts #427, #434 and #430, the last as psa-devices 1.23.0.
 - [ ] Build M88 (`parts-network`), Q98 and Q99 (`device-research`, `library-parts`), Q101, Q106,
-      Q107 and Q109.
+      Q107 and Q109. *Merged: Q101 (#446), M88 (#452), Q98 and Q99 as psa-devices 1.24.0
+      (#455). Open: Q109 (#459), Q106 and Q107 as psa-devices 1.25.0 (#462).*
 - [ ] Release v0.7.0 after all of it (Ali's answer). G1 is small and needs no decision, so it
       can ride in v0.7.0 if Ali wants.
 
@@ -149,7 +150,7 @@ recommended option on all seven items in another session.
 
 No decision needed for any of these.
 
-- [ ] **G1. Refuse an MCB rating the set lacks.** (A2.1)
+- [x] **G1. Refuse an MCB rating the set lacks.** (A2.1) *M106, #449.*
   - **Proof:** `main_mcb_override_a: 7` passes `bomgen validate`; `bomgen build` ends in a
     traceback; in the app the value is written, then the panel editor, Checks, Preview and Spares
     all answer `internal`. Same for `dc_spare_rating_a`, `ac_spare_rating_a` and
@@ -169,12 +170,13 @@ No decision needed for any of these.
   - **Owner:** `ui-design` (component), lead (`ui.js`), each page's owner uses it.
   - **Done when:** each of the six pages shows the block when its endpoint fails, Retry calls the
     endpoint again, and leaving and coming back retries.
-- [ ] **G3. Error toasts stay until dismissed.** (UI 6)
+- [x] **G3. Error toasts stay until dismissed.** (UI 6) *M108, #451.*
   - **Proof:** `ui.js:102`: a toast is removed after 3,600 ms, an Undo toast after 8,000 ms.
   - **Owner:** lead.
   - **Done when:** an error toast stays until it is closed, the timer of the others pauses on
     hover and focus, and the Undo button is reached first by keyboard.
-- [ ] **G4. Dialogs focus the first field, and Enter confirms.** (UI 7, with UI 29)
+- [x] **G4. Dialogs focus the first field, and Enter confirms.** (UI 7, with UI 29)
+      *M109, #456.*
   - **Proof:** `ui.js:95-96` focuses the first button it finds, which is Cancel. An outside click
     closes the dialog and discards what was typed (`ui.js:208,216`).
   - **Owner:** lead.
@@ -187,7 +189,7 @@ No decision needed for any of these.
   - **Owner:** lead. Ali or the installed app confirms the symptom first.
   - **Done when:** after typing in a draft field on Settings, the panel editor and Parts, Tab
     lands on the next field, and a field check that answers late changes no other field.
-- [ ] **G6. Removing a vendor list asks first or can be undone.** (UI 9)
+- [x] **G6. Removing a vendor list asks first or can be undone.** (UI 9) *M111, #448.*
   - **Proof:** `screens-projects.js:297-300` calls `remove_vendor_list` on one click.
   - **Owner:** `setup-design-basis`.
   - **Done when:** removing a list a substation uses asks first and names the substations, and
@@ -222,7 +224,7 @@ No decision needed for any of these.
   - **Done when:** a save on Parts, Settings, Project, Panels or Loose material changes the rail
     and the status bar without opening Checks, and no screen says "Ready" or "Clear" for a
     substation whose checks have not run since its last edit.
-- [ ] **G10. A build with a failed check is not shown as a success.** (UI 3)
+- [x] **G10. A build with a failed check is not shown as a success.** (UI 3) *M115, #453.*
   - **Proof:** `screens-verify.js:179`: the result is an amber "Workbook written." banner with
     the failures folded below, and Excel opens.
   - **Owner:** `issue-outputs`.
@@ -236,7 +238,8 @@ No decision needed for any of these.
   - **Done when:** the buttons read "Build a draft" and "Build as issued…", the last result
     clears when an input changes, and a status line gives the rev, the last issue and whether
     the substation was edited since. With D2 (b), N15 is part of this item.
-- [ ] **G12. The vendor-list and lifecycle checks read the built BOM.** (A2.5)
+- [x] **G12. The vendor-list and lifecycle checks read the built BOM.** (A2.5)
+      *M117, #460.*
   - **Proof:** on the example `picked_parts` returns 21 part ids and the BOM holds 51; SFPs,
     housekeeping, kit children and loose accessories are never checked (`checks.py:724`).
   - **Owner:** lead.
@@ -272,7 +275,8 @@ No decision needed for any of these.
   - **Owner:** lead (`checks.py`), `parts-network`. After Q99 is built (C12).
   - **Done when:** that substation gets a warning naming the switch's make and the SFP's, and a
     switch with an SFP of its own make gets none.
-- [ ] **G17. Checks and the layout screen stop contradicting each other.** (UI 2, UI 15)
+- [x] **G17. Checks and the layout screen stop contradicting each other.** (UI 2, UI 15)
+      *M122, #457.*
   - **Proof:** with hand-written panels Checks says "No errors" while Device preview shows a red
     error and "4 warnings from the checks" with other numbers (ΣQ 5.49 A against 7.05 A). Both
     are right, about different layouts.
@@ -280,7 +284,8 @@ No decision needed for any of these.
   - **Done when:** the box is titled "If the panels were laid out automatically", is not called
     "the checks" and is not styled as a blocking error; the rail and the buttons read "Panel
     layout" and "Workbook preview"; `README.md` and `docs/ui` use the new names.
-- [ ] **G18. The spares policy and the cord lengths can be typed in the app.** (W1)
+- [x] **G18. The spares policy and the cord lengths can be typed in the app.** (W1)
+      *M123, #454.*
   - **Proof:** the Spares page's *Edit the policy* link opens Settings › Design basis, which has
     no such field (`screens-spares.js:50-51`, `screens-substation.js:131-150`). The only way is
     the YAML tab.
