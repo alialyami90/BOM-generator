@@ -82,7 +82,7 @@
     const units = p.units.filter(inRack).map((u) => {
       const id = uid(p, u), sel = DP.sel === id, cm = u.cable_manager_u > 0;
       const atWaist = u.waist && !u.away_from_waist, off = u.away_from_waist;
-      return `<button class="eu${cm ? ' has-cm' : ''}${sel ? ' is-sel' : ''}${u.pinned ? ' is-pinned' : ''}${off ? ' is-off' : ''}" data-action="dp-sel" data-uid="${esc(id)}" aria-pressed="${sel}"
+      return `<button class="eu${cm ? ' has-cm' : ''}${sel ? ' is-sel' : ''}${u.pinned ? ' is-pinned' : ''}${off ? ' is-off' : ''}" data-action="dp-sel" data-uid="${esc(id)}" aria-pressed="${sel}"${d.generated ? ' aria-describedby="dp-keys"' : ''}
         style="top:${(n - u.top_u) * PX}px;height:${block(u) * PX}px" aria-label="${esc(name(u))}, ${esc(u.part_name)}, U ${span(u)}, ${cm ? `${u.height_u} U and a cable manager` : `${u.height_u} U`}${u.pinned ? ', pinned' : ''}${off ? ', away from waist height' : ''}" title="${esc(u.label)} · ${esc(u.part_name)}">
         ${sel ? `<span class="eu-sel">${icon('check')}</span>` : ''}${u.height_u >= 2 ? `<span class="eu-main"><span class="eu-tag">${esc(name(u))}</span><span class="eu-part">${esc(u.part_name)}</span></span>` : `<span class="eu-tag">${esc(name(u))}</span>`}${u.pinned ? `<span class="eu-flag">${icon('pin')}</span>` : ''}${atWaist ? `<span class="eu-flag eu-flag--ok" title="Bottom edge at waist height">${icon('check')}</span>` : ''}${off ? `<span class="eu-flag eu-flag--warn" title="Pinned away from waist height">${icon('warn')}</span>` : ''}<span class="eu-h">${cm ? `${u.height_u} U + CM` : `${u.height_u} U`}</span>${cm ? '<span class="eu-cm" aria-hidden="true">Cable manager</span>' : ''}</button>`;
     }).join('');
@@ -135,6 +135,9 @@
       ${pin && st.up ? `<button class="btn btn--secondary btn--sm" data-action="dp-step" data-d="1">${icon('chevu')}Up 1 U</button>` : ''}${pin && st.down ? `<button class="btn btn--secondary btn--sm" data-action="dp-step" data-d="-1">${icon('chevd')}Down 1 U</button>` : ''}
       ${pin && u.pinned ? `<button class="btn btn--ghost btn--sm" data-action="dp-unpin">${icon('x')}Unpin</button>` : ''}${pin ? '<span class="muted small">Or drag it on the front view.</span>' : ''}</div>`;
   }
+  /* N16: the keys the keydown handler below takes, beside the bar and in each unit's description. */
+  const kbd = (k) => `<kbd class="kbd">${k}</kbd>`;
+  const KEYS = `<p class="board-keys" id="dp-keys">Keys: ${kbd('Enter')} or ${kbd('Space')} selects a unit or clears the selection. On the selected unit in a front view, ${kbd('↑')} or ${kbd('↓')} moves it 1 U and pins it, when the bar offers Up 1 U or Down 1 U. ${kbd('Esc')} cancels a drag.</p>`;
   SCREENS['device-preview'] = () => {
     const head = pageHead('Panel layout', 'Where each device goes and what feeds it, before the workbook is built. Drag a device on a front view to pin it.', '<a class="btn btn--secondary" href="#/parts">Back to Parts</a>');
     if (!real()) return `<div class="page page--wide">${head}<div class="empty"><b>Open a substation first.</b></div></div>`;
@@ -155,6 +158,7 @@
       ${d.generated ? '<div class="drag-say" id="dp-drag-say" role="status" aria-live="polite"></div>' : ''}
       <div class="elev-strip" role="group" aria-label="Front view of each panel">${d.panels.map(elevation).join('')}</div>
       ${actionBar()}
+      ${d.generated ? KEYS : ''}
       <div class="row dp-filter" role="group" aria-label="Show the devices of"><button class="chip" data-action="dp-filter" data-n="0" aria-pressed="${!DP.filter}">All panels</button>${d.panels.map((p) => `<button class="chip" data-action="dp-filter" data-n="${p.number}" aria-pressed="${DP.filter === p.number}">Panel ${p.number}<span class="count">${p.units.length}</span></button>`).join('')}</div>
       ${table()}</div>`;
   };
