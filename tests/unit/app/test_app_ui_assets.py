@@ -1528,20 +1528,169 @@ def test_g10_a_refused_issue_says_so_in_the_red_banner(tmp_path: Path) -> None:
 def test_g10_a_workbook_with_failed_checks_is_not_opened_by_itself(tmp_path: Path) -> None:
     run = _build_js(_built(1), tmp_path, open_on=True)
     assert run["calls"] == ["build_workbook"]
-    assert run["toasts"] == []  # the alert says it; no "Workbook written" toast
+    assert run["toasts"] == []  # the alert says it; no "Draft written" toast
 
 
 def test_g10_a_build_with_no_failed_check_is_as_before(tmp_path: Path) -> None:
     run = _build_js(_built(0), tmp_path, open_on=True)
     assert run["calls"] == ["build_workbook", "open_file"]
-    assert run["toasts"] == ["Workbook written"]
+    assert run["toasts"] == ["Draft written"]  # plan G11's word for a draft
     html = run["html"]
     assert html.startswith('<div class="banner banner--ok" role="status">')
-    assert "<b>Workbook written.</b>" in html
+    assert "<b>Draft written.</b>" in html
     assert 'btn--primary btn--sm" data-action="build-open">Open workbook' in html
     assert "Do not issue" not in html
     assert "not opened" not in html
     assert _build_js(_built(0), tmp_path, open_on=False)["calls"] == ["build_workbook"]
+
+
+def _verify_js(tmp_path: Path, start: str, end: str, body: str) -> Any:
+    """Runs the part of screens-verify.js from `start` to `end` in node, then `body`, which
+    prints its answer as JSON (plan G11)."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    js = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
+    helpers = [
+        line
+        for line in (*ui.splitlines(), *js.splitlines())
+        if line.startswith(("  const esc = ", "  const plural = "))
+    ]
+    script = tmp_path / "verify-part.js"
+    script.write_text(
+        'const icon = (n) => `<i data-icon="${n}"></i>`;\n'
+        + "\n".join(helpers)
+        + f"\n{js[js.index(start) : js.index(end)]}\n{body}\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    return json.loads(run.stdout)
+
+
+def _issue_line(tmp_path: Path, targets: list[dict[str, Any]]) -> list[str]:
+    body = f"console.log(JSON.stringify({json.dumps(targets)}.map(issueLine)));"
+    return _verify_js(tmp_path, "  const MONTHS = ", "  function buttons(", body)  # type: ignore[no-any-return]
+
+
+def _facts(rev: str | None, issued: Any = None, last: Any = None, edited: Any = None) -> Any:
+    issue = {"refusal": None, "issued": issued, "last": last, "edited": edited}
+    return {"revision": rev, "issue": issue}
+
+
+def test_g11_the_issue_line_is_one_of_the_four_sentences(tmp_path: Path) -> None:
+    """docs/ui/states.md 5.5: the engine gives the facts, the page the exact words."""
+    a, b = {"rev": "A", "date": "2026-11-12"}, {"rev": "B", "date": "2026-11-12"}
+    lines = _issue_line(
+        tmp_path,
+        [
+            _facts("A"),
+            _facts("B", last=a),
+            _facts("B", issued=b, last=b, edited=False),
+            _facts("B", issued=b, last=b, edited=True),
+        ],
+    )
+    assert lines == [
+        "Rev A. Not issued yet.",
+        "Rev B, not issued yet. Last issued: Rev A, 12 Nov 2026.",
+        "Rev B was issued on 12 Nov 2026. Nothing has changed since.",
+        "Rev B was issued on 12 Nov 2026. This substation was edited since.",
+    ]
+
+
+def test_g11_an_issue_that_cannot_tell_claims_no_change_either_way(tmp_path: Path) -> None:
+    """A record from before G11 keeps no fingerprint: `edited` is null and the line says
+    only what is known. With no rev (the files do not load) there is no line."""
+    old = {"rev": "02", "date": "2026-01-05"}
+    lines = _issue_line(tmp_path, [_facts("02", issued=old, last=old), _facts(None)])
+    assert lines == ["Rev 02 was issued on 5 Jan 2026.", ""]
+
+
+def test_g11_the_issue_line_sits_under_the_title_before_the_buttons() -> None:
+    verify = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
+    line = '${line ? `<p class="build-issue-line" aria-live="polite">${line}</p>` : \'\'}'
+    assert line in verify
+    assert verify.index(line) < verify.index("${buttons(t, errors, busy)}")
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    assert re.search(r"\.build-issue-line \{[^}]*font-size: 13px;", css)
+
+
+def _buttons(tmp_path: Path, refusal: str | None, errors: int) -> str:
+    target = {**_facts("02"), "issue": {**_facts("02")["issue"], "refusal": refusal}}
+    body = f"console.log(JSON.stringify(buttons({json.dumps(target)}, {errors}, false)));"
+    return _verify_js(tmp_path, "  function buttons(", "  function done(r) {", body)  # type: ignore[no-any-return]
+
+
+def test_g11_the_buttons_read_build_a_draft_and_build_as_issued(tmp_path: Path) -> None:
+    """D2 (a): the draft is the main button. Each says on the page what it does."""
+    html = _buttons(tmp_path, None, 0)
+    assert 'class="btn btn--primary" data-action="build-run"' in html
+    assert '<i data-icon="build"></i>Build a draft</button>' in html
+    assert 'class="btn btn--secondary" data-action="build-issue"' in html
+    assert ">Build as issued…</button>" in html
+    assert "Writes the workbook to check or share. Nothing is recorded." in html
+    assert "Writes the workbook, then records Rev 02 as issued." in html
+    assert "title=" not in html  # no tooltip
+    assert "disabled" not in html
+    verify = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
+    assert "Build workbook" not in verify
+
+
+def test_g11_a_button_that_cannot_be_used_says_why_beside_it(tmp_path: Path) -> None:
+    issued = _buttons(tmp_path, "Rev 02 is already issued; change it first.", 0)
+    assert issued.count(" disabled") == 1
+    assert "Rev 02 is already issued. Change the revision in the register to issue again." in (
+        issued
+    )
+    assert "then records Rev 02" not in issued
+    blocked = _buttons(tmp_path, None, 2)
+    assert blocked.count(" disabled") == 2
+    assert "Unavailable until the 2 errors are fixed." in blocked
+
+
+def test_g11_an_issue_reads_rev_issued_with_the_recorded_rev(tmp_path: Path) -> None:
+    run = _build_js({**_built(0), "issued": {"rev": "B", "file": "out/B.xlsx"}}, tmp_path)
+    html = run["html"]
+    head = html[: html.index("</div>")]
+    assert "<b>Rev B issued.</b> The next build compares with it." in head
+    assert "banner--ok" in head
+    assert "draft" not in html.lower()
+    assert "Recorded Rev" not in html  # one banner, not two
+    assert run["toasts"] == ["Rev B issued"]
+
+
+def test_g11_a_draft_never_says_issued(tmp_path: Path) -> None:
+    html = _build_js(_built(0), tmp_path)["html"]
+    assert "<b>Draft written.</b>" in html
+    assert "issued" not in html
+
+
+def test_g11_the_last_result_clears_when_the_inputs_change(tmp_path: Path) -> None:
+    """The result stands while the target's inputs are the build's; while they are read
+    again after a save or a change on disk, it is hidden; then it stays or clears."""
+    body = """const B = { state: 'done', result: { inputs: 'a' }, recheck: false };
+const seen = [];
+seen.push(settle({ state: 'loaded', data: { inputs: 'a' } }), B.state);
+B.recheck = true;
+seen.push(settle({ state: 'loading', data: { inputs: 'a' } }), B.state);
+seen.push(settle({ state: 'loaded', data: { inputs: 'a' } }), B.state);
+B.recheck = true;
+seen.push(settle({ state: 'loaded', data: { inputs: 'b' } }), B.state, B.result);
+console.log(JSON.stringify(seen));"""
+    seen = _verify_js(tmp_path, "  function settle(c) {", "  App.onDiskChange(() => { B.", body)
+    assert seen == [True, "done", False, "done", True, "done", True, "ready", None]
+
+
+def test_g11_a_save_anywhere_or_a_change_on_disk_reads_the_inputs_again() -> None:
+    verify = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
+    assert "App.onDiskChange(() => { B.recheck = true; });" in verify
+    assert (
+        "window.addEventListener('hashchange', () => { if (App.route().a === 'build' && "
+        "cache.target) { B.recheck = true; reload('target'); App.render(); } });"
+    ) in verify  # coming back from a screen that saved
+    assert "shown = settle(c)" in verify
+    assert "if (B.state === 'done' && shown) result = done(B.result);" in verify
+    assert ".then(() => { B.recheck = true; reload('target');" in verify  # a sheet switch
 
 
 def _actions_run(tag: str, action: str, event: str, tmp_path: Path) -> list[str]:

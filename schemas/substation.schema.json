@@ -1254,6 +1254,19 @@
           "title": "File",
           "type": "string"
         },
+        "inputs_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Inputs Sha256"
+        },
         "marked": {
           "items": {
             "$ref": "#/$defs/RowMark"

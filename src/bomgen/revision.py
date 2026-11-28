@@ -8,10 +8,11 @@ them, first by description, then in order.
 """
 
 import hashlib
+import json
 import zipfile
 from collections import defaultdict
 from collections.abc import Callable, Iterator, Sequence
-from pathlib import Path
+from pathlib import Path, PurePath
 
 import openpyxl
 from openpyxl.utils.exceptions import InvalidFileException
@@ -27,6 +28,7 @@ from bomgen.models.report import (
     RevisionKind,
     RevisionReport,
 )
+from bomgen.models.substation import IssueRecord
 
 # The panel BOM column headers A-G (spec: Columns of a panel BOM).
 BOM_HEADERS = (
@@ -52,6 +54,47 @@ def file_sha256(path: Path) -> str:
         for block in iter(lambda: stream.read(1 << 16), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def inputs_sha256(loaded: LoadedSubstation, *, marks_cleared: bool = False) -> str:
+    """The SHA-256 of what ``loaded``'s build reads (plan G11): the substation less its
+    issue records, its register entries, the project's own settings, the panels, the
+    library and the logo. A value at its default is left out, so a field a later version
+    adds is no edit. ``marks_cleared``: as it stands once an issue has taken the rows
+    marked for it (plan M79)."""
+    substation = loaded.substation
+    if marks_cleared:
+        substation = substation.model_copy(update={"revision_marks": []})
+    project = loaded.project
+    inputs = {
+        "substation": substation.model_dump(exclude={"issues"}, exclude_defaults=True),
+        "documents": {
+            key: entry.model_dump(exclude_defaults=True) for key, entry in loaded.documents.items()
+        },
+        "project": project.model_dump(exclude={"documents", "substations"}, exclude_defaults=True),
+        "panels": [panel.model_dump(exclude_defaults=True) for panel in loaded.panels],
+        "library": loaded.library.model_dump(exclude_defaults=True),
+        "logo": file_sha256(loaded.logo) if loaded.logo is not None else None,
+    }
+    text = json.dumps(inputs, sort_keys=True, default=_plain)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _plain(value: object) -> object:
+    """A value JSON lacks, in a form that is the same in every run: a set sorted."""
+    if isinstance(value, set | frozenset):
+        return sorted(value, key=str)
+    if isinstance(value, PurePath):
+        return value.as_posix()
+    return str(value)
+
+
+def edited_since(loaded: LoadedSubstation, record: IssueRecord) -> bool | None:
+    """Whether ``loaded``'s inputs differ from those ``record`` was issued from; None for a
+    record from before plan G11, which keeps no fingerprint."""
+    if record.inputs_sha256 is None:
+        return None
+    return record.inputs_sha256 != inputs_sha256(loaded)
 
 
 def previous_from_record(loaded: LoadedSubstation) -> tuple[PreviousIssue | None, str | None]:
