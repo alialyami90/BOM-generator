@@ -3,6 +3,22 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-11-28, night: G9 merged, 19 of 20 must-do items; the next six tasks dispatched (Lead)
+
+- **Base:** main after #488.
+- **Merged since the evening entry:** #481 (docs batch 3), #482 (main was red on one test: the G16
+  test read the shipped library, to which M103 had just added SEL SFPs), #483 (psa-devices
+  1.27.0), #484 (N6, M129), #485 (M130), #486 (M131), #487 (G9, M114: the shell, Checks and
+  Build), #488 (M132).
+- **Seen in Edge for G9**, with a scratch copy of the example: "Ready · 4 warnings" on open; a
+  save made on Parts ran `file_stamps` and `run_checks` and did not redraw the page; the window
+  away, `substation.yaml` broken on disk, the window back: "1 error" and "Blocked", the toast
+  "substation.yaml changed on disk. Reloaded.", the located problem on Checks and Build's buttons
+  disabled; mended the same way: back to Ready. The disk check needs a `blur` before the `focus`.
+- **Open:** draft #475 (G13, waits for Ali); the fourth docs batch with this entry.
+- **Running when written:** see NEXT.md "In work".
+- **Next:** NEXT.md "Start here".
+
 ## 2026-11-28, evening: the gap closure's must-do list, 18 of 20 merged (Lead)
 
 - **Base:** main after #480. Ali said "Start work on NEXT.md points" and "I want everything to be
