@@ -53,4 +53,54 @@
     added: [['SEL-2730M-EXT-B', 'New device']], changed: [['RST2228-L1-24MM', 'unit_power_w 77 → 79'], ['SEL-3555-GW', 'inrush_a empty → 18'], ['FGR-60F', 'ordering_code FGR-60F → FGR-60F-BDL'], ['SEL-2488', 'height_u empty → 1'], ['SK3243-FAN', 'unit_power_w 87 → 85']],
     removed: []
   };
+
+  /* ---------- plan N19 (proposed): the figures the engine uses, with the source the record cites, and where a part is used ----------
+     Shapes follow what the API would return for one selected part (library_part_figures, library_part_usage). The sources are the
+     model's `sources` (ADR 0037): kind datasheet, contractor, measured or assumed, a reference and an optional date, for power, inrush,
+     the highest input voltage, height and ports only. Temperature, supply and the lowest input voltage have no source in the model. */
+  DB.devices.push({ id: 'SEL-9524-ANT', make: 'SEL', model: '9524 GPS antenna kit', cat: 'accessory', supply: '—', w: 0, verified: 'confirmed', alt: null });
+  const SRC = (kind, ref, date) => ({ kind, ref, date: date || null });
+  const F = (key, label, value, src, extra) => ({ key, label, value, src: src || null, ...(extra || {}) });
+  const RST = 'https://assets.new.siemens.com/siemens/assets/api/uuid:7c5d5b6f-4c7a-4917-b9d4-4781694f0bb6/di-pa-ci-rst2228-brochure-en.pdf';
+  const SEL = 'https://selinc.com/products/2730M/specs';
+  const rst = (ports) => [F('power', 'Rated power', ['77 W, continuous'], SRC('datasheet', RST)), F('supply', 'Supply', ['125 V DC, 2 supplies']),
+    F('range', 'Input range', ['88 to 300 V'], SRC('datasheet', RST), { note: 'For the highest value' }), F('inrush', 'Inrush', ['Not given'], null, { missing: true }),
+    F('mount', 'Mounting', ['Rack, 1 U'], SRC('datasheet', RST)), F('ports', 'Ports', ports, SRC('assumed', 'the spec’s example workbook')), F('temp', 'Temperature', ['−40 to 85 °C'])];
+  DB.figures = {
+    'RST2228-L2': rst(['20 × 1G SFP slot', '4 × 1G SFP slot, uplink']),
+    'RST2228-L1-24MM': [F('power', 'Rated power', ['77 W, continuous'], SRC('datasheet', RST)), F('supply', 'Supply', ['125 V DC, 2 supplies']),
+      F('range', 'Input range', ['88 to 300 V'], SRC('datasheet', RST), { note: 'For the highest value' }),
+      F('inrush', 'Inrush', ['3 A for 10 ms'], SRC('contractor', 'Cabinet vendor return, sheet DS-2210', '2026-10-31')),
+      F('mount', 'Mounting', ['Rack, 1 U'], SRC('datasheet', RST)), F('ports', 'Ports', ['24 × 100M MM', '4 × 1G SFP slot'], SRC('assumed', 'the spec’s example workbook')), F('temp', 'Temperature', ['−40 to 85 °C'])],
+    'SEL-2730M-EXT': [F('power', 'Rated power', ['23 W, continuous'], SRC('assumed', 'wattage from the project workbook, not yet cross-checked')), F('supply', 'Supply', ['125 V DC, 2 supplies']),
+      F('range', 'Input range', ['88 to 300 V'], SRC('datasheet', SEL), { note: 'For the highest value' }), F('inrush', 'Inrush', ['8 A for 10 ms'], SRC('datasheet', SEL)),
+      F('mount', 'Mounting', ['Rack, 1 U'], SRC('datasheet', SEL)), F('ports', 'Ports', ['16 × 100M MM', '4 × 1G RJ45'], SRC('datasheet', SEL)), F('temp', 'Temperature', ['−40 to 75 °C'])],
+    'SEL-3555-GW': [F('power', 'Rated power', ['150 W, continuous'], SRC('datasheet', 'https://selinc.com/products/3555/specs')), F('supply', 'Supply', ['125 V DC, 2 supplies']),
+      F('range', 'Input range', ['100 to 300 V'], SRC('datasheet', 'https://selinc.com/products/3555/specs'), { note: 'For the highest value' }), F('inrush', 'Inrush', ['20 A for 10 ms'], SRC('datasheet', 'https://selinc.com/products/3555/specs')),
+      F('mount', 'Mounting', ['Rack, 3 U'], SRC('datasheet', 'https://selinc.com/products/3555/specs')), F('ports', 'Ports', ['4 × 1G RJ45'], SRC('datasheet', 'https://selinc.com/products/3555/specs')), F('temp', 'Temperature', ['−40 to 75 °C'])],
+    'FGR-60F': [F('power', 'Rated power', ['24 W, continuous'], SRC('datasheet', 'https://www.fortinet.com/content/dam/fortinet/assets/data-sheets/FortiGate_Rugged_60F.pdf')), F('supply', 'Supply', ['125 V DC, 2 supplies']),
+      F('range', 'Input range', ['Not given'], null, { missing: true }), F('inrush', 'Inrush', ['10 A'], SRC('assumed', 'no figure published; the contractor’s value for a similar unit')),
+      F('mount', 'Mounting', ['Rack, 1 U'], SRC('datasheet', 'https://www.fortinet.com/content/dam/fortinet/assets/data-sheets/FortiGate_Rugged_60F.pdf')), F('ports', 'Ports', ['4 × 1G RJ45'], SRC('datasheet', 'https://www.fortinet.com/content/dam/fortinet/assets/data-sheets/FortiGate_Rugged_60F.pdf')), F('temp', 'Temperature', ['−40 to 75 °C'])],
+    'FOPP-96SM': [F('power', 'Rated power', ['Left out of the power total'], null, { plain: true }), F('mount', 'Mounting', ['Rack, 4 U'], SRC('assumed', 'the spec’s example workbook; the device database could not verify it')), F('cores', 'Fibre cores', ['96'])],
+    'FAN-716': [F('power', 'Rated power', ['60 W, continuous'], SRC('datasheet', 'https://www.rittal.com/com-en/SK3243')), F('supply', 'Supply', ['230 V AC']), F('inrush', 'Inrush', ['Not given'], null, { missing: true }),
+      F('mount', 'Mounting', ['DIN rail'], SRC('datasheet', 'https://www.rittal.com/com-en/SK3243')), F('temp', 'Temperature', ['−20 to 70 °C'])]
+  };
+  /* a part with no entry: the figures the list already shows, with no source recorded */
+  DB.figuresOf = (d) => DB.figures[d.id] || [F('power', 'Rated power', [d.w ? `${d.w} W` : 'Left out of the power total'], null, { nosrc: !!d.w }), F('supply', 'Supply', [d.supply === '—' ? 'No supply' : d.supply]), F('mount', 'Mounting', ['Not given'], null, { missing: true })];
+  DB.assumedOf = (d) => (DB.figures[d.id] || []).filter((f) => f.src && f.src.kind === 'assumed').map((f) => f.label.toLowerCase());
+
+  /* where a part is used, across the projects the app lists (Home): what library_part_usage returns for one part */
+  const use = (text, go) => ({ text, go });
+  const usage = (projects, brought = [], unread = 0) => ({ scanned: { projects: 3, substations: 5, unreadable: unread }, projects, brought });
+  const ep = (subs) => ({ id: 'ep132', name: 'Eastern Province 132 kV Programme (example)', path: 'D:\\Projects\\eastern-province', lib: '1.4.0', subs });
+  const sb = (subs) => ({ id: 'sub-b', name: 'Substation B PSA upgrade', path: 'D:\\Projects\\substation-b', lib: '1.3.2', subs });
+  const tr = { id: 'training', name: 'Training example', path: 'C:\\Users\\Ali\\Documents\\bomgen-example', lib: '1.4.0', subs: [{ id: 't01', name: 'Training substation', unread: 'Its files have 2 errors, so its rows were not read. Open Checks there.' }] };
+  DB.usage = {
+    'RST2228-L1-24MM': usage([ep([{ id: 'gis01', name: 'GIS Substation 01', uses: [use('Parts: L1 switch', '#/parts'), use('WS Console, hand-written: 1 device', '#/panels/ws/devices')] }, { id: 'gis02', name: 'GIS Substation 02', uses: [use('Parts: L1 switch', '#/parts')] }]),
+      sb([{ id: 'b01', name: 'Substation B', uses: [use('Parts: L1 switch', '#/parts')] }]), tr], [], 1),
+    'RST2228-L2': usage([ep([{ id: 'gis01', name: 'GIS Substation 01', uses: [use('Parts: L2 switch', '#/parts')] }, { id: 'gis02', name: 'GIS Substation 02', uses: [use('Parts: L2 switch', '#/parts')] }]), sb([{ id: 'b01', name: 'Substation B', uses: [use('Parts: L2 switch', '#/parts')] }]), tr], [], 1),
+    'SEL-2488': usage([ep([{ id: 'gis01', name: 'GIS Substation 01', uses: [use('Parts: Time server clock', '#/parts')] }]), tr], [], 1),
+    'SEL-9524-ANT': usage([ep([{ id: 'gis01', name: 'GIS Substation 01', uses: [use('Loose material: 1 item', '#/loose')] }]), tr], [{ id: 'SEL-2488', name: 'SEL SEL-2488', how: 'comes with it' }], 1)
+  };
+  DB.usageNone = usage([], [], 1);
 })();
