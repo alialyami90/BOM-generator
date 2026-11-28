@@ -1741,18 +1741,23 @@ done and carry no number. **M129** (N6) the library banner on Home, done (#484, 
 by `parts-network`, `panel-detailing` and `panel-layout`, done (#485, #486, #488; Q146,
 Q148). **M133** is the fix list's enabling rows (N11.9, N11.10, N11.13, N11.16): a label
 and a panel name on every problem and check, the error envelope's located problems and
-the Checks table in G8's words; built by `issue-outputs`, in review. **M134** (N14) the
+the Checks table in G8's words, done (#498, Q154). **M134** (N14) the
 cable manager and the serial cable as catalogue roles: draft #495, waits for Ali (Q151, a
 proposed line in ADR 0017). **M135** the design of N19 (the Library detail pane, where
 used, one part picker), a proposal that waits for Ali (#494, Q153), and four design
 rulings. **M136** (N16) the board shows its keys and announces a delete, done (#493,
 Q152). **M137** (N16) the shell: the theme follows Windows and is remembered, greyed rail
 items say why, a screen change sets the title and the focus, two contrasts, done (#496).
-**M138** (N4) the device records are cached, in work by `library-parts`. **M139** the
-rulings of M135 on the rack screens (the waist mark; one numbering of rows that share a
-label; "(1 of 2)"), in work by `panel-layout`. **M140** the designs of the Library list's
-search, filters and sorting (N2), the keys and glossary dialog (D7) and the device
-editor's missing fields (N12), in work by `ui-design`.
+**M138** (N4) the device records are cached, done (#499, Q155). **M139** the rulings of
+M135 on the rack screens (the waist mark; one numbering of rows that share a label;
+"(2 of 3)"), done (#500, Q156). **M140** the designs of the Library list's search, filters
+and sorting (N2), the keys and words dialog (D7) and the device editor's missing fields
+(N12), proposals that wait for Ali (#502, Q157). **M141** the polish rows of
+`setup-design-basis`, with the label and place on its two problem lists, in work.
+**M142** the panel editor's follow-ups (the Reason dialog, a branch MCB's label, the
+hand-written banner), done (#503, Q158). **M143** the polish rows of `issue-outputs` and
+the cheaper readiness call for the lists (Q149 (1)), in work. **M144** the lead's Loose
+material rows, done (#501). **M105** is in work by `library-parts` (psa-devices 1.29.0).
 
 ### M101–M105 — Library expansion (audit of 2026-11-27)
 
@@ -2791,3 +2796,45 @@ multi-unit row reads (a) "(1 of 2)", so it cannot be taken for a numbered row (r
 work as M139); (b) its unit number, with the row number in another form. (6) A source for the
 temperature class and the lowest input voltage needs a model change and an ADR (the "Later" list,
 L9); the design shows none until then.
+
+**Q154 — Labels on problems and checks** (M133, #498). *Open; (a) built for each.* (1) An
+unexpected failure reads (a) "Something went wrong inside the app. Try again, and if it happens
+again tell the person who supports this app what you were doing.", which also fits a toast and
+does not promise that nothing was changed (recommended); (b) the polish list's sentence word for
+word; (c) a "while …" phrase per call. (2) An override on a Parts row is named (a) by make and
+model, "Unit power, SEL SEL-2440" (recommended); (b) by the row's role as well, which needs the
+role labels moved below the app (see Q156 (1)). (3) When errors stop the engine, Checks shows (a)
+one "Not checked" row with the engine's sentence (recommended); (b) how many checks did not run.
+
+**Q155 — The cached device records** (M138, #499). *Open; (a) built or planned.* (1) The cache is
+keyed on (a) each file's name and bytes, so a stale answer is impossible, at about 2 ms a call
+(recommended); (b) the files' stamps, 1.5 ms less, with a same-size rewrite within one clock tick
+not seen. (2) A device call still spends 35 to 55 ms validating the library again and applying
+pending edits: (a) its own item after N2, measured the same way (recommended); (b) leave it.
+
+**Q156 — Names on the rack screens** (M139, #500). *Open; (a) built or planned.* (1) The layout's
+sentences still name a row by make and model ("Siemens RST-2228 (2 of 3, side A)"), as the engine
+cannot reach the labels in the app: (a) the label tables and the numbering move to a small module
+below the app, so Checks, the command line and both screens read alike (recommended, planned for
+`parts-network`); (b) the app passes names to the screens only; (c) leave make and model. (2)
+"(n of N)" counts (a) per side, the side being in the badge (recommended); (b) across both sides.
+(3) The board draws no waist mark, as its data carries no waist height: (a) a later milestone adds
+it (recommended); (b) the board stays without one.
+
+**Q157 — The designs of M140** (#502, proposed). *Open; waits for Ali's look at the prototype.*
+The ten questions are in `docs/ui/screens.md` as M140-1 to 10, each with a recommendation: where
+the Library list's filters sit (a popover with chips); the detail pane below 944 px (its own view
+with Back); the default order (the library's own); the description in the search (yes, in the
+list and the picker); a sort by power (not offered); the board's `?` (opens the shared dialog);
+the Help button until the dialog exists (hidden); what the editor's `note` is (the note on the
+last change); when the new editor fields show (when they apply or hold a value); "Dual feed" and
+"Rack-mount" as chips in the picker too.
+
+**Q158 — The panel editor's follow-ups** (M142, #503). *Open; built as stated.* (1) A branch MCB's
+label on Checks: (a) the unit's tag only, as the polish row wrote it; (b) the breaker's own tag
+too, "Branch MCB PSA1-Q1.1 for power supply 1 of Siemens RST-2228 (PSA1-L2-ESW-A01)" (built, on
+the lead's review: a row with a label does not show its subject, so the breaker's tag would have
+gone from Checks); (c) the shorter "Siemens RST-2228, supply 1", which repeats six times a panel.
+(2) The branch check's message ("2 A for L2_ESW_A01 PS1: running 0.80 A, floor 2 A; set by
+floor") is pinned by the golden check report: (a) decide it with the engine's other check
+messages (recommended, the polish list's N11.1 to N11.8); (b) reword it now.

@@ -10,7 +10,7 @@ rather than copy it.
 ## 1. Overview (2026-11-04)
 
 - **2026-11-28: main is ahead of v0.6.0 by the unreleased M96 to M100 and the gap closure's
-  work** (#445 to #496, CHECKPOINT.md has the list; `CHANGELOG.md` `[Unreleased]` has every
+  work** (#445 to #503, CHECKPOINT.md has the list; `CHANGELOG.md` `[Unreleased]` has every
   entry). psa-devices is 1.28.0, written once in `data/library/VERSION` with its notes in
   `data/library/NOTES.md` (N5). New since v0.6.0, in short: the checks `supply`, `sfp_make`,
   `sfp_choice` and `ac_main`, and `dc_main`'s branch warning; `App.failure` (the failure block),
@@ -22,8 +22,13 @@ rather than copy it.
   `part_name` on board and preview units (M132); `settings.json` in the app home for a
   dismissed library banner (M129) and the theme (`app/settings.py`, M137); `readiness` on
   each row of the Home and Project lists (`app/projects.py`, G9); function tags written by
-  `data/library/build.py` `_tags` (M101). The sections below are not rewritten for these
-  yet.
+  `data/library/build.py` `_tags` (M101); `label`, `where` and `panel_name` on every located
+  problem and `label` and `panel_name` on every check item, made by `described()` in
+  `app/substations.py` (M133); the parsed device records cached in
+  `library_store/device_db.py`, read-only (M138); one numbering of rows that share a label,
+  `numbered_labels` in `app/parts.py` with `row_names` and `unit_name` in
+  `app/device_preview.py` (M139); `BranchMcb.make_model` (M142). The sections below are
+  not rewritten for these yet.
 - Repo `alialyami90/BOM-generator`, default branch `main`, at `6bc9721` (#392, the v0.5.0
   release). Check open PRs with `list_pull_requests` before starting.
 - **Where work runs (2026-11-10):** Claude cloud sessions and GitHub Actions, with Ali's Windows
