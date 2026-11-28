@@ -70,8 +70,8 @@ def test_the_researched_database_loads_and_keys_on_part_id() -> None:
 
     expected = sum(len(yaml.safe_load(data)["records"]) for data in files.values())
     # + the RedBox and the media converter (finding 34), + 23 feature-part records (plan M102),
-    # + 15 new-class records (plan M104)
-    assert len(records) == expected == 104
+    # + 15 new-class records (plan M104), + 7 of its second run (gateway, RedBox, converters)
+    assert len(records) == expected == 111
     switch = records["RST2228-L1-24MM"]
     assert isinstance(switch, DeviceRecord)
     assert switch.kind == "device"

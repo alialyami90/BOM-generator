@@ -23,11 +23,17 @@
     layout: { overrides: [], removed: [], history: [], selected: '', openOverrides: false },
     selectedDevice: 'RST2228-L1-24MM',
     yamlError: true,
-    density: 'default'
+    density: 'default',
+    dbConfirmed: new Set(),    // design basis values the engineer has confirmed in this session
+    designBasis: 'confirmed'   // confirmed | assumed (N8: a new substation starts with its design basis filled in and marked Assumed)
   };
   const ACTIONS = {};
   const SCREENS = {};
-  const counts = () => ({ errors: S.checks === 'errors' ? DB.problems.filter((p) => p.sev === 'error').length : 0, warnings: DB.problems.filter((p) => p.sev === 'warning').length });
+  const counts = () => ({ errors: S.checks === 'errors' ? DB.problems.filter((p) => p.sev === 'error').length : 0, warnings: DB.problems.filter((p) => p.sev === 'warning').length + (assumedLeft().length ? 1 : 0) });
+  /* N8: the substation whose design basis a new one was filled in from */
+  const designBasisFrom = () => 'GIS Substation 01';
+  const BASIS = [['dc', 'DC supply voltage', 'DC voltage'], ['ac', 'AC supply voltage', 'AC voltage'], ['sync', 'Time synchronisation', 'time sync'], ['scope', 'Purdue scope', 'Purdue scope'], ['vendor', 'Vendor list', 'vendor list']];
+  const assumedLeft = () => (S.designBasis === 'assumed' ? BASIS.filter(([k]) => !S.dbConfirmed.has(k)) : []);
 
   const isBlank = () => { const x = curSub(); return !!(x && x.blank); };
   const clearEdits = () => { S.dirty = false; S.changed.clear(); S.invalid.clear(); };
@@ -65,15 +71,39 @@
       <button class="btn btn--primary" data-action="save-all" ${bad ? 'disabled' : ''}>${icon('save')}${lib ? 'Save device' : 'Save changes'} <kbd class="kbd">Ctrl+S</kbd></button></div>`;
   }
 
+
+  /* N9 (M127): the one key map of the Panels board and Panel layout, and the one place it is shown */
+  const KEYMAP = [['Enter or Space', 'Select the unit, or clear the selection'], ['Alt + ↑ or ↓', 'Move it up or down one place'], ['Alt + ← or →', 'Move it to the next panel (a pair to the next pair)'], ['P', 'Pin it where it is'], ['U', 'Unpin it'], ['O', 'Open its row on Parts'], ['Delete', 'Delete it from the BOM (a pair goes together)'], ['Ctrl + Z', 'Undo the last change'], ['Esc', 'Cancel a drag, or clear the selection'], ['?', 'Show these keys']];
+  const keysButton = () => `<span class="keys-wrap"><button class="btn btn--ghost btn--sm" data-action="keys-toggle" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="Shift+/">${icon('keys')}Keys</button></span>`;
+  function keysToggle(open) {
+    const old = $('.keys-pop'); const btn = $('[data-action="keys-toggle"]');
+    if (old && open !== true) { old.remove(); if (btn) { btn.setAttribute('aria-expanded', 'false'); btn.focus(); } return; }
+    if (old || !btn) return;
+    btn.parentElement.insertAdjacentHTML('beforeend', `<div class="keys-pop" role="dialog" aria-label="Keys for the racks"><h3>Keys, with a unit selected</h3><dl class="keys-list">${KEYMAP.map(([k, t]) => `<dt>${k.split(' ').map((x) => (/^(or|\+)$/.test(x) ? x : `<kbd class="kbd">${x}</kbd>`)).join(' ')}</dt><dd>${t}</dd>`).join('')}</dl><p class="muted small" style="margin-top:var(--space-3)">The same keys work on the Panels board and on Panel layout. Drag a unit to move it; hold Alt to move one unit of a pair.</p></div>`);
+    btn.setAttribute('aria-expanded', 'true');
+  }
+  ACTIONS['keys-toggle'] = () => keysToggle();
+  document.addEventListener('keydown', (e) => {
+    const rack = /^#\/(panels|device-preview)/.test(location.hash) && !/^#\/panels\/\w/.test(location.hash);
+    if (e.key === 'Escape' && $('.keys-pop')) { e.stopPropagation(); keysToggle(); }
+    else if (rack && e.key === '?' && !e.target.closest('input, textarea, select') && !$('#overlay .dialog')) { e.preventDefault(); keysToggle(); }
+  }, true);
+  document.addEventListener('click', (e) => { if (!e.target.closest('.keys-wrap')) { const o = $('.keys-pop'); if (o) { o.remove(); const b = $('[data-action="keys-toggle"]'); if (b) b.setAttribute('aria-expanded', 'false'); } } });
+
   /* ---------- overlay: dialog, toast ---------- */
   let lastFocus = null;
   function dialog({ title, body, actions }) {
     lastFocus = document.activeElement;
     const ov = $('#overlay');
     ov.innerHTML = `<div class="scrim" data-action="scrim"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title"><h2 id="dlg-title">${title}</h2><div class="body">${body}</div><div class="foot">${actions}</div></div></div>`;
-    const first = $('.dialog .btn--primary, .dialog .btn', ov);
+    /* G4: a dialog with a field opens in its first field and Enter presses the primary action; one without keeps Cancel */
+    const first = $('.dialog input:not([type="checkbox"]):not([type="radio"]), .dialog select', ov) || $('.dialog .btn--primary, .dialog .btn', ov);
     first && first.focus();
   }
+  document.addEventListener('keydown', (e) => {
+    const f = e.target; if (e.key !== 'Enter' || e.defaultPrevented || !f.closest || !f.closest('.dialog') || f.tagName !== 'INPUT' || ['checkbox', 'radio'].includes(f.type)) return;
+    const go = $('.dialog .foot .btn--primary'); if (go && !go.disabled) { e.preventDefault(); go.click(); }
+  });
   function closeDialog() { $('#overlay').innerHTML = ''; if (lastFocus && lastFocus.focus) lastFocus.focus(); }
   function toast(text, ic = 'check', undo = null) {
     const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = `${icon(ic)}<span>${esc(text)}</span>${undo ? '<button class="toast-btn" data-toast-undo>Undo</button>' : ''}`;
@@ -120,12 +150,12 @@
       <div class="nav-group">Substation</div>${switcher}
       ${navItem('#/settings', 'file', 'Settings', ns ? icon('check') : '', 'ok', !ns, r === 'settings')}
       ${navItem('#/parts', 'parts', 'Parts', ns ? (partsNew ? `${icon('warn')}Not set up` : partsBad ? `${icon('error')}1 error` : icon('check')) : '', partsNew ? 'warn' : partsBad ? 'bad' : 'ok', !ns, r === 'parts' || r === 'network')}
-      ${navItem('#/device-preview', 'elevation', 'Device preview', '', '', !ns || partsNew, r === 'device-preview')}
+      ${navItem('#/device-preview', 'elevation', 'Panel layout', '', '', !ns || partsNew, r === 'device-preview')}
       ${navItem('#/panels', 'panels', 'Panels', ns ? String(isBlank() ? 0 : DB.panels.length) : '', '', !ns, r === 'panels')}
       ${navItem('#/loose', 'pkg', 'Loose material', ns ? String(isBlank() ? 0 : (DB.sub.loose || []).length) : '', '', !ns, r === 'loose')}
       <div class="nav-group">Verify and issue</div>
       ${navItem('#/checks', 'checks', 'Checks', ns ? (c.errors ? `${icon('error')}${c.errors} errors` : `${icon('check')}Clear`) : '', c.errors ? 'bad' : 'ok', !ns, r === 'checks')}
-      ${navItem('#/preview', 'preview', 'Preview', '', '', !ns, r === 'preview')}
+      ${navItem('#/preview', 'preview', 'Workbook preview', '', '', !ns, r === 'preview')}
       ${navItem('#/build', 'build', 'Build', buildTail, c.errors ? 'bad' : 'ok', !ns, r === 'build')}` : ''}
       <div class="nav-foot">App 0.2.0<br>Works offline. Nothing leaves this PC.</div>`;
   }
@@ -164,8 +194,9 @@
       ${sel('checks', 'Validation', [['errors', '2 errors, 4 warnings'], ['clean', 'No errors, 4 warnings']], S.checks)}
       ${sel('importScenario', 'Library package', Object.entries(DB.importScenarios).map(([k, v]) => [k, v.label]), S.importScenario)}
       ${sel('build', 'Build result', [['ready', 'Ready'], ['building', 'Building'], ['success', 'Success'], ['locked', 'Failed: file open in Excel']], S.build)}
-      ${sel('partsState', 'Parts page (M22)', [['clean', 'Set up, overrides shown'], ['new', 'New substation'], ['invalid', 'An invalid override'], ['missing', 'A part not in the library'], ['many', '24 rows']], S.partsState || 'clean')}
-      ${sel('previewState', 'Device preview (M22)', [['clean', 'Placed, two warnings'], ['overflow', 'A panel overflows'], ['nowaist', 'KVM cannot sit at waist height'], ['error', 'Engine error'], ['unsaved', 'Unsaved changes on Parts']], S.previewState || 'clean')}
+      ${sel('partsState', 'Parts page (M22)', [['clean', 'Set up, one row focused (N10)'], ['draft', 'Unsaved draft on two rows (N10)'], ['new', 'New substation'], ['invalid', 'An invalid override'], ['missing', 'A part not in the library'], ['many', '24 rows']], S.partsState || 'clean')}
+      ${sel('designBasis', 'Design basis (N8)', [['confirmed', 'Confirmed'], ['assumed', 'Five values assumed']], S.designBasis)}
+      ${sel('previewState', 'Panel layout (M22)', [['clean', 'Placed, two warnings'], ['overflow', 'A panel overflows'], ['nowaist', 'KVM cannot sit at waist height'], ['error', 'Engine error'], ['unsaved', 'Unsaved changes on Parts']], S.previewState || 'clean')}
       ${sel('density', 'Table density', [['default', 'Default (28 px rows)'], ['comfort', 'Comfortable (36 px rows)']], S.density)}
     </div>`;
   }
@@ -240,9 +271,10 @@
     if (k === 'firstRun' || k === 'launch') go('#/home');
     if (k === 'partsState') { S.pp = null; App.clearEdits(); go('#/parts'); }
     if (k === 'previewState') { S.dp = null; go('#/device-preview'); }
+    if (k === 'designBasis') { S.dbConfirmed = new Set(); go('#/settings/basis'); }
     render(); const p = $('#proto-panel'); if (!p) ACTIONS.proto();
   };
   window.addEventListener('hashchange', () => { render(); $('#main').scrollTop = 0; });
 
-  window.App = { isBlank, clearEdits, saveBar, $, $$, esc, S, ACTIONS, SCREENS, counts, badge, verified, banner, tabs, field, input, select, pageHead, illus, dialog, closeDialog, toast, go, render, route, hasProject, hasSub, curProject, curSub, renderStatus };
+  window.App = { keysButton, designBasisFrom, BASIS, assumedLeft, isBlank, clearEdits, saveBar, $, $$, esc, S, ACTIONS, SCREENS, counts, badge, verified, banner, tabs, field, input, select, pageHead, illus, dialog, closeDialog, toast, go, render, route, hasProject, hasSub, curProject, curSub, renderStatus };
 })();

@@ -129,13 +129,14 @@
     const partner = selInfo && selInfo.d.pair ? r.panels.flatMap((p) => p.devices).find((d) => d.pair === selInfo.d.pair && d.id !== sel) : null;
     const nChanges = L().overrides.length + L().removed.length;
     return `<div class="board-wrap">
-      <div class="board-bar" role="status" aria-live="polite">
+      <div class="board-bar" role="status" aria-live="polite"><div class="rack-say" id="rack-say" hidden></div>
         ${L().error ? banner('bad', `<b>Not moved.</b> ${esc(L().error)}`, '<button class="btn btn--secondary btn--sm" data-action="dismiss-layout-error">Dismiss</button>') : ''}
         ${selInfo ? `<div class="sel-bar"><span><b>${esc(selInfo.d.name)}</b> <span class="mono muted">${esc(selInfo.d.tag)}</span> · ${selInfo.d.side ? 'Side ' + selInfo.d.side : 'Common'} · ${selInfo.d.dev} U${selInfo.d.cm ? ' + 1 U cable manager' : ''}</span><span class="sp"></span>
-          ${selInfo.d.redundant ? `<button class="btn btn--secondary btn--sm" data-action="move-dialog" data-mode="pair">${icon('move')}Move pair…</button><button class="btn btn--ghost btn--sm" data-action="move-dialog" data-mode="unit">Move this unit only…</button>` : `<button class="btn btn--secondary btn--sm" data-action="move-dialog" data-mode="unit">${icon('move')}Move…</button>`}
-          ${pinOf(selInfo.d) ? `<button class="btn btn--ghost btn--sm" data-action="unpin-dev">${icon('pin')}Unpin</button>` : `<button class="btn btn--ghost btn--sm" data-action="pin-dev">${icon('pin')}Pin here</button>`}
-          <button class="btn btn--ghost btn--sm" data-action="delete-dev">${icon('trash')}${selInfo.d.redundant ? 'Delete pair' : 'Delete'}</button><button class="btn btn--ghost btn--icon btn--sm" data-action="clear-sel" aria-label="Clear selection">${icon('x')}</button></div>`
-          : `<div class="row board-hint"><span class="muted small">Select a device to see its tag, drag it to a panel or a position, or pin it. ${icon('grip')} Blank plates are shown as gaps and are not in the BOM. A switch, firewall or patch panel counts with its 1 U cable manager.</span><span class="sp"></span>
+          ${selInfo.d.redundant ? `<button class="btn btn--secondary btn--sm" data-action="move-dialog" data-mode="pair" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight">${icon('move')}Move pair…</button><button class="btn btn--ghost btn--sm" data-action="move-dialog" data-mode="unit">Move this unit only…</button>` : `<button class="btn btn--secondary btn--sm" data-action="move-dialog" data-mode="unit">${icon('move')}Move…</button>`}
+          ${pinOf(selInfo.d) ? `<button class="btn btn--ghost btn--sm" data-action="unpin-dev" aria-keyshortcuts="U" title="Unpin (U)">${icon('pin')}Unpin</button>` : `<button class="btn btn--ghost btn--sm" data-action="pin-dev" aria-keyshortcuts="P" title="Pin here (P)">${icon('pin')}Pin here</button>`}
+          <button class="btn btn--ghost btn--sm" data-action="open-parts" aria-keyshortcuts="O" title="Open its row on Parts (O)">${icon('parts')}Open on Parts</button>
+          <button class="btn btn--ghost btn--sm" data-action="delete-dev" aria-keyshortcuts="Delete" title="Delete from the BOM (Delete)">${icon('trash')}${selInfo.d.redundant ? 'Delete pair' : 'Delete'}</button>${App.keysButton()}<button class="btn btn--ghost btn--icon btn--sm" data-action="clear-sel" aria-label="Clear selection">${icon('x')}</button></div>`
+          : `<div class="row board-hint"><span class="muted small">Select a unit to see its tag, drag it to a panel or a position, or pin it. Press ? for the keys. Blank plates are shown as gaps and are not in the BOM. A switch, firewall or patch panel counts with its 1 U cable manager.</span><span class="sp"></span>${App.keysButton()}
           <button class="btn btn--ghost btn--sm" data-action="toggle-changes" aria-expanded="${L().openOverrides}">${nChanges ? [L().overrides.length ? `${L().overrides.length} pinned` : '', L().removed.length ? `${L().removed.length} deleted` : ''].filter(Boolean).join(' · ') : 'Nothing pinned or deleted'}${icon('chevd')}</button></div>`}
         ${L().openOverrides && !selInfo ? changesList() : ''}
       </div>
@@ -149,6 +150,8 @@
     return `<ul class="changes">${rows.join('') || '<li class="muted">Nothing is pinned or deleted. Every device is where the layout put it.</li>'}</ul>`;
   }
 
+  const waistU = () => Math.round((DB.preview.waistMm - DB.preview.rackStartMm) / 44.45);
+  const ruler = (n) => Array.from({ length: Math.floor(n / 5) }, (_, i) => (i + 1) * 5).filter((k) => Math.abs(k - waistU()) > 1).map((k) => `<span style="top:${(n - k) * U + 2}px">${k}</span>`).join('') + `<span class="is-waist" style="top:${(n - waistU()) * U + 2}px" title="Waist height ${DB.preview.waistMm} mm">${waistU()}</span>`;
   function column(p, sel, partner) {
     const pct = Math.round((p.used / p.capacity) * 100);
     const full = p.free < 3;
@@ -156,15 +159,16 @@
     p.devices.forEach((d, i) => {
       if (i) cards.push(`<div class="plate" style="height:${U}px" title="Blank plate (not in the BOM)"></div>`);
       const isSel = d.id === sel, isPartner = partner && partner.id === d.id;
-      cards.push(`<div class="dev ${d.cm ? 'has-cm' : ''} ${isSel ? 'is-sel' : ''} ${isPartner ? 'is-partner' : ''} ${d.pinned ? 'is-pinned' : ''}" draggable="true" tabindex="0" role="button" aria-pressed="${isSel}" data-action="select-dev" data-dev="${d.id}" data-pair="${d.pair}" style="height:${d.h * U}px"
-        aria-label="${esc(d.name)}${d.side ? ', side ' + d.side : ', common'}, ${d.h} U${d.cm ? ` including a 1 U cable manager` : ''}, tag ${esc(d.tag)}${d.moved ? ', pinned' : ''}" title="${esc(d.tag)}">
-        <span class="dev-row" style="height:${d.dev * U - 2}px"><span class="dev-grip">${icon('grip')}</span><span class="dev-main"><b>${esc(d.name)}</b>${d.dev >= 2 ? `<span class="mono">${esc(d.tag)}</span>` : ''}</span>${d.pinned ? `<span class="dev-flag" title="Pinned: stays here when the network changes">${icon('pin')}</span>` : ''}<span class="dev-u">${d.dev} U</span></span>${d.cm ? '<span class="dev-cm">Cable manager<span class="dev-u">1 U</span></span>' : ''}</div>`);
+      cards.push(`<div class="dev ${d.cm ? 'has-cm' : ''} ${isSel ? 'is-sel' : ''} ${isPartner ? 'is-partner' : ''} ${d.pinned ? 'is-pinned' : ''}" draggable="true" tabindex="0" role="button" aria-pressed="${isSel}" data-action="select-dev" data-dev="${d.id}" data-pair="${d.pair}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight P U O Delete" style="height:${d.h * U}px"
+        aria-label="${esc(d.name)}${d.side ? ', side ' + d.side : ', common'}, ${d.dev} U${d.cm ? ` and a 1 U cable manager` : ''}, tag ${esc(d.tag)}${d.pinned ? ', pinned' : ''}" title="${esc(d.tag)}">
+        <span class="dev-row" style="height:${d.dev * U - 2}px"><span class="dev-main"><b>${esc(d.name)}</b>${d.dev >= 2 ? `<span class="mono">${esc(d.tag)}</span>` : ''}</span>${d.pinned ? `<span class="dev-flag" title="Pinned: stays here when the network changes">${icon('pin')}</span>` : ''}<span class="dev-u">${d.dev} U</span></span>${d.cm ? '<span class="dev-cm">Cable manager<span class="dev-u">1 U</span></span>' : ''}</div>`);
     });
     return `<section class="bcol" data-panel="${p.n}" aria-label="${esc(p.name)}, side ${p.side}, ${p.used} of ${p.capacity} U used">
-      <header><a href="#/panels/${p.id}"><b>${esc(p.name)}</b></a><span class="badge badge--plain">Side ${p.side}</span></header>
+      <header><a class="bcol-name" href="#/panels/${p.id}" title="Open ${esc(p.name)}"><b>${esc(p.name)}</b></a><span class="badge badge--plain">Side ${p.side}</span></header>
       <div class="umeter ${full ? 'is-full' : ''}" role="img" aria-label="${p.used} of ${p.capacity} U used"><i style="width:${pct}%"></i></div>
-      <div class="ulabel"><b>${p.used}</b> of ${p.capacity} U used · ${p.free} U free</div>
-      <div class="rack">${cards.join('')}${p.free > 0 ? `<div class="freeu" style="height:${p.free * U}px">${p.free} U free</div>` : ''}<div class="reserve" style="height:${p.reserved * U}px"><span>${p.reserved} U kept free for expansion</span></div></div>
+      <div class="rack-meta"><div class="ulabel"><b>${p.used}</b> of ${p.capacity} U used · ${p.free} U free</div><div class="ulabel"><span class="elev-key">waist ${DB.preview.waistMm} mm</span></div></div>
+      <div class="rack-wrap"><div class="rack-ruler" aria-hidden="true" style="height:${p.capacity * U}px">${ruler(p.capacity)}</div>
+      <div class="rack">${cards.join('')}${p.free > 0 ? `<div class="freeu" style="height:${p.free * U}px">${p.free} U free</div>` : ''}<div class="reserve" style="height:${p.reserved * U}px"><span>${p.reserved} U kept free for expansion</span></div><div class="rack-waist" style="top:${(p.capacity - waistU()) * U + 2}px" aria-hidden="true"></div></div></div>
       <footer>${p.din} DIN-rail parts · no rack space</footer></section>`;
   }
 
@@ -177,6 +181,7 @@
     return true;
   };
   ACTIONS['select-dev'] = (el, e) => { if (e.target.closest('a')) return; L().selected = L().selected === el.dataset.dev ? '' : el.dataset.dev; App.render(); const n = $(`[data-dev="${el.dataset.dev}"]`); n && n.focus(); };
+  const refocus = (id) => { const n = $(`[data-dev="${id}"]`); if (n) n.focus(); };
   ACTIONS['clear-sel'] = () => { L().selected = ''; App.render(); };
   ACTIONS['dismiss-layout-error'] = () => { L().error = ''; App.render(); };
   ACTIONS['toggle-changes'] = () => { L().openOverrides = !L().openOverrides; App.render(); };
@@ -189,12 +194,12 @@
   };
   ACTIONS['pin-dev'] = () => {
     const info = findDev(result(), L().selected); if (!info) return; const d = info.d;
-    snapshot(); L().overrides.push(d.redundant ? { pair: d.pair, pairIndex: Math.ceil(info.p.n / 2), pos: d.pos } : { unit: d.id, panel: info.p.n, pos: d.pos }); App.render();
+    snapshot(); L().overrides.push(d.redundant ? { pair: d.pair, pairIndex: Math.ceil(info.p.n / 2), pos: d.pos } : { unit: d.id, panel: info.p.n, pos: d.pos }); App.render(); refocus(d.id);
     toast(`Pinned ${d.name}${d.redundant ? ' (both units)' : ''} to ${info.p.name}`, 'pin', () => ACTIONS['undo-layout']());
   };
   ACTIONS['unpin-dev'] = () => {
     const info = findDev(result(), L().selected); if (!info) return; const o = pinOf(info.d); if (!o) return;
-    snapshot(); L().overrides.splice(L().overrides.indexOf(o), 1); App.render();
+    snapshot(); L().overrides.splice(L().overrides.indexOf(o), 1); App.render(); refocus(info.d.id);
     toast(`Unpinned ${info.d.name}. The layout places it again.`, 'pin', () => ACTIONS['undo-layout']());
   };
   ACTIONS['reset-layout'] = () => dialog({ title: 'Reset to automatic?', body: `<p>The layout places everything again and ${L().overrides.length + L().removed.length} pinned or deleted ${L().overrides.length + L().removed.length > 1 ? 'devices are' : 'device is'} released: ${L().overrides.length} pin${L().overrides.length === 1 ? '' : 's'} and ${L().removed.length} deletion${L().removed.length === 1 ? '' : 's'}. You can undo this straight after.</p>`, actions: '<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="reset-confirm">Reset to automatic</button>' });
@@ -239,25 +244,27 @@
     const ln = document.createElement('div'); ln.className = 'drop-line'; ln.style.top = y + 'px'; rack.appendChild(ln);
   };
   document.addEventListener('dragstart', (e) => { const c = e.target.closest && e.target.closest('.dev'); if (!c) return; const info = findDev(result(), c.dataset.dev); drag = { id: c.dataset.dev, pair: info.d.pair, redundant: info.d.redundant, mode: e.altKey ? 'unit' : 'pair', from: info.p.n, fromPos: info.d.pos, name: info.d.name }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.dataset.dev); c.classList.add('is-dragging'); });
+  const say = (kind, msg) => { const l = $('#rack-say'); if (!l) return; l.hidden = !kind; l.classList.remove('is-ok', 'is-bad'); if (kind) { if (kind !== 'idle') l.classList.add(kind === 'ok' ? 'is-ok' : 'is-bad'); l.innerHTML = `${icon(kind === 'ok' ? 'check' : kind === 'bad' ? 'error' : 'info')}<span>${msg}</span>`; } };
   document.addEventListener('dragover', (e) => {
-    const col = e.target.closest && e.target.closest('.bcol'); if (!drag || !col) return;
+    const col = e.target.closest && e.target.closest('.bcol'); if (!drag) return; if (!col) { say('idle', `Drag over a panel to place ${esc(drag.name)}. Esc cancels.`); return; }
     const n = +col.dataset.panel; let idx = indexAt(col, e.clientY); if (n === drag.from && idx > drag.fromPos) idx -= 1; drag.pos = idx;
     const mv = targetFor(drag, n); const c = Engine.canMove(mv, L().overrides, L().removed);
     clearDrop(); const same = $$('.bcol').filter((x) => (mv.pair ? Math.ceil(+x.dataset.panel / 2) === mv.pairIndex : +x.dataset.panel === n));
     same.forEach((x) => x.classList.add(c.ok ? 'drop-ok' : 'drop-bad'));
     if (c.ok) same.forEach((x) => lineAt(x, +x.dataset.panel === n ? indexAt(x, e.clientY) : Math.min(idx, $$('.dev', x).length)));
+    say(c.ok ? 'ok' : 'bad', c.ok ? `Drop to pin ${esc(drag.name)}${mv.pair ? ' (pair)' : ''} to ${mv.pair ? `panels ${2 * mv.pairIndex - 1} and ${2 * mv.pairIndex}` : `panel ${n}`}${drag.pos != null ? `, position ${drag.pos + 1}` : ''}.` : `Cannot drop here: ${esc(c.reason)}`);
     e.preventDefault(); e.dataTransfer.dropEffect = 'move'; /* a refused drop still lands, so the error banner can say why */
   });
   document.addEventListener('dragleave', (e) => { if (!e.relatedTarget || !e.relatedTarget.closest || !e.relatedTarget.closest('.board')) clearDrop(); });
   document.addEventListener('drop', (e) => {
-    const col = e.target.closest && e.target.closest('.bcol'); if (!drag || !col) return; e.preventDefault(); clearDrop();
+    const col = e.target.closest && e.target.closest('.bcol'); if (!drag || !col) return; e.preventDefault(); clearDrop(); say(null);
     const n = +col.dataset.panel, mv = targetFor(drag, n), d = drag; drag = null;
     const info = findDev(result(), d.id);
     const samePanel = mv.pair ? Math.ceil(info.p.n / 2) === mv.pairIndex : info.p.n === mv.panel;
     if (samePanel && mv.pos === info.d.pos) return; /* dropped where it already is */
     commit(mv, mv.pair ? `${d.name} (pair) to panels ${2 * mv.pairIndex - 1} and ${2 * mv.pairIndex}${posText(mv)}` : `${d.name} to panel ${n}${posText(mv)}`, 'pin');
   });
-  document.addEventListener('dragend', () => { drag = null; clearDrop(); $$('.dev.is-dragging').forEach((x) => x.classList.remove('is-dragging')); });
+  document.addEventListener('dragend', () => { drag = null; clearDrop(); say(null); $$('.dev.is-dragging').forEach((x) => x.classList.remove('is-dragging')); });
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && location.hash.startsWith('#/panels') && !e.target.closest('input, textarea, select')) { e.preventDefault(); ACTIONS['undo-layout'](); }
     const dev = e.target.closest && e.target.closest('.dev');
@@ -272,7 +279,10 @@
       return;
     }
     if (dev && e.key === 'Delete') { L().selected = dev.dataset.dev; ACTIONS['delete-dev'](); }
+    if (dev && !e.altKey && !e.ctrlKey && !e.metaKey && ['p', 'u', 'o'].includes(e.key.toLowerCase())) { e.preventDefault(); L().selected = dev.dataset.dev; ACTIONS[{ p: 'pin-dev', u: 'unpin-dev', o: 'open-parts' }[e.key.toLowerCase()]](); }
+    if (e.key === 'Escape' && L().selected && location.hash.startsWith('#/panels') && !$('.keys-pop') && !$('#overlay .dialog')) { L().selected = ''; App.render(); }
   });
+  ACTIONS['open-parts'] = () => go('#/parts');
 
   ACTIONS['add-panel'] = () => dialog({ title: 'Add a hand-written panel', body: `<p style="margin-bottom:var(--space-3)">For a cabinet the layout should not touch, such as a console. You list its devices yourself.</p><div class="stack">${field('Name', input('ap-n', ''))}${field('Cabinet number', input('ap-c', '', { mono: true }))}${field('Kind', select('ap-k', [['console', 'Console'], ['network', 'Network cabinet']], 'console'))}</div>`, actions: '<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="close">Add panel</button>' });
 })();

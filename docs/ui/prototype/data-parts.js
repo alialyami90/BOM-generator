@@ -11,7 +11,7 @@
     workstation: [P('SEL-3355', 'SEL', 'SEL-3355 computer', 2, 150, 'DC', 125, 2, 17, 'continuous'), P('DELL-R250', 'Dell', 'PowerEdge R250', 1, 250, 'AC', 230, 1, 30, 'continuous')],
     kvm: [P('ATEN-CL5708', 'ATEN', 'CL5708 LCD KVM, 8 ports', 1, 25, 'AC', 230, 1, 3, 'continuous')],
     console: [P('ATEN-CL3000', 'ATEN', 'CL3000 LCD console', 1, 20, 'AC', 230, 1, 3, 'continuous')],
-    annunciator: [P('NAP-K55', 'Ronan', 'X55 annunciator, 24 windows', 0, 12, 'DC', 125, 1, 2, 'continuous')],
+    annunciator: [P('NAP-K55', 'Ronan', 'X55 annunciator, 24 windows', 0, 12, 'DC', 125, 1, 2, 'continuous'), { ...P('NAP-K55-24V', 'Ronan', 'X55 annunciator, 24 windows, 24 V', 0, 12, 'DC', 24, 1, 2, 'continuous'), differs: '24 V DC' }],
     time_accessory: [P('SEL-9524-ANT', 'SEL', 'GPS antenna kit', 0, 0, null, null, 0, 0, null), P('RG6-30M', 'Belden', 'RG-6 antenna cable, 30 m', 0, 0, null, null, 0, 0, null), P('PTF-SURGE', 'PolyPhaser', 'Antenna surge arrester', 0, 0, null, null, 0, 0, null)],
     sfp: [P('SFP-1G-MM', 'Siemens', 'SFP991-1, 1G multi-mode', 0, 0, null, null, 0, 0, null), P('SFP-1G-SM', 'Siemens', 'SFP992-1, 1G single-mode', 0, 0, null, null, 0, 0, null), P('FS-SFP-1G-MM', 'FS', 'SFP-1G-SX-85, 1G multi-mode', 0, 0, null, null, 0, 0, null)],
     fibre_patch_panel: [P('FOPP-96SM', 'Corning', 'FOPP 96-core SM', 4, 0, null, null, 0, 0, null)],
@@ -26,21 +26,22 @@
 
   /* The Parts rows of GIS Substation 01, in equipment order. ov: overrides; pn: the BOM part number. */
   DB.partRows = () => [
-    { key: 'gps', label: 'Time server clock', cat: 'gps_clock', part: 'SEL-2488', pn: 'SEL-2488-R1A1', qty: 1, ab: false, ov: {},
+    { key: 'gps', label: 'Time server clock', cat: 'gps_clock', part: 'SEL-2488', pn: 'SEL-2488-R1A1', qty: 1, ab: false, ov: {}, link: { ports: 1, speed: '100M', media: 'RJ45' },
       acc: [{ part: 'SEL-9524-ANT', qty: 1 }, { part: 'RG6-30M', qty: 1 }] },
-    { key: 'l2', label: 'L2 switch', cat: 'l2_switch', part: 'RST2228-L2', pn: '6GK6222-8AB00-5CC0', qty: 'sized', ab: true, ov: {},
+    { key: 'l2', label: 'L2 switch', cat: 'l2_switch', part: 'RST2228-L2', pn: '6GK6222-8AB00-5CC0', qty: 'sized', ab: true, ov: {}, cm: { on: true, def: true },
       sfp: [{ speed: '1G', media: 'Multi-mode', need: 4, part: '' }] },
-    { key: 'l1', label: 'L1 switch', cat: 'l1_switch', part: 'RST2228-L1-24MM', pn: '6GK6222-6AB00-5CC0', qty: 'sized', ab: true, ov: {},
+    { key: 'l1', label: 'L1 switch', cat: 'l1_switch', part: 'RST2228-L1-24MM', pn: '6GK6222-6AB00-5CC0', qty: 'sized', ab: true, ov: {}, cm: { on: true, def: true },
       sfp: [{ speed: '1G', media: 'Multi-mode', need: 6, part: 'FS-SFP-1G-MM' }, { speed: '1G', media: 'Single-mode', need: 2, part: '' }] },
-    { key: 'ows', label: 'Operator workstation', cat: 'workstation', part: 'SEL-3355', pn: 'SEL-3355-OWS-2026', qty: 1, ab: false, ov: { w: 180 } },
-    { key: 'ews', label: 'Engineering workstation', cat: 'workstation', part: 'SEL-3355', pn: '', qty: 1, ab: false, ov: {} },
-    { key: 'da', label: 'DA server', cat: 'workstation', part: 'DELL-R250', pn: 'R250-PSA-01', qty: 1, ab: true, ov: { h: 2, inrush: 45 } },
+    { key: 'ows', label: 'Operator workstation', cat: 'workstation', part: 'SEL-3355', pn: 'SEL-3355-OWS-2026', qty: 1, ab: false, ov: { w: 180 }, link: { ports: 2, speed: '1G', media: 'RJ45' } },
+    { key: 'ews', label: 'Engineering workstation', cat: 'workstation', part: 'SEL-3355', pn: '', qty: 1, ab: false, ov: {}, link: { ports: 2, speed: '1G', media: 'RJ45' } },
+    { key: 'da', label: 'DA server', cat: 'workstation', part: 'DELL-R250', pn: 'R250-PSA-01', qty: 1, ab: true, ov: { h: 2, inrush: 45 }, link: { ports: 2, speed: '1G', media: 'RJ45' } },
     { key: 'kvm', label: 'KVM', cat: 'kvm', part: 'ATEN-CL5708', pn: 'CL5708M-ATA-AG', qty: 1, ab: false, ov: {} },
     { key: 'console', label: 'Console', cat: 'console', part: 'ATEN-CL3000', pn: 'CL3000N-ATA-AG', qty: 1, ab: false, ov: {} },
-    { key: 'ann', label: 'Annunciator', cat: 'annunciator', part: 'NAP-K55', pn: 'X55-24-125DC', qty: 1, ab: false, ov: {} },
-    { key: 'fopp', label: 'Fibre patch panel', cat: 'fibre_patch_panel', part: 'FOPP-96SM', pn: 'FOPP-96SM', qty: 1, ab: true, ov: {}, added: true },
-    { key: 'fw', label: 'Firewall', cat: 'firewall', part: 'FGR-60F', pn: 'FGR-60F-BDL-950-12', qty: 1, ab: true, ov: {}, added: true },
-    { key: 'gw', label: 'Gateway', cat: 'gateway', part: 'SEL-3555-GW', pn: '', qty: 1, ab: true, ov: {}, added: true }
+    { key: 'ann', label: 'Annunciator', cat: 'annunciator', part: 'NAP-K55-24V', pn: 'X55-24-24DC', qty: 1, ab: false, ov: {} },
+    { key: 'fopp', label: 'Fibre patch panel', cat: 'fibre_patch_panel', part: 'FOPP-96SM', pn: 'FOPP-96SM', qty: 1, ab: true, ov: {}, cm: { on: true, def: true }, added: true },
+    { key: 'fw', label: 'Firewall', cat: 'firewall', part: 'FGR-60F', pn: 'FGR-60F-BDL-950-12', qty: 1, ab: true, ov: {}, cm: { on: true, def: true }, added: true,
+      sfp: [{ speed: '1G', media: 'Multi-mode', need: 2, part: '' }] },
+    { key: 'gw', label: 'Gateway', cat: 'gateway', part: 'SEL-3555-GW', pn: '', qty: 1, ab: true, ov: {}, cm: { on: false, def: false }, added: true, link: { ports: 1, speed: '100M', media: 'RJ45' } }
   ];
   DB.partBrands = { mcbAc: 'Schneider Acti9 iC60N', mcbDc: 'Schneider Acti9 C60H-DC', tb: 'Phoenix Contact UT' };
   DB.fineTuning = { ringMax: '6', l1Uplinks: '1', interlink: 'Yes', l3Uplinks: '2', portPercent: '20', dcBranches: '2', acBranches: '2', rackU: '4' };

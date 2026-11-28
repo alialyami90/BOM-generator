@@ -230,3 +230,8 @@ def test_release_from_main_tags_the_tested_commit_in_the_same_run() -> None:
 def test_release_runs_on_main_and_tags_are_never_cancelled() -> None:
     concurrency = release_workflow()["concurrency"]
     assert concurrency["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}"
+
+
+def test_spec_carries_libyaml_so_the_frozen_app_parses_fast() -> None:
+    """Gap closure N3: without ``yaml._yaml`` the app falls back to the slow pure-Python loader."""
+    assert re.search(r'hiddenimports\s*=.*\["yaml\._yaml"\]', SPEC)

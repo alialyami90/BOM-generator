@@ -176,24 +176,50 @@
   function renderStatus() {
     const ns = hasSub(), np = hasProject(), p = curProject();
     $('#status').innerHTML = S.backend === 'no' ? `<span class="bad">${icon('error')} Engine not reachable</span>`
-      : ns ? `${saveState()}<span class="mono" style="font-size:12px">${esc(curSub().file)}</span><span class="sp"></span>`
-      : np ? `${saveState()}<span>${esc(p.path)}</span><span class="sp"></span><span>${p.substations.length} ${p.substations.length === 1 ? 'substation' : 'substations'}</span>`
+      : ns ? `${saveState()}<span class="status-path mono" title="${esc(curSub().file)}">${esc(curSub().file)}</span><span class="sp"></span>`
+      : np ? `${saveState()}<span class="status-path" title="${esc(p.path)}">${esc(p.path)}</span><span class="sp"></span><span>${p.substations.length} ${p.substations.length === 1 ? 'substation' : 'substations'}</span>`
       : `<span>No project open</span><span class="sp"></span><span>${S.firstRun ? 'Library: none installed' : ''}</span>`;
   }
   /* No bridge: the UI must never stand in for the engine, so every page says so (audit 2026-10-30, finding 1). */
   const noBackend = () => `<div class="page">${pageHead('BOM Generator could not reach its engine', 'The window opened, but the part of the app that reads projects and builds workbooks did not answer.')}
       <div class="empty"><h3>Nothing can be shown or saved until it does.</h3><p>Close this window and start BOM Generator again from the Start menu. If this keeps happening, run the installer again; the repair keeps your projects and libraries.</p>
       <div class="row"><button class="btn btn--primary" data-action="retry-backend">${icon('refresh')}Try again</button></div></div></div>`;
+  /* ---------- focus across a redraw (plan G5) ----------
+     A redraw replaces the page's elements. What the person is in the middle of survives it: the focused control, its
+     caret, and text typed since the control was drawn. And a change does not redraw in the middle of the gesture that
+     caused it: Tab is still moving the focus, and a click's button has to be there when the pointer comes up. */
+  function holdFocus(m) {
+    const el = document.activeElement;
+    if (!el || !el.id || !m.contains(el)) return null;
+    const text = typeof el.value === 'string' && typeof el.defaultValue === 'string';
+    return { id: el.id, typed: text && el.value !== el.defaultValue ? el.value : null, start: text ? el.selectionStart : null, end: text ? el.selectionEnd : null };
+  }
+  function giveFocus(m, held) {
+    const el = held && document.getElementById(held.id);
+    if (!el || el.disabled || !m.contains(el)) return;
+    if (held.typed != null) el.value = held.typed;
+    el.focus({ preventScroll: true });
+    if (held.start != null) { try { el.setSelectionRange(held.start, held.end); } catch (err) { /* a number field has no caret to set */ } }
+  }
+  let pointerDown = false, redrawDue = false;
+  const redraw = () => { if (redrawDue && !pointerDown) { redrawDue = false; render(); } };
+  const renderSoon = () => {  // 400 ms: a release that never comes (it happened outside the window) must not hold the page
+    redrawDue = true; setTimeout(redraw, 0);
+    if (pointerDown) setTimeout(() => { pointerDown = false; redraw(); }, 400);
+  };
+  document.addEventListener('pointerdown', () => { pointerDown = true; }, true);
+  ['pointerup', 'pointercancel'].forEach((type) => document.addEventListener(type, () => { pointerDown = false; setTimeout(redraw, 0); }, true));
   function renderMain() {
     const { a } = route();
     if (a === 'network') { location.replace('#/parts'); return; }  // Network became Parts (M23)
     if (S.backend === 'no') { $('#main').innerHTML = noBackend(); document.title = 'BOM Generator'; return; }
     const key = ({ home: 'home', project: 'project', settings: 'settings', parts: 'parts', 'device-preview': 'device-preview', panels: 'panels', loose: 'loose', spares: 'spares', library: 'library', checks: 'checks', preview: 'preview', build: 'build' })[a] || 'home';
     const needsProject = key === 'project', needsSub = ['settings', 'parts', 'device-preview', 'panels', 'loose', 'spares', 'checks', 'preview', 'build'].includes(key);
-    const m = $('#main');
+    const m = $('#main'), held = holdFocus(m);
     m.innerHTML = (needsProject && !hasProject()) || (needsSub && !hasSub()) ? SCREENS.home() : SCREENS[key]();
     if (SCREENS[key + 'After']) SCREENS[key + 'After']();
     if (disk) { const page = m.querySelector('.page'); if (page) page.insertAdjacentHTML('afterbegin', diskBanner()); }
+    giveFocus(m, held);
     if (fixing) {  // the field a problem leads to, once its page has loaded
       if (fixing.screen !== a) fixing = null;
       else { const el = m.querySelector(fixing.focus); if (el) { fixing = null; el.scrollIntoView({ block: 'center' }); el.focus(); } }
@@ -435,9 +461,9 @@
       const sp = o.spec(key), value = D.set(key, typed);
       if (!sp || value == null) return;  // unchanged, unreadable or emptied (removed on save)
       o.check(sp[0], value).then((msg) => {
-        if (D.draft[key] !== typed || (D.errors[key] || null) === (msg || null)) return;  // a render would drop what is being typed elsewhere
+        if (D.draft[key] !== typed || (D.errors[key] || null) === (msg || null)) return;  // nothing to show
         if (msg) D.errors[key] = msg; else delete D.errors[key];
-        render();
+        renderSoon();
       }).catch(() => {});
     };
     document.addEventListener('change', (e) => {
@@ -446,7 +472,7 @@
       const key = id.slice(o.prefix.length);
       if (!o.spec(key)) return;
       D.apply(key, e.target.type === 'checkbox' ? String(e.target.checked) : e.target.value);
-      queueMicrotask(render);
+      renderSoon();
     });
     ACTIONS[o.prefix + 'first-bad'] = () => {  // the first refused field on the page
       const key = Object.keys(D.errors).find((k) => document.getElementById(o.prefix + k)), el = key && document.getElementById(o.prefix + key);

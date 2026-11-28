@@ -18,7 +18,7 @@
     duplicate_tag: 'Unique device tags', untagged_device: 'Devices carry a tag', document_number_placeholder: 'Document number typed',
     part_source: 'Power and inrush from a source', vendor_list: 'Parts on the vendor list', part_state: 'Parts released, not draft or obsolete',
     design_basis: 'Design basis', override: 'Overrides (ADR 0040)',
-    sfp_choice: 'SFP choices in use'
+    sfp_choice: 'SFP choices in use', ac_main: 'Incoming AC MCB above its branches'
   };
   const STATUS = { pass: ['ok', 'Pass', 'check'], warn: ['warn', 'Flag', 'warn'], fail: ['bad', 'Fail', 'error'] };
   STATUS.skipped = ['plain', 'Skipped', 'info'];  // plan G13, docs/ui/states.md 2: a check that could not run
@@ -138,7 +138,19 @@
   };
 
   /* ---------- Build ---------- */
-  const B = { state: 'ready', result: null, error: null, name: null, folder: null, compare: false, previous: '', open: true, issue: null };
+  const B = { state: 'ready', result: null, error: null, name: null, folder: null, compare: false, previous: '', open: true, issue: null, recheck: false };
+  /* Plan G11: the last result stands only while the inputs are the ones it was built from (the engine's
+     fingerprint, `inputs`). After a change on disk, a save here or a visit to another screen, it stays hidden
+     until the inputs are read again. Returns whether the result may be shown. */
+  function settle(c) {
+    if (c.state === 'loaded') {
+      if (B.state === 'done' && B.result.inputs !== c.data.inputs) Object.assign(B, { state: 'ready', result: null });
+      B.recheck = false;
+    }
+    return B.state !== 'done' || !B.recheck;
+  }
+  App.onDiskChange(() => { B.recheck = true; });
+  window.addEventListener('hashchange', () => { if (App.route().a === 'build' && cache.target) { B.recheck = true; reload('target'); App.render(); } });
   SCREENS.build = () => {
     if (!real()) return `<div class="page">${pageHead('Build')}<div class="empty"><b>Open a substation first.</b></div></div>`;
     const c = cache('target', () => Bridge.call('build_target', S.project.file, S.sub));
@@ -146,16 +158,17 @@
     const t = c.data;
     if (B.key !== c.key) Object.assign(B, { key: c.key, state: 'ready', result: null, error: null, name: t.file_name || '', folder: t.folder, compare: false, previous: '' });
     const errors = t.problems.filter((p) => p.level === 'error').length, warnings = t.problems.length - errors + t.flags;
-    const blocked = errors > 0, busy = B.state === 'building';
+    const blocked = errors > 0, busy = B.state === 'building', shown = settle(c), line = issueLine(t);
     let result = '';
     if (busy) result = `<div class="stack" style="max-width:520px"><h3>Building…</h3><div class="progress progress--busy" role="progressbar" aria-label="Build progress"><i></i></div>
       <p class="muted small">Loading the inputs, running the engine, building the sheets, then writing the workbook. This takes a few seconds.</p></div>`;
     if (B.state === 'open') result = banner('bad', `<b>The file could not be written.</b> <span class="mono">${esc(B.name)}</span> is open in another program, such as Excel. Close it there and try again, or save under a different name.`,
       '<div class="row" style="flex-wrap:nowrap"><button class="btn btn--primary btn--sm" data-action="build-run">Try again</button><button class="btn btn--secondary btn--sm" data-action="build-rename">Save as new name</button></div>');
     if (B.state === 'failed') result = banner('bad', `<b>The workbook was not written.</b> ${esc(B.error.message)}`);
-    if (B.state === 'done') result = done(B.result);
+    if (B.state === 'done' && shown) result = done(B.result);
     return `<div class="page">${pageHead('Build', 'Write this substation\'s workbook once the checks are clear.')}
       ${blocked ? banner('bad', `<b>${plural(errors, 'error')} ${errors === 1 ? 'blocks' : 'block'} the build.</b> Fix ${errors === 1 ? 'it' : 'them'} under Checks, then come back.`, '<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>') : ''}
+      ${line ? `<p class="build-issue-line" aria-live="polite">${line}</p>` : ''}
       <div style="display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:var(--space-6);align-items:start;margin-top:${blocked ? 'var(--space-5)' : '0'}">
       <div>
         <div class="form" style="max-width:640px">
@@ -169,12 +182,34 @@
             <label class="switch"><input type="checkbox" id="b-ieds" data-action="build-ieds" data-dirty="0" ${t.include.includes('ied_schedule') ? 'checked' : ''}>Add an IED Schedule sheet: the schedule's rows and ports per side, when Parts has a schedule</label>
             <label class="switch"><input type="checkbox" id="b-open" data-action="build-open-toggle" data-dirty="0" ${B.open ? 'checked' : ''}>Open the workbook when it is written</label></div></div>
         </div>
-        <div style="margin-top:var(--space-5)" class="row"><button class="btn btn--primary" data-action="build-run" ${blocked || busy ? 'disabled' : ''} ${busy ? 'aria-busy="true"' : ''}>${busy ? '<span class="spinner"></span>Building…' : icon('build') + 'Build workbook'}</button><button class="btn btn--secondary" data-action="build-issue" ${blocked || busy || t.issue.refusal ? 'disabled' : ''} title="${esc(t.issue.refusal || 'Build, then record this revision as issued')}">Build as issued…</button>${blocked ? `<span class="muted small">Unavailable until the ${plural(errors, 'error')} ${errors === 1 ? 'is' : 'are'} fixed.</span>` : ''}</div>
+        ${buttons(t, errors, busy)}
         <div style="margin-top:var(--space-5)" aria-live="polite">${result}</div>
       </div>
       <aside><h3>This workbook contains</h3>${t.sheets ? `<ul class="checklist" style="margin-top:var(--space-3)">${t.sheets.map((s) => `<li>${icon('preview')}<span>${s.cabinet ? `Sheet ${esc(s.name)}: ${esc(s.cabinet)}` : esc(s.name)}</span></li>`).join('')}</ul>` : '<p class="muted small" style="margin-top:var(--space-2)">The sheets are listed once the files load without errors.</p>'}
         <dl class="kv" style="margin-top:var(--space-4);grid-template-columns:120px 1fr"><dt>Library</dt><dd>${esc(t.library.name)} ${esc(t.library.version)}</dd><dt>Revision</dt><dd>${esc(t.revision || '—')}${t.issue.refusal ? ' (issued)' : ''}</dd><dt>Warnings</dt><dd>${warnings ? `${warnings} (do not block)` : 'None'}</dd></dl></aside></div></div>`;
   };
+  /* Plan G11, docs/ui/states.md 5.5: the issue line, worded from the engine's facts. */
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const day = (iso) => { const [y, m, d] = iso.split('-'); return `${+d} ${MONTHS[m - 1]} ${y}`; };
+  function issueLine(t) {
+    const i = t.issue, rev = `Rev ${esc(t.revision)}`;
+    if (!t.revision) return '';
+    if (i.issued) return `${rev} was issued on ${day(i.issued.date)}.${i.edited ? ' This substation was edited since.' : i.edited === false ? ' Nothing has changed since.' : ''}`;
+    if (i.last) return `${rev}, not issued yet. Last issued: Rev ${esc(i.last.rev)}, ${day(i.last.date)}.`;
+    return `${rev}. Not issued yet.`;
+  }
+  /* Plan G11: each build says on the page what it does; a button that cannot be used says why beside it. */
+  function buttons(t, errors, busy) {
+    const blocked = errors > 0;
+    const does = t.issue.refusal ? `Rev ${esc(t.revision)} is already issued. Change the revision in the register to issue again.`
+      : `Writes the workbook, then records ${t.revision ? `Rev ${esc(t.revision)}` : 'the register\'s revision'} as issued.`;
+    return `<div class="build-actions">
+      <button class="btn btn--primary" data-action="build-run" aria-describedby="b-draft-does" ${blocked || busy ? 'disabled' : ''} ${busy ? 'aria-busy="true"' : ''}>${busy ? '<span class="spinner"></span>Building…' : icon('build') + 'Build a draft'}</button>
+      <span class="muted small" id="b-draft-does">Writes the workbook to check or share. Nothing is recorded.</span>
+      <button class="btn btn--secondary" data-action="build-issue" aria-describedby="b-issue-does" ${blocked || busy || t.issue.refusal ? 'disabled' : ''}>Build as issued…</button>
+      <span class="muted small" id="b-issue-does">${does}</span>
+      ${blocked ? `<span class="muted small build-actions-reason">Unavailable until the ${plural(errors, 'error')} ${errors === 1 ? 'is' : 'are'} fixed.</span>` : ''}</div>`;
+  }
   /* Plan G10, docs/ui/states.md 6.1: a failed check makes the result a red alert with the failures first. */
   function done(r) {
     const failed = r.checks.failed_count, notPass = r.checks.items.filter((i) => i.status !== 'pass');
@@ -186,12 +221,11 @@
       ? `${banner('bad', `<b>Written with ${plural(failed, 'failed check')}. Do not issue.</b>${r.not_issued ? ` ${esc(r.not_issued)}` : ''} It was not opened because checks failed.${facts}`,
         '<div class="row row--nowrap"><button class="btn btn--secondary btn--sm" data-action="build-show">Show in folder</button><button class="btn btn--secondary btn--sm" data-action="build-open">Open workbook</button></div>')}
         <ul class="checklist build-failures">${r.checks.items.filter((i) => i.status === 'fail').map(line).join('')}</ul>`
-      : banner('ok', `<b>Workbook written.</b>${facts}`,
+      : banner('ok', `${r.issued ? `<b>Rev ${esc(r.issued.rev)} issued.</b> The next build compares with it.` : '<b>Draft written.</b>'}${facts}`,
         '<div class="row row--nowrap"><button class="btn btn--primary btn--sm" data-action="build-open">Open workbook</button><button class="btn btn--secondary btn--sm" data-action="build-show">Show in folder</button></div>');
     return `${head}
       <p class="mono small path-line">${breakable(r.path)}</p>
       <div class="row" style="gap:var(--space-2)"><button class="btn btn--secondary btn--sm" data-action="build-pdf">Export PDF…</button><button class="btn btn--ghost btn--sm" data-action="build-summary-csv">Export summary as CSV</button></div>
-      ${r.issued ? banner('ok', `<b>Recorded Rev ${esc(r.issued.rev)} as issued.</b> The next build compares with it.`) : ''}
       ${r.record_warning ? banner('warn', `<b>Not compared with the recorded issue.</b> ${esc(r.record_warning)}`) : ''}
       <div class="stack" style="margin-top:var(--space-4)"><h3>Check report</h3>
         <p class="muted small">${plural(r.checks.items.length, 'check')}: ${r.checks.items.length - notPass.length} pass${notPass.length ? `, ${notPass.length} to read` : ''}. Saved next to the workbook as <span class="mono">.checks.json</span>.</p>
@@ -210,7 +244,7 @@
     Bridge.call('build_workbook', S.project.file, S.sub, B.folder, B.name, B.compare && B.previous ? B.previous : null, replace, issue || null)
       .then((r) => {
         Object.assign(B, { state: 'done', result: r, issue: null }); reload('checks');
-        if (!r.checks.failed_count) toast(r.issued ? `Rev ${r.issued.rev} issued` : 'Workbook written');  // a failed check: the alert says it
+        if (!r.checks.failed_count) toast(r.issued ? `Rev ${r.issued.rev} issued` : 'Draft written');  // a failed check: the alert says it
         if (r.issued) { reload('target'); App.preview.reload(); }
         if (B.open && !r.checks.failed_count) Bridge.call('open_file', r.path).catch((err) => toast(err.message, 'error'));
       })
@@ -265,7 +299,7 @@
     const rest = cache.target.data.include.filter((k) => k !== key);
     const value = el.checked ? [...rest, key] : rest.length ? rest : null;
     Bridge.call('set_substation_field', S.project.file, S.sub, ['output', 'include'], value)
-      .then(() => { reload('target'); App.preview.reload(); App.render(); })
+      .then(() => { B.recheck = true; reload('target'); App.preview.reload(); App.render(); })
       .catch((err) => { el.checked = !el.checked; toast(err.message, 'error'); });
   };
   ACTIONS['build-summary'] = includeSheet('summary_bom');

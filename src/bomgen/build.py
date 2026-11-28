@@ -22,7 +22,7 @@ from bomgen.io.loader import LoadedSubstation
 from bomgen.models.bom import BuildResult
 from bomgen.models.report import CheckReport, PreviousIssue, RevisionReport
 from bomgen.models.substation import IssueRecord, OverrideNote
-from bomgen.revision import compare_with_previous, file_sha256
+from bomgen.revision import compare_with_previous, file_sha256, inputs_sha256
 from bomgen.sheets.workbook import build_workbook
 from bomgen.writer import write_workbook
 
@@ -116,6 +116,7 @@ def record_issue(
         accepted_warnings=list(checks.accepted) if checks else [],
         overrides=list(overrides),
         marked=list(target.substation.revision_marks),  # plan M79
+        inputs_sha256=inputs_sha256(target, marks_cleared=True),  # plan G11
     )
     value = record.model_dump(mode="json", exclude_none=True, exclude_defaults=True)
     value |= {"rev": record.rev, "date": record.date.isoformat(), "file": file.as_posix()}

@@ -21,6 +21,7 @@ from typing import Any
 import yaml
 from pydantic import ValidationError
 
+from bomgen.io.yaml_source import load_yaml
 from bomgen.library_store.device_db import (
     DEVICE_DB_DIR,
     DEVICE_DB_SCHEMA_VERSION,
@@ -85,7 +86,7 @@ def write_records(
         path = PurePosixPath(name)
         if path.parts[:1] != (DEVICE_DB_DIR,) or path.suffix not in (".yaml", ".yml"):
             continue
-        file = DeviceFile.model_validate(yaml.safe_load(files[name].decode("utf-8")))
+        file = DeviceFile.model_validate(load_yaml(files[name].decode("utf-8")))
         kept = [records[r.part_id] for r in file.records if r.part_id in records]
         if name == LOCAL_RECORDS_FILE:
             kept += new

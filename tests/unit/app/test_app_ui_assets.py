@@ -97,6 +97,31 @@ def bridge_calls() -> list[str]:
     return calls
 
 
+def test_the_window_works_below_1280_by_720() -> None:
+    """Gap closure G7 (M112): a 1366 x 768 screen at 125 % is about 1093 x 560, and a
+    1920 x 1080 one at 175 % about 1097 x 560. The page lays out down to a floor below that,
+    its areas scroll inside the window, and below the floor the window itself scrolls, so no
+    control is cut off with no way to reach it."""
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    body = css[css.index("\nbody {") : css.index("}", css.index("\nbody {"))]
+    width = re.search(r"min-width: (\d+)px", body)
+    height = re.search(r"min-height: (\d+)px", body)
+    assert width is not None
+    assert height is not None
+    assert int(width.group(1)) <= 1024
+    assert int(height.group(1)) <= 540
+    html = css[css.index("\nhtml {") : css.index("}", css.index("\nhtml {"))]
+    assert "overflow: auto" in html  # below the floor the window scrolls, nothing is clipped
+    assert "grid-template-columns: minmax(0, 1fr);" in body  # the rows shrink with the window
+    assert ".content { overflow: auto;" in css  # the page area scrolls inside the window
+    path = css[css.index(".status-path {") : css.index("}", css.index(".status-path {"))]
+    assert "text-overflow: ellipsis" in path  # one line, however long the path
+    assert "white-space: nowrap" in path
+    ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    assert ui.count('class="status-path') == 2  # the substation file and the project folder
+    assert "overflow-y: auto" in css[css.index("\n.nav {") : css.index("}", css.index("\n.nav {"))]
+
+
 def test_every_endpoint_the_screens_call_exists() -> None:
     calls = bridge_calls()
     names = {name for call in calls for name in re.findall(r"'([^']*)'", call)}
@@ -331,6 +356,123 @@ def test_the_save_bar_fix_sentence_is_one_control() -> None:
         js = (UI_DIR / name).read_text(encoding="utf-8")
         assert "fixLine(" in js, name
         assert "fixing</b></button> before you can save." not in js, name
+
+
+def _redraw_run(steps: str, tmp_path: Path) -> Any:
+    """Runs ui.js's "focus across a redraw" block in node on a stand-in page: ``holdFocus``,
+    ``giveFocus`` and ``renderSoon`` with the page-wide pointer listeners. ``steps`` is
+    JavaScript; ``renders`` counts the redraws, ``tick()`` runs the timers that are due,
+    ``fire(type)`` sends a pointer event, and it ends with ``out(value)``."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    js = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    start = js.index("  /* ---------- focus across a redraw")
+    source = js[start : js.index("  function renderMain()", start)]
+    script = tmp_path / "redraw.js"
+    script.write_text(
+        "let renders = 0, timers = [], active = null;\n"
+        "const listeners = {}, byId = {};\n"
+        "const render = () => { renders += 1; };\n"
+        "const setTimeout = (f, ms) => { timers.push({ f, ms }); };\n"
+        "const tick = (ms = 0) => { const due = timers.filter((t) => t.ms <= ms);\n"
+        "  timers = timers.filter((t) => t.ms > ms); due.forEach((t) => t.f()); };\n"
+        "const document = {\n"
+        "  get activeElement() { return active; },\n"
+        "  getElementById: (id) => byId[id] || null,\n"
+        "  addEventListener: (type, f) => (listeners[type] ||= []).push(f),\n"
+        "};\n"
+        "const field = (id, more = {}) => ({ id, value: '', defaultValue: '', disabled: false,\n"
+        "  selectionStart: 0, selectionEnd: 0, calls: [],\n"
+        "  focus() { this.calls.push('focus'); active = this; },\n"
+        "  setSelectionRange(a, b) { this.calls.push(`caret ${a}-${b}`); }, ...more });\n"
+        "const main = { contains: (el) => !!el && !el.outside };\n"
+        f"{source}\n"
+        "const fire = (type) => (listeners[type] || []).forEach((f) => f({ type }));\n"
+        "const out = (value) => console.log(JSON.stringify(value));\n"
+        f"{steps}\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, text=True, check=True)
+    return json.loads(run.stdout)
+
+
+def test_a_redraw_keeps_the_focused_field_its_caret_and_text_not_yet_committed(
+    tmp_path: Path,
+) -> None:
+    """Gap closure G5 (M110): a redraw replaces the page's elements; the field the focus is
+    in gets it back, with the caret where it was and the text typed since the field was drawn,
+    so a field check that answers late changes no other field."""
+    steps = (
+        "active = field('st-b', { value: '12', defaultValue: '1', selectionStart: 2,\n"
+        "  selectionEnd: 2 });\n"
+        "const held = holdFocus(main);\n"
+        "byId['st-b'] = field('st-b', { value: '1', defaultValue: '1' }); active = null;\n"
+        "giveFocus(main, held);\n"
+        "out([byId['st-b'].value, byId['st-b'].calls, active === byId['st-b']]);"
+    )
+    assert _redraw_run(steps, tmp_path) == ["12", ["focus", "caret 2-2"], True]
+
+
+def test_a_redraw_does_not_put_stale_text_back_into_an_untouched_field(tmp_path: Path) -> None:
+    """Gap closure G5 (M110): only text typed since the field was drawn is carried over; a
+    field the focus merely sits in takes the value the redraw gives it (a reload from disk)."""
+    steps = (
+        "active = field('st-a', { value: 'old', defaultValue: 'old' });\n"
+        "const held = holdFocus(main);\n"
+        "byId['st-a'] = field('st-a', { value: 'new', defaultValue: 'new' }); active = null;\n"
+        "giveFocus(main, held);\n"
+        "out([byId['st-a'].value, active === byId['st-a']]);"
+    )
+    assert _redraw_run(steps, tmp_path) == ["new", True]
+
+
+def test_a_redraw_leaves_the_focus_alone_when_it_cannot_be_given_back(tmp_path: Path) -> None:
+    """Gap closure G5 (M110): no focus is forced on a field that is gone or disabled, on a
+    control outside the page (the rail, a dialog), or on one with no id."""
+    steps = (
+        "const tries = [];\n"
+        "active = field('gone'); let held = holdFocus(main); active = null;\n"
+        "giveFocus(main, held); tries.push(active === null);\n"
+        "active = field('off'); held = holdFocus(main);\n"
+        "byId.off = field('off', { disabled: true }); active = null;\n"
+        "giveFocus(main, held); tries.push(active === null);\n"
+        "active = field('rail', { outside: true }); tries.push(holdFocus(main) === null);\n"
+        "active = field(''); tries.push(holdFocus(main) === null);\n"
+        "out(tries);"
+    )
+    assert _redraw_run(steps, tmp_path) == [True, True, True, True]
+
+
+def test_a_change_does_not_redraw_in_the_middle_of_the_gesture_that_caused_it(
+    tmp_path: Path,
+) -> None:
+    """Gap closure G5 (M110): the redraw after a change waits until Tab has moved the focus
+    and, when a click caused the change, until the pointer is up, so the button under the
+    pointer is still there for its click. It never waits for a release that does not come."""
+    steps = (
+        "renderSoon(); const atOnce = renders; tick(); const afterTab = renders;\n"
+        "fire('pointerdown'); renderSoon(); tick(); const held = renders;\n"
+        "fire('pointerup'); const onUp = renders; tick(); const afterClick = renders;\n"
+        "fire('pointerdown'); renderSoon(); tick(); tick(400);\n"
+        "out([atOnce, afterTab, held, onUp, afterClick, renders]);"
+    )
+    assert _redraw_run(steps, tmp_path) == [0, 1, 1, 1, 2, 3]
+
+
+def test_the_page_redraw_and_the_draft_form_use_the_focus_keeping_redraw() -> None:
+    """Gap closure G5 (M110): the page's redraw holds the focus around the swap, before a
+    "Go to the field" focus; a drafted field's change and its late check redraw through
+    ``renderSoon``, never straight from the change event."""
+    js = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    main = js[js.index("  function renderMain()") : js.index("  function render() {")]
+    assert main.index("holdFocus(m)") < main.index("m.innerHTML = ") < main.index("giveFocus(m, ")
+    assert main.index("giveFocus(m, ") < main.index("if (fixing)")
+    end = js.index("    ACTIONS[o.prefix + 'first-bad']")
+    form = js[js.index("  function draftForm(o) {") : end]
+    assert form.count("renderSoon();") == 2
+    assert "queueMicrotask(render)" not in form
+    assert "render();" not in form.replace("renderSoon();", "")
 
 
 def test_a_route_change_closes_an_open_dialog() -> None:
@@ -1638,20 +1780,169 @@ def test_g10_a_refused_issue_says_so_in_the_red_banner(tmp_path: Path) -> None:
 def test_g10_a_workbook_with_failed_checks_is_not_opened_by_itself(tmp_path: Path) -> None:
     run = _build_js(_built(1), tmp_path, open_on=True)
     assert run["calls"] == ["build_workbook"]
-    assert run["toasts"] == []  # the alert says it; no "Workbook written" toast
+    assert run["toasts"] == []  # the alert says it; no "Draft written" toast
 
 
 def test_g10_a_build_with_no_failed_check_is_as_before(tmp_path: Path) -> None:
     run = _build_js(_built(0), tmp_path, open_on=True)
     assert run["calls"] == ["build_workbook", "open_file"]
-    assert run["toasts"] == ["Workbook written"]
+    assert run["toasts"] == ["Draft written"]  # plan G11's word for a draft
     html = run["html"]
     assert html.startswith('<div class="banner banner--ok" role="status">')
-    assert "<b>Workbook written.</b>" in html
+    assert "<b>Draft written.</b>" in html
     assert 'btn--primary btn--sm" data-action="build-open">Open workbook' in html
     assert "Do not issue" not in html
     assert "not opened" not in html
     assert _build_js(_built(0), tmp_path, open_on=False)["calls"] == ["build_workbook"]
+
+
+def _verify_js(tmp_path: Path, start: str, end: str, body: str) -> Any:
+    """Runs the part of screens-verify.js from `start` to `end` in node, then `body`, which
+    prints its answer as JSON (plan G11)."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    js = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
+    helpers = [
+        line
+        for line in (*ui.splitlines(), *js.splitlines())
+        if line.startswith(("  const esc = ", "  const plural = "))
+    ]
+    script = tmp_path / "verify-part.js"
+    script.write_text(
+        'const icon = (n) => `<i data-icon="${n}"></i>`;\n'
+        + "\n".join(helpers)
+        + f"\n{js[js.index(start) : js.index(end)]}\n{body}\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    return json.loads(run.stdout)
+
+
+def _issue_line(tmp_path: Path, targets: list[dict[str, Any]]) -> list[str]:
+    body = f"console.log(JSON.stringify({json.dumps(targets)}.map(issueLine)));"
+    return _verify_js(tmp_path, "  const MONTHS = ", "  function buttons(", body)  # type: ignore[no-any-return]
+
+
+def _facts(rev: str | None, issued: Any = None, last: Any = None, edited: Any = None) -> Any:
+    issue = {"refusal": None, "issued": issued, "last": last, "edited": edited}
+    return {"revision": rev, "issue": issue}
+
+
+def test_g11_the_issue_line_is_one_of_the_four_sentences(tmp_path: Path) -> None:
+    """docs/ui/states.md 5.5: the engine gives the facts, the page the exact words."""
+    a, b = {"rev": "A", "date": "2026-11-12"}, {"rev": "B", "date": "2026-11-12"}
+    lines = _issue_line(
+        tmp_path,
+        [
+            _facts("A"),
+            _facts("B", last=a),
+            _facts("B", issued=b, last=b, edited=False),
+            _facts("B", issued=b, last=b, edited=True),
+        ],
+    )
+    assert lines == [
+        "Rev A. Not issued yet.",
+        "Rev B, not issued yet. Last issued: Rev A, 12 Nov 2026.",
+        "Rev B was issued on 12 Nov 2026. Nothing has changed since.",
+        "Rev B was issued on 12 Nov 2026. This substation was edited since.",
+    ]
+
+
+def test_g11_an_issue_that_cannot_tell_claims_no_change_either_way(tmp_path: Path) -> None:
+    """A record from before G11 keeps no fingerprint: `edited` is null and the line says
+    only what is known. With no rev (the files do not load) there is no line."""
+    old = {"rev": "02", "date": "2026-01-05"}
+    lines = _issue_line(tmp_path, [_facts("02", issued=old, last=old), _facts(None)])
+    assert lines == ["Rev 02 was issued on 5 Jan 2026.", ""]
+
+
+def test_g11_the_issue_line_sits_under_the_title_before_the_buttons() -> None:
+    verify = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
+    line = '${line ? `<p class="build-issue-line" aria-live="polite">${line}</p>` : \'\'}'
+    assert line in verify
+    assert verify.index(line) < verify.index("${buttons(t, errors, busy)}")
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    assert re.search(r"\.build-issue-line \{[^}]*font-size: 13px;", css)
+
+
+def _buttons(tmp_path: Path, refusal: str | None, errors: int) -> str:
+    target = {**_facts("02"), "issue": {**_facts("02")["issue"], "refusal": refusal}}
+    body = f"console.log(JSON.stringify(buttons({json.dumps(target)}, {errors}, false)));"
+    return _verify_js(tmp_path, "  function buttons(", "  function done(r) {", body)  # type: ignore[no-any-return]
+
+
+def test_g11_the_buttons_read_build_a_draft_and_build_as_issued(tmp_path: Path) -> None:
+    """D2 (a): the draft is the main button. Each says on the page what it does."""
+    html = _buttons(tmp_path, None, 0)
+    assert 'class="btn btn--primary" data-action="build-run"' in html
+    assert '<i data-icon="build"></i>Build a draft</button>' in html
+    assert 'class="btn btn--secondary" data-action="build-issue"' in html
+    assert ">Build as issued…</button>" in html
+    assert "Writes the workbook to check or share. Nothing is recorded." in html
+    assert "Writes the workbook, then records Rev 02 as issued." in html
+    assert "title=" not in html  # no tooltip
+    assert "disabled" not in html
+    verify = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
+    assert "Build workbook" not in verify
+
+
+def test_g11_a_button_that_cannot_be_used_says_why_beside_it(tmp_path: Path) -> None:
+    issued = _buttons(tmp_path, "Rev 02 is already issued; change it first.", 0)
+    assert issued.count(" disabled") == 1
+    assert "Rev 02 is already issued. Change the revision in the register to issue again." in (
+        issued
+    )
+    assert "then records Rev 02" not in issued
+    blocked = _buttons(tmp_path, None, 2)
+    assert blocked.count(" disabled") == 2
+    assert "Unavailable until the 2 errors are fixed." in blocked
+
+
+def test_g11_an_issue_reads_rev_issued_with_the_recorded_rev(tmp_path: Path) -> None:
+    run = _build_js({**_built(0), "issued": {"rev": "B", "file": "out/B.xlsx"}}, tmp_path)
+    html = run["html"]
+    head = html[: html.index("</div>")]
+    assert "<b>Rev B issued.</b> The next build compares with it." in head
+    assert "banner--ok" in head
+    assert "draft" not in html.lower()
+    assert "Recorded Rev" not in html  # one banner, not two
+    assert run["toasts"] == ["Rev B issued"]
+
+
+def test_g11_a_draft_never_says_issued(tmp_path: Path) -> None:
+    html = _build_js(_built(0), tmp_path)["html"]
+    assert "<b>Draft written.</b>" in html
+    assert "issued" not in html
+
+
+def test_g11_the_last_result_clears_when_the_inputs_change(tmp_path: Path) -> None:
+    """The result stands while the target's inputs are the build's; while they are read
+    again after a save or a change on disk, it is hidden; then it stays or clears."""
+    body = """const B = { state: 'done', result: { inputs: 'a' }, recheck: false };
+const seen = [];
+seen.push(settle({ state: 'loaded', data: { inputs: 'a' } }), B.state);
+B.recheck = true;
+seen.push(settle({ state: 'loading', data: { inputs: 'a' } }), B.state);
+seen.push(settle({ state: 'loaded', data: { inputs: 'a' } }), B.state);
+B.recheck = true;
+seen.push(settle({ state: 'loaded', data: { inputs: 'b' } }), B.state, B.result);
+console.log(JSON.stringify(seen));"""
+    seen = _verify_js(tmp_path, "  function settle(c) {", "  App.onDiskChange(() => { B.", body)
+    assert seen == [True, "done", False, "done", True, "done", True, "ready", None]
+
+
+def test_g11_a_save_anywhere_or_a_change_on_disk_reads_the_inputs_again() -> None:
+    verify = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
+    assert "App.onDiskChange(() => { B.recheck = true; });" in verify
+    assert (
+        "window.addEventListener('hashchange', () => { if (App.route().a === 'build' && "
+        "cache.target) { B.recheck = true; reload('target'); App.render(); } });"
+    ) in verify  # coming back from a screen that saved
+    assert "shown = settle(c)" in verify
+    assert "if (B.state === 'done' && shown) result = done(B.result);" in verify
+    assert ".then(() => { B.recheck = true; reload('target');" in verify  # a sheet switch
 
 
 def _actions_run(tag: str, action: str, event: str, tmp_path: Path) -> list[str]:
