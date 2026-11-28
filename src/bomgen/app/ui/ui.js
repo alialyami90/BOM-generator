@@ -357,14 +357,15 @@
     const message = problem ? problem.message
       : err.kind === 'io' ? `A file could not be read while ${o.doing}. Nothing was changed. Check that the project folder is still there, then try again.`
         : `Something went wrong inside the app while ${o.doing}. Nothing was changed. Try again, and if it happens again copy the details and send them to the person who supports this app.`;
-    const details = [o.title, `kind: ${err.kind || 'unknown'}`, `message: ${err.message || ''}`,
+    const details = [o.title, `kind: ${err.kind || 'unknown'}`, `message: ${err.message || ''}`, ...(err.details ? [`details: ${err.details}`] : []),  // N11.16: the exception's text
       ...(err.problems || []).map((p) => `${p.file || ''}${p.line ? `:${p.line}` : ''} ${p.location || ''}: ${p.message}`)].join('\n');
+    const named = problem ? [problem.label, problem.where].filter(Boolean).join(', ') : '';  // polish-v07 C10: the field and where, in words
     drawn = { screen: route().a, key: o.cache.key, cache: o.cache, title: o.title, problem, details, busy, held: at && /^failure/.test(at.id || '') ? at.id : null };
     const fresh = !failing || failing.screen !== drawn.screen || failing.key !== drawn.key;  // a redraw re-inserts the block: announce it once
     return `<div class="failure" id="failure"${fresh ? ' role="alert"' : ''} tabindex="-1">
       <h2 class="failure-title" id="failure-title">${icon('error')}<span>${esc(o.title)}</span></h2>
       <p class="failure-msg" id="failure-msg">${esc(message)}</p>
-      <div class="failure-actions">${to ? `<button class="btn btn--primary" id="failure-go" data-action="failure-go" aria-describedby="failure-msg">${esc(to.label)}</button>` : ''}<button class="btn ${to ? 'btn--secondary' : 'btn--primary'}" id="failure-retry" data-action="failure-retry"${busy ? ' aria-busy="true" aria-disabled="true"><span class="spinner"></span>Trying again…' : `>${icon('refresh')}Retry`}</button>${o.checks === false ? '' : '<a class="btn btn--secondary" href="#/checks">Open Checks</a>'}<button class="btn btn--ghost" id="failure-copy" data-action="failure-copy">${icon('copy')}Copy details</button></div></div>`;
+      <div class="failure-actions">${to ? `<button class="btn btn--primary" id="failure-go" data-action="failure-go"${named ? ` aria-label="${esc(`${to.label}: ${named}`)}"` : ''} aria-describedby="failure-msg">${esc(to.label)}</button>` : ''}<button class="btn ${to ? 'btn--secondary' : 'btn--primary'}" id="failure-retry" data-action="failure-retry"${busy ? ' aria-busy="true" aria-disabled="true"><span class="spinner"></span>Trying again…' : `>${icon('refresh')}Retry`}</button>${o.checks === false ? '' : '<a class="btn btn--secondary" href="#/checks">Open Checks</a>'}<button class="btn btn--ghost" id="failure-copy" data-action="failure-copy">${icon('copy')}Copy details</button></div></div>`;
   }
   const say = (text) => {  // a polite live region that outlives the page's redraws
     let n = $('#failure-live');

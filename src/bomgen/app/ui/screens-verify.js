@@ -17,14 +17,12 @@
     part_number: 'Part number on the BOM', external_ac: 'AC loose loads left out of the totals', l2_link: 'Link to the L2 switch', external_link: 'External link',
     duplicate_tag: 'Unique device tags', untagged_device: 'Devices carry a tag', document_number_placeholder: 'Document number typed',
     part_source: 'Power and inrush from a source', vendor_list: 'Parts on the vendor list', part_state: 'Parts released, not draft or obsolete',
-    design_basis: 'Design basis', override: 'Overrides (ADR 0040)',
+    design_basis: 'Design basis', override: 'Overrides',  // ADR 0040
     supply: 'Parts take the station supply',  // plan M119
     sfp_choice: 'SFP choices in use',
     ac_main: 'Incoming AC MCB above its branches',
     sfp_make: 'SFPs of the host make',  // plan M121
   };
-  const STATUS = { pass: ['ok', 'Pass', 'check'], warn: ['warn', 'Flag', 'warn'], fail: ['bad', 'Fail', 'error'] };
-  const status = (s) => badge(...STATUS[s]);
   const open = (i) => i.status === 'warn' && !i.accepted;  // ADR 0036: an accepted warning is not open
   /* ADR 0040: a risky override warns until it has a reason; the reason is edited where the override is listed. */
   const reasonable = (i) => i.check === 'override' && (open(i) || !!(i.values && i.values.reason));
@@ -57,25 +55,62 @@
     const c = App.checks;
     if (!c.data) return waiting('Checks', c, 'Loading the files and running the checks…', { title: 'Checks could not run', doing: 'running the checks', checks: false });
     if (levelKey !== c.key) { level = 'all'; levelKey = c.key; }  // each substation opens on every problem
-    const { problems, engine } = c.data;
-    const errors = problems.filter((p) => p.level === 'error').length, warnings = problems.length - errors;
-    const shown = problems.filter((p) => level === 'all' || p.level === (level === 'errors' ? 'error' : 'warning'));
+    const rows = checkRows(c.data), passed = rows.filter((r) => r.state === 'pass').length;
+    const counts = Object.fromEntries(FILTERS.map(([k, , s]) => [k, s ? rows.filter((r) => r.state === s).length : rows.length - passed]));
+    if (!counts[level]) level = 'all';
+    const shown = rows.filter((r) => (level === 'all' ? r.state !== 'pass' : r.state === FILTERS.find(([k]) => k === level)[2]));
     const busy = running || c.slow;  // docs/ui/states.md 5.1 Checking: the page keeps the last answer
-    return `<div class="page">${pageHead('Checks', 'Problems in the input files, then the engine\'s own checks on the result.',
+    const empty = !rows.length ? 'The engine has nothing to check in this substation yet.' : `Nothing to read.${passed ? ` ${plural(passed, 'check')} passed.` : ''}`;
+    return `<div class="page">${pageHead('Checks', 'Problems in the input files and the engine\'s own checks on the result.',
       `<button class="btn btn--secondary" data-action="checks-rerun" ${busy ? 'aria-busy="true" disabled' : ''}>${busy ? '<span class="spinner"></span>Checking…' : icon('refresh') + 'Run checks again'}</button>`)}
       ${checksBanner(c.data.readiness)}
-      <div class="toolbar" style="margin-top:var(--space-5)"><h2 style="margin-right:var(--space-3)">Problems</h2>
-        ${problems.length < 2 ? '' : [['all', `All ${problems.length}`], ['errors', `Errors ${errors}`], ['warnings', `Warnings ${warnings}`]].map(([k, t]) => `<button class="chip" aria-pressed="${level === k}" data-action="checks-level" data-v="${k}">${t}</button>`).join('')}</div>
-      ${!problems.length ? '<p class="muted">The input files load without problems.</p>' : `<div class="table-wrap"><table class="table"><thead><tr><th style="width:100px">Level</th><th>Where</th><th>What is wrong</th><th style="width:170px"><span class="sr-only">Action</span></th></tr></thead><tbody>
-        ${shown.map((p) => `<tr><td style="vertical-align:top;padding-top:8px">${p.level === 'error' ? badge('bad', 'Error', 'error') : badge('warn', 'Warning', 'warn')}</td>
-          <td class="wrap" style="vertical-align:top"><span class="mono small">${esc(tail(p.file))}${p.line ? ':' + p.line : ''}</span>${p.location ? `<span class="cell-sub mono">${esc(p.location)}</span>` : ''}</td>
-          <td class="wrap" style="vertical-align:top">${esc(p.message)}</td>
-          <td style="vertical-align:top;padding-top:5px"><button class="btn btn--secondary btn--sm" data-action="checks-goto" data-i="${problems.indexOf(p)}">${esc(App.whereToFix(p).label)}</button></td></tr>`).join('')
-          || '<tr class="empty-row"><td colspan="4">Nothing to show with this filter.</td></tr>'}</tbody></table></div>`}
-      <div class="toolbar" style="margin-top:var(--space-6)"><h2>Engine checks</h2></div>
-      ${engine.run ? engineTable(engine.items) : `<p class="muted">${esc(engine.reason)} Then run the checks again.</p>`}
+      <div class="toolbar" style="margin-top:var(--space-5)"><h2>Checks</h2>
+        ${!rows.length ? '' : FILTERS.filter(([k]) => counts[k]).map(([k, t]) => `<button class="chip" aria-pressed="${level === k}" data-action="checks-level" data-v="${k}">${t} ${counts[k]}</button>`).join('')}</div>
+      ${!shown.length ? `<p class="muted">${empty}</p>` : `<div class="table-wrap"><table class="table"><thead><tr><th style="width:112px">State</th><th>Item</th><th>What it found</th><th style="width:170px"><span class="sr-only">Action</span></th></tr></thead><tbody>
+        ${shown.map(checkRow).join('')}</tbody></table></div>
+        ${level === 'all' && passed ? `<p class="muted small">${plural(passed, 'check')} passed.</p>` : ''}`}
       ${unusedTable(c.data.unused || [])}</div>`;
   };
+  /* docs/ui/states.md sections 2 and 5.1 (polish-v07 C1 to C4): the loader's problems and the engine's checks in one
+     table, by state, each named by its label and where it is, never by a key, a file or a panel id. */
+  const STATES = {
+    error: ['bad', 'Error', 'error', 'Blocks the build'], fail: ['bad', 'Failed', 'error', 'Do not issue'], warn: ['warn', 'Warning', 'warn', ''],
+    accepted: ['info', 'Accepted', 'check', ''], skipped: ['plain', 'Skipped', 'info', ''], not_checked: ['plain', 'Not checked', 'help', ''], pass: ['ok', 'Passed', 'check', ''],
+  };
+  const ORDER = ['error', 'fail', 'warn', 'accepted', 'skipped', 'not_checked', 'pass'];
+  const FILTERS = [['all', 'All'], ['errors', 'Errors', 'error'], ['failed', 'Failed', 'fail'], ['warnings', 'Warnings', 'warn'], ['skipped', 'Skipped', 'skipped'], ['accepted', 'Accepted', 'accepted'], ['passed', 'Passed', 'pass']];
+  /* An engine item's two lines: what is checked, then its panel and, when no label says it, its subject. */
+  const itemName = (i) => i.label || CHECKS[i.check] || i.check;
+  const itemWhere = (i) => [i.panel_name, i.label ? '' : i.subject].filter(Boolean).join(' · ');
+  const named = (...parts) => parts.filter(Boolean).join(', ');
+  /* polish-v07 N11.28: one line for a dialog, "PSA Cabinet - 001 · Main MCB rating" */
+  const itemLine = (i) => [i.panel_name, itemName(i), i.label ? '' : i.subject].filter(Boolean).join(' · ');
+  function checkRows(d) {
+    const rows = d.problems.map((p, n) => {
+      const to = App.whereToFix(p).label;
+      return { state: p.level === 'error' ? 'error' : 'warn', item: p.label || p.where || 'Input files', where: p.label ? p.where : '', message: p.message,
+        action: `<button class="btn btn--secondary btn--sm" data-action="checks-goto" data-i="${n}" aria-label="${esc(`${to}: ${named(p.label, p.where)}`)}">${esc(to)}</button>` };
+    });
+    if (!d.engine.run) rows.push({ state: 'not_checked', item: 'Engine checks', where: '', message: d.engine.reason, action: '' });
+    else d.engine.items.forEach((i, n) => rows.push({ state: i.accepted ? 'accepted' : i.status, item: itemName(i), where: itemWhere(i), message: i.message, sub: i.accepted ? `Accepted: ${i.accepted}` : '', action: itemActions(i, n) }));
+    return rows.map((r, n) => ({ ...r, n })).sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state) || a.n - b.n);
+  }
+  function checkRow(r) {
+    const [kind, word, ic, sub] = STATES[r.state] || STATES.not_checked;
+    return `<tr><td style="vertical-align:top;padding-top:8px">${badge(kind, word, ic)}${sub ? `<span class="cell-sub">${sub}</span>` : ''}</td>
+      <td class="wrap" style="vertical-align:top">${esc(r.item)}${r.where ? `<span class="cell-sub">${esc(r.where)}</span>` : ''}</td>
+      <td class="wrap" style="vertical-align:top">${esc(r.message)}${r.sub ? `<span class="cell-sub">${esc(r.sub)}</span>` : ''}</td>
+      <td style="vertical-align:top;padding-top:5px">${r.action}</td></tr>`;
+  }
+  /* polish-v07 C10: each action's accessible name adds the item and where it is. */
+  function itemActions(i, n) {
+    const what = named(itemName(i), itemWhere(i)), aria = (text) => `aria-label="${esc(`${text}: ${what}`)}"`;
+    const field = i.values && i.values.field ? `<button class="btn btn--secondary btn--sm" ${aria('Go to the field')} data-action="checks-field" data-loc="${esc(i.values.field)}">Go to the field</button>` : '';
+    const reason = i.values && i.values.reason ? 'Edit the reason…' : 'Give a reason…';
+    const own = reasonable(i) ? `<button class="btn btn--ghost btn--sm" ${aria(reason)} data-action="checks-reason" data-i="${n}">${reason}</button>`
+      : open(i) ? `<button class="btn btn--ghost btn--sm" ${aria('Accept…')} data-action="checks-accept" data-i="${n}">Accept…</button>` : '';
+    return field && own ? `<div class="stack" style="gap:4px">${field}${own}</div>` : field || own;
+  }
   /* docs/ui/states.md 5.1: the readiness line, in the engine's state */
   function checksBanner(r) {
     const n = r.counts;
@@ -84,25 +119,15 @@
     if (r.state === 'partly_checked') return banner('info', `<b>${plural(n.skipped, 'check')} skipped.</b> The others passed or are listed below. A skipped check says what it needs.`);
     return banner('ok', `<b>Ready.</b> No errors, no failed checks.${n.warnings ? ` ${plural(n.warnings, 'warning')} to read first.` : ''}`, '<a class="btn btn--primary btn--sm" href="#/build">Go to Build</a>');
   }
-  function engineTable(items) {
-    if (!items.length) return '<p class="muted">The engine has nothing to check in this substation yet.</p>';
-    const groups = [...new Set(items.map((i) => i.check))];
-    const worst = (list) => (list.some((i) => i.status === 'fail') ? 'fail' : list.some((i) => i.status === 'warn') ? 'warn' : 'pass');
-    return `<div class="table-wrap" style="margin-top:var(--space-3)"><table class="table"><thead><tr><th>Check</th><th style="width:110px">Panel</th><th style="width:110px">Result</th><th>Detail</th><th style="width:110px"><span class="sr-only">Action</span></th></tr></thead><tbody>
-      ${groups.map((g) => { const list = items.filter((i) => i.check === g), all = worst(list) === 'pass';  // groups that all pass stay folded into their header
-        return `<tr class="band"><td colspan="2">${esc(CHECKS[g] || g)}</td><td>${status(worst(list))}</td><td class="muted small" colspan="2">${plural(list.length, 'item')}${all ? '' : ` · ${list.filter((i) => i.status === 'fail' || open(i)).length} to read`}</td></tr>
-        ${all ? '' : list.map((i) => `<tr><td class="wrap">${esc(i.subject || '')}</td><td class="mono small">${esc(i.panel_id || '—')}</td><td>${i.accepted ? badge('info', 'Accepted', 'check') : status(i.status)}</td><td class="wrap">${esc(i.message)}${goto(i)}${i.accepted ? `<span class="cell-sub">Accepted: ${esc(i.accepted)}</span>` : ''}</td>
-          <td>${reasonable(i) ? `<button class="btn btn--ghost btn--sm" data-action="checks-reason" data-i="${items.indexOf(i)}">${i.values.reason ? 'Edit the reason…' : 'Give a reason…'}</button>` : open(i) ? `<button class="btn btn--ghost btn--sm" data-action="checks-accept" data-i="${items.indexOf(i)}">Accept…</button>` : ''}</td></tr>`).join('')}`; }).join('')}</tbody></table></div>`;
-  }
-  /* ADR 0036: an acceptance no warning matches any more stays listed until removed. */
+  /* ADR 0036: an acceptance no warning matches any more stays listed until removed; polish-v07 C12: by its Item. */
   const unusedTable = (list) => (!list.length ? '' : `<div class="toolbar" style="margin-top:var(--space-6)"><h2>Unused acceptances</h2></div>
     <p class="muted small">No warning matches these any more. They stay in the file until you remove them.</p>
-    <div class="table-wrap" style="margin-top:var(--space-3)"><table class="table"><thead><tr><th>Check</th><th style="width:110px">Panel</th><th>Subject</th><th>Reason</th><th style="width:110px"><span class="sr-only">Action</span></th></tr></thead><tbody>
-      ${list.map((a) => `<tr><td>${esc(CHECKS[a.check] || a.check)}</td><td class="mono small">${esc(a.panel_id || '—')}</td><td class="wrap">${esc(a.subject || '')}</td><td class="wrap">${esc(a.reason)}</td><td><button class="btn btn--ghost btn--sm" data-action="checks-unaccept" data-i="${a.index}">${icon('trash')}Remove</button></td></tr>`).join('')}</tbody></table></div>`);
+    <div class="table-wrap" style="margin-top:var(--space-3)"><table class="table"><thead><tr><th>Item</th><th>Reason</th><th style="width:110px"><span class="sr-only">Action</span></th></tr></thead><tbody>
+      ${list.map((a) => `<tr><td class="wrap">${esc(CHECKS[a.check] || a.check)}${itemWhere(a) ? `<span class="cell-sub">${esc(itemWhere(a))}</span>` : ''}</td><td class="wrap">${esc(a.reason)}</td><td><button class="btn btn--ghost btn--sm" aria-label="${esc(`Remove: ${named(CHECKS[a.check] || a.check, itemWhere(a))}`)}" data-action="checks-unaccept" data-i="${a.index}">${icon('trash')}Remove</button></td></tr>`).join('')}</tbody></table></div>`);
   const rechecked = (page) => { App.checked(page); reload('target'); App.render(); };
   ACTIONS['checks-accept'] = (el) => {
     const i = cache.checks.data.engine.items[+el.dataset.i];
-    dialog({ title: 'Accept this warning?', body: `<div class="form"><p>${esc(CHECKS[i.check] || i.check)}${i.panel_id ? ` · <span class="mono">${esc(i.panel_id)}</span>` : ''}: ${esc(i.message)}</p>
+    dialog({ title: 'Accept this warning?', body: `<div class="form"><p>${esc(itemLine(i))}: ${esc(i.message)}</p>
       ${field('Reason', editable(input('ac-reason', '', { placeholder: 'For example, agreed with the client on 2026-11-03' })), 'Saved with the substation and copied into the next issue record. The warning then no longer counts as open.')}
       ${field('Accepted by', editable(input('ac-by', '', { placeholder: 'Optional' })))}<div id="ac-err"></div></div>`,
       actions: `<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="checks-accept-do" data-i="${el.dataset.i}">Accept warning</button>` });
@@ -116,7 +141,7 @@
   };
   ACTIONS['checks-reason'] = (el) => {
     const i = cache.checks.data.engine.items[+el.dataset.i];
-    dialog({ title: 'Why this override?', body: `<div class="form"><p>${i.panel_id ? `<span class="mono">${esc(i.panel_id)}</span> · ` : ''}${esc(i.subject)}: ${esc(i.message)}</p>
+    dialog({ title: 'Why this override?', body: `<div class="form"><p>${esc(itemLine(i))}: ${esc(i.message)}</p>
       ${field('Reason', editable(input('or-reason', (i.values && i.values.reason) || '', { placeholder: 'For example, the client feeds this panel at 6 A' })), 'Saved beside the override and printed on the Revision History sheet of the next issue. Empty removes it.')}<div id="or-err"></div></div>`,
       actions: `<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="checks-reason-do" data-i="${el.dataset.i}">Save reason</button>` });
     setTimeout(() => { const n = $('#or-reason'); if (n) n.focus(); }, 0);
@@ -130,7 +155,6 @@
   ACTIONS['checks-unaccept'] = (el) => Bridge.call('remove_acceptance', S.project.file, S.sub, +el.dataset.i)
     .then((page) => { rechecked(page); toast('Acceptance removed', 'trash'); }).catch((e) => toast(e.message, 'error'));
   /* Plan M54: a design basis item leads to its field on Settings › Design basis. */
-  const goto = (i) => (i.values && i.values.field ? ` <button class="btn btn--secondary btn--sm" data-action="checks-field" data-loc="${esc(i.values.field)}">Go to the field</button>` : '');
   ACTIONS['checks-field'] = (el) => { App.fix({ file: 'substation.yaml', location: el.dataset.loc }); };
   ACTIONS['checks-level'] = (el) => { level = el.dataset.v; App.render(); };
   ACTIONS['checks-rerun'] = () => {
@@ -233,7 +257,7 @@
     const toRead = failed ? notPass.filter((i) => i.status !== 'fail') : notPass;  // the failures are listed under the banner
     const changes = r.revisions ? r.revisions.changes.length : null;
     const facts = `<div class="small muted">${kb(r.size)} · ${plural(r.sheets.length, 'sheet')}${changes !== null ? ` · ${plural(changes, 'change')} marked since the previous issue` : ''}</div>`;
-    const line = (i) => `<li class="${i.status === 'fail' ? 'bad' : ''}">${icon(i.status === 'fail' ? 'error' : 'warn')}<span>${esc(CHECKS[i.check] || i.check)}${i.subject ? ` · ${esc(i.subject)}` : ''}${i.panel_id ? ` · <span class="mono">${esc(i.panel_id)}</span>` : ''}: ${esc(i.message)}</span></li>`;
+    const line = (i) => `<li class="${i.status === 'fail' ? 'bad' : ''}">${icon(i.status === 'fail' ? 'error' : 'warn')}<span>${esc([i.panel_name, i.label || CHECKS[i.check] || i.check, i.label ? '' : i.subject].filter(Boolean).join(' · '))}: ${esc(i.message)}</span></li>`;  // polish-v07 C13
     const head = failed
       ? `${banner('bad', `<b>Written with ${plural(failed, 'failed check')}. Do not issue.</b>${r.not_issued ? ` ${esc(r.not_issued)}` : ''} It was not opened because checks failed.${facts}`,
         '<div class="row row--nowrap"><button class="btn btn--secondary btn--sm" data-action="build-show">Show in folder</button><button class="btn btn--secondary btn--sm" data-action="build-open">Open workbook</button></div>')}
@@ -245,7 +269,7 @@
       <div class="row" style="gap:var(--space-2)"><button class="btn btn--secondary btn--sm" data-action="build-pdf">Export PDF…</button><button class="btn btn--ghost btn--sm" data-action="build-summary-csv">Export summary as CSV</button></div>
       ${r.record_warning ? banner('warn', `<b>Not compared with the recorded issue.</b> ${esc(r.record_warning)}`) : ''}
       <div class="stack" style="margin-top:var(--space-4)"><h3>Check report</h3>
-        <p class="muted small">${plural(r.checks.items.length, 'check')}: ${r.checks.items.length - notPass.length} pass${notPass.length ? `, ${notPass.length} to read` : ''}. Saved next to the workbook as <span class="mono">.checks.json</span>.</p>
+        <p class="muted small">${plural(r.checks.items.length, 'check')}: ${r.checks.items.length - notPass.length} passed${notPass.length ? `, ${notPass.length} to read` : ''}. Saved next to the workbook as <span class="mono">.checks.json</span>.</p>
         ${toRead.length ? `<ul class="checklist">${toRead.slice(0, 6).map(line).join('')}</ul>${toRead.length > 6 ? '<a href="#/checks">All of them under Checks</a>' : ''}` : ''}</div>`;
   }
   const keep = () => { const n = $('#b-name'), d = $('#b-dir'); if (n) B.name = n.value.trim(); if (d) B.folder = d.value.trim(); };

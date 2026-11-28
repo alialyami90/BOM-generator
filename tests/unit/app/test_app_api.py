@@ -114,7 +114,23 @@ def test_endpoint_turns_an_unexpected_exception_into_an_internal_error() -> None
 
     assert result["ok"] is False
     assert result["error"]["kind"] == "internal"  # type: ignore[index]
-    assert "panels" in result["error"]["message"]  # type: ignore[index]
+    assert "panels" in result["error"]["details"]  # type: ignore[index]
+
+
+def test_n11_16_an_unexpected_failure_says_so_in_words_and_keeps_the_text_for_details() -> None:
+    """polish-v07 N11.16: every toast prints the message, so it carries no exception text."""
+
+    @api.endpoint
+    def broken() -> object:
+        raise KeyError("psa9")
+
+    error: dict[str, str] = broken()["error"]  # type: ignore[assignment]
+
+    assert error["message"] == (
+        "Something went wrong inside the app. Try again, and if it happens again tell the "
+        "person who supports this app what you were doing."
+    )
+    assert error["details"] == "KeyError: 'psa9'"
 
 
 def test_endpoint_makes_results_json_ready(tmp_path: Path) -> None:

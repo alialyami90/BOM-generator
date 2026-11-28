@@ -119,7 +119,57 @@ def test_checks_list_input_errors_and_do_not_run_the_engine(app: api.Api, projec
     assert {p["level"] for p in page["problems"]} == {"error"}
     assert page["problems"][0]["file"].endswith("substation.yaml")
     assert page["engine"]["run"] is False
-    assert "error" in page["engine"]["reason"]
+    # polish-v07 N11.14, C9: the Not checked row's sentence
+    assert page["engine"]["reason"] == "1 error must be fixed before the checks can run."
+
+
+def _m133_problem(app: api.Api, project: Path, location: str) -> dict[str, Any]:
+    """The one problem Checks and Build give at ``location``, the same on both."""
+    checks = ok(app.run_checks(str(project), "gis01"))["problems"]
+    target = ok(app.build_target(str(project), "gis01"))["problems"]
+    found: dict[str, Any]
+    (found,) = [p for p in checks if p["location"] == location]
+    assert found in target
+    return found
+
+
+def test_n11_13_a_problem_names_its_field_by_label_and_where_it_is(
+    app: api.Api, project: Path
+) -> None:
+    """polish-v07 N11.13: the screen prints the label and the place, never the key or file."""
+    edit(project.parent / SUBSTATION, "ied_count: 40", "ied_count: lots")
+
+    found = _m133_problem(app, project, "network.ied_count")
+
+    assert (found["label"], found["where"], found["panel_name"]) == ("Field IEDs", "Parts", None)
+
+
+def test_n11_13_a_loose_item_is_named_by_its_number_and_part(app: api.Api, project: Path) -> None:
+    edit(project.parent / SUBSTATION, "fed_from: psa3", "fed_from: psa9")
+
+    found = _m133_problem(app, project, "loose_material.items[0].fed_from")
+
+    # the example's annunciator, by make and model (docs/ui/states.md section 7)
+    where = "Loose material, item 1 (Ultraview NAP-K55)"
+    assert (found["label"], found["where"]) == ("Fed from", where)
+
+
+def test_n11_13_a_problem_in_a_panel_file_names_the_panel(app: api.Api, project: Path) -> None:
+    psa1 = project.parent / "substations" / "gis01" / "panels" / "psa1.yaml"
+    edit(psa1, "main_mcb_override_a: 16", "main_mcb_override_a: 7")
+
+    found = _m133_problem(app, project, "options.main_mcb_override_a")
+
+    assert found["label"] == "Main MCB rating"
+    assert found["where"] == found["panel_name"] == "PSA Cabinet - 001"
+
+
+def test_n11_13_an_equipment_problem_names_the_parts_row(app: api.Api, project: Path) -> None:
+    edit(project.parent / SUBSTATION, "  - id: fopp\n", "  - id: fopp\n    qty: 0\n")
+
+    found = _m133_problem(app, project, "equipment[0].qty")
+
+    assert (found["label"], found["where"]) == ("Qty", "Parts, Hubbell FEUR96LCSM")
 
 
 def test_checks_of_an_unknown_substation_are_refused(app: api.Api, project: Path) -> None:
@@ -736,7 +786,14 @@ def test_an_acceptance_needs_a_reason(app: api.Api, project: Path) -> None:
 def test_an_unused_acceptance_is_listed_until_removed(app: api.Api, project: Path) -> None:
     page = ok(app.accept_warning(str(project), "gis01", "dc_main", "psa1", "gone", "Old"))
     assert page["unused"] == [
-        {"index": 0, "check": "dc_main", "panel_id": "psa1", "subject": "gone", "reason": "Old"}
+        {
+            "index": 0,
+            "check": "dc_main",
+            "panel_id": "psa1",
+            "subject": "gone",
+            "reason": "Old",
+            "panel_name": "PSA Cabinet - 001",  # polish-v07 C12
+        }
     ]
 
     page = ok(app.remove_acceptance(str(project), "gis01", 0))
