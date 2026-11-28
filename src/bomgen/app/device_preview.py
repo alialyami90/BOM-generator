@@ -12,8 +12,8 @@ from pathlib import Path
 from typing import Any, get_args
 
 from bomgen.app.output import problems_of
-from bomgen.app.parts import numbered_labels, row_label
 from bomgen.app.substations import resolve
+from bomgen.engine import names
 from bomgen.engine.layout import IssueKind
 from bomgen.engine.preview import device_preview
 from bomgen.io.loader import LoadedSubstation
@@ -25,11 +25,7 @@ LAYOUT_KINDS = frozenset(get_args(IssueKind))
 def row_names(loaded: LoadedSubstation) -> dict[str, str]:
     """Each equipment row's name as Parts gives it, numbered where rows share a label
     (design ruling 4 of M135, docs/ui/components.md "Names of rows")."""
-    rows = [
-        {"id": e.id, "label": row_label(e, loaded.library)} for e in loaded.substation.equipment
-    ]
-    numbered_labels(rows)
-    return {r["id"]: r["label"] for r in rows}
+    return names.row_names(loaded.substation.equipment, loaded.library)
 
 
 def unit_name(row: str, n: int, of: int) -> str:

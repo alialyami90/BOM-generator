@@ -131,12 +131,23 @@ def test_a_kvm_pinned_away_from_waist_height_is_a_warning(example: LoadedSubstat
     assert [(i.severity, i.message, i.device, i.panel) for i in warnings] == [
         (
             "warning",
-            f"SEL SEL-2488 ({gps.tag}) is pinned at U30, away from waist height (U18). "
+            f"KVM ({gps.tag}) is pinned at U30, away from waist height (U18). "  # M146
             "Unpin it to place it at waist height.",
             "gps",
             1,
         )
     ]
+
+
+def test_q156_a_the_waist_warning_names_the_row_as_parts_does(example: LoadedSubstation) -> None:
+    """Plan M146: the row's numbered label in place of make and model; the BOM tag stays
+    in brackets as the unit's identity."""
+    kvm = with_part(example, "SEL-2488", category=Category.KVM)
+    pinned = LayoutInputs(overrides=[DeviceMove(device="gps", panel=1, top_u=30)])
+    preview = device_preview(kvm, pinned)
+    gps = unit(preview, "gps")
+    [warning] = [i for i in preview.issues if i.kind == "pinned-away-from-waist"]
+    assert warning.message.startswith(f"KVM ({gps.tag}) is pinned at U30, away from waist")
 
 
 def test_a_layout_error_names_its_panel(example: LoadedSubstation) -> None:

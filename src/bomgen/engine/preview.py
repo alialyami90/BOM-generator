@@ -18,6 +18,7 @@ from bomgen.engine.layout import (
     units_per_side,
     waist_u,
 )
+from bomgen.engine.names import row_names
 from bomgen.engine.pipeline import build
 from bomgen.engine.sizing import NetworkPlan
 from bomgen.engine.terminals import unit_strips
@@ -83,10 +84,13 @@ def _preview(
         for x in layout.report.issues
     ]
     panels = []
+    rows = row_names(target.substation.equipment, target.library)  # as Parts names them
     for panel, fill in zip(layout.panels, fills, strict=True):
         units = _units(target, panel, fill, layout.rules, result.branch_mcbs, layout.plan)
         issues += [
-            _away_issue(x, fill.number, layout.rules) for x in units.values() if x.away_from_waist
+            _away_issue(x, fill.number, layout.rules, rows[x.device])
+            for x in units.values()
+            if x.away_from_waist
         ]
         placement = fill.placement(layout.rules)
         frame = panel.enclosure.base_frame
@@ -227,9 +231,10 @@ def _ordered(
     return [*placed, *unplaced, *din]
 
 
-def _away_issue(unit: PreviewUnit, number: int, rules: LayoutRules) -> PreviewIssue:
+def _away_issue(unit: PreviewUnit, number: int, rules: LayoutRules, row: str) -> PreviewIssue:
+    """``row``: the unit's row as Parts names it (plan M146); its tag tells the unit."""
     label = f"{unit.device}#{unit.n}" + (f"/{unit.side}" if unit.side else "")
-    name = unit.part_name + (f" ({unit.tag})" if unit.tag else "")
+    name = row + (f" ({unit.tag})" if unit.tag else "")
     return PreviewIssue(
         severity="warning",
         kind="pinned-away-from-waist",

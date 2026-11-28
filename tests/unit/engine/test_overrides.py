@@ -11,7 +11,7 @@ from bomgen.engine.pipeline import build
 from bomgen.engine.spares import spares
 from bomgen.io.loader import LoadedSubstation, load_substation
 from bomgen.models.bom import BuildResult
-from bomgen.models.library import Category
+from bomgen.models.library import Category, SfpChoice
 from bomgen.models.panel import Ventilation
 from bomgen.models.report import CheckStatus
 from bomgen.models.substation import (
@@ -230,10 +230,41 @@ def test_n11_9_each_override_carries_its_label_in_words(example: LoadedSubstatio
     assert found[("psa1", "main_mcb")].label == "Main MCB rating"
     assert found[("psa3", "terminals.XDIN")].label == "Terminal strip XDIN"
     assert found[("psa3", "ventilation")].label == "Ventilation"
-    assert found[(None, "parts.clock.unit_power_w")].label == f"Unit power, {part}"
+    unit_power = f"Unit power, Time server clock 2 ({part})"  # gps is clock 1 (M146)
+    assert found[(None, "parts.clock.unit_power_w")].label == unit_power
     assert found[(None, "layout.clock")].label == f"Pin on the Panels board, {part}"
     assert found[(None, f"spares.{SX}")].label == f"Spare quantity, {line.make} {line.model}"
     assert all(o.label for o in found.values())
+
+
+def test_q154_a_parts_override_is_labelled_by_its_row_and_its_part(
+    example: LoadedSubstation,
+) -> None:
+    """Plan M146, Q154 (2) option (b): the row's label as Parts shows it, then the part by
+    make and model in brackets, which tells the engineer which part the value replaces."""
+    hwio = next(e for e in example.substation.equipment if e.id == "hwio")
+    l1 = next(e for e in example.substation.equipment if e.id == "l1")
+    rows = [
+        hwio.model_copy(update={"overrides": PartOverrides(unit_power_w=20)}) if e is hwio
+        else l1.model_copy(update={"sfp": [SfpChoice(speed="1G", media="MM", spare=1, extra=2)]})
+        if e is l1
+        else e
+        for e in example.substation.equipment
+    ]  # fmt: skip
+    found = by_subject(with_substation(example, equipment=rows))
+    rack = example.library.get("SEL-2240")
+    switch = example.library.get("RST2228-L1-24MM")
+    assert rack is not None
+    assert switch is not None
+    assert found[(None, "parts.hwio.unit_power_w")].label == (
+        f"Unit power, I/O rack ({rack.make} {rack.model})"
+    )
+    assert found[(None, "parts.l1.sfp.1G MM.spare")].label == (
+        f"Spare 1G MM SFPs, L1 switch ({switch.make} {switch.model})"
+    )
+    assert found[(None, "parts.l1.sfp.1G MM.extra")].label == (
+        f"Extra 1G MM SFPs, L1 switch ({switch.make} {switch.model})"
+    )
 
 
 def test_n11_9_the_override_check_items_carry_the_label(example: LoadedSubstation) -> None:

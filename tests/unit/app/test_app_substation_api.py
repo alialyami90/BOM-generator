@@ -175,7 +175,7 @@ def test_n11_13_settings_and_parts_name_an_unknown_key_by_its_file_and_line(
         ),
         ("layout: panel 2", "Panel layout", "PSA Cabinet - 002", "PSA Cabinet - 002"),
         ("layout: psa3", "Panel layout", "PSA Cabinet - 003", "PSA Cabinet - 003"),
-        ("layout: gw#1/A", "Panel layout", "Parts, SEL SEL-3555", None),
+        ("layout: gw#1/A", "Panel layout", "Parts, Gateway (SEL SEL-3555)", None),
         ("design_basis.time_sync", "Time synchronisation", "Settings, Design basis", None),
         ("constants.dc_float_v", "Battery float voltage", "Settings, Design constants", None),
         ("generated_panels.options_by_panel[2].ventilation", "Ventilation", "PSA Cabinet - 002",
@@ -197,6 +197,34 @@ def test_n11_13_each_kind_of_place_is_named_as_the_screens_name_it(
     found = described({"file": file, "location": location, "message": "m"}, at)
 
     assert (found["label"], found["where"], found["panel_name"]) == (label, where, panel)
+
+
+def test_q154_a_an_equipment_problem_names_the_row_as_parts_does(project: Path) -> None:
+    """Plan M146: the row's label, numbered where rows share it, then its part in brackets;
+    the rows are read as written, so a file that does not load is named too."""
+    from bomgen.app.substations import Places, described
+    from bomgen.io.loader import load_substation
+
+    file = project.parent / SUBSTATION
+    rows = [
+        {"id": "a", "part_id": "SEL-3555-RTAC", "role": "other"},
+        {"id": "l1", "role": "l1_switch"},  # the sizing picks its part
+        {"id": "b", "part_id": "SEL-3555-RTAC", "role": "other"},
+        {"id": "c", "part_id": "NOT-IN-LIBRARY", "role": "not a role"},
+    ]
+    library = load_substation(file).library
+    at = Places(project, file, {"equipment": rows}, {}, library)
+
+    def where(index: int) -> str:
+        found = described({"file": file, "location": f"equipment[{index}].qty", "message": "m"}, at)
+        return str(found["where"])
+
+    assert [where(i) for i in range(4)] == [
+        "Parts, RTAC 1 (SEL SEL-3555)",
+        "Parts, L1 switch",
+        "Parts, RTAC 2 (SEL SEL-3555)",
+        "Parts, Other (NOT-IN-LIBRARY)",
+    ]
 
 
 def test_an_unknown_substation_is_refused(app: api.Api, project: Path) -> None:
