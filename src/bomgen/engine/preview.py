@@ -15,9 +15,11 @@ from bomgen.engine.layout import (
     layout_preview,
     make_model,
     runs,
+    units_per_side,
     waist_u,
 )
 from bomgen.engine.pipeline import build
+from bomgen.engine.sizing import NetworkPlan
 from bomgen.engine.terminals import unit_strips
 from bomgen.engine.units import DeviceRow, expand_devices
 from bomgen.io.loader import LoadedSubstation
@@ -82,7 +84,7 @@ def _preview(
     ]
     panels = []
     for panel, fill in zip(layout.panels, fills, strict=True):
-        units = _units(target, panel, fill, layout.rules, result.branch_mcbs)
+        units = _units(target, panel, fill, layout.rules, result.branch_mcbs, layout.plan)
         issues += [
             _away_issue(x, fill.number, layout.rules) for x in units.values() if x.away_from_waist
         ]
@@ -126,6 +128,7 @@ def _units(
     fill: PanelFill,
     rules: LayoutRules,
     mcbs: tuple[BranchMcb, ...],
+    plan: NetworkPlan,
 ) -> dict[Unit, PreviewUnit]:
     entries = {e.id: e for e in loaded.substation.equipment}
     tops = fill.placement(rules).tops
@@ -136,9 +139,9 @@ def _units(
     units: dict[Unit, PreviewUnit] = {}
     for row, run in zip(rows, runs(fill), strict=True):
         for index, unit in enumerate(run):
-            units[unit] = _unit(
-                loaded, entries[unit.device], unit, row, index, fill, rules, tops, feeds
-            )
+            entry = entries[unit.device]
+            of = units_per_side(entry, plan)
+            units[unit] = _unit(loaded, entry, unit, of, row, index, fill, rules, tops, feeds)
     return units
 
 
@@ -146,6 +149,7 @@ def _unit(
     loaded: LoadedSubstation,
     entry: Equipment,
     unit: Unit,
+    of: int,
     row: DeviceRow,
     index: int,
     fill: PanelFill,
@@ -173,6 +177,7 @@ def _unit(
         library_part_id=device.derived_from or unit.part_id,
         part_name=make_model(device),
         n=unit.n,
+        of=of,
         side=None if unit.side is Side.NONE else unit.side.value,
         bom_code=device.ordering_code,
         has_part_number=device.ordering_code is not None,

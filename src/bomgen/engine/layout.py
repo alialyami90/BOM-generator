@@ -138,7 +138,8 @@ class Names:
     (docs/ui/states.md section 7, polish N11.15), never by a unit key. The substation
     adapter gives each equipment row's make and model and the panels' name pattern;
     without them a device is named by its part id. ``units`` is each row's units per side,
-    so a unit number is named only where a row has more than one."""
+    so a unit is counted, "(2 of 3)", only where a row has more than one (design ruling 4
+    of M135, docs/ui/components.md "Names of rows")."""
 
     devices: Mapping[str, str] = field(default_factory=dict)  # equipment id -> make and model
     panel_name: str = "Panel {n}"
@@ -160,7 +161,11 @@ class Names:
 
     def _qualified(self, name: str, device: str, n: int | None, side: str | None) -> str:
         count = self.units.get(device, 0)
-        parts = [f"unit {n}"] if n is not None and (count > 1 or n > count) else []
+        parts: list[str] = []
+        if n is not None and n > count:  # a unit the row no longer has
+            parts = [f"unit {n}"]
+        elif n is not None and count > 1:
+            parts = [f"{n} of {count}"]
         parts += [f"side {side.upper()}"] if side else []
         return f"{name} ({', '.join(parts)})" if parts else name
 
@@ -862,10 +867,7 @@ def _units(loaded: LoadedSubstation, plan: NetworkPlan, issues: list[LayoutIssue
         if entry.cable_manager is not None:
             managed = entry.cable_manager
         manager = 1 if managed and height > 0 else 0
-        count = {
-            EquipmentRole.L1_SWITCH: plan.l1_per_side,
-            EquipmentRole.L2_SWITCH: plan.l2_per_side,
-        }.get(entry.role, entry.qty)
+        count = units_per_side(entry, plan)
         sides = [Side.A, Side.B] if entry.redundant else [entry.side]
         priority = entry.priority or PRIORITY.get(device.category, 4)  # M76: the row's own
         waist = device.category in WAIST
@@ -877,6 +879,15 @@ def _units(loaded: LoadedSubstation, plan: NetworkPlan, issues: list[LayoutIssue
             for side in sides
         ]
     return units
+
+
+def units_per_side(entry: Equipment, plan: NetworkPlan) -> int:
+    """The units an equipment row has on each side, the deleted ones included: the sizing's
+    count for the L1 and L2 switches, else the row's quantity."""
+    return {
+        EquipmentRole.L1_SWITCH: plan.l1_per_side,
+        EquipmentRole.L2_SWITCH: plan.l2_per_side,
+    }.get(entry.role, entry.qty)
 
 
 def make_model(device: DeviceType) -> str:
