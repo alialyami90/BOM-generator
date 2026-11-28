@@ -108,7 +108,7 @@ records:
         tiers:
           low:  {model, ordering_code, description, unit_power_w, url, notes, verified,
                  height_u, mounting_kind, supply_type, voltage_v, input_v_min, input_v_max,
-                 supply_option, supply_ok, power_supplies, power_basis, power_note,
+                 supply_option, supply_ok, power_supplies, power_basis, power_note, power_source,
                  inrush_a, inrush_ms, inrush_basis, inrush_note, port_groups, airflow_m3h,
                  di_inputs, operating_temp_c, ratings, sources}
           mid:  {...}
@@ -156,6 +156,9 @@ part and its branch MCB can be sized from its own data:
   (current × voltage, with the arithmetic in `power_note`) or `assumed` (reason in
   `power_note`). A powered tier with no published figure leaves `unit_power_w` out and
   says `power_basis: not_given`, with what was searched in `power_note` (finding 30).
+- `power_source`, only where `power_note` does not name the site of the `sources` entry it
+  reads: that entry's URL. `data/library/build.py` cites the entry the note names ("RS"
+  names an rs-online.com page), else this one, else the tier's `url` (plan Q106).
 - `di_inputs` on a digital input module: the inputs the tier provides as ordered (two
   modules give twice one module's count), from the page in `sources` (finding 31).
 - `inrush_a` (peak A) and `inrush_ms` where a datasheet gives them, with `inrush_basis`
