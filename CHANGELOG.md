@@ -55,6 +55,10 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- A firewall in a hand-written panel takes a cable manager, as it already did in a generated
+  panel: one rule for every panel (M92, Q101 (a), ADR 0013 amended). Set *Cable manager* off
+  on the firewall row to keep a panel without one, as the example project now does; its 9 per
+  network cabinet are unchanged.
 - A Cisco or Moxa switch with no SFP choice takes its make's extended-temperature SFP (M97,
   Q83): the mid tier, e.g. Moxa SFP-1GSXLC-T rather than the 0 to 60 °C SFP-1GSXLC. Where the
   make has no such part for a link it picks as before. *Automatic* on Parts names the same

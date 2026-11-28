@@ -175,7 +175,7 @@ Part numbers come from the chosen catalogue brand (ADR 0017). The quantities bel
 
 - FOPP: 96-core SM patch panel → child rows spool (1), splice holder (1), LC SM pigtails (qty = cores, 96).
 - SFPs are sized per host switch from its port allocation: L2 switch = 2 × 1000BASE-LX SM for the L3 uplink, 1G MM per 1G downlink, 100BASE-FX MM per 100 Mb device (GPS). L1 switches: 27 × 1000BASE-SX MM, entered as `=24+3` (24 uplink ports + 3 spare). Firewall: 2 MM SFPs.
-- Cable managers: 9 per network cabinet (roughly one per rack-mounted switch/patch panel).
+- Cable managers: 9 per network cabinet (roughly one per rack-mounted switch/patch panel). Every panel counts them by the layout's rule: one under each rack-mounted switch, firewall or patch panel unless the row's `cable_manager` says otherwise. The example's firewall row turns it off, which gives the 9 (ADR 0013, amended 2026-11-27).
 - RTAC serial cables (SEL-C607): one per used COM port (6), matching the 6 XRTAC strips.
 
 **Device nameplates (last row of group H before any miscellaneous rows, ADR 0026).** When the library names a `nameplate` housekeeping part, each panel BOM ends with one row of it whose quantity is the panel's tagged group B units: one per unit, DIN rail included, kit children, housekeeping parts, MCBs, strips and loose items excluded. The plate text is the unit's tag as its MCB rows print it, without the panel prefix and with underscores (L2_ESW_A01, L2_GW_A01, L2_GPS_A01); a tag override is printed as written. In the example: 11 in Cabinets 001/002, 3 in Cabinet 003 and the WS console. The row has no HWIO and no power line.
