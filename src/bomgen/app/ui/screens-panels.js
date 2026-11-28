@@ -10,7 +10,6 @@
   const U = 18; // px per rack unit on the board, as in the design prototype
   /* Only generated panels follow pins and deletes; Build uses hand-written panel files as they are. */
   const editable = () => !!(LAY.data && LAY.data.generated);
-  const READ_ONLY = 'These panels are hand-written, so Build uses your panel files and a pin or delete here would not change the BOM.';
 
   /* ---------- data: one layout per (project file, substation id) ---------- */
   const LAY = { key: '', state: 'idle', data: null, error: null };
@@ -34,23 +33,23 @@
      saved counts' reset buttons while the sizing refuses them. */
   function resultCard(o = {}) {
     const l = layout();
-    if (!l || !l.data) return `<div class="card"><h3>Result</h3><p class="row" style="margin-top:var(--space-3)"><span class="spinner"></span>Calculating…</p></div>`;
+    if (!l || !l.data) return `<div class="card"><h3>Result</h3><p class="row pv-mt-3"><span class="spinner"></span>Calculating…</p></div>`;
     const d = l.data, p = d.plan;
-    if (!p) return `<div class="card"><h3>Result</h3><p class="muted small" style="margin-top:var(--space-2)">${esc(d.reason || 'Appears when the IED count and the equipment are set.')}</p>${o.held ? o.held() : ''}</div>`;
+    if (!p) return `<div class="card"><h3>Result</h3><p class="muted small pv-mt-2">${esc(d.reason || 'Appears when the IED count and the equipment are set.')}</p>${o.held ? o.held() : ''}</div>`;
     const ring = p.topology === 'ring';
     const count = (key, label, dv, n) => (o.count ? o.count(key, label, dv) : `<span class="dv"><span class="dv-label">${label}</span><span class="dv-val">${n}</span></span>`);
     const [b1, b2] = p.budget, brow = (label, f) => `<tr><td>${label}</td><td class="num">${b1[f]}</td><td class="num">${b2[f]}</td></tr>`;
-    return `<div class="card"><h3>Result</h3><p class="muted small" style="margin:var(--space-1) 0 var(--space-3)">Worked out by the engine. Click a switch count to set your own.</p>
+    return `<div class="card"><h3>Result</h3><p class="muted small pv-lede">Worked out by the engine. Select a count to set your own.</p>
       <div class="result-counts" role="group" aria-label="Switches on each side">${count('n.l1_per_side', 'L1 switches', p.l1_count, p.l1_per_side)}${count('n.l2_per_side', 'L2 switches', p.l2_count, p.l2_per_side)}</div>
-      <table class="table table--plain" style="margin-top:var(--space-3)" aria-label="Port budget, busier side"><thead><tr><th>Ports, busier side</th><th class="num">L1</th><th class="num">L2</th></tr></thead><tbody>
+      <table class="table table--plain pv-mt-3" aria-label="Port budget, busier side"><thead><tr><th>Ports, busier side</th><th class="num">L1</th><th class="num">L2</th></tr></thead><tbody>
         ${brow('All ports', 'ports')}${brow('Reserved', 'reserved')}${brow('Kept spare', 'spare')}${brow('In use', 'used')}${brow('<b>Free</b>', 'free')}</tbody></table>
-      <p class="muted small" style="margin-top:var(--space-2)">Reserved: L1 ${esc(b1.reserved_rule)}; L2 ${esc(b2.reserved_rule)}. Spare: ${esc(b1.spare_rule)}. ${ring ? plural(p.rings_per_side, 'ring') : plural(p.l1_links_per_side, 'L1 to L2 link')} on each side.</p>
-      ${p.ied_ports ? `<table class="table table--plain" style="margin-top:var(--space-3)" aria-label="IED ports from the schedule"><thead><tr><th>IED ports</th><th class="num">A</th><th class="num">B</th></tr></thead><tbody>${p.ied_ports.map((x) => `<tr><td><span class="mono">${esc(x.speed)} ${esc(x.media)}</span>${x.lands_on === 'l2' ? ' <span class="muted small">on L2</span>' : ''}</td><td class="num">${x.a}</td><td class="num">${x.b}</td></tr>`).join('')}</tbody></table>` : ''}
-      ${p.external_links && p.external_links.length ? `<table class="table table--plain" style="margin-top:var(--space-3)" aria-label="External links"><thead><tr><th>External links</th><th class="num">A</th><th class="num">B</th></tr></thead><tbody>${p.external_links.map((x) => `<tr><td>${esc(x.name)} <span class="muted small mono">${esc(x.speed)} ${esc(x.media)} on ${x.lands_on.toUpperCase()}</span></td><td class="num">${x.a}</td><td class="num">${x.b}</td></tr>`).join('')}</tbody></table>` : ''}
-      <p class="small" style="margin-top:var(--space-3)">L1 model: <span class="mono">${esc(p.l1_part_id)}</span>${p.l1_pinned ? ' (pinned)' : ''}. L2 model: <span class="mono">${esc(p.l2_part_id)}</span>.</p>
-      <p class="small" style="margin-top:var(--space-2)">${p.ied_count} field IEDs${p.ied_ports ? ' in the schedule' : ''} need ${p.l1_per_side} ${p.l1_per_side === 1 ? 'L1 switch' : 'L1 switches'} on each side, ${p.l1_usable_ports} usable ports each.</p>
-      <p class="muted small" style="margin-top:var(--space-2)">${ring ? 'Rings: two ports close each ring.' : 'Star: each L1 switch has one uplink to its L2 switch plus an A–B interlink.'}</p>
-      <a class="btn btn--secondary btn--sm" href="#/panels" style="margin-top:var(--space-3)">${icon('panels')}See the panels</a></div>`;
+      <p class="muted small pv-mt-2">Reserved: L1 ${esc(b1.reserved_rule)}; L2 ${esc(b2.reserved_rule)}. Spare: ${esc(b1.spare_rule)}. ${ring ? plural(p.rings_per_side, 'ring') : plural(p.l1_links_per_side, 'L1 to L2 link')} on each side.</p>
+      ${p.ied_ports ? `<table class="table table--plain pv-mt-3" aria-label="IED ports from the schedule"><thead><tr><th>IED ports</th><th class="num">A</th><th class="num">B</th></tr></thead><tbody>${p.ied_ports.map((x) => `<tr><td><span class="mono">${esc(x.speed)} ${esc(x.media)}</span>${x.lands_on === 'l2' ? ' <span class="muted small">on L2</span>' : ''}</td><td class="num">${x.a}</td><td class="num">${x.b}</td></tr>`).join('')}</tbody></table>` : ''}
+      ${p.external_links && p.external_links.length ? `<table class="table table--plain pv-mt-3" aria-label="External links"><thead><tr><th>External links</th><th class="num">A</th><th class="num">B</th></tr></thead><tbody>${p.external_links.map((x) => `<tr><td>${esc(x.name)} <span class="muted small mono">${esc(x.speed)} ${esc(x.media)} on ${x.lands_on.toUpperCase()}</span></td><td class="num">${x.a}</td><td class="num">${x.b}</td></tr>`).join('')}</tbody></table>` : ''}
+      <p class="small pv-mt-3">L1 switch: ${esc(p.l1_name)}${p.l1_pinned ? ' (pinned)' : ''}. L2 switch: ${esc(p.l2_name)}.</p>
+      <p class="small pv-mt-2">${p.ied_count} field IEDs${p.ied_ports ? ' in the schedule' : ''} need ${p.l1_per_side} ${p.l1_per_side === 1 ? 'L1 switch' : 'L1 switches'} on each side, ${p.l1_usable_ports} usable ports each.</p>
+      <p class="muted small pv-mt-2">${ring ? 'Rings: two ports close each ring.' : 'Star: each L1 switch has one uplink to its L2 switch plus an A–B interlink.'}</p>
+      <a class="btn btn--secondary btn--sm pv-mt-3" href="#/panels">${icon('panels')}See the panels</a></div>`;
   }
   App.network = { resultCard, reload: () => { LAY.state = 'idle'; } };
   App.onDiskChange(() => { LAY.state = 'idle'; });
@@ -64,20 +63,21 @@
   let selected = '';  // `${panel}:${key}:${side}` of the selected unit
   const ROLES = { fopp: 'Fibre patch panel', l2_switch: 'L2 switch', l1_switch: 'L1 switch', ext_switch: 'External switch', firewall: 'Firewall' };
   const name = (u) => (ROLES[u.role] ? `${ROLES[u.role]}${u.of > 1 ? ' ' + u.n : ''}` : u.label);
+  const part = (u) => (name(u).startsWith(u.part_name) ? '' : u.part_name);  // make and model (polish N11.39)
   const uid = (p, u) => `${p.number}:${u.key}:${u.side || ''}`;
   let showIssues = false;
   const HELP = 'Blank plates are the gaps under a device that has no cable manager below it. They are not in the BOM. A switch, firewall or patch panel counts with its 1 U cable manager.';
-  const issueList = (xs) => `<ul style="margin:6px 0 0;padding-left:18px">${xs.slice(0, 8).map((i) => `<li><span class="mono small">${esc(i.subject)}</span> ${esc(i.message)}</li>`).join('')}</ul>`;
+  const issueList = (xs) => `<ul class="pv-issues">${xs.slice(0, 8).map((i) => `<li>${esc(i.message)}</li>`).join('')}</ul>`;
   const issuesBanner = (d) => {
     if (!d.generated) {  // one banner: what the board is, and what the layout would report
       const n = d.issues.length;
-      return `<div style="margin-bottom:var(--space-3)">${banner('info', `<b>Hand-written panels.</b> The board shows what <span class="mono">bomgen layout</span> would write; Build uses your panel files.${n && showIssues ? `<div style="margin-top:6px">Running it would report ${plural(n, 'problem')}:</div>${issueList(d.issues)}` : ''}`,
+      return `<div class="pv-mb-3">${banner('info', `<b>Hand-written panels.</b> The board shows what the automatic layout would write. Build uses your panel files as they are, so the board cannot move, pin or delete devices.${n && showIssues ? `<div class="pv-issues-head">Running it would report ${plural(n, 'problem')}:</div>${issueList(d.issues)}` : ''}`,
         (n ? `<button class="btn btn--secondary btn--sm" data-action="pv-issues" aria-expanded="${showIssues}">${showIssues ? 'Hide' : `Show ${plural(n, 'problem')}`}</button>` : '')
         + (d.panels.length ? '<button class="btn btn--secondary btn--sm" data-action="pv-generate">Lay out panels from the equipment</button>' : ''))}</div>`;
     }
     const errors = d.issues.filter((i) => i.level === 'error'), warnings = d.issues.filter((i) => i.level === 'warning');
-    return (errors.length ? `<div style="margin-bottom:var(--space-3)">${banner('bad', `<b>${plural(errors.length, 'layout error')}.</b> Build is blocked until they are fixed.${issueList(errors)}`, '<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>')}</div>` : '')
-      + (warnings.length ? `<div style="margin-bottom:var(--space-3)">${banner('warn', `<b>${plural(warnings.length, 'layout warning')}.</b>${issueList(warnings)}`)}</div>` : '');
+    return (errors.length ? `<div class="pv-mb-3">${banner('bad', `<b>${plural(errors.length, 'layout error')}.</b> Build is blocked until they are fixed.${issueList(errors)}`, '<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>')}</div>` : '')
+      + (warnings.length ? `<div class="pv-mb-3">${banner('warn', `<b>${plural(warnings.length, 'layout warning')}.</b>${issueList(warnings)}`)}</div>` : '');
   };
   ACTIONS['pv-issues'] = () => { showIssues = !showIssues; App.render(); };
 
@@ -92,7 +92,7 @@
     const t = ['board', 'list'].includes(S.tab.panels) ? S.tab.panels : 'board';
     return `<div class="page page--wide">${pageHead('Panels', d.generated ? 'Placed by the engine from the equipment and network. Drag a device to another panel or position, or pin it where it is. A pair moves together; hold Alt to move one unit.' : 'Laid out by the engine from the equipment and network.', headActions(d))}
       ${tabs('panels', [['board', 'Board'], ['list', 'List']], t, 'Panels view')}
-      <div role="tabpanel" aria-labelledby="tab-panels-${t}" style="margin-top:var(--space-4)">${t === 'board' ? board(d) : list(d)}</div></div>`;
+      <div role="tabpanel" aria-labelledby="tab-panels-${t}" class="pv-mt-4">${t === 'board' ? board(d) : list(d)}</div></div>`;
   };
 
   /* Undo covers the board's writes; Reset to automatic releases every pin and deleted unit. */
@@ -108,12 +108,12 @@
      dialog asks for the first. */
   ACTIONS['pv-add-panel'] = () => {
     Bridge.call('panel_parts', S.project.file, S.sub).then((parts) => {
-      const cats = [...new Set(parts.map((x) => x.category))];
+      const cats = [...new Set(parts.map((x) => x.category))], twice = parts.filter((x, i) => parts.some((y, j) => j !== i && y.label === x.label));
       dialog({ title: 'Add a hand-written panel', body: `<div class="stack">
-        ${App.field('Name', App.input('ap-name', '', { placeholder: 'For example WS Console' }), 'Its id and tag prefix are made from it; you can change the prefix later.')}
+        ${App.field('Name', App.input('ap-name', '', { placeholder: 'For example WS Console' }), 'Its tag prefix is made from it; you can change it later.')}
         ${App.field('Cabinet number', App.input('ap-number', '', { mono: true }))}
         ${App.field('Kind', App.select('ap-kind', [['console', 'Console'], ['network', 'Network cabinet']], 'console'))}
-        ${App.field('First device', `<select class="select" id="ap-part">${cats.map((c) => `<optgroup label="${esc(c)}">${parts.filter((x) => x.category === c).map((x) => `<option value="${esc(x.part_id)}">${esc(x.part_id)} · ${esc(x.label)}</option>`).join('')}</optgroup>`).join('')}</select>`, 'Add the others on the panel\'s Devices tab.')}
+        ${App.field('First device', `<select class="select" id="ap-part">${cats.map((c) => `<optgroup label="${esc(c)}">${parts.filter((x) => x.category === c).map((x) => `<option value="${esc(x.part_id)}">${esc(x.label)}${twice.includes(x) ? ` (${esc(x.part_id)})` : ''}</option>`).join('')}</optgroup>`).join('')}</select>`, 'Add the others on the panel\'s Devices tab.')}
         <div id="ap-err" class="err small" role="alert"></div></div>`,
         actions: '<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="pv-add-panel-go">Add panel</button>' });
       $('#ap-name').focus();
@@ -134,27 +134,27 @@
   };
 
   function board(d) {
-    if (!d.panels.length) return `<div class="empty" style="max-width:640px"><b>No panels yet.</b><div class="muted small" style="margin:var(--space-1) 0 var(--space-3)">Panels are placed once the network has an IED count and equipment.</div><a class="btn btn--primary" href="#/parts">${icon('parts')}Open Parts</a></div>`;
+    if (!d.panels.length) return `<div class="empty pv-empty"><b>No panels yet.</b><div class="muted small pv-lede">Panels are placed once the network has an IED count and equipment.</div><a class="btn btn--primary" href="#/parts">${icon('parts')}Open Parts</a></div>`;
     let sel = null;
     learn(d);
     d.panels.forEach((p) => p.units.forEach((u) => { if (uid(p, u) === selected) sel = { p, u }; }));
     const changes = d.overrides.length + d.removed.length;
     const pairs = [...new Set(d.panels.map((p) => p.pair))];
     return `<div class="board-wrap${busy ? ' is-busy' : ''}" aria-busy="${busy}">
-      ${refusal ? `<div style="margin-bottom:var(--space-3)">${banner('bad', `<b>Not moved.</b> ${esc(refusal)} Nothing was changed.`, '<button class="btn btn--ghost btn--icon btn--sm" data-action="pv-refusal-close" aria-label="Close">' + icon('x') + '</button>')}</div>` : ''}
+      ${refusal ? `<div class="pv-mb-3">${banner('bad', `<b>Not moved.</b> ${esc(refusal)} Nothing was changed.`, '<button class="btn btn--ghost btn--icon btn--sm" data-action="pv-refusal-close" aria-label="Close">' + icon('x') + '</button>')}</div>` : ''}
       ${issuesBanner(d)}
       <div class="board-bar" role="status" aria-live="polite">
-        ${sel ? `<div class="sel-bar"><span><b>${esc(name(sel.u))}</b> <span class="mono muted">${esc(sel.u.part_id)}</span> ${esc(sel.u.label)} · ${sel.u.side ? 'Side ' + sel.u.side : 'Common'} · ${sel.u.height_u} U${sel.u.cable_manager_u ? ` + ${sel.u.cable_manager_u} U cable manager` : ''} · ${esc(sel.p.cabinet_name)}${sel.u.pinned ? ' · pinned' : ''}</span><span class="sp"></span>
+        ${sel ? `<div class="sel-bar"><span><b>${esc(name(sel.u))}</b>${sel.u.label === name(sel.u) ? '' : ' ' + esc(sel.u.label)} · ${sel.u.side ? 'Side ' + sel.u.side : 'Common'} · ${sel.u.height_u} U${sel.u.cable_manager_u ? ` + ${sel.u.cable_manager_u} U cable manager` : ''} · ${esc(sel.p.cabinet_name)}${sel.u.pinned ? ' · pinned' : ''}</span><span class="sp"></span>
           ${!d.generated ? '' : sel.u.pinned ? `<button class="btn btn--ghost btn--sm" data-action="pv-unpin">${icon('pin')}Unpin</button>` : `<button class="btn btn--ghost btn--sm" data-action="pv-pin">${icon('pin')}Pin here</button>`}
           ${d.generated ? `<button class="btn btn--ghost btn--sm" data-action="pv-move" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight">${icon('move')}Move…</button>
           <button class="btn btn--ghost btn--sm" data-action="pv-delete">${icon('trash')}Delete${sel.u.side ? ' pair' : ''}</button>` : ''}
           <button class="btn btn--ghost btn--icon btn--sm" data-action="pv-clear-sel" aria-label="Clear selection">${icon('x')}</button></div>`
           : `<div class="row board-hint"><span class="muted small">Select a device to see its part and size.</span><span class="board-help" tabindex="0" role="img" aria-label="${esc(HELP)}" title="${esc(HELP)}">${icon('help')}</span><span class="sp"></span>${changes ? `<button class="btn btn--ghost btn--sm" data-action="pv-changes" aria-expanded="${showChanges}">${[d.overrides.length ? `${d.overrides.length} pinned` : '', d.removed.length ? `${d.removed.length} deleted` : ''].filter(Boolean).join(' · ')}${icon('chevd')}</button>` : '<span class="muted small">Nothing pinned or deleted</span>'}</div>`}
       </div>
-      ${d.generated ? '' : `<p class="muted small" style="margin-bottom:var(--space-3)">${READ_ONLY}</p>`}
       ${changes && showChanges ? changesList(d) : ''}
+      ${d.generated ? '<div class="drag-say" id="pv-drag-say" role="status" aria-live="polite"></div>' : ''}
       <div class="board" role="group" aria-label="Panels">${pairs.map((k) => { const cols = d.panels.filter((p) => p.pair === k); return `<div class="pair"><div class="pair-head">Pair ${k} <span class="muted">· panels ${cols.map((p) => p.number).join(' and ')}</span></div><div class="pair-cols">${cols.map((p) => column(p, d.reserved_u, sel, d.generated)).join('')}</div></div>`; }).join('')}</div>
-      <p class="muted small" style="margin-top:var(--space-3)">${plural(d.panels.length, 'panel')} from the layout${d.list.some((p) => p.manual) ? `, ${d.list.filter((p) => p.manual).length} hand-written (${d.list.filter((p) => p.manual).map((p) => esc(p.cabinet_name)).join(', ')})` : ''}.</p></div>`;
+      <p class="muted small pv-mt-3">${plural(d.panels.length, 'panel')} from the layout${d.list.some((p) => p.manual) ? `, ${d.list.filter((p) => p.manual).length} hand-written (${d.list.filter((p) => p.manual).map((p) => esc(p.cabinet_name)).join(', ')})` : ''}.</p></div>`;
   }
 
   function column(p, reserved, sel, movable) {
@@ -165,8 +165,8 @@
     rack.forEach((u) => {
       const id = uid(p, u), isSel = id === selected, isPartner = partner && `${u.key}:${u.side}` === partner;
       cards.push(`<div class="dev ${u.cable_manager_u ? 'has-cm' : ''} ${isSel ? 'is-sel' : ''} ${isPartner ? 'is-partner' : ''} ${u.pinned ? 'is-pinned' : ''} ${movable ? 'is-movable' : ''}" tabindex="0" role="button" aria-pressed="${isSel}" data-action="pv-select-dev" data-uid="${esc(id)}" style="height:${u.block_u * U}px"
-        aria-label="${esc(name(u))}${u.side ? ', side ' + u.side : ', common'}, ${u.block_u} U${u.cable_manager_u ? ' including a 1 U cable manager' : ''}${u.pinned ? ', pinned by an override' : ''}" title="${esc(u.part_id)} · ${esc(u.label)}">
-        <span class="dev-row" style="height:${u.height_u * U - 2}px">${movable ? `<span class="dev-grip">${icon('grip')}</span>` : ''}<span class="dev-main"><b>${esc(name(u))}</b>${u.height_u >= 2 ? `<span class="mono">${esc(u.part_id)}</span>` : ''}</span>${u.pinned ? `<span class="dev-flag" title="Pinned by an override: stays here when the network changes">${icon('pin')}</span>` : ''}<span class="dev-u">${u.height_u} U</span></span>${u.cable_manager_u ? `<span class="dev-cm">Cable manager<span class="dev-u">${u.cable_manager_u} U</span></span>` : ''}</div>`);
+        aria-label="${esc(name(u))}${u.side ? ', side ' + u.side : ', common'}, ${u.block_u} U${u.cable_manager_u ? ' including a 1 U cable manager' : ''}${u.pinned ? ', pinned by an override' : ''}" title="${esc(u.label)}">
+        <span class="dev-row" style="height:${u.height_u * U - 2}px">${movable ? `<span class="dev-grip">${icon('grip')}</span>` : ''}${isSel ? `<span class="dev-sel">${icon('check')}</span>` : ''}<span class="dev-main"><b>${esc(name(u))}</b>${u.height_u >= 2 && part(u) ? `<span class="dev-part">${esc(part(u))}</span>` : ''}</span>${u.pinned ? `<span class="dev-flag" title="Pinned by an override: stays here when the network changes">${icon('pin')}</span>` : ''}<span class="dev-u">${u.height_u} U</span></span>${u.cable_manager_u ? `<span class="dev-cm">Cable manager<span class="dev-u">${u.cable_manager_u} U</span></span>` : ''}</div>`);
       if (u.plate_below_u) cards.push(`<div class="plate" style="height:${u.plate_below_u * U}px" title="Blank plate (not in the BOM)"></div>`);
     });
     const din = p.units.filter((u) => u.block_u === 0);
@@ -181,7 +181,7 @@
   function list(d) {
     const used = Object.fromEntries(d.panels.map((p) => [p.id, p]));
     return `<div class="table-wrap"><table class="table table--comfort"><thead><tr><th>Sheet</th><th>Cabinet</th><th>Name</th><th>Written by</th><th>Side</th><th class="num">Rack space</th></tr></thead>
-      <tbody>${d.list.map((p) => { const lp = p.generated ? used[p.id] : null; return `<tr><td class="mono">${esc(p.sheet)}</td><td class="mono">${esc(p.cabinet_number)}</td><td><a href="#/panels/${esc(p.id)}" style="font-weight:500">${esc(p.cabinet_name)}</a></td>
+      <tbody>${d.list.map((p) => { const lp = p.generated ? used[p.id] : null; return `<tr><td class="mono">${esc(p.sheet)}</td><td class="mono">${esc(p.cabinet_number)}</td><td><a href="#/panels/${esc(p.id)}" class="pv-name">${esc(p.cabinet_name)}</a></td>
         <td>${p.generated ? 'Layout' : p.manual ? 'Hand-written (manual)' : 'Hand-written'}</td><td>${p.side ? 'Side ' + esc(p.side) : '—'}</td><td class="num">${lp ? `${lp.used_u} of ${lp.capacity_u} U` : '—'}</td></tr>`; }).join('')}</tbody></table>
       <div class="table-foot"><span>One sheet per cabinet, in the order shown</span></div></div>`;
   }
@@ -286,7 +286,7 @@
     const act = (a, i, t) => (d.generated ? `<button class="btn btn--ghost btn--sm" data-action="${a}" data-i="${i}">${t}</button>` : '');
     const rows = [...d.overrides.map((o, i) => `<li><span>${icon('pin')}Pinned ${esc(describe(o))}</span>${act('pv-unpin-at', i, 'Unpin')}</li>`),
       ...d.removed.map((r, i) => `<li><span>${icon('trash')}Deleted ${esc(unitName(r))}</span>${act('pv-restore-at', i, 'Restore')}</li>`)];
-    return `<div style="margin-bottom:var(--space-3)"><ul class="changes">${rows.join('')}</ul></div>`;
+    return `<div class="pv-mb-3"><ul class="changes">${rows.join('')}</ul></div>`;
   }
 
   /* ---------- drag and drop: the bridge says which panels can take the move ---------- */
@@ -295,20 +295,32 @@
   const others = (u, alone) => LAY.data.overrides.filter((x) => !places(x, u, alone));
   function probe(n) {
     const u = drag.u;
-    if (!sideFits(u, n)) { drag.fits[n] = false; return; }
+    if (!sideFits(u, n)) { drag.fits[n] = false; drag.why[n] = `${cabinet(n)} cannot take it: a side ${u.side} unit goes in ${u.side === 'A' ? 'an odd' : 'an even'} panel.`; return; }
     const d = drag, move = moveOf(u, n, null, d.alone);
     Bridge.call('check_layout', S.project.file, S.sub, [...others(u, d.alone), move], LAY.data.removed)
       .then((r) => { if (drag === d) { d.fits[n] = r.fits; d.why[n] = r.issues[0] ? r.issues[0].message : ''; paint(); } }).catch(() => {});
   }
   function clearMarks() { document.body.classList.remove('is-drop-bad'); $$('.bcol.drop-ok, .bcol.drop-bad').forEach((x) => x.classList.remove('drop-ok', 'drop-bad')); $$('.dev.ins-before, .dev.ins-after').forEach((x) => x.classList.remove('ins-before', 'ins-after')); }
+  const cabinet = (n) => { const p = panelOf(n); return p ? p.cabinet_name : `Panel ${n}`; };
+  /* The drop's place among the panel's rack devices: the unit leaves its own place first. */
+  function dropAt(d) {
+    const devs = [...document.querySelectorAll(`.bcol[data-panel="${d.at.panel}"] .dev`)];
+    const own = devs.findIndex((x) => x.dataset.uid === d.id);
+    return d.at.index + (own >= 0 && own < d.at.index ? 0 : 1);
+  }
   function paint() {
     clearMarks();
-    if (!drag || !drag.at) return;
+    if (!drag || !drag.at) { App.dragSay('pv-drag-say', '', ''); return; }
     const n = drag.at.panel, cols = drag.u.side && !drag.alone ? pairPanels(n) : [n];
     const ok = drag.fits[n];
     document.body.classList.toggle('is-drop-bad', ok === false);  // the captured block sets the cursor, so say it on the body
     cols.forEach((k) => { const c = document.querySelector(`.bcol[data-panel="${k}"]`); if (c && ok !== undefined) c.classList.add(ok ? 'drop-ok' : 'drop-bad'); });
     if (ok) { const devs = [...document.querySelectorAll(`.bcol[data-panel="${n}"] .dev`)]; const i = drag.at.index; if (devs[i]) devs[i].classList.add('ins-before'); else if (devs.length) devs[devs.length - 1].classList.add('ins-after'); }
+    /* polish L1.6: the same in words, so the drop is not told by colour alone */
+    const where = cols.map(cabinet).join(' and '), spot = dropAt(drag);
+    if (ok === undefined) App.dragSay('pv-drag-say', '', 'Checking…');
+    else if (ok) App.dragSay('pv-drag-say', 'ok', `Drop in ${where}, position ${spot}`);
+    else App.dragSay('pv-drag-say', 'bad', drag.why[n] ? sentence(drag.why[n]) : `${cabinet(n)} cannot take it.`);
   }
   /* The shared pointer drag (drag.js): a press becomes a drag after 4 px; Alt moves one unit of a pair. */
   function startDrag(el, e) {
@@ -330,15 +342,12 @@
   function endDrag(cancelled) {
     const d = drag; drag = null;
     clearMarks();
+    App.dragSay('pv-drag-say', '', cancelled ? 'Move cancelled' : '');
     $$('.dev.is-dragging').forEach((x) => x.classList.remove('is-dragging')); document.body.classList.remove('is-dragging-dev');
     if (cancelled || !d.at) return;
-    const n = d.at.panel, u = d.u;
-    const devs = [...document.querySelectorAll(`.bcol[data-panel="${n}"] .dev`)];
-    const own = devs.findIndex((x) => x.dataset.uid === d.id);
-    let position = d.at.index + 1;
-    if (own >= 0 && own < d.at.index) position -= 1;  // the unit leaves its own place first
+    const n = d.at.panel, u = d.u, position = dropAt(d);
     if (n === d.from && position === u.position) return;  // dropped where it is
-    if (d.fits[n] === false) { refusal = d.why[n] ? sentence(d.why[n]) : (sideFits(u, n) ? `Panel ${n} cannot take ${name(u)}.` : `A side ${u.side} unit goes in ${u.side === 'A' ? 'an odd' : 'an even'} panel.`); App.render(); return; }
+    if (d.fits[n] === false) { refusal = d.why[n] ? sentence(d.why[n]) : `${cabinet(n)} cannot take ${name(u)}.`; App.render(); return; }
     const move = moveOf(u, n, position, d.alone);
     write({ overrides: [...others(u, d.alone), move] }, `Pinned ${describe(move)}`);
   }
@@ -383,8 +392,8 @@
     const side = m.u.side;
     return `<p>Pin <b>${esc(name(m.u))}</b>${side && !m.alone ? ' and its partner' : ''} to another panel or position.</p>
       <fieldset class="mv-where"><legend class="small muted">Position</legend>${WHERE.map(([k, t]) => `<label class="check"><input type="radio" name="mv-where" value="${k}" data-action="pv-move-where" ${m.where === k ? 'checked' : ''}> ${t}</label>`).join('')}</fieldset>
-      ${side ? `<label class="check" style="margin-top:var(--space-2)"><input type="checkbox" data-action="pv-move-alone" ${m.alone ? 'checked' : ''}> Move this unit only (side ${esc(side)})</label>` : ''}
-      <ul class="changes mv-dests" style="margin-top:var(--space-3)">${dests(m).map((n) => { const p = panelOf(landsIn(m.u, n, m.alone)); return `<li data-n="${n}"><span><b>${destName(m, n)}</b><span class="muted small">${esc(p ? p.cabinet_name : '')}${here(m, n) ? ' · here now' : ''}</span><span class="mv-why small"></span></span><button class="btn btn--secondary btn--sm" data-action="pv-move-go" data-n="${n}" disabled>Move here</button></li>`; }).join('')}</ul>`;
+      ${side ? `<label class="check pv-mt-2"><input type="checkbox" data-action="pv-move-alone" ${m.alone ? 'checked' : ''}> Move this unit only (side ${esc(side)})</label>` : ''}
+      <ul class="changes mv-dests pv-mt-3">${dests(m).map((n) => { const p = panelOf(landsIn(m.u, n, m.alone)); return `<li data-n="${n}"><span><b>${destName(m, n)}</b><span class="muted small">${esc(p ? p.cabinet_name : '')}${here(m, n) ? ' · here now' : ''}</span><span class="mv-why small"></span></span><button class="btn btn--secondary btn--sm" data-action="pv-move-go" data-n="${n}" disabled>Move here</button></li>`; }).join('')}</ul>`;
   }
   function paintMove() {
     if (!mv) return;

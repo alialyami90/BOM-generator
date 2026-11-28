@@ -20,6 +20,7 @@ class PreviewUnit(OutputModel):
     tag: str | None
     part_id: str  # the part the BOM uses, a derived part when overridden (ADR 0024)
     library_part_id: str
+    part_name: str  # make and model, as the engineer knows the part (polish N11.39)
     n: int
     side: Literal["a", "b"] | None
     bom_code: str | None

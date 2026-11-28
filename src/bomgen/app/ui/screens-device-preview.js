@@ -83,8 +83,8 @@
       const id = uid(p, u), sel = DP.sel === id, cm = u.cable_manager_u > 0;
       const atWaist = u.waist && !u.away_from_waist, off = u.away_from_waist;
       return `<button class="eu${cm ? ' has-cm' : ''}${sel ? ' is-sel' : ''}${u.pinned ? ' is-pinned' : ''}${off ? ' is-off' : ''}" data-action="dp-sel" data-uid="${esc(id)}" aria-pressed="${sel}"
-        style="top:${(n - u.top_u) * PX}px;height:${block(u) * PX}px" aria-label="${esc(name(u))}, ${esc(u.library_part_id)}, U ${span(u)}, ${cm ? `${u.height_u} U and a cable manager` : `${u.height_u} U`}${u.pinned ? ', pinned' : ''}${off ? ', away from waist height' : ''}" title="${esc(u.label)} · ${esc(u.library_part_id)}">
-        <span class="eu-tag">${esc(name(u))}</span>${u.pinned ? `<span class="eu-flag">${icon('pin')}</span>` : ''}${atWaist ? `<span class="eu-flag eu-flag--ok" title="Bottom edge at waist height">${icon('check')}</span>` : ''}${off ? `<span class="eu-flag eu-flag--warn" title="Pinned away from waist height">${icon('warn')}</span>` : ''}<span class="eu-h">${cm ? `${u.height_u} U + CM` : `${u.height_u} U`}</span>${cm ? '<span class="eu-cm" aria-hidden="true">Cable manager</span>' : ''}</button>`;
+        style="top:${(n - u.top_u) * PX}px;height:${block(u) * PX}px" aria-label="${esc(name(u))}, ${esc(u.part_name)}, U ${span(u)}, ${cm ? `${u.height_u} U and a cable manager` : `${u.height_u} U`}${u.pinned ? ', pinned' : ''}${off ? ', away from waist height' : ''}" title="${esc(u.label)} · ${esc(u.part_name)}">
+        ${sel ? `<span class="eu-sel">${icon('check')}</span>` : ''}${u.height_u >= 2 ? `<span class="eu-main"><span class="eu-tag">${esc(name(u))}</span><span class="eu-part">${esc(u.part_name)}</span></span>` : `<span class="eu-tag">${esc(name(u))}</span>`}${u.pinned ? `<span class="eu-flag">${icon('pin')}</span>` : ''}${atWaist ? `<span class="eu-flag eu-flag--ok" title="Bottom edge at waist height">${icon('check')}</span>` : ''}${off ? `<span class="eu-flag eu-flag--warn" title="Pinned away from waist height">${icon('warn')}</span>` : ''}<span class="eu-h">${cm ? `${u.height_u} U + CM` : `${u.height_u} U`}</span>${cm ? '<span class="eu-cm" aria-hidden="true">Cable manager</span>' : ''}</button>`;
     }).join('');
     const ruler = Array.from({ length: Math.floor(n / 5) }, (_, i) => (i + 1) * 5).filter((k) => Math.abs(k - w) > 1)
       .map((k) => `<span style="bottom:${(k - 1) * PX + PX / 2 - 7}px">${k}</span>`).join('')
@@ -117,7 +117,7 @@
       <thead><tr><th>Device</th><th>Part</th><th>Part number on the BOM</th><th>Panel</th><th class="num">U</th><th class="num">Watts</th><th>Supply</th><th>PS1 MCB</th><th>PS2 MCB</th>${strips ? '<th>Strip</th>' : ''}</tr></thead>
       <tbody>${list.map(({ u, p }) => { const id = uid(p, u); return `<tr data-uid="${esc(id)}" ${DP.sel === id ? 'aria-selected="true" class="is-sel"' : ''} data-action="dp-sel" tabindex="0">
         <td class="nowrap"><span class="mono">${esc(u.tag || '—')}</span><span class="cell-sub">${esc(u.label)}</span></td>
-        <td class="mono nowrap">${esc(u.library_part_id)}</td>
+        <td class="nowrap">${esc(u.part_name)}<span class="cell-sub mono">${esc(u.library_part_id)}</span></td>
         <td class="dp-pn">${u.has_part_number ? `<span class="mono">${esc(u.bom_code || '')}</span>` : `<span class="muted">${esc(u.bom_code || u.library_part_id)}</span>${flag('No part number: the BOM prints the library model')}`}</td>
         <td class="nowrap">${p.number}${p.side ? ' · ' + p.side.toUpperCase() : ''}</td>
         <td class="num nowrap">${u.pinned ? '<span class="pin-tag">Pinned</span> ' : ''}${u.din_rail ? '<span class="muted small">DIN rail</span>' : !u.placed ? '<span class="elev-need small">Not placed</span>' : ov(u, ['height_u'], span(u))}</td>
@@ -139,7 +139,7 @@
     const head = pageHead('Panel layout', 'Where each device goes and what feeds it, before the workbook is built. Drag a device on a front view to pin it.', '<a class="btn btn--secondary" href="#/parts">Back to Parts</a>');
     if (!real()) return `<div class="page page--wide">${head}<div class="empty"><b>Open a substation first.</b></div></div>`;
     const d = load(); if (!d) return `<div class="page page--wide">${head}<p class="muted" aria-busy="true">Laying out the panels…</p></div>`;
-    if (d.blank) return `<div class="page page--wide">${head}<div class="empty" style="max-width:640px"><b>No parts yet</b><div class="muted small" style="margin:4px 0 12px">Pick this substation's parts first; the preview then draws its panels.</div><a class="btn btn--primary" href="#/parts">Go to Parts</a></div></div>`;
+    if (d.blank) return `<div class="page page--wide">${head}<div class="empty pv-empty"><b>No parts yet</b><div class="muted small dp-empty-lede">Pick this substation's parts first; the preview then draws its panels.</div><a class="btn btn--primary" href="#/parts">Go to Parts</a></div></div>`;
     if (d.reason) return `<div class="page page--wide">${head}${banner('bad', `<b>No panel layout.</b> ${esc(d.reason)}. Checks lists them.`, App.fixButtons(d.problems))}</div>`;
     const errs = issuesOf('error'), warns = issuesOf('warning');
     const goto = (i) => (i.device ? `<button class="link-btn small" data-action="dp-goto" data-device="${esc(i.device)}">Go to the row</button>` : '');
@@ -149,9 +149,10 @@
       <p class="dp-trial-lede">A trial layout built from Parts, not your panels. ${d.generated ? 'The panels are generated from Parts, so Checks lists what the layout would write.' : 'The Checks screen covers the panels as they are saved.'}</p>
       <ul class="dp-trial-rows">${errs.map((i) => row(i, 'an error')).join('')}${warns.map((i) => row(i, 'a warning')).join('')}</ul></section>` : '';
     return `<div class="page page--wide">${head}
-      ${d.generated ? '' : !d.panel_files ? `<div style="margin-bottom:var(--space-3)">${banner('info', '<b>No panels laid out yet.</b> This shows where the layout would place each device. Lay out the panels to pin devices here and to build the workbook.', `<button class="btn btn--primary btn--sm" data-action="dp-generate" ${DP.busy ? 'disabled' : ''}>${icon('panels')}Lay out panels</button>`)}</div>` : `<div style="margin-bottom:var(--space-3)">${banner('info', '<b>Hand-written panels.</b> This shows what <span class="mono">bomgen layout</span> would place; Build uses your panel files. Lay out the panels from the equipment on Panels to pin devices here.', '<a class="btn btn--secondary btn--sm" href="#/panels">Open Panels</a>')}</div>`}
-      ${DP.refusal ? `<div style="margin-bottom:var(--space-3)">${banner('bad', `<b>Not moved.</b> ${esc(DP.refusal)} Nothing was changed.`, `<button class="btn btn--ghost btn--icon btn--sm" data-action="dp-refusal-close" aria-label="Close">${icon('x')}</button>`)}</div>` : ''}
+      ${d.generated ? '' : !d.panel_files ? `<div class="pv-mb-3">${banner('info', '<b>No panels laid out yet.</b> This shows where the layout would place each device. Lay out the panels to pin devices here and to build the workbook.', `<button class="btn btn--primary btn--sm" data-action="dp-generate" ${DP.busy ? 'disabled' : ''}>${icon('panels')}Lay out panels</button>`)}</div>` : `<div class="pv-mb-3">${banner('info', '<b><a href="#/panels">Hand-written panels</a>.</b> This shows what the automatic layout would place. To pin devices here, lay out the panels on Panels.', '<a class="btn btn--secondary btn--sm" href="#/panels">Open Panels</a>')}</div>`}
+      ${DP.refusal ? `<div class="pv-mb-3">${banner('bad', `<b>Not moved.</b> ${esc(DP.refusal)} Nothing was changed.`, `<button class="btn btn--ghost btn--icon btn--sm" data-action="dp-refusal-close" aria-label="Close">${icon('x')}</button>`)}</div>` : ''}
       ${trial}
+      ${d.generated ? '<div class="drag-say" id="dp-drag-say" role="status" aria-live="polite"></div>' : ''}
       <div class="elev-strip" role="group" aria-label="Front view of each panel">${d.panels.map(elevation).join('')}</div>
       ${actionBar()}
       <div class="row dp-filter" role="group" aria-label="Show the devices of"><button class="chip" data-action="dp-filter" data-n="0" aria-pressed="${!DP.filter}">All panels</button>${d.panels.map((p) => `<button class="chip" data-action="dp-filter" data-n="${p.number}" aria-pressed="${DP.filter === p.number}">Panel ${p.number}<span class="count">${p.units.length}</span></button>`).join('')}</div>
@@ -200,14 +201,20 @@
     $$('.elev.drop-ok, .elev.drop-bad').forEach((x) => x.classList.remove('drop-ok', 'drop-bad'));
     $$('.elev-ghost').forEach((x) => x.remove());
     document.body.classList.remove('is-drop-bad');
-    if (!drag || !drag.at) return;
-    const ok = drag.fits[spot(drag.at)], col = $(`.elev[data-panel="${drag.at.n}"]`); if (!col) return;
+    if (!drag || !drag.at) { App.dragSay('dp-drag-say', '', ''); return; }
+    const k = spot(drag.at), ok = drag.fits[k], col = $(`.elev[data-panel="${drag.at.n}"]`); if (!col) return;
     if (ok !== undefined) col.classList.add(ok ? 'drop-ok' : 'drop-bad');
     document.body.classList.toggle('is-drop-bad', ok === false);
-    if (ok !== false) col.querySelector('.elev-frame').insertAdjacentHTML('beforeend', `<div class="elev-ghost" style="top:${(DP.data.capacity_u - drag.at.top) * PX}px;height:${block(drag.u) * PX}px" aria-hidden="true">U ${drag.at.top}</div>`);
+    /* polish L1.7: the drop in words; a refused ghost says why */
+    const p = DP.data.panels.find((x) => x.number === drag.at.n), why = drag.why[k] || `${p ? p.name : 'Panel ' + drag.at.n} cannot take it here.`;
+    col.querySelector('.elev-frame').insertAdjacentHTML('beforeend', `<div class="elev-ghost${ok === false ? ' is-bad' : ''}" style="top:${(DP.data.capacity_u - drag.at.top) * PX}px;height:${block(drag.u) * PX}px" aria-hidden="true">${ok === false ? `Cannot go here: ${esc(why)}` : `U ${drag.at.top}`}</div>`);
+    if (ok === undefined) App.dragSay('dp-drag-say', '', 'Checking…');
+    else if (ok) App.dragSay('dp-drag-say', 'ok', `Drop in ${p ? p.name : 'panel ' + drag.at.n}, U ${drag.at.top}`);
+    else App.dragSay('dp-drag-say', 'bad', why);
   }
   function endDrag(cancelled) {
     const d = drag; drag = null; paint();
+    App.dragSay('dp-drag-say', '', cancelled ? 'Move cancelled' : '');
     $$('.eu.is-dragging').forEach((x) => x.classList.remove('is-dragging')); document.body.classList.remove('is-dragging-dev');
     if (cancelled || !d.at || (d.at.n === d.from && d.at.top === d.u.top_u)) return;
     const k = spot(d.at);

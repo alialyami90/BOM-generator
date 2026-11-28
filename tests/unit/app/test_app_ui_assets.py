@@ -802,8 +802,9 @@ def _layout_page(generated: bool, issues: list[dict[str, object]]) -> dict[str, 
     }
 
 
-def _layout_screen(page: dict[str, object], tmp_path: Path) -> str:
-    """Draws the Panel layout screen in node for one device_preview reply."""
+def _layout_screen(page: dict[str, object], tmp_path: Path, steps: str = "") -> str:
+    """Draws the Panel layout screen in node for one device_preview reply; ``steps`` is
+    JavaScript run once the reply is in, before the screen is drawn."""
     node = shutil.which("node")
     if node is None:
         pytest.skip("node is not installed")
@@ -823,8 +824,10 @@ def _layout_screen(page: dict[str, object], tmp_path: Path) -> str:
         "  pageHead: (t, lede, act) => `<h1>${t}</h1><p>${lede}</p>${act || ''}` };\n"
         f"const Bridge = {{ call: () => Promise.resolve({json.dumps(page)}) }};\n"
         f"{DEVICE_PREVIEW.read_text(encoding='utf-8')}\n"
+        "const CSS = { escape: (s) => s };\n"
         "SCREENS['device-preview']();\n"
-        "setTimeout(() => console.log(JSON.stringify(SCREENS['device-preview']())), 0);\n",
+        f"setTimeout(() => {{ {steps}\n"
+        "console.log(JSON.stringify(SCREENS['device-preview']())); }, 0);\n",
         encoding="utf-8",
     )
     run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
@@ -965,6 +968,280 @@ def test_g17_the_readmes_use_the_new_screen_names() -> None:
     assert "Device preview" not in readme
     tests = (REPO / "tests" / "unit" / "README.md").read_text(encoding="utf-8")
     assert "the panel layout: every generated unit" in tests
+
+
+# Polish v0.7, the panel-layout rows (M132; docs/ui/polish-v07.md)
+
+
+def _example_layout_replies(tmp_path: Path) -> dict[str, Any]:
+    """The bridge's real replies for the example substation: the board and the parts list."""
+    root = tmp_path / "workspace" / "p"
+    shutil.copytree(REPO / "examples", root)
+    api = Api(
+        env={
+            "BOMGEN_LIBRARY_HOME": str(tmp_path / "libraries"),
+            "BOMGEN_WORKSPACE": str(tmp_path / "workspace"),
+            "BOMGEN_APP_HOME": str(tmp_path / "app"),
+        }
+    )
+    project = str(root / "project.yaml")
+    return {
+        "substation_layout": api.substation_layout(project, "gis01")["data"],
+        "panel_parts": api.panel_parts(project, "gis01")["data"],
+    }
+
+
+def _board_run(replies: dict[str, Any], steps: str, tmp_path: Path) -> Any:
+    """Runs screens-panels.js in node on ``replies`` (by bridge method) and the stand-ins it
+    needs; ``steps`` is JavaScript run once the layout is in. ``board()`` draws the Panels
+    screen, ``card()`` the Result card, ``dialogs`` holds each dialog opened, and it ends
+    with ``out(value)``."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    script = tmp_path / "board.js"
+    script.write_text(
+        "const document = { addEventListener: () => {}, querySelector: () => null,\n"
+        "  querySelectorAll: () => [] }, SCREENS = {}, ACTIONS = {}, dialogs = [];\n"
+        "const CSS = { escape: (s) => s };\n"
+        'const icon = (n) => `<svg data-icon="${n}"></svg>`;\n'
+        "const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')"
+        ".replace(/\"/g, '&quot;');\n"
+        "const S = { backend: 'yes', project: { file: 'p.yaml', real: true }, sub: 'gis01',\n"
+        "  tab: {} };\n"
+        "const App = { esc, S, ACTIONS, SCREENS, toast: () => {}, go: () => {},\n"
+        "  $: () => ({ focus: () => {} }), onDiskChange: () => {}, pointerDrag: () => {},\n"
+        "  fixButtons: () => '', render: () => {}, route: () => ({ a: 'panels' }),\n"
+        "  curSub: () => null, devicePreview: { reload: () => {} }, closeDialog: () => {},\n"
+        '  badge: (k, t) => `<span class="badge">${t}</span>`,\n'
+        "  tabs: () => '<div role=\"tablist\"></div>',\n"
+        "  field: (label, control, help) =>\n"
+        "    `<label>${label}</label>${control}<p>${help || ''}</p>`,\n"
+        '  input: (id) => `<input id="${id}">`, select: (id) => `<select id="${id}"></select>`,\n'
+        "  dialog: (o) => dialogs.push(o),\n"
+        "  banner: (k, html, act) =>\n"
+        "    `<div class=\"banner banner--${k}\">${html}${act || ''}</div>`,\n"
+        "  pageHead: (t, lede, act) => `<h1>${t}</h1><p>${lede}</p>${act || ''}` };\n"
+        f"const replies = {json.dumps(replies)};\n"
+        "const Bridge = { call: (m) => Promise.resolve(replies[m]) };\n"
+        f"{(UI_DIR / 'screens-panels.js').read_text(encoding='utf-8')}\n"
+        "const board = () => SCREENS.panels(), card = () => App.network.resultCard();\n"
+        "const out = (value) => console.log(JSON.stringify(value));\n"
+        "board();\n"
+        f"setTimeout(async () => {{ {steps}\n}}, 0);\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    return json.loads(run.stdout)
+
+
+def test_n11_36_the_result_card_names_each_switch_by_make_and_model(tmp_path: Path) -> None:
+    html = _board_run(_example_layout_replies(tmp_path), "out(card());", tmp_path)
+    assert "L1 switch: Siemens RST-2228 (pinned). L2 switch: Siemens RST-2228." in html
+    assert "RST2228-L1-24MM" not in html
+    assert "L1 model:" not in html
+
+
+def test_n17_9_the_result_card_says_select_a_count_to_set_your_own(tmp_path: Path) -> None:
+    html = _board_run(_example_layout_replies(tmp_path), "out(card());", tmp_path)
+    assert "Worked out by the engine. Select a count to set your own." in html
+    assert "Click a switch count" not in html
+
+
+def test_n11_37_board_problems_print_the_layouts_sentence_without_its_key(
+    tmp_path: Path,
+) -> None:
+    html = _board_run(
+        _example_layout_replies(tmp_path), "ACTIONS['pv-issues'](); out(board());", tmp_path
+    )
+    item = re.search(r"<li>(.*?)</li>", html)
+    assert item is not None
+    assert item.group(1) == (
+        "Loose material, item 1 (Ultraview NAP-K55): Fed from is &quot;PSA Cabinet - 003&quot;, "
+        "which the layout does not write. Pick one of PSA Cabinet - 001, PSA Cabinet - 002, "
+        "WS Console."
+    )
+    assert "loose_material" not in html
+
+
+def test_n11_37_l1_12_the_board_explains_hand_written_panels_once(tmp_path: Path) -> None:
+    html = _board_run(_example_layout_replies(tmp_path), "out(board());", tmp_path)
+    assert (
+        "<b>Hand-written panels.</b> The board shows what the automatic layout would write. "
+        "Build uses your panel files as they are, so the board cannot move, pin or delete "
+        "devices."
+    ) in html
+    assert html.count("Build uses your panel files") == 1
+    assert "bomgen layout" not in html
+    assert "These panels are hand-written" not in html
+
+
+def test_n11_38_add_hand_written_panel_lists_parts_by_make_and_model(tmp_path: Path) -> None:
+    replies = _example_layout_replies(tmp_path)
+    html = _board_run(
+        replies, "ACTIONS['pv-add-panel'](); await 0; out(dialogs[0].body);", tmp_path
+    )
+    assert '<option value="SEL-2488">SEL SEL-2488</option>' in html
+    # two parts with one make and model are told apart by their part id
+    assert '<option value="RST2228-L2">Siemens RST-2228 (RST2228-L2)</option>' in html
+    assert "SEL-2488 · " not in html
+    assert "Its tag prefix is made from it; you can change it later." in html
+
+
+def test_n11_39_l1_9_a_selected_board_unit_shows_its_part_by_name_and_a_check(
+    tmp_path: Path,
+) -> None:
+    steps = "ACTIONS['pv-select-dev']({ dataset: { uid: '1:l1#2:A' } }); out(board());"
+    html = _board_run(_example_layout_replies(tmp_path), steps, tmp_path)
+    bar = html[html.index('<div class="sel-bar">') : html.index('<span class="sp">')]
+    assert "<b>L1 switch 2</b> Siemens RST-2228 · Side A" in bar
+    assert "RST2228" not in bar
+    block = html[html.index('data-uid="1:l1#2:A"') :]
+    block = block[: block.index("</div>")]
+    assert (
+        '<span class="dev-sel"><svg data-icon="check"></svg></span>'
+        '<span class="dev-main"><b>L1 switch 2</b>'
+    ) in block
+    assert 'title="Siemens RST-2228"' in block
+    first = html[html.index('data-uid="1:l1#1:A"') :]
+    assert 'data-icon="check"' not in first[: first.index("data-uid=", 10)]
+
+
+def test_n11_39_a_tall_board_block_prints_make_and_model_on_its_second_line() -> None:
+    js = (UI_DIR / "screens-panels.js").read_text(encoding="utf-8")
+    assert (
+        "u.height_u >= 2 && part(u) ? `<span class=\"dev-part\">${esc(part(u))}</span>` : ''" in js
+    )
+    assert '<span class="mono">${esc(u.part_id)}</span>' not in js
+
+
+def test_l1_6_a_drag_on_the_board_says_where_it_drops_in_words() -> None:
+    """A caption in a live region above the board; a refused column is hatched, not only red."""
+    js = (UI_DIR / "screens-panels.js").read_text(encoding="utf-8")
+    assert '<div class="drag-say" id="pv-drag-say" role="status" aria-live="polite"></div>' in js
+    assert "`Drop in ${where}, position ${spot}`" in js
+    assert "`${cabinet(n)} cannot take it: a side ${u.side} unit goes in" in js
+    assert "App.dragSay('pv-drag-say', '', 'Checking…')" in js
+    assert "App.dragSay('pv-drag-say', '', cancelled ? 'Move cancelled' : '')" in js
+    drag = (UI_DIR / "drag.js").read_text(encoding="utf-8")
+    assert "App.dragSay = (id, kind, text) =>" in drag
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    assert re.search(r"\.bcol\.drop-bad, \.elev\.drop-bad \{[^}]*border-style: dashed", css)
+    assert re.search(r"\.bcol\.drop-bad, \.elev\.drop-bad \{[^}]*repeating-linear-gradient", css)
+
+
+def test_l1_7_a_refused_ghost_on_panel_layout_says_why() -> None:
+    js = DEVICE_PREVIEW.read_text(encoding="utf-8")
+    assert '<div class="drag-say" id="dp-drag-say" role="status" aria-live="polite"></div>' in js
+    assert "`Drop in ${p ? p.name : 'panel ' + drag.at.n}, U ${drag.at.top}`" in js
+    assert "Cannot go here: ${esc(why)}" in js
+    assert "App.dragSay('dp-drag-say', '', cancelled ? 'Move cancelled' : '')" in js
+
+
+def _preview_unit(**kw: Any) -> dict[str, Any]:
+    """One placed unit of a device_preview reply."""
+    unit: dict[str, Any] = {
+        "device": "l1",
+        "role": "l1_switch",
+        "tag": "PSA1-L1-ESW-A11",
+        "label": "L1 switch",
+        "part_id": "RST2228-L1-24MM",
+        "library_part_id": "RST2228-L1-24MM",
+        "part_name": "Siemens RST-2228",
+        "n": 1,
+        "side": "a",
+        "bom_code": "6GK6",
+        "has_part_number": True,
+        "overridden": [],
+        "placed": True,
+        "din_rail": False,
+        "pinned": False,
+        "waist": False,
+        "away_from_waist": False,
+        "top_u": 30,
+        "height_u": 1,
+        "cable_manager_u": 1,
+        "watts": 15,
+        "supply": "125 VDC",
+        "ps1": None,
+        "ps2": None,
+        "strips": [],
+    }
+    return unit | kw
+
+
+def _layout_with_units(generated: bool, *units: dict[str, Any]) -> dict[str, object]:
+    page = _layout_page(generated, [])
+    panels: Any = page["panels"]
+    panels[0] = panels[0] | {"units": list(units)}
+    return page
+
+
+def test_n11_39_panel_layouts_part_column_is_make_and_model_with_the_id_under_it(
+    tmp_path: Path,
+) -> None:
+    html = _layout_screen(_layout_with_units(True, _preview_unit()), tmp_path)
+    row = html[html.index('<tr data-uid="1:l1#1:a"') :]
+    assert (
+        '<td class="nowrap">Siemens RST-2228<span class="cell-sub mono">RST2228-L1-24MM</span></td>'
+        in row
+    )
+    assert 'aria-label="PSA1-L1-ESW-A11, Siemens RST-2228, U 29\N{EN DASH}30' in html
+    assert 'title="L1 switch · Siemens RST-2228"' in html
+
+
+def test_n11_39_a_tall_block_on_panel_layout_prints_make_and_model_under_its_tag(
+    tmp_path: Path,
+) -> None:
+    tall = _preview_unit(height_u=3, cable_manager_u=0, top_u=20)
+    html = _layout_screen(_layout_with_units(True, tall), tmp_path)
+    assert (
+        '<span class="eu-main"><span class="eu-tag">PSA1-L1-ESW-A11</span>'
+        '<span class="eu-part">Siemens RST-2228</span></span>'
+    ) in html
+    short = _layout_screen(_layout_with_units(True, _preview_unit()), tmp_path)
+    assert "eu-part" not in short
+
+
+def test_l1_9_a_selected_unit_on_panel_layout_carries_the_check_icon(tmp_path: Path) -> None:
+    html = _layout_screen(
+        _layout_with_units(True, _preview_unit()),
+        tmp_path,
+        "ACTIONS['dp-sel']({ dataset: { uid: '1:l1#1:a' }, tagName: 'TR' });",
+    )
+    block = html[html.index('<button class="eu') :]
+    block = block[: block.index("</button>")]
+    assert 'aria-pressed="true"' in block
+    assert '<span class="eu-sel"><svg data-icon="check"></svg></span><span class="eu-tag">' in block
+
+
+def test_n11_40_l1_12_panel_layouts_banner_links_to_the_board_explanation(
+    tmp_path: Path,
+) -> None:
+    html = _layout_screen(_layout_page(False, []), tmp_path)
+    assert (
+        '<b><a href="#/panels">Hand-written panels</a>.</b> This shows what the automatic '
+        "layout would place. To pin devices here, lay out the panels on Panels."
+    ) in html
+    assert "bomgen layout" not in html
+    assert "Build uses your panel files" not in html
+
+
+def test_l1_28_the_board_and_panel_layout_keep_inline_styles_only_for_geometry() -> None:
+    """Each static style="…" moved into a class; what is left is a size the engine gives."""
+    for name in ("screens-panels.js", "screens-device-preview.js", "drag.js"):
+        js = (UI_DIR / name).read_text(encoding="utf-8")
+        static = [s for s in re.findall(r'style="([^"]*)"', js) if "${" not in s]
+        assert static == [], name
+
+
+def test_l1_1_text_on_the_board_and_the_front_view_is_12_px_or_more() -> None:
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    assert ".dev-u, .freeu, .reserve, .dev-cm { font-size: var(--type-small-size); }" in css
+    assert (
+        ".eu, .elev-ruler, .elev-base, .elev-ghost, .pin-tag, .eu-cm "
+        "{ font-size: var(--type-small-size); }"
+    ) in css
 
 
 def test_preview_shows_the_nameplates_sheet_after_loose_material() -> None:

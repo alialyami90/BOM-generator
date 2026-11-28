@@ -86,6 +86,21 @@ def test_the_result_card_names_the_library_part_not_a_derived_one(
     assert plan["l1_part_id"] == "RST2228-L1-24MM"  # not RST2228-L1-24MM+l1 (ADR 0024)
 
 
+def test_the_result_card_names_each_switch_by_make_and_model(app: api.Api, project: Path) -> None:
+    """Polish N11.36: the card prints the switch as the engineer knows it, not its part id."""
+    plan = page(app, project)["plan"]
+
+    assert (plan["l1_name"], plan["l2_name"]) == ("Siemens RST-2228", "Siemens RST-2228")
+
+
+def test_each_board_unit_carries_its_part_by_make_and_model(app: api.Api, project: Path) -> None:
+    """Polish N11.39: the block's second line and the selection bar print this."""
+    units = page(app, project)["panels"][0]["units"]
+
+    gps = next(u for u in units if u["device"] == "gps")
+    assert gps["part_name"] == "SEL SEL-2488"
+
+
 def test_an_unpinned_l1_uses_the_tools_pick(app: api.Api, project: Path, substation: Path) -> None:
     edit(substation, "part_id: RST2228-L1-24MM, ", "")
 
@@ -178,7 +193,9 @@ def test_hand_written_panels_are_listed_and_the_board_is_what_the_layout_would_w
     # the example still feeds the annunciator from psa3, which the layout does not write
     [issue] = data["issues"]
     assert issue["subject"] == "loose_material.items[0].fed_from"
-    assert issue["message"].startswith("names panel 'psa3'")
+    assert issue["message"].startswith(
+        'Loose material, item 1 (Ultraview NAP-K55): Fed from is "PSA'
+    )
     assert data["generated"] is False
     assert [(p["id"], p["generated"]) for p in data["list"]] == [
         ("psa1", False),

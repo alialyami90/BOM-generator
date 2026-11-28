@@ -19,6 +19,7 @@ from bomgen.engine.layout import (
     Unit,
     blank_plates,
     layout_preview,
+    make_model,
     network_inputs,
 )
 from bomgen.engine.rules_text import reserved_rule, spare_ports_rule, switch_count_rule
@@ -72,6 +73,7 @@ def _board(loaded: LoadedSubstation, result: LayoutResult) -> list[Any]:
                     "side": None if unit.side is Side.NONE else unit.side.value.upper(),
                     "part_id": unit.part_id,
                     "label": _label(loaded, unit),
+                    "part_name": make_model(_device(loaded, unit.part_id)),  # polish N11.39
                     "height_u": unit.height_u,
                     "cable_manager_u": unit.cable_manager_u,
                     "block_u": unit.block_u,
@@ -169,12 +171,14 @@ def _network(loaded: LoadedSubstation, page: dict[str, Any]) -> None:
             "ied_count": plan.ied_count,
             "topology": loaded.substation.network.topology,
             "l1_part_id": _base(loaded, plan.l1_part_id),
+            "l1_name": make_model(_device(loaded, plan.l1_part_id)),  # polish N11.36
             "l1_pinned": l1.part_id is not None,
             "l1_per_side": plan.l1_per_side,
             "l1_usable_ports": plan.l1_usable_ports,
             "l1_links_per_side": plan.l1_links_per_side,
             "rings_per_side": plan.rings_per_side,
             "l2_part_id": _base(loaded, plan.l2_part_id),
+            "l2_name": make_model(_device(loaded, plan.l2_part_id)),
             "l2_per_side": plan.l2_per_side,
             "l2_usable_ports": plan.l2_usable_ports,
             "l2_demand_per_side": plan.l2_demand_per_side,
