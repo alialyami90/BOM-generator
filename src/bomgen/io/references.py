@@ -29,7 +29,6 @@ from bomgen.models.project import Project, RegisterEntry, SheetNames
 from bomgen.models.substation import (
     Equipment,
     EquipmentRole,
-    GeneratedPanels,
     PairMove,
     Substation,
     UnitRef,
@@ -57,7 +56,8 @@ def _unknown_part(source: YamlSource, loc: Loc, part_id: str, library_name: str)
     return _issue(source, loc, f'"{part_id}" is not in {library_name}. Pick another part.')
 
 
-def _unknown_busbar(source: YamlSource, loc: Loc, busbar: str) -> Issue:
+def unknown_busbar(source: YamlSource, loc: Loc, busbar: str) -> Issue:
+    """A grounding busbar the library's catalogue lacks, wherever it is named."""
     message = f'"{busbar}" is not one of the library\'s busbars. Choose the busbars from the list.'
     return _issue(source, loc, message)
 
@@ -217,41 +217,35 @@ BRANCH_LABELS: dict[str, str] = {
 ALL_GENERATED = "All generated panels"  # the name of the options they share
 
 
-def generated_name(generated: GeneratedPanels, loc: Loc) -> str:
-    """Who ``generated_panels.options`` (every panel) or ``options_by_panel.<n>`` speaks for."""
-    return generated.cabinet_name.format(n=loc[-1]) if len(loc) == 3 else ALL_GENERATED
-
-
 def rating_issues(
     source: YamlSource,
-    name: str,
     options: Mapping[str, object],
     library: Library,
     prefix: Loc = ("options",),
 ) -> list[Issue]:
     """Each MCB rating in ``options`` (found at ``prefix`` in ``source``) that its catalogue
-    set lacks (plan M106), in the engineer's words: the panel's name, the field's label and
-    the set's ratings."""
+    set lacks (plan M106), in the engineer's words: the rating and the set's ratings. The
+    screen names the panel and the field in front (polish-v07 N11.11)."""
     catalogues = library.catalogues
-    found: list[tuple[Loc, str, bool, object]] = [
-        ((*prefix, key), label, dc, options.get(key)) for key, (label, dc) in RATING_FIELDS.items()
+    found: list[tuple[Loc, bool, object]] = [
+        ((*prefix, key), dc, options.get(key)) for key, (_label, dc) in RATING_FIELDS.items()
     ]
     housekeeping = options.get("housekeeping")
     branches = housekeeping.get("branch_ratings") if isinstance(housekeeping, Mapping) else None
     if isinstance(branches, Mapping):
-        for load, label in BRANCH_LABELS.items():
+        for load in BRANCH_LABELS:
             loc: Loc = (*prefix, "housekeeping", "branch_ratings", load)
-            found.append((loc, label, False, branches.get(load)))
+            found.append((loc, False, branches.get(load)))
     issues: list[Issue] = []
-    for loc, label, dc, rating in found:
+    for loc, dc, rating in found:
         mcb = catalogues.dc_mcb if dc else catalogues.mcb
         if not isinstance(rating, int) or isinstance(rating, bool) or rating < 1:
             continue  # absent, or refused by the model (a mirror's options are raw)
         if rating in mcb.ratings_a:
             continue
         message = (
-            f"{name}, {label}: {rating} A is not in the {'DC' if dc else 'AC'} MCB set "
-            f"({mcb.family}); it has {amps_list(mcb)}"
+            f"{rating} A is not in the {'DC' if dc else 'AC'} MCB set "
+            f"({mcb.family}); it has {amps_list(mcb)}."
         )
         issues.append(_issue(source, loc, message))
     return issues
@@ -268,22 +262,21 @@ ROLE_FIELDS: dict[str, tuple[Loc, object, str]] = {
 
 def role_issues(
     source: YamlSource,
-    name: str,
     options: Mapping[str, object],
     library: Library,
     prefix: Loc = ("options",),
 ) -> list[Issue]:
     """Each housekeeping part ``options`` (found at ``prefix`` in ``source``) asks for that
-    the library has none of (plan M124), in the engineer's words: the panel's name, the
-    field's label and the reason."""
+    the library has none of (plan M124), in the engineer's words: the reason. The screen
+    names the panel and the field in front (polish-v07 N11.11)."""
     missing = missing_roles(library)
     issues: list[Issue] = []
-    for role, (path, asks, label) in ROLE_FIELDS.items():
+    for role, (path, asks, _label) in ROLE_FIELDS.items():
         value: object = options
         for key in path:
             value = value.get(str(key)) if isinstance(value, Mapping) else None
         if role in missing and type(value) is type(asks) and value == asks:
-            issues.append(_issue(source, (*prefix, *path), f"{name}, {label}: {missing[role]}"))
+            issues.append(_issue(source, (*prefix, *path), f"{missing[role]}."))
     return issues
 
 
@@ -315,13 +308,13 @@ def panel_issues(
             issues.append(_issue(source, ("port_plans", key), message))
     for index, busbar in enumerate(panel.options.grounding_busbars):
         if busbar not in library.catalogues.busbars:
-            issues.append(_unknown_busbar(source, ("options", "grounding_busbars", index), busbar))
+            issues.append(unknown_busbar(source, ("options", "grounding_busbars", index), busbar))
     socket_loc: Loc = ("options", "housekeeping", "socket")
     issues += socket_issues(source, socket_loc, panel.options.housekeeping.socket, library)
     read = set(RATING_FIELDS) | {"housekeeping", "smoke_detector"}
     options = panel.options.model_dump(include=read)
-    issues += rating_issues(source, panel.cabinet_name, options, library)
-    issues += role_issues(source, panel.cabinet_name, options, library)
+    issues += rating_issues(source, options, library)
+    issues += role_issues(source, options, library)
     return issues
 
 
@@ -335,13 +328,13 @@ def mirror_issues(mirror: PanelMirror, source: YamlSource, library: Library) -> 
     housekeeping = mirror.options.get("housekeeping")
     socket = housekeeping.get("socket") if isinstance(housekeeping, dict) else None
     issues = socket_issues(source, ("options", "housekeeping", "socket"), socket, library)
-    issues += rating_issues(source, mirror.cabinet_name, mirror.options, library)
-    issues += role_issues(source, mirror.cabinet_name, mirror.options, library)
+    issues += rating_issues(source, mirror.options, library)
+    issues += role_issues(source, mirror.options, library)
     busbars = mirror.options.get("grounding_busbars")
     if not isinstance(busbars, list):
         return issues
     return issues + [
-        _unknown_busbar(source, ("options", "grounding_busbars", index), busbar)
+        unknown_busbar(source, ("options", "grounding_busbars", index), busbar)
         for index, busbar in enumerate(busbars)
         if isinstance(busbar, str) and busbar not in library.catalogues.busbars
     ]

@@ -100,7 +100,7 @@ def assert_one_located_line(project: Path, file: Path, location: str, message: s
 def test_a_housekeeping_part_the_library_lacks_is_refused(
     app: api.Api, project: Path, path: tuple[str, ...], asks: object, label: str, reason: str
 ) -> None:
-    message = f"PSA Cabinet - 003, {label}: {reason}"
+    message = f"{reason}."
     file = panel_file(project, "psa3")
     before = file.read_text(encoding="utf-8")
 
@@ -141,7 +141,7 @@ def test_a_mirror_asking_for_a_part_the_library_lacks_is_refused_in_its_file(
     app: api.Api, project: Path
 ) -> None:
     """psa2 mirrors psa1; a heater its own options ask for is refused in psa2.yaml."""
-    message = "PSA Cabinet - 002, Heater: This library has no heater part"
+    message = "This library has no heater part."
     file = panel_file(project, "psa2")
     path = ("options", "housekeeping", "heater")
     assert ok(app.check_panel_field(str(project), "gis01", "psa2", list(path), True)) == message
@@ -177,7 +177,7 @@ def test_a_generated_panel_asking_for_a_part_the_library_lacks_is_refused(
     label: str,
     reason: str,
 ) -> None:
-    message = f"{name}, {label}: {reason}"
+    message = f"{reason}."
     file = generated.parent / "substations" / "gis01" / "substation.yaml"
     path: tuple[str | int, ...] = ("generated_panels", *scope, *field)
     location = ".".join(str(k) for k in path).replace(".options_by_panel.1", ".options_by_panel[1]")

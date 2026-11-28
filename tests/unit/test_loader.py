@@ -269,7 +269,7 @@ def test_a_mirror_own_rating_the_set_lacks_is_reported_in_the_mirror_file(tmp_pa
         ("p2.yaml", "options.main_mcb_override_a")
     ]
     assert issues[0].message.endswith(
-        "7 A is not in the DC MCB set (Acti9 iC60N); it has 1, 2, 6, 10 and 16 A"
+        "7 A is not in the DC MCB set (Acti9 iC60N); it has 1, 2, 6, 10 and 16 A."
     )
 
 
@@ -329,7 +329,7 @@ def test_same_panel_file_listed_twice(tmp_path: Path) -> None:
         (
             tmp_path / SUBSTATION_DIR / "substation.yaml",
             "manual_panels[0]",
-            "panel file listed twice (first at panels[0])",
+            '"panels/../panels/p1.yaml" is panel Cabinet 1, listed already. List each panel once.',
         )
     ]
 
@@ -341,7 +341,7 @@ def test_mirror_of_unknown_panel(tmp_path: Path) -> None:
     panel_file = tmp_path / SUBSTATION_DIR / "panels" / "p2.yaml"
     assert texts(project_file) == [
         f"{panel_file.as_posix()}:{line_of(panel_file, 'mirror_of')}: mirror_of: "
-        "mirror_of 'zz' is not a panel in this substation"
+        '"zz" is not one of this substation\'s panels. Pick the panel to mirror.'
     ]
 
 

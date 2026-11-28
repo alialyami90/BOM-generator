@@ -3,10 +3,12 @@ section 7): the value as typed in quotes, what exists instead, where the first o
 then one thing to do. The screen prints the place and the field's label in front, so the
 message repeats neither; the command line prints the location in front."""
 
+import dataclasses
 from pathlib import Path
 from typing import Any
 
 from builders import (
+    SUBSTATION_DIR,
     default_library,
     default_p1,
     default_p2,
@@ -18,6 +20,8 @@ from builders import (
 from test_catalogue_choice_loader import branded_library, dc_library, dc_only_library
 from test_loader import issues_for, with_third_panel
 from test_substation_loader import library_with_heights, with_equipment
+
+from bomgen.app.substations import described, places
 
 
 def _m158_messages(project_file: Path) -> dict[str, str]:
@@ -375,3 +379,105 @@ def test_n11_11_a_unit_beyond_the_qty_names_the_units_there_are(tmp_path: Path) 
     assert messages["layout.removed[1].unit"] == (
         '"l2" has a Qty of 1, so it has no unit 2. Name unit 1.'
     )
+
+
+# -- an MCB rating or a housekeeping part: the place and the field come from the screen -------
+
+
+def test_n11_11_a_rating_the_set_lacks_leaves_the_panel_and_the_field_to_the_screen(
+    tmp_path: Path,
+) -> None:
+    p1 = default_p1()
+    p1["options"] = {"main_mcb_override_a": 7}
+    project_file = write_project(tmp_path, panels={"p1.yaml": p1})
+    (issue,) = issues_for(project_file)
+    assert issue.message == (
+        "7 A is not in the DC MCB set (Acti9 iC60N); it has 1, 2, 6, 10 and 16 A."
+    )
+    # Checks, Settings and the Project page print the panel and the field in front
+    at = places(project_file, tmp_path / SUBSTATION_DIR / "substation.yaml", None, None)
+    shown = described(dataclasses.asdict(issue), at)
+    assert (shown["where"], shown["label"]) == ("Cabinet 1", "Main MCB rating")
+
+
+def test_n11_11_a_housekeeping_part_the_library_lacks_leaves_the_panel_to_the_screen(
+    tmp_path: Path,
+) -> None:
+    p1 = default_p1()
+    p1["options"] = {"housekeeping": {"heater": True}}
+    messages = _m158_messages(write_project(tmp_path, panels={"p1.yaml": p1}))
+    assert messages["options.housekeeping.heater"] == "This library has no heater part."
+
+
+def test_n11_11_a_generated_panel_rating_names_no_panel_in_the_message(tmp_path: Path) -> None:
+    substation = with_equipment(default_substation())
+    substation["generated_panels"]["options_by_panel"] = {2: {"ac_spare_rating_a": 7}}
+    project_file = write_project(tmp_path, library=library_with_heights(), substation=substation)
+    messages = _m158_messages(project_file)
+    assert messages["generated_panels.options_by_panel[2].ac_spare_rating_a"] == (
+        "7 A is not in the AC MCB set (Acti9 iC60N); it has 1, 2, 6, 10 and 16 A."
+    )
+
+
+# -- the loader's own messages ----------------------------------------------------------------
+
+
+def test_n11_11_a_substation_file_listed_twice_names_the_substation(tmp_path: Path) -> None:
+    project = default_project()
+    project["substations"] = [
+        "substations/s1/substation.yaml",
+        "substations/../substations/s1/substation.yaml",
+    ]
+    messages = _m158_messages(write_project(tmp_path, project=project))
+    assert messages["substations[1]"] == (
+        '"substations/../substations/s1/substation.yaml" is substation Dhahran, listed already. '
+        "List each substation once."
+    )
+
+
+def test_n11_11_a_panel_file_listed_twice_names_the_panel_and_its_list(tmp_path: Path) -> None:
+    substation = default_substation()
+    substation["manual_panels"] = ["panels/../panels/p1.yaml"]
+    messages = _m158_messages(write_project(tmp_path, substation=substation))
+    assert messages["manual_panels[0]"] == (
+        '"panels/../panels/p1.yaml" is panel Cabinet 1, listed already. List each panel once.'
+    )
+    substation["manual_panels"] = ["panels/p3.yaml", "panels/../panels/p3.yaml"]
+    p3 = default_p1() | {"id": "p3", "cabinet_name": "Cabinet 3", "tag_prefix": "P3"}
+    p3["sheet_name"] = "3"
+    project_file = write_project(tmp_path, substation=substation, panels={"p3.yaml": p3})
+    assert _m158_messages(project_file)["manual_panels[1]"] == (
+        '"panels/../panels/p3.yaml" is panel Cabinet 3, listed already as a manual panel. '
+        "List each panel once."
+    )
+
+
+def test_n11_11_a_manual_panel_marked_generated_says_what_to_do(tmp_path: Path) -> None:
+    substation = default_substation()
+    substation["manual_panels"] = ["panels/p3.yaml"]
+    p3 = default_p1() | {"id": "p3", "tag_prefix": "P3", "sheet_name": "3", "generated": True}
+    project_file = write_project(tmp_path, substation=substation, panels={"p3.yaml": p3})
+    assert _m158_messages(project_file)["generated"] == (
+        '"true" asks the layout to write this panel, but it is a manual panel, '
+        "which the layout never writes. Remove it."
+    )
+
+
+def test_n11_11_a_mirror_of_a_panel_that_is_not_there_says_so_in_words(tmp_path: Path) -> None:
+    p2 = default_p2()
+    p2["mirror_of"] = "zz"
+    messages = _m158_messages(write_project(tmp_path, panels={"p2.yaml": p2}))
+    assert messages["mirror_of"] == (
+        '"zz" is not one of this substation\'s panels. Pick the panel to mirror.'
+    )
+
+
+def test_n11_11_a_generated_panel_busbar_reads_as_a_panel_file_busbar(tmp_path: Path) -> None:
+    substation = with_equipment(default_substation())
+    substation["generated_panels"]["options"] = {"grounding_busbars": ["nope"]}
+    project_file = write_project(tmp_path, library=library_with_heights(), substation=substation)
+    generated = _m158_messages(project_file)["generated_panels.options.grounding_busbars[0]"]
+    p1 = default_p1()
+    p1["options"] = {"grounding_busbars": ["nope"]}
+    own = _m158_messages(write_project(tmp_path, panels={"p1.yaml": p1}))
+    assert generated == own["options.grounding_busbars[0]"]

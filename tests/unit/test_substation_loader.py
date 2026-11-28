@@ -146,7 +146,12 @@ def test_substation_listed_twice(tmp_path: Path) -> None:
     ]
     issues = issues_for(write_project(tmp_path, project=project))
     assert where(issues) == [
-        ("project.yaml", "substations[1]", "substation file listed twice (first at substations[0])")
+        (
+            "project.yaml",
+            "substations[1]",
+            '"substations/../substations/s1/substation.yaml" is substation Dhahran, '
+            "listed already. List each substation once.",
+        )
     ]
 
 
@@ -466,7 +471,7 @@ def test_generated_panel_busbars_are_checked(tmp_path: Path) -> None:
     assert [(i.location, i.message) for i in issues] == [
         (
             "generated_panels.options.grounding_busbars[0]",
-            "unknown busbar 'nope' (not in catalogues.busbars)",
+            '"nope" is not one of the library\'s busbars. Choose the busbars from the list.',
         )
     ]
 
@@ -498,7 +503,8 @@ def test_manual_panel_cannot_be_generated(tmp_path: Path) -> None:
         (
             "p3.yaml",
             "generated",
-            "a manual panel is never written by the layout; remove generated: true",
+            '"true" asks the layout to write this panel, but it is a manual panel, '
+            "which the layout never writes. Remove it.",
         )
     ]
 
