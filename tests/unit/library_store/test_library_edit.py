@@ -244,7 +244,7 @@ def test_a_bad_value_gets_the_models_message(library: Library) -> None:
     message = check_field(library, ["devices", SWITCH, "voltage_v"], -5)
 
     assert message is not None
-    assert "greater than 0" in message
+    assert "Enter a number above 0." in message
 
 
 def test_a_rule_between_fields_is_reported_on_the_field_being_edited(library: Library) -> None:
