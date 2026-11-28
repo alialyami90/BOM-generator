@@ -16,7 +16,7 @@
     const head = pageHead('Device library', `${esc(L.name)} ${esc(L.version)}, installed ${esc(L.installed)}. Edit devices and catalogues here; your edits are kept as pending changes until you review and apply them as a new local version.`,
       `<button class="btn btn--primary" data-action="add-device">${icon('plus')}Add device…</button><button class="btn btn--secondary" data-action="lib-export">${icon('download')}Export…</button><button class="btn btn--secondary" data-action="lib-import-menu" aria-haspopup="menu">${icon('upload')}Import…</button>`);
     const body = S.firstRun ? banner('warn', '<b>No library is installed.</b> Import a <span class="mono">.bomlib</span> file to see devices here.', '<a class="btn btn--primary btn--sm" href="#/library/import">Import…</a>')
-      : `${tabs('libmain', [['devices', 'Devices', `<span class="count">${DB.devices.length}</span>`], ['catalogues', 'Catalogues']], t, 'Library sections')}<div role="tabpanel" aria-labelledby="tab-libmain-${t}" style="margin-top:var(--space-4)">${t === 'catalogues' ? App.catalogues() : devicesView()}</div>`;
+      : `${tabs('libmain', [['devices', 'Devices', `<span class="count">${S.libN2 ? DB.n2.parts.filter((d) => !d.original).length : DB.devices.length}</span>`], ['catalogues', 'Catalogues']], t, 'Library sections')}<div role="tabpanel" aria-labelledby="tab-libmain-${t}" style="margin-top:var(--space-4)">${t === 'catalogues' ? App.catalogues() : devicesView()}</div>`;
     return `<div class="page">${head}${body}</div>${App.pendingBar()}`;
   }
   ACTIONS['tab-libmain'] = null;
@@ -26,6 +26,7 @@
       && (!F.cat || F.cat === d.cat) && (!F.ver || F.ver === d.verified) && (!F.alt || d.alt));
   }
   function devicesView() {
+    if (S.libN2) return App.libN2.view();  // plan N2 (M140, proposed): Prototype states > Library list
     const list = filtered(); const cats = [...new Set(DB.devices.map((d) => d.cat))];
     const sel = DB.devices.find((d) => d.id === S.selectedDevice) || list[0];
     return `<div class="toolbar" role="search">

@@ -50,6 +50,13 @@ another part, one used nowhere); the one part picker on a Parts row (try the key
 chips, ← →), the parts a row does not offer with their reasons, a search by ordering code, a search that finds nothing, and the picker
 inside *Add a hand-written panel*. Panel layout shows the two marks of the M132 ruling: select the KVM (a check before the name, a dashed
 rule for waist height).
+M140 (**proposed, not approved**) is in it too, in three more entries of the Prototype states panel. **Library list (N2)**: the Devices list on every part of psa-devices 1.28.0 (`data-libn2.js`, generated from
+`data/library/psa-devices.yaml` and the device database; the real strings and counts), with the search by every word (try "moxa 24-port", or an ordering code), the Filters popover (the state "Filters open" is the
+specification "24 or more ports, multi-mode, 125 V DC, −40 °C", which two parts meet), the sortable headings (click Ports twice), the active filters, the empty state, and, in "A 960 px window", the detail pane as its own view
+(the prototype keeps its 1280 px floor, so that state narrows the list to the 680 px a 960 px window leaves). **Keys and words (D7, N16)**: the dialog behind the "?" button and
+the `?` key, opened on the Library's block, on the board's, and on Words. **Device editor fields (N12)**: Electrical, Identity and Ports and mounting of real parts that hold the seven fields, and the four validation messages; a label that ends
+"· proposed" is the prototype's mark. Specs: `screens.md` "Library list", "Keys and words" and the questions M140-1 to 10; `components.md` "Library filters", "Sortable column heading", "Part search" and "Keys and words dialog"; `editing.md` "the
+seven fields of plan N12".
 `prototype/engine-stub.js` stands in for the layout engine so the board can be tried; it is
 not UI code: it applies the sizes in the layout design (32 U usable, one blank plate between neighbours, A in odd panels, B in even) just well enough to demonstrate, and the layout engine is authoritative.
 
@@ -66,7 +73,7 @@ node docs/ui/tools/build-tokens.mjs --check  # fail if out of date
 
 Ctrl+S, Ctrl+O and F6 (Ctrl+Z works on the Panels board only), the unsaved-changes dialog, overwrite confirmation, the empty
 recent-projects state, Home/End in tab lists, the "Open a project first" nav
-tooltip, sortable table headers, Undo after removing a device row, keyboard
+tooltip, sortable table headers (except the Library list of plan N2, proposed), Undo after removing a device row, keyboard
 reorder.
 
 In the prototype: deep links (`#/panels/<id>/<tab>`, `#/project/<tab>`) and the
