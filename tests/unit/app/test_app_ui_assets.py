@@ -2794,6 +2794,85 @@ def test_l1_9_a_selected_unit_on_panel_layout_carries_the_check_icon(tmp_path: P
     )
 
 
+# L1.8 (M159, docs/ui/polish-v07.md; components.md "Rack", states of a unit): a selected unit is
+# the fill, the action border and the check, never a ring; focus is the ring, 2 px outside the
+# tile. The row's 3 px bar waits on the side-stripe rule (test_no_side_stripe_markers_...).
+
+
+def _m159_declarations(selector: str) -> dict[str, str]:
+    """What styles.css declares for ``selector``: every rule whose selector list names it,
+    in file order, so a later declaration wins as it does for rules of one specificity."""
+    css = re.sub(r"/\*.*?\*/", "", (UI_DIR / "styles.css").read_text(encoding="utf-8"), flags=re.S)
+    found: dict[str, str] = {}
+    for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        if selector in (s.strip() for s in selectors.split(",")):
+            for prop, value in re.findall(r"([\w-]+)\s*:\s*([^;]+)", body):
+                found[prop] = value.strip()
+    return found
+
+
+@pytest.mark.parametrize("unit", [".dev", ".eu"])
+def test_l1_8_a_selected_unit_has_no_outline_and_a_focused_one_keeps_its_ring(unit: str) -> None:
+    selected = _m159_declarations(f"{unit}.is-sel")
+    assert "outline" not in selected
+    assert "outline-offset" not in selected
+    assert "box-shadow" not in selected  # Panel layout's 1 px outer ring is gone too
+    assert selected["background"] == "var(--color-action-soft)"
+    assert selected["border-color"] == "var(--color-action)"
+    focused = _m159_declarations(":focus-visible") | _m159_declarations(f"{unit}:focus-visible")
+    assert focused["outline"] == "var(--size-focus-ring) solid var(--color-focus)"
+    assert focused["outline-offset"] == "2px"
+
+
+def test_l1_8_a_focused_unit_draws_its_ring_over_the_units_beside_it() -> None:
+    """Units touch (no gap), so a ring 2 px outside lies on the neighbours: the focused unit is
+    lifted over them, or the next unit down hides the ring's bottom edge."""
+    board = _m159_declarations(".dev:focus-visible")
+    assert board["position"] == "relative"
+    assert int(board["z-index"]) >= 1
+    layout = _m159_declarations(".eu:focus-visible")
+    assert "position" not in layout  # a front-view unit stays absolute
+    assert int(layout["z-index"]) > int(_m159_declarations(".eu")["z-index"])
+    assert int(layout["z-index"]) < int(_m159_declarations(".elev-ghost")["z-index"])
+
+
+def test_l1_8_the_selected_row_of_the_device_table_is_the_fill_and_focus_the_ring() -> None:
+    assert _m159_declarations(".dp-table tbody tr.is-sel td") == {
+        "background": "var(--color-action-soft)"
+    }
+    assert "outline" not in _m159_declarations(".dp-table tbody tr.is-sel")
+    focused = _m159_declarations(".dp-table tbody tr:focus-visible")
+    assert focused["outline"] == "var(--size-focus-ring) solid var(--color-focus)"
+
+
+def test_l1_8_a_selected_unit_is_pressed_for_a_screen_reader(tmp_path: Path) -> None:
+    steps = "ACTIONS['pv-select-dev']({ dataset: { uid: '1:l1#2:A' } }); out(board());"
+    html = _board_run(_example_layout_replies(tmp_path), steps, tmp_path)
+    for uid, pressed in (("1:l1#2:A", "true"), ("1:l1#1:A", "false")):
+        start = html.rindex("<div", 0, html.index(f'data-uid="{uid}"'))
+        tag = html[start : html.index(">", start)]
+        assert f'aria-pressed="{pressed}"' in tag, uid
+        assert (', selected"' in tag) == (pressed == "true"), uid
+    layout = _layout_screen(
+        _layout_with_units(True, _preview_unit()),
+        tmp_path,
+        "ACTIONS['dp-sel']({ dataset: { uid: '1:l1#1:a' }, tagName: 'TR' });",
+    )
+    tag = layout[layout.index('<button class="eu') :]
+    assert 'aria-pressed="true"' in tag[: tag.index(">")]
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_l1_8_text_and_marks_on_the_selection_fill_keep_their_contrast(theme: str) -> None:
+    tokens = _m137_tokens(theme)
+    fill = tokens["color-action-soft"]
+    for text in ("color-text", "color-text-muted", "color-danger-text"):
+        assert _m137_contrast(tokens[text], fill) >= 4.5, text
+    for mark in ("color-action-text", "color-warning"):  # the check, the pin, the flags
+        assert _m137_contrast(tokens[mark], fill) >= 3, mark
+    assert _m137_contrast(tokens["color-focus"], tokens["color-surface-sunken"]) >= 3
+
+
 def test_n11_40_l1_12_panel_layouts_banner_links_to_the_board_explanation(
     tmp_path: Path,
 ) -> None:
