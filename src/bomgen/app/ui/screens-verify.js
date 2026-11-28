@@ -36,7 +36,7 @@
     if (c.state === 'idle') {
       c.state = 'loading';
       const current = () => c.key === key;
-      call().then((d) => { if (current()) { c.data = d; c.error = null; } }).catch((err) => { if (current()) { c.error = err; toast(err.message, 'error'); } })
+      call().then((d) => { if (current()) { c.data = d; c.error = null; } }).catch((err) => { if (current()) { c.error = err; if (c.data) toast(err.message, 'error'); } })  // with no answer, the failure block says it (plan G2)
         .then(() => { if (current()) { c.state = 'loaded'; summarize(); App.render(); } });
     }
     return c.state === 'loaded' || c.data ? c : null;  // a reload keeps showing the last answer
@@ -52,7 +52,8 @@
       warnings: problems.filter((p) => p.level === 'warning').length + (c ? c.engine.items.filter(open).length : 0),
       failed: !!(c && c.engine.failed) };
   }
-  const waiting = (title, c, lede) => `<div class="page">${pageHead(title, c && c.error ? esc(c.error.message) : lede)}</div>`;
+  /* Plan G2: while the cache holds an error the failure block stands in for the page, also while it retries. */
+  const waiting = (title, c, lede, failed) => `<div class="page">${c && c.error ? pageHead(title) + App.failure({ ...failed, error: c.error, cache: c }) : pageHead(title, lede)}</div>`;
 
   /* ---------- Checks ---------- */
   let level = 'all'; let levelKey = ''; let running = false;
@@ -60,7 +61,7 @@
     if (!real()) return `<div class="page">${pageHead('Checks')}<div class="empty"><b>Open a substation first.</b></div></div>`;
     const c = cache('checks', () => Bridge.call('run_checks', S.project.file, S.sub)
       .finally(() => { if (running) { running = false; toast('Checks finished'); } }));
-    if (!c || !c.data) return waiting('Checks', c, 'Loading the files and running the checks…');
+    if (!c || !c.data) return waiting('Checks', cache.checks, 'Loading the files and running the checks…', { title: 'Checks could not run', doing: 'running the checks', checks: false });
     if (levelKey !== c.key) { level = 'all'; levelKey = c.key; }  // each substation opens on every problem
     const { problems, engine } = c.data;
     const flagged = engine.items.filter(open).length;
@@ -155,7 +156,7 @@
   SCREENS.build = () => {
     if (!real()) return `<div class="page">${pageHead('Build')}<div class="empty"><b>Open a substation first.</b></div></div>`;
     const c = cache('target', () => Bridge.call('build_target', S.project.file, S.sub));
-    if (!c || !c.data) return waiting('Build', c, 'Reading the substation…');
+    if (!c || !c.data) return waiting('Build', cache.target, 'Reading the substation…', { title: 'Could not read the substation for the build', doing: 'reading the substation for the build' });
     const t = c.data;
     if (B.key !== c.key) Object.assign(B, { key: c.key, state: 'ready', result: null, error: null, name: t.file_name || '', folder: t.folder, compare: false, previous: '' });
     const errors = t.problems.filter((p) => p.level === 'error').length, warnings = t.problems.length - errors + t.flags;
