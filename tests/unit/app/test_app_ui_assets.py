@@ -63,6 +63,58 @@ def test_tokens_match_the_design() -> None:
     assert (UI_DIR / "tokens.css").read_bytes() == design.read_bytes()
 
 
+def _m137_tokens(theme: str) -> dict[str, str]:
+    """The colour tokens of one theme, by name, from the app's tokens.css."""
+    css = (UI_DIR / "tokens.css").read_text(encoding="utf-8")
+    start = css.index(
+        ':root, :root[data-theme="light"] {' if theme == "light" else ':root[data-theme="dark"] {'
+    )
+    block = css[start : css.index("\n}", start)]
+    return dict(re.findall(r"--([\w-]+): (#[0-9A-Fa-f]{6});", block))
+
+
+def _m137_contrast(a: str, b: str) -> float:
+    """WCAG 2 contrast ratio of two #RRGGBB colours."""
+
+    def luminance(colour: str) -> float:
+        parts = [int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+        r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in parts)
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+    high, low = sorted((luminance(a), luminance(b)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_n16_the_unsaved_marker_stands_3_to_1_against_the_page(theme: str) -> None:
+    """Gap closure N16 (M137, UI 22): the dot beside an unsaved field is a graphic that carries
+    meaning, so it needs 3:1 against what it sits on (WCAG 1.4.11)."""
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    rule = next(line for line in css.splitlines() if line.startswith(".chg {"))
+    token = re.search(r"background: var\(--([\w-]+)\)", rule)
+    assert token is not None
+    tokens = _m137_tokens(theme)
+
+    grounds = (
+        "color-surface",
+        "color-surface-sunken",
+        "color-surface-band",
+        "color-selection",
+    )
+    for ground in grounds:
+        assert _m137_contrast(tokens[token.group(1)], tokens[ground]) >= 3, ground
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_n16_the_primary_button_keeps_4_5_to_1_at_rest_and_on_hover(theme: str) -> None:
+    """Gap closure N16 (M137, UI 23): the dark theme's hover colour was too light for the
+    button's white text."""
+    tokens = _m137_tokens(theme)
+
+    for ground in ("color-action", "color-action-hover"):
+        assert _m137_contrast(tokens["color-on-action"], tokens[ground]) >= 4.5, ground
+
+
 @pytest.mark.parametrize("font", sorted((DESIGN / "fonts").iterdir()), ids=lambda p: p.name)
 def test_fonts_and_licences_match_the_design(font: Path) -> None:
     assert (UI_DIR / "fonts" / font.name).read_bytes() == font.read_bytes()
@@ -672,7 +724,7 @@ const focusable = (id) => ({ id, inMain: true, tabIndex: 0, scrollIntoView() {},
   focus() { T.focused.push(id); T.active = this; } });
 const find = (sel) => {
   const html = T.els.main.innerHTML;
-  if (sel === '#main h1') return html.includes('<h1') ? focusable('h1') : null;
+  if (sel === '#main h1') return html.includes('<h1') ? (T.h1 ||= focusable('h1')) : null;
   const m = /^#([\w-]+)$/.exec(sel);
   if (!m) return null;
   if (T.els[m[1]]) return T.els[m[1]];
@@ -686,7 +738,7 @@ globalThis.document = { addEventListener: (t, f) => (T.docL[t] ||= []).push(f),
 globalThis.addEventListener = (t, f) => (T.winL[t] ||= []).push(f);
 globalThis.location = { hash: '#/home', replace(h) { this.hash = h; } };
 globalThis.history = { replaceState() {} };
-globalThis.matchMedia = () => ({ matches: false });
+globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard: {
   writeText: (t) => { T.copied.push(t); return Promise.resolve(); } } } });
 """
@@ -1593,7 +1645,7 @@ def test_device_preview_rail_item_follows_parts() -> None:
     parts = ui.index("navItem('#/parts'")
     preview = ui.index("navItem('#/device-preview', 'elevation', 'Panel layout'")
     assert parts < preview < ui.index("navItem('#/panels'")
-    assert "!ns || noParts()" in ui
+    assert "off || noParts()" in ui
     index = (UI_DIR / "index.html").read_text(encoding="utf-8")
     assert index.index('src="drag.js"') < index.index('src="screens-device-preview.js"')
 
@@ -1872,14 +1924,17 @@ def _example_layout_replies(tmp_path: Path) -> dict[str, Any]:
 def _board_run(replies: dict[str, Any], steps: str, tmp_path: Path) -> Any:
     """Runs screens-panels.js in node on ``replies`` (by bridge method) and the stand-ins it
     needs; ``steps`` is JavaScript run once the layout is in. ``board()`` draws the Panels
-    screen, ``card()`` the Result card, ``dialogs`` holds each dialog opened, and it ends
-    with ``out(value)``."""
+    screen, ``card()`` the Result card, ``dialogs`` holds each dialog opened, ``toasts``
+    each toast's arguments, ``focused`` each selector given the focus and ``keys`` the
+    document's keydown listeners, and it ends with ``out(value)``."""
     node = shutil.which("node")
     if node is None:
         pytest.skip("node is not installed")
     script = tmp_path / "board.js"
     script.write_text(
-        "const document = { addEventListener: () => {}, querySelector: () => null,\n"
+        "const keys = [], toasts = [], focused = [];\n"
+        "const document = { addEventListener: (t, f) => { if (t === 'keydown') keys.push(f); },\n"
+        "  querySelector: () => null,\n"
         "  querySelectorAll: () => [] }, SCREENS = {}, ACTIONS = {}, dialogs = [];\n"
         "const CSS = { escape: (s) => s };\n"
         'const icon = (n) => `<svg data-icon="${n}"></svg>`;\n'
@@ -1887,8 +1942,10 @@ def _board_run(replies: dict[str, Any], steps: str, tmp_path: Path) -> Any:
         ".replace(/\"/g, '&quot;');\n"
         "const S = { backend: 'yes', project: { file: 'p.yaml', real: true }, sub: 'gis01',\n"
         "  tab: {} };\n"
-        "const App = { esc, S, ACTIONS, SCREENS, toast: () => {}, go: () => {},\n"
-        "  $: () => ({ focus: () => {} }), onDiskChange: () => {}, pointerDrag: () => {},\n"
+        "const App = { esc, S, ACTIONS, SCREENS, toast: (...a) => toasts.push(a), go: () => {},\n"
+        "  $: (q) => (q.startsWith('#overlay') ? null : { focus: () => focused.push(q) }),\n"
+        "  onDiskChange: () => {},\n"
+        "  pointerDrag: () => {},\n"
         "  fixButtons: () => '', render: () => {}, route: () => ({ a: 'panels' }),\n"
         "  curSub: () => null, devicePreview: { reload: () => {} }, closeDialog: () => {},\n"
         '  badge: (k, t) => `<span class="badge">${t}</span>`,\n'
@@ -2014,6 +2071,185 @@ def test_l1_7_a_refused_ghost_on_panel_layout_says_why() -> None:
     assert "`Drop in ${p ? p.name : 'panel ' + drag.at.n}, U ${drag.at.top}`" in js
     assert "Cannot go here: ${esc(why)}" in js
     assert "App.dragSay('dp-drag-say', '', cancelled ? 'Move cancelled' : '')" in js
+
+
+# N16 (M136): the board's keys are shown and a delete is announced (UI critique 21;
+# docs/ui/editing.md "Racks: one component and one key map")
+
+_N16_KBD = '<kbd class="kbd">{}</kbd>'.format
+_N16_UP, _N16_DOWN = "\N{UPWARDS ARROW}", "\N{DOWNWARDS ARROW}"
+_N16_LEFT, _N16_RIGHT = "\N{LEFTWARDS ARROW}", "\N{RIGHTWARDS ARROW}"
+_N16_BOARD_KEYS = (
+    f'<p class="board-keys" id="pv-keys">Keys: {_N16_KBD("Enter")} or {_N16_KBD("Space")} '
+    "selects a device or clears the selection. "
+    f"{_N16_KBD('Alt+' + _N16_UP)} or {_N16_KBD('Alt+' + _N16_DOWN)} moves it up or down in "
+    f"its panel, {_N16_KBD('Alt+' + _N16_LEFT)} or {_N16_KBD('Alt+' + _N16_RIGHT)} to the "
+    "panel or pair before or after; a move pins it. "
+    f"{_N16_KBD('Delete')} deletes the selected device from the BOM. "
+    f"{_N16_KBD('Ctrl+Z')} undoes. {_N16_KBD('Esc')} cancels a drag.</p>"
+)
+_N16_LAYOUT_KEYS = (
+    f'<p class="board-keys" id="dp-keys">Keys: {_N16_KBD("Enter")} or {_N16_KBD("Space")} '
+    "selects a unit or clears the selection. On the selected unit in a front view, "
+    f"{_N16_KBD(_N16_UP)} or {_N16_KBD(_N16_DOWN)} moves it 1 U and pins it, when the bar "
+    f"offers Up 1 U or Down 1 U. {_N16_KBD('Esc')} cancels a drag.</p>"
+)
+
+
+def _n16_board(tmp_path: Path, gone: tuple[str, int], written: bool = True) -> dict[str, Any]:
+    """The example's board as generated panels, and the writers' reply to deleting the
+    device ``gone`` (device id, unit): the page without it, or a refusal."""
+    replies = _example_layout_replies(tmp_path)
+    page = replies["substation_layout"] | {"generated": True}
+    after = json.loads(json.dumps(page))
+    for p in after["panels"]:
+        p["units"] = [u for u in p["units"] if (u["device"], u["n"]) != gone]
+    reply = (
+        {"written": True, "page": after, "issues": []}
+        if written
+        else {"written": False, "issues": [{"message": "the layout cannot take it"}]}
+    )
+    return replies | {
+        "substation_layout": page,
+        "set_layout_overrides": reply,
+        "set_layout_removed": reply,
+    }
+
+
+def _n16_key(key: str, ctrl: bool = False) -> str:
+    """JavaScript that presses ``key`` with the focus on the page, not on a unit."""
+    return (
+        f"keys.forEach((f) => f({{ key: '{key}', ctrlKey: {str(ctrl).lower()}, altKey: false,"
+        " metaKey: false, target: { closest: () => null }, preventDefault: () => {} }));"
+    )
+
+
+def test_n16_a_selected_unit_shows_the_keys_that_act_on_it(tmp_path: Path) -> None:
+    steps = "ACTIONS['pv-select-dev']({ dataset: { uid: '1:l1#2:A' } }); out(board());"
+    html = _board_run(_n16_board(tmp_path, ("l1", 2)), steps, tmp_path)
+    assert _N16_BOARD_KEYS in html
+    # beside the selection bar, not in its live region, so a selection does not read it out
+    before = html[html.index('<div class="board-bar"') : html.index('id="pv-keys"')]
+    assert before.count("<div") == before.count("</div>")
+    tag = html[html.rindex("<div", 0, html.index('data-uid="1:l1#2:A"')) :]
+    tag = tag[: tag.index(">")]
+    assert 'aria-pressed="true"' in tag
+    assert 'aria-describedby="pv-keys"' in tag
+
+
+def test_n16_with_nothing_selected_every_unit_carries_the_keys(tmp_path: Path) -> None:
+    html = _board_run(_n16_board(tmp_path, ("l1", 2)), "out(board());", tmp_path)
+    assert _N16_BOARD_KEYS in html
+    units = re.findall(r'<div class="dev [^>]*>', html)
+    assert len(units) == 17
+    assert all('aria-describedby="pv-keys"' in u for u in units)
+
+
+def test_n16_a_read_only_board_shows_no_keys(tmp_path: Path) -> None:
+    html = _board_run(_example_layout_replies(tmp_path), "out(board());", tmp_path)
+    assert "pv-keys" not in html
+
+
+def test_n16_a_delete_is_announced_with_undo_and_the_focus_goes_to_the_next_unit(
+    tmp_path: Path,
+) -> None:
+    steps = (
+        "ACTIONS['pv-select-dev']({ dataset: { uid: '1:l1#2:A' } }); focused.length = 0;\n"
+        "ACTIONS['pv-delete'](); await new Promise((r) => setTimeout(r, 0));\n"
+        "out({ toasts: toasts.map(([t, i, u]) => [t, i, typeof u]), focused });"
+    )
+    run = _board_run(_n16_board(tmp_path, ("l1", 2)), steps, tmp_path)
+    assert run["toasts"] == [
+        [
+            "Deleted L1 switch 2 (Siemens RST-2228, both units) from the BOM. "
+            "Press Ctrl+Z to undo.",
+            "trash",
+            "function",
+        ]
+    ]
+    assert run["focused"] == ['[data-uid="1:l1#3:A"]']
+
+
+def test_n16_deleting_a_panels_last_unit_focuses_the_unit_above(tmp_path: Path) -> None:
+    steps = (
+        "ACTIONS['pv-select-dev']({ dataset: { uid: '1:hwio#1:' } }); focused.length = 0;\n"
+        "ACTIONS['pv-delete'](); await new Promise((r) => setTimeout(r, 0));\n"
+        "out({ toasts: toasts.map(([t]) => t), focused });"
+    )
+    run = _board_run(_n16_board(tmp_path, ("hwio", 1)), steps, tmp_path)
+    assert run["toasts"] == ["Deleted SEL SEL-2240 from the BOM. Press Ctrl+Z to undo."]
+    assert run["focused"] == ['[data-uid="1:gw#1:A"]']
+
+
+def test_n16_deleting_a_panels_only_unit_focuses_the_panel(tmp_path: Path) -> None:
+    replies = _n16_board(tmp_path, ("hwio", 1))
+    for page in (replies["substation_layout"], replies["set_layout_removed"]["page"]):
+        page["panels"][0]["units"] = [
+            u for u in page["panels"][0]["units"] if u["device"] == "hwio"
+        ]
+    steps = (
+        "ACTIONS['pv-select-dev']({ dataset: { uid: '1:hwio#1:' } }); focused.length = 0;\n"
+        "ACTIONS['pv-delete'](); await new Promise((r) => setTimeout(r, 0));\n"
+        "out(focused);"
+    )
+    assert _board_run(replies, steps, tmp_path) == ['.bcol[data-panel="1"] .bcol-name']
+
+
+def test_n16_a_refused_delete_keeps_the_focus_on_the_unit(tmp_path: Path) -> None:
+    steps = (
+        "ACTIONS['pv-select-dev']({ dataset: { uid: '1:l1#2:A' } }); focused.length = 0;\n"
+        "ACTIONS['pv-delete'](); await new Promise((r) => setTimeout(r, 0));\n"
+        "out({ toasts, focused, html: board() });"
+    )
+    run = _board_run(_n16_board(tmp_path, ("l1", 2), written=False), steps, tmp_path)
+    assert run["toasts"] == []
+    assert run["focused"] == ['[data-uid="1:l1#2:A"]']
+    assert "<b>Not moved.</b> The layout cannot take it. Nothing was changed." in run["html"]
+
+
+def test_n16_delete_and_undo_keys_act_only_on_the_board(tmp_path: Path) -> None:
+    """A unit selected on the board was deleted by Delete pressed on any other screen."""
+    steps = (
+        "ACTIONS['pv-select-dev']({ dataset: { uid: '1:l1#2:A' } });\n"
+        "App.route = () => ({ a: 'checks' });\n"
+        f"{_n16_key('Delete')} {_n16_key('z', ctrl=True)}\n"
+        "await new Promise((r) => setTimeout(r, 0)); const away = toasts.length;\n"
+        "App.route = () => ({ a: 'panels', b: 'psa1' });\n"
+        f"{_n16_key('Delete')}\n"
+        "await new Promise((r) => setTimeout(r, 0)); const editor = toasts.length;\n"
+        "App.route = () => ({ a: 'panels' });\n"
+        f"{_n16_key('Delete')}\n"
+        "await new Promise((r) => setTimeout(r, 0));\n"
+        "out({ away, editor, board: toasts.map(([t]) => t) });"
+    )
+    run = _board_run(_n16_board(tmp_path, ("l1", 2)), steps, tmp_path)
+    assert run["away"] == 0
+    assert run["editor"] == 0
+    assert run["board"] == [
+        "Deleted L1 switch 2 (Siemens RST-2228, both units) from the BOM. Press Ctrl+Z to undo."
+    ]
+
+
+def test_n16_panel_layout_shows_the_keys_its_units_take(tmp_path: Path) -> None:
+    html = _layout_screen(_layout_with_units(True, _preview_unit()), tmp_path)
+    assert _N16_LAYOUT_KEYS in html
+    unit = html[html.index('<button class="eu') :]
+    assert 'aria-describedby="dp-keys"' in unit[: unit.index(">")]
+    assert html.index('class="elev-strip"') < html.index('id="dp-keys"')
+    assert html.index('id="dp-keys"') < html.index('class="row dp-filter"')
+
+
+def test_n16_a_read_only_panel_layout_shows_no_keys(tmp_path: Path) -> None:
+    html = _layout_screen(_layout_with_units(False, _preview_unit()), tmp_path)
+    assert "dp-keys" not in html
+
+
+def test_n16_the_keys_line_is_small_muted_text_with_key_caps() -> None:
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    rule = re.search(r"^\.board-keys \{([^}]*)\}", css, re.MULTILINE)
+    assert rule is not None
+    assert "font-size: var(--type-small-size);" in rule.group(1)
+    assert "color: var(--color-text-muted);" in rule.group(1)
 
 
 def _preview_unit(**kw: Any) -> dict[str, Any]:
@@ -4045,6 +4281,201 @@ def test_the_page_behind_a_dialog_is_inert(tmp_path: Path) -> None:
         "closeDialog(); out([open, behind.map((el) => el.inert)]);"
     )
     assert _dialog_run(steps, tmp_path) == [[True, True, True], [False, False, False]]
+
+
+_M137_PRELUDE = r"""
+const MQ = { matches: false, listeners: [], addEventListener(type, f) { this.listeners.push(f); } };
+globalThis.matchMedia = () => MQ;
+const REPLIES = { run_checks: { readiness: { state: 'ready',
+  counts: { errors: 0, failed: 0, warnings: 0, skipped: 0 } }, problems: [], checks: [] } };
+globalThis.pywebview = { api: new Proxy({}, { get: (_, name) => (...args) => {
+  T.calls.push([name, ...args]);
+  return Promise.resolve({ ok: true, data: REPLIES[name] === undefined ? null : REPLIES[name] });
+} }) };
+"""
+_M137_DRIVER = r"""
+const out = {};
+const tick = async () => {
+  for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
+};
+// a new page takes the old one's focused element away, so the focus is on the body
+const visit = (hash) => {
+  T.active = null; location.hash = hash; (T.winL.hashchange || []).forEach((f) => f());
+};
+const page = (title) => () => `<div class="page"><h1>${title}</h1></div>`;
+App.SCREENS.home = page('Home'); App.SCREENS.parts = page('Parts');
+App.SCREENS.project = page('Project');
+const open = (sub) => {
+  App.S.backend = 'yes';
+  App.S.project = { file: 'C:/p/project.yaml', real: true, name: 'Demo', path: 'C:/p',
+    status: 'ok', statusText: '',
+    substations: [{ id: 'gis01', name: 'GIS 01', file: 'gis01/substation.yaml', panels: 2 }] };
+  App.S.sub = sub;
+};
+"""
+
+
+def _m137_shell(steps: str, tmp_path: Path) -> Any:
+    """Runs bridge.js, icons.js and ui.js in node on the stand-in page of ``_FAKE_DOM``, with a
+    ``matchMedia`` the steps can turn (``MQ``) and a bridge that records each call with its
+    arguments. ``steps`` is JavaScript that fills ``out``."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    sources = [(UI_DIR / n).read_text(encoding="utf-8") for n in ("bridge.js", "icons.js", "ui.js")]
+    script = tmp_path / "m137.js"
+    script.write_text(
+        _FAKE_DOM
+        + _M137_PRELUDE
+        + "\n".join(sources)
+        + _M137_DRIVER
+        + f"(async () => {{ {steps}\n console.log(JSON.stringify(out)); process.exit(0); }})();\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    return json.loads(run.stdout)
+
+
+def test_n16_the_theme_follows_windows_until_one_is_chosen(tmp_path: Path) -> None:
+    """Gap closure N16 (M137, UI 24): with no theme chosen the app takes Windows' light or dark
+    setting, and follows it when Windows changes while the app is open."""
+    steps = """
+      App.S.backend = 'yes'; App.render();
+      out.start = [App.S.theme, document.documentElement.dataset.theme];
+      MQ.matches = true; MQ.listeners.forEach((f) => f());
+      out.windowsWentDark = document.documentElement.dataset.theme;
+    """
+
+    assert _m137_shell(steps, tmp_path) == {"start": ["system", "light"], "windowsWentDark": "dark"}
+
+
+def test_n16_a_saved_theme_is_used_and_a_change_is_saved(tmp_path: Path) -> None:
+    steps = """
+      MQ.matches = true;
+      App.setAppInfo({ version: '0.0.0', libraries: [], project_file: null, workspace: 'C:/w',
+        theme: 'light' });
+      App.render();
+      out.saved = [App.S.theme, document.documentElement.dataset.theme];
+      T.calls.length = 0;
+      App.ACTIONS.theme(); await tick();
+      out.chosen = App.S.theme;
+      out.calls = T.calls.filter((c) => c[0] === 'set_theme');
+      out.said = T.toasts.at(-1);
+      out.button = /data-action="theme" aria-label="([^"]*)"/.exec(T.els.bar.innerHTML)[1];
+    """
+
+    out = _m137_shell(steps, tmp_path)
+
+    assert out["saved"] == ["light", "light"]  # the saved one, though Windows is dark
+    assert out["chosen"] == "dark"
+    assert out["calls"] == [["set_theme", "dark"]]
+    assert "Theme: Dark" in out["said"]
+    assert out["button"] == "Theme: Dark. Change theme"
+
+
+def test_n16_the_theme_that_follows_windows_is_named_in_words(tmp_path: Path) -> None:
+    steps = """
+      App.S.backend = 'yes'; App.render();
+      out.button = /data-action="theme" aria-label="([^"]*)"/.exec(T.els.bar.innerHTML)[1];
+    """
+
+    assert _m137_shell(steps, tmp_path) == {"button": "Theme: Follows Windows. Change theme"}
+
+
+def test_n16_greyed_rail_items_say_why(tmp_path: Path) -> None:
+    """Gap closure N16 (M137, UI 25): a rail item that cannot be opened says what it waits
+    for, in text everyone can read."""
+    steps = """
+      open(''); App.render(); out.none = T.els.nav.innerHTML;
+      open('gis01'); App.sub = { peek: () => ({ equipment: [] }) }; App.render(); await tick();
+      out.noParts = T.els.nav.innerHTML;
+      App.sub = { peek: () => ({ equipment: [{}] }) }; App.render();
+      out.ready = T.els.nav.innerHTML;
+    """
+
+    out = _m137_shell(steps, tmp_path)
+
+    assert (
+        '<div class="nav-why" id="nav-why">Choose a substation to open these pages.</div>'
+        in (out["none"])
+    )
+    greyed = re.findall(r"<a [^>]*aria-disabled=\"true\"[^>]*>", out["none"])
+    assert len(greyed) == 9
+    assert all('aria-describedby="nav-why"' in a for a in greyed)
+    layout = re.search(r"<a [^>]*aria-disabled=\"true\"[^>]*>.*?</a>", out["noParts"], re.S)
+    assert layout is not None
+    assert out["noParts"].count('aria-disabled="true"') == 1
+    assert "<span>Panel layout</span>" in layout.group(0)
+    assert ">Needs parts</span>" in layout.group(0)
+    assert "nav-why" not in out["noParts"]
+    assert "aria-disabled" not in out["ready"]
+    assert "Needs parts" not in out["ready"]
+
+
+def test_g9_the_rails_project_item_says_its_count_in_words(tmp_path: Path) -> None:
+    """Gap closure G9 (states.md 5.2): the Project item's tail reads "1 warning" or "2 errors",
+    not a bare number, and its tick is named for a screen reader."""
+    steps = """
+      const tail = () => /<a href="#\\/project"[^>]*>.*?<span class="tail[^>]*>(.*?)<\\/span><\\/a>/
+        .exec(T.els.nav.innerHTML)[1].replace(/<svg.*?<\\/svg>/g, '');
+      const show = (status, statusText) => {
+        open('gis01'); Object.assign(App.S.project, { status, statusText }); App.render();
+        return tail();
+      };
+      out.warn = show('warn', '1 warning');
+      out.bad = show('bad', '2 errors');
+      out.ok = show('ok', 'No errors');
+    """
+
+    assert _m137_shell(steps, tmp_path) == {
+        "warn": "1 warning",
+        "bad": "2 errors",
+        "ok": '<span class="sr-only">No errors</span>',
+    }
+
+
+def test_n16_a_screen_change_names_the_page_in_the_title_and_focuses_its_heading(
+    tmp_path: Path,
+) -> None:
+    """Gap closure N16 (M137, UI 28): a screen reader hears where it now is. A tab inside the
+    same screen leaves the focus on the tab, and the first page takes no focus."""
+    steps = """
+      open('gis01'); App.render(); await tick();
+      out.first = [document.title, T.focused.splice(0)];
+      visit('#/parts'); await tick();
+      out.parts = [document.title, T.focused.splice(0)];
+      visit('#/parts/ied'); await tick();
+      out.sameScreen = [document.title, T.focused.splice(0)];
+      visit('#/project'); await tick();
+      out.project = [document.title, T.focused.splice(0)];
+    """
+
+    assert _m137_shell(steps, tmp_path) == {
+        "first": ["Home \N{MIDDLE DOT} BOM Generator", []],
+        "parts": ["Parts \N{MIDDLE DOT} GIS 01 \N{MIDDLE DOT} BOM Generator", ["h1"]],
+        "sameScreen": ["Parts \N{MIDDLE DOT} GIS 01 \N{MIDDLE DOT} BOM Generator", []],
+        "project": ["Project \N{MIDDLE DOT} Demo \N{MIDDLE DOT} BOM Generator", ["h1"]],
+    }
+
+
+def test_n16_every_screen_has_the_title_its_rail_item_shows(tmp_path: Path) -> None:
+    steps = """
+      open('gis01'); App.sub = { peek: () => ({ equipment: [{}] }) }; App.render(); await tick();
+      const item = /<a href="#\\/([\\w-]+)"[^>]*>.*?<span>([^<]*)<\\/span>/g;
+      out.rail = [...T.els.nav.innerHTML.matchAll(item)].map((m) => [m[1], m[2]]);
+      out.titles = {};
+      for (const [screen] of out.rail) {
+        App.SCREENS[screen] = page('x'); visit('#/' + screen); await tick();
+        out.titles[screen] = document.title.split(' \N{MIDDLE DOT} ')[0];
+      }
+    """
+
+    out = _m137_shell(steps, tmp_path)
+
+    assert len(out["rail"]) == 12
+    assert out["titles"] == {
+        screen: ("Project" if screen == "project" else label) for screen, label in out["rail"]
+    }
 
 
 def test_a_search_that_matches_an_alternative_shows_it(tmp_path: Path) -> None:

@@ -386,7 +386,7 @@ engineer's words, no codes.
 
 | Part | Rule |
 | --- | --- |
-| Where | The panel by its name, a device by make and model then BOM tag in brackets ("SEL SEL-2488 (PSA1-GPS-01)"; the tag alone when no make and model is known), a loose line by "Loose material, item 3 (Cable manager)". Never the panel id (`psa1`), never a list index. The Item column carries the same thing, so the message does not repeat it when the Item says it |
+| Where | The panel by its name, a device by make and model then BOM tag in brackets ("SEL SEL-2488 (PSA1-GPS-01)"; the tag alone when no make and model is known), a loose line by "Loose material, item 3 (Cable manager)". Never the panel id (`psa1`), never a list index. A row that shares its label with another is named as Parts names it, all numbered ("Monitor 2"; `components.md` "Part row", "Names of rows"). The Item column carries the same thing, so the message does not repeat it when the Item says it |
 | What is wrong | The field by the label on its screen ("Main MCB rating", "Fed from"), the value as typed, the rule in a clause. Units with numbers (7 A, 35 U) |
 | What to do | One imperative sentence, with the choices when they are few ("Choose one of them"; "Pick a panel from the list") |
 | Never | YAML keys, file names, `file:line`, Python or engine exception text, "internal", error codes, a stack |

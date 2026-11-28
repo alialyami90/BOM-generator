@@ -197,6 +197,7 @@
       ${sel('partsState', 'Parts page (M22)', [['clean', 'Set up, one row focused (N10)'], ['draft', 'Unsaved draft on two rows (N10)'], ['new', 'New substation'], ['invalid', 'An invalid override'], ['missing', 'A part not in the library'], ['many', '24 rows']], S.partsState || 'clean')}
       ${sel('designBasis', 'Design basis (N8)', [['confirmed', 'Confirmed'], ['assumed', 'Five values assumed']], S.designBasis)}
       ${sel('previewState', 'Panel layout (M22)', [['clean', 'Placed, two warnings'], ['overflow', 'A panel overflows'], ['nowaist', 'KVM cannot sit at waist height'], ['error', 'Engine error'], ['unsaved', 'Unsaved changes on Parts']], S.previewState || 'clean')}
+      ${sel('pickerState', 'Part picker and where used (N19, proposed)', [['', 'Choose a state…'], ['figures', 'Library: figures and sources'], ['used', 'Library: where used'], ['used-brought', 'Library: where used, brought by a part'], ['used-none', 'Library: where used, nothing'], ['row', 'Part picker on a Parts row'], ['others', 'Picker: parts not offered, with reasons'], ['code', 'Picker: found by ordering code'], ['nomatch', 'Picker: no match'], ['dialog', 'Picker in Add a hand-written panel']], '')}
       ${sel('density', 'Table density', [['default', 'Default (28 px rows)'], ['comfort', 'Comfortable (36 px rows)']], S.density)}
     </div>`;
   }
@@ -271,6 +272,7 @@
     if (k === 'firstRun' || k === 'launch') go('#/home');
     if (k === 'partsState') { S.pp = null; App.clearEdits(); go('#/parts'); }
     if (k === 'previewState') { S.dp = null; go('#/device-preview'); }
+    if (k === 'pickerState') { S.pickerState = ''; if (el.value) App.protoPicker(el.value); }
     if (k === 'designBasis') { S.dbConfirmed = new Set(); go('#/settings/basis'); }
     render(); const p = $('#proto-panel'); if (!p) ACTIONS.proto();
   };

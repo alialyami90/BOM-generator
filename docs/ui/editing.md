@@ -629,6 +629,17 @@ A **generated panel** shows the same tabs read-only under a banner that says wha
 page that does (Parts, Panels board). Those fields are not disabled inputs that look editable: they are
 shown as plain values.
 
+### Part picker and Where used (plan N19, proposed)
+
+Nothing here is a field the app saves: the picker chooses a value another field then holds, and Where used only reads.
+Listed so the inventory says so.
+
+| Control | Where | Writes | Validation sentence |
+| --- | --- | --- | --- |
+| Part field | every place a part is picked (`screens.md` "Part picking everywhere"); the value is held by that place's own field (`equipment[i].part_id`, a panel device, a loose item, a spare, a library child part) | nothing itself | "Pick a part from the library." when a required one is empty on save; "Not in psa-devices 1.1.0. Pick another part." when the library lacks it |
+| Search, filter chips, *Show parts not offered* | the picker's popover | nothing; they are forgotten when the popover closes | none |
+| Where used (*Show where*, *Open*, a use) | Library › detail pane › Overview | nothing; *Open* and a use switch the open project and substation, after the "Save your changes?" dialog if needed | none |
+
 ## Library editing (v0.2)
 
 The library is edited by the person who owns it, so every value in it is editable and every edit is reversible
@@ -708,7 +719,10 @@ record's, kept apart as with the two heights.
 
 - **In use:** a banner says how many equipment rows in the open substation use the device, and that an edit
   reaches a project only when it records the version you apply. *Delete…* names the rows that use it and
-  warns that the substation will report an error until another part is picked.
+  warns that the substation will report an error until another part is picked. **Plan N19 (proposed):** the banner and
+  the delete warning read the same scan as the Library's *Where used* (`screens.md` "Library"), so they count every
+  project Home lists, not only the open substation, and the banner links to it. The scan reads project files and
+  never writes one: replacing a part in another project is done on that project's Parts page.
 - **Part ID is a record, not a value:** it cannot change once saved. To rename, copy and retire.
 - **Add device** (dialog): start from a blank device or a copy of an existing one (a copy keeps electrical
   data, ports and parts), then Part ID (unique, checked), Category, Make, Model. *Create and edit* opens the

@@ -1,6 +1,7 @@
 """Python API the desktop app's UI calls (plan M10, ADR 0015)."""
 
 import inspect
+import json
 from datetime import datetime
 from pathlib import Path
 
@@ -56,6 +57,41 @@ def test_app_info_reports_the_bomproj_the_app_was_opened_with(
 
 def test_app_info_with_no_library_is_first_run(env: dict[str, str]) -> None:
     assert data(api.Api(env=env).app_info())["libraries"] == []
+
+
+def test_n16_the_theme_is_remembered_in_the_apps_own_settings(
+    env: dict[str, str], tmp_path: Path
+) -> None:
+    """Gap closure N16 (M137, UI 24): the theme the engineer chose is there after a restart,
+    and saving it keeps what else the settings file holds."""
+    home = tmp_path / "app-home"
+    env = env | {"BOMGEN_APP_HOME": str(home)}
+    home.mkdir()
+    (home / "settings.json").write_text('{"dismissed_library_updates": {"psa": "1.0.0"}}', "utf-8")
+    assert data(api.Api(env=env).app_info())["theme"] is None  # none chosen: follow Windows
+
+    assert api.Api(env=env).set_theme("dark") == {"ok": True, "data": None}
+
+    assert data(api.Api(env=env).app_info())["theme"] == "dark"
+    assert json.loads((home / "settings.json").read_text("utf-8")) == {
+        "dismissed_library_updates": {"psa": "1.0.0"},
+        "theme": "dark",
+    }
+
+
+def test_n16_a_theme_the_app_does_not_have_is_refused_and_one_in_the_file_is_ignored(
+    env: dict[str, str], tmp_path: Path
+) -> None:
+    home = tmp_path / "app-home"
+    env = env | {"BOMGEN_APP_HOME": str(home)}
+
+    refused = api.Api(env=env).set_theme("blue")
+
+    assert refused["ok"] is False
+    assert not (home / "settings.json").exists()
+    home.mkdir()
+    (home / "settings.json").write_text('{"theme": "blue"}', "utf-8")
+    assert data(api.Api(env=env).app_info())["theme"] is None
 
 
 def test_app_info_lists_installed_libraries(env: dict[str, str], tmp_path: Path) -> None:

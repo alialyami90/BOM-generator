@@ -66,6 +66,9 @@
   const part = (u) => (name(u).startsWith(u.part_name) ? '' : u.part_name);  // make and model (polish N11.39)
   const uid = (p, u) => `${p.number}:${u.key}:${u.side || ''}`;
   let showIssues = false;
+  /* N16: the keys the board handles below (keydown), beside the selection bar and in each unit's description. */
+  const kbd = (k) => `<kbd class="kbd">${k}</kbd>`;
+  const KEYS = `<p class="board-keys" id="pv-keys">Keys: ${kbd('Enter')} or ${kbd('Space')} selects a device or clears the selection. ${kbd('Alt+↑')} or ${kbd('Alt+↓')} moves it up or down in its panel, ${kbd('Alt+←')} or ${kbd('Alt+→')} to the panel or pair before or after; a move pins it. ${kbd('Delete')} deletes the selected device from the BOM. ${kbd('Ctrl+Z')} undoes. ${kbd('Esc')} cancels a drag.</p>`;
   const HELP = 'Blank plates are the gaps under a device that has no cable manager below it. They are not in the BOM. A switch, firewall or patch panel counts with its 1 U cable manager.';
   const issueList = (xs) => `<ul class="pv-issues">${xs.slice(0, 8).map((i) => `<li>${esc(i.message)}</li>`).join('')}</ul>`;
   const issuesBanner = (d) => {
@@ -151,6 +154,7 @@
           <button class="btn btn--ghost btn--icon btn--sm" data-action="pv-clear-sel" aria-label="Clear selection">${icon('x')}</button></div>`
           : `<div class="row board-hint"><span class="muted small">Select a device to see its part and size.</span><span class="board-help" tabindex="0" role="img" aria-label="${esc(HELP)}" title="${esc(HELP)}">${icon('help')}</span><span class="sp"></span>${changes ? `<button class="btn btn--ghost btn--sm" data-action="pv-changes" aria-expanded="${showChanges}">${[d.overrides.length ? `${d.overrides.length} pinned` : '', d.removed.length ? `${d.removed.length} deleted` : ''].filter(Boolean).join(' · ')}${icon('chevd')}</button>` : '<span class="muted small">Nothing pinned or deleted</span>'}</div>`}
       </div>
+      ${d.generated ? KEYS : ''}
       ${changes && showChanges ? changesList(d) : ''}
       ${d.generated ? '<div class="drag-say" id="pv-drag-say" role="status" aria-live="polite"></div>' : ''}
       <div class="board" role="group" aria-label="Panels">${pairs.map((k) => { const cols = d.panels.filter((p) => p.pair === k); return `<div class="pair"><div class="pair-head">Pair ${k} <span class="muted">· panels ${cols.map((p) => p.number).join(' and ')}</span></div><div class="pair-cols">${cols.map((p) => column(p, d.reserved_u, sel, d.generated)).join('')}</div></div>`; }).join('')}</div>
@@ -164,7 +168,7 @@
     const cards = [];
     rack.forEach((u) => {
       const id = uid(p, u), isSel = id === selected, isPartner = partner && `${u.key}:${u.side}` === partner;
-      cards.push(`<div class="dev ${u.cable_manager_u ? 'has-cm' : ''} ${isSel ? 'is-sel' : ''} ${isPartner ? 'is-partner' : ''} ${u.pinned ? 'is-pinned' : ''} ${movable ? 'is-movable' : ''}" tabindex="0" role="button" aria-pressed="${isSel}" data-action="pv-select-dev" data-uid="${esc(id)}" style="height:${u.block_u * U}px"
+      cards.push(`<div class="dev ${u.cable_manager_u ? 'has-cm' : ''} ${isSel ? 'is-sel' : ''} ${isPartner ? 'is-partner' : ''} ${u.pinned ? 'is-pinned' : ''} ${movable ? 'is-movable' : ''}" tabindex="0" role="button" aria-pressed="${isSel}"${movable ? ' aria-describedby="pv-keys"' : ''} data-action="pv-select-dev" data-uid="${esc(id)}" style="height:${u.block_u * U}px"
         aria-label="${esc(name(u))}${u.side ? ', side ' + u.side : ', common'}, ${u.block_u} U${u.cable_manager_u ? ' including a 1 U cable manager' : ''}${u.pinned ? ', pinned by an override' : ''}" title="${esc(u.label)}">
         <span class="dev-row" style="height:${u.height_u * U - 2}px">${movable ? `<span class="dev-grip">${icon('grip')}</span>` : ''}${isSel ? `<span class="dev-sel">${icon('check')}</span>` : ''}<span class="dev-main"><b>${esc(name(u))}</b>${u.height_u >= 2 && part(u) ? `<span class="dev-part">${esc(part(u))}</span>` : ''}</span>${u.pinned ? `<span class="dev-flag" title="Pinned by an override: stays here when the network changes">${icon('pin')}</span>` : ''}<span class="dev-u">${u.height_u} U</span></span>${u.cable_manager_u ? `<span class="dev-cm">Cable manager<span class="dev-u">${u.cable_manager_u} U</span></span>` : ''}</div>`);
       if (u.plate_below_u) cards.push(`<div class="plate" style="height:${u.plate_below_u * U}px" title="Blank plate (not in the BOM)"></div>`);
@@ -252,11 +256,19 @@
   };
   ACTIONS['pv-unpin-at'] = (el) => { const d = LAY.data, o = d.overrides[+el.dataset.i]; write({ overrides: d.overrides.filter((_, i) => i !== +el.dataset.i) }, `Unpinned ${describe(o)}`); };
   ACTIONS['pv-restore-at'] = (el) => { const d = LAY.data, r = d.removed[+el.dataset.i]; write({ removed: d.removed.filter((_, i) => i !== +el.dataset.i) }, `Restored ${unitName(r)}`); };
+  /* N16: a delete is announced in the toast's live region with its Undo (editing.md, the key map's Delete row),
+     and the focus goes to the unit that followed it in its panel, else the one above, else the panel. */
   ACTIONS['pv-delete'] = () => {
     const sel = unitOf(selected); if (!sel) return;
     const u = sel.u, r = { device: u.device, unit: u.n };
+    const rack = sel.p.units.filter((x) => x.block_u > 0), i = rack.indexOf(u);
+    const near = [u, ...rack.slice(i + 1), ...rack.slice(0, i).reverse()].map((x) => uid(sel.p, x));  // u first: a refused delete keeps it
+    const what = [part(u), u.side ? 'both units' : ''].filter(Boolean).join(', ');
     selected = '';
-    write({ removed: [...LAY.data.removed, r], overrides: LAY.data.overrides.filter((x) => !places(x, u, false)) }, `Deleted ${name(u)}${u.side ? ' (both units)' : ''} from the BOM`, true, 'trash');
+    write({ removed: [...LAY.data.removed, r], overrides: LAY.data.overrides.filter((x) => !places(x, u, false)) }, `Deleted ${name(u)}${what ? ` (${what})` : ''} from the BOM. Press Ctrl+Z to undo.`, true, 'trash').then(() => {
+      const id = near.find((x) => unitOf(x)), el = $(id ? `[data-uid="${CSS.escape(id)}"]` : `.bcol[data-panel="${sel.p.number}"] .bcol-name`);
+      if (el) el.focus();
+    });
   };
   ACTIONS['pv-reset'] = () => {
     const d = LAY.data;
@@ -291,7 +303,7 @@
 
   /* ---------- drag and drop: the bridge says which panels can take the move ---------- */
   let drag = null;  // { id, u, from, alone, fits: {panel: true|false|undefined}, why, at: {panel, index}, el }
-  const onBoard = () => real() && LAY.data && !LAY.data.reason && editable() && (S.tab.panels || 'board') === 'board';
+  const onBoard = () => App.route().a === 'panels' && !App.route().b && real() && LAY.data && !LAY.data.reason && editable() && (S.tab.panels || 'board') === 'board';  // N16: the board's keys act on no other screen
   const others = (u, alone) => LAY.data.overrides.filter((x) => !places(x, u, alone));
   function probe(n) {
     const u = drag.u;

@@ -103,13 +103,12 @@
 
   /* ---------- one part row: a summary and the three fields; the focused row also shows its details ---------- */
   const partName = (p) => `${p.make} ${p.model}`;
+  /* plan N19 (proposed): the part is picked in the one part picker, by make and model, never by id */
   function partSelect(r, i) {
-    const opts = DB.partLib[r.cat] || [];
     const sized = r.qty === 'sized';
     const missing = r.part && !lib(r.cat, r.part);
-    const first = sized ? `<option value="" ${!r.part ? 'selected' : ''}>The sizing picks the switch</option>` : `<option value="" ${!r.part ? 'selected' : ''} disabled>Pick a part</option>`;
-    return `<div class="prow-partwrap"><select class="select prow-part${missing ? ' is-missing' : ''}" id="pp-part-${r.key}" data-pp="${i}" aria-label="Part for ${esc(r.label)}" ${missing ? 'aria-invalid="true" aria-describedby="pp-part-' + r.key + '-err"' : ''}>
-        ${first}${missing ? `<option selected>${esc(r.part)}</option>` : ''}${opts.map((p) => `<option value="${esc(p.id)}" ${p.id === r.part ? 'selected' : ''}>${esc(partName(p))}${p.differs ? ` · ${p.differs}, other supply` : ''}</option>`).join('')}</select>
+    const field = App.partField(`pp-part-${r.key}`, { label: `Part for ${r.label}`, cat: r.cat, rule: `${r.label} parts`, value: r.part, none: sized ? 'The sizing picks the switch' : '', noneHelp: sized ? 'The engine picks the switch from the IED count.' : '', placeholder: 'Pick a part', missing, describedby: missing ? `pp-part-${r.key}-err` : '', update: false, onPick: (id) => App.partsPick(i, id) });
+    return `<div class="prow-partwrap">${field}
       ${missing ? `<span class="err small" id="pp-part-${r.key}-err">${icon('error')}<span>Not in ${esc(DB.library.name)} ${esc(DB.library.version)}. Pick another part.</span></span>` : ''}</div>`;
   }
   /* the one-line summary, from the saved values and the draft. An override is counted here, never listed. */
@@ -321,6 +320,12 @@
     }
   }, true);
   document.addEventListener('focusout', (e) => { const c = e.target.closest && e.target.closest('[data-dv]'); if (c && S.pp && S.pp.editing === c.dataset.dv) setTimeout(() => { if (S.pp.editing === c.dataset.dv) commit(c, false); }, 0); });
+  App.partsPick = (i, id) => {
+    const r = rows()[i], p = DB.pick.byId[id];
+    if (id && p && p.lib && !lib(r.cat, id)) (DB.partLib[r.cat] = DB.partLib[r.cat] || []).push(p.lib);
+    r.part = id; r.ov = {}; mark('pp-row-' + r.key); keep(() => {});
+    const f = $(`#pp-part-${r.key}`); if (f) f.focus();
+  };
   document.addEventListener('change', (e) => {
     const s = e.target.closest && e.target.closest('select[data-pp]'); if (!s) return;
     const r = rows()[+s.dataset.pp]; r.part = s.value; r.ov = {}; mark('pp-row-' + r.key); keep(() => {});

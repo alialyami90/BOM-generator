@@ -597,3 +597,62 @@ fieldset.readonly .btn, fieldset.readonly .grip { opacity: .5; cursor: default; 
 .dp-box .dp-issues li svg { flex: none; align-self: center; color: var(--color-text-muted); }
 
 .sel-bar .keys-wrap, .board-hint .keys-wrap { margin-left: auto; }
+
+/* ---------- plan N19 (proposed): the figures table, where used, the part field and the part picker ---------- */
+.fig-head { font-size: 14px; font-weight: var(--weight-semibold); color: var(--color-heading); margin: 0 0 var(--space-2); }
+.fig-head:not(:first-child) { margin-top: var(--space-5); }
+.fig { display: grid; border-top: 1px solid var(--color-border); }
+.fig-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; column-gap: var(--space-3); row-gap: 2px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid var(--color-border); }
+.fig-label { color: var(--color-text-muted); font-size: 13px; }
+.fig-val { display: grid; gap: 1px; font-variant-numeric: tabular-nums; font-size: 13.5px; min-width: 0; }
+.fig-row.is-missing .fig-val { color: var(--color-text-muted); }
+.fig-badge { justify-self: end; align-self: center; }
+.fig-badge:empty { display: none; }
+.fig-src { grid-column: 2 / -1; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: var(--type-small-size); color: var(--color-text-muted); overflow-wrap: anywhere; min-width: 0; }
+.fig-src .btn { margin: -3px 0; }
+.fig-foot { margin-top: var(--space-2); max-width: 52ch; }
+.used-proj { padding: var(--space-3) 0; border-top: 1px solid var(--color-border); }
+.used-proj h4 { font-size: 13.5px; font-weight: var(--weight-semibold); }
+.used-path { margin: 0 0 var(--space-2); overflow-wrap: anywhere; }
+.used-subs, .used-uses { list-style: none; margin: 0; padding: 0; display: grid; }
+.used-sub { padding: var(--space-2) 0; border-top: 1px solid var(--color-border); }
+.used-sub:first-child { border-top: 0; }
+.used-subhead { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
+.used-uses { gap: 2px; }
+.used-unread { display: flex; gap: 6px; align-items: flex-start; margin-top: 2px; }
+.used-unread svg.i { color: var(--color-warning); flex: none; margin-top: 2px; }
+.used-foot { margin-top: var(--space-3); border-top: 1px solid var(--color-border); padding-top: var(--space-3); }
+.tabs button .count { font-size: 12px; font-weight: var(--weight-medium); color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+
+.partfield { display: block; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.partfield > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+.partfield.is-empty > span { color: var(--color-text-muted); }
+.partfield.is-missing { color: var(--color-danger-text); border-color: var(--color-danger); }
+.partfield[aria-expanded="true"] { border-color: var(--color-focus); }
+.pk2 { position: fixed; z-index: 65; width: 480px; display: flex; flex-direction: column; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-popover); animation: rise var(--duration-base) var(--ease-out); overflow: hidden; }
+.pk2-head { padding: var(--space-2); }
+.pk2-chips { padding: 0 var(--space-2); }
+.pk2-chips:not(:empty) { padding-bottom: var(--space-2); }
+.pk2-chiprow { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip--more { border-style: dashed; color: var(--color-action-text); }
+.pk2-rule { padding: 5px var(--space-3); font-size: var(--type-small-size); border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); background: var(--color-surface-sunken); }
+.pk2-list { overflow: auto; min-height: 120px; flex: 1 1 auto; }
+.pk2-opt { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-3); row-gap: 1px; padding: 6px var(--space-3); min-height: 44px; align-content: center; cursor: pointer; border-top: 1px solid var(--color-border); }
+.pk2-opt:first-child { border-top: 0; }
+.pk2-opt.is-active { background: var(--color-action-soft); }
+.pk2-name { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
+.pk2-nm { font-weight: var(--weight-medium); color: var(--color-heading); }
+.pk2-marks { grid-row: 1 / -1; grid-column: 2; display: flex; gap: 4px; align-items: center; justify-content: flex-end; }
+.pk2-facts { grid-column: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--type-small-size); color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.pk2-why { grid-column: 1; display: flex; gap: 6px; align-items: flex-start; font-size: var(--type-small-size); line-height: 1.3; color: var(--color-text); }
+.pk2-why svg.i { flex: none; width: 12px; height: 12px; margin-top: 2px; color: var(--color-text-muted); }
+.pk2-more .pk2-nm { color: var(--color-action-text); font-weight: var(--weight-medium); }
+.pk2-group { display: flex; gap: 6px; padding: 5px var(--space-3); font: var(--type-label-weight) 12px/1.3 var(--font-sans); letter-spacing: .04em; text-transform: uppercase; color: var(--color-text-muted); background: var(--color-surface-band); border-top: 1px solid var(--color-border); }
+.pk2-empty { display: grid; gap: var(--space-2); justify-items: start; padding: var(--space-4) var(--space-3); font-size: 13.5px; }
+.pk2-empty .row { gap: var(--space-2); }
+.pk2-foot { display: flex; justify-content: space-between; gap: var(--space-3); padding: 6px var(--space-3); border-top: 1px solid var(--color-border); background: var(--color-surface-sunken); font-size: var(--type-small-size); color: var(--color-text); }
+.eu-name svg.i, .dev-main b svg.i { width: 12px; height: 12px; margin-right: 4px; vertical-align: -1px; color: var(--color-action-text); }
+.eu-flag--waist { color: var(--color-action-text); }
+.used-proj h4 { color: var(--color-heading); }
+.used-sum { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
+.used-sub > b, .used-subhead > b { font-weight: var(--weight-medium); }
