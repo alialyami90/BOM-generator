@@ -44,6 +44,12 @@ focused" and "Unsaved draft on two rows" (try Move up, Remove and Add a device w
 row's summary); **Project ▸ Substations ▸ New substation…** is the two-step dialog, and **Prototype states ▸ Design
 basis** shows the Assumed marks on Settings › Design basis and the Checks row; **Panels** and **Panel layout** share
 the rack, the selection bar, the Keys button and the key map (select a unit with Space, then P, U, O, Delete, Alt+arrows, `?`).
+Plan N19 (**proposed, not approved**) is in it too: **Prototype states ▸ Part picker and where used** opens the Library detail
+pane with the figures the engine uses and their sources, and its Where used section (a part used in several projects, one brought by
+another part, one used nowhere); the one part picker on a Parts row (try the keys: ↓ on the field, type, ↑ ↓, Enter, Esc, Tab to the
+chips, ← →), the parts a row does not offer with their reasons, a search by ordering code, a search that finds nothing, and the picker
+inside *Add a hand-written panel*. Panel layout shows the two marks of the M132 ruling: select the KVM (a check before the name, a dashed
+rule for waist height).
 `prototype/engine-stub.js` stands in for the layout engine so the board can be tried; it is
 not UI code: it applies the sizes in the layout design (32 U usable, one blank plate between neighbours, A in odd panels, B in even) just well enough to demonstrate, and the layout engine is authoritative.
 
@@ -64,7 +70,10 @@ tooltip, sortable table headers, Undo after removing a device row, keyboard
 reorder.
 
 In the prototype: deep links (`#/panels/<id>/<tab>`, `#/project/<tab>`) and the
-device picker keys (↑ ↓ Enter Esc). They are in `components.md` and `screens.md` and belong to M10.
+part picker keys (↑ ↓ Enter Esc).
+
+Part picker (N19) states not in the prototype: reading, nothing in the category, no library installed and could not read; the
+picker on the SFP, accessory, Loose material, Spares and Library call sites (one component, so one prototype use stands for them). They are in `components.md` and `screens.md` and belong to M10.
 
 ## Depends on other work
 

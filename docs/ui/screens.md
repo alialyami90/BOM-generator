@@ -92,8 +92,9 @@ line. "Apply to form" is available only when the YAML is valid.
 ### Home
 - **Layout:** title and three actions (New project primary, Open folder and
   Import project file secondary); a table of projects (name and path, client,
-  substations, library used, last opened, status); an info banner about library
-  updates. A `.bomproj` launch adds a banner above the table.
+  substations, library used, last opened, status); a library-update banner only while
+  the library the app ships is newer than the installed one ("Library update" below). A `.bomproj`
+  launch adds a banner above the table.
 - **New project:** a dialog with name, client, device library (default: the active one) and an
   optional first substation; the folder is shown, not asked for. Creating opens the new
   substation's Parts page.
@@ -192,6 +193,8 @@ with the save bar; everything on it is saved together.
      panels in; **Move up** and **Move down** in each row's menu change it.
      A common row (not A and B) has a **Panel** select, Automatic or a panel number (M74): not a
      pin, so a unit that does not fit there goes where there is room and Panels warns.
+     Rows that share a label are all numbered ("Monitor 1", "Monitor 2"), from 1 in this order, and Panel layout and the board use the same names
+     (design ruling, M135: `components.md` "Part row", "Names of rows").
      Every row has a **Rack priority** select (M76): Automatic (its category's) or 1 to 4.
      **A row is a summary, and one row at a time is open (plan N10, M125).** At rest a row shows its role, a
      one-line summary of the part (height, power, supply, A and B, the overrides counted), at most two attention
@@ -341,13 +344,59 @@ with the save bar; everything on it is saved together.
   has none; M81 open end, built on `feat/library-detail-tags`), *Datasheet*, *Alternatives* (the compact comparison list
   with *Use…* and *Compare in full*), and *Edit device* in the pane header. Review, Health and the
   Alternatives tab still lead with the id.
+- **Detail pane and list, plan N19 (proposed, not approved).** Findings 15, 17 and 20 of the workflow review. The Overview tab now reads, top to bottom:
+  1. **Figures the engine uses** (`components.md`): rated power, supply, input range, inrush, mounting, ports by speed and medium, fibre cores and temperature, each with the
+     source badge and reference the record cites, from the model's `sources` (ADR 0037). It replaces the Supply, Power and Rated power rows of the key-value list.
+  2. **Where used** (`components.md`): one line ("Used in 3 substations of 2 projects.") and *Show where*, which lists the projects and substations across every project Home lists, each use a
+     link that opens that substation at the place. It is a section, not a fourth tab, because four tabs do not fit the 400 px pane.
+  3. **Identity**: the key-value list that was there (Part ID, make, model, ordering code, category, function tags, tag, branch MCB).
+  The list's **Data** column keeps the data-quality badge and adds the Assumed mark ("Assumed", the figures in its tooltip) beside it when a sized figure is assumed, so a part whose power is assumed no longer
+  reads only "Confirmed" (finding 20). The two systems stay two (the device database's grade of the record, the model's source of a figure); plan L9 joins them. The Datasheet tab and its "Sources" list are the
+  device-database record's and are unchanged. The part picker's tags are also the Library filters of plan N2 (`components.md` "Part picker").
 - **Catalogues tab:** a segmented switch (MCBs, Aux contacts, Terminal blocks, Busbars, Housekeeping); brand
   tabs with a *Default* badge, *Make default*, *Add brand…*; an editable table with *Add row* and per-row
   remove. Housekeeping is a role table with *Change…*.
 - **Behaviour:** selecting a row fills the pane; the arrow keys move the selection when the table has focus.
   Every edit becomes a pending entry. Nothing is written to the installed version.
 - **States:** no library installed (banner with an "Import…" action); no match (empty row); no datasheet or
-  alternatives recorded (sentence in the pane); pending set empty (no bar).
+  alternatives recorded (sentence in the pane); pending set empty (no bar). **N19 (proposed):** a part with no figure
+  given reads "Not given" on its row; Where used while it reads ("Reading 5 substations in 3 projects…"), with nothing
+  ("No project on this PC uses this part."), brought by another part only, and with a substation that could not be read.
+
+### Part picking everywhere (plan N19, proposed)
+
+**Proposed, not approved.** Finding 19 of the workflow review: ten places pick a part, each its own way, and the ones outside Parts show ids and no state. The design
+is one **part picker** (`components.md` "Part picker"): a part field in every place, one popover behind it. Read from `origin/main` at `7caa16d`; M130 to M132 had
+already put make and model on the part names of Parts, the panel editor and Panel layout, so what is left is the list, the search, the marks and the reasons.
+
+| # | Where | Today | With the picker | Owner |
+| --- | --- | --- | --- | --- |
+| 1 | Parts, the part of every row | a select (12 parts or fewer) or the Device picker with *Search all parts*; no state, no assumed mark | the part field; the row's rule; the group of parts not offered, with reasons | `parts-network` |
+| 2 | Parts › *Add a device* | a dialog with a select of the category's list | the dialog's part field, open with the dialog | `parts-network` |
+| 3 | Parts › the SFP selects and the accessory select | native selects named by make and model | part fields with their own rule ("SFPs for 1G multi-mode"); the first option "Automatic: Siemens SFP991-1" | `parts-network` |
+| 4 | Panel editor › *Add device* on a hand-written panel | a select grouped by category | the part field over every part, with the Category chips | `panel-detailing` |
+| 5 | Panels › *Add hand-written panel…* › First device | a select grouped by category, "id · label" | the part field over every part | `panel-layout` |
+| 6 | Loose material › *Add from library…* | a radio list of 40 at most, the id first | the part field; Quantity, Designation and Fed from stay | `lead` |
+| 7 | Spares › *Add a spare item* | a select of all parts, "id: description", no search | the part field, first option "Free text (no library part)" | `issue-outputs` |
+| 8 | Library › *Add device…* › Start from | a select of "A copy of <id>" | the part field, first option "A blank device" | `library-parts` |
+| 9 | Library › Device editor › Parts it brings; Catalogues › Housekeeping | a text input with a datalist of ids; a select of raw ids | the part field (Housekeeping: first option "None" for the optional roles) | `library-parts` |
+| 10 | Library › Alternatives and *Use this instead* | a list that leads with the id | the same **row** (name, facts, marks, delta chips). *Use…* then picks the substation's rows, as built; it is not a part field | `library-parts` |
+
+**What the builders need from each other.**
+
+- **`library-parts`** owns the tags and the Library, so it supplies what the picker only displays: (1) the **tag groups** of M101 (each tag with its group, so the picker draws chips without
+  grouping text itself); (2) the figures of one part for the pane (`library_part_figures`, a call per selected part, kept out of the overview payload that C3 is trimming); (3) the usage of every part
+  across the projects Home lists (`library_part_usage`, one scan per visit, reused by Health); (4) the Library filters of N2 built from the same chips. It needs from `parts-network`: the picker
+  component, before it swaps its three call sites (rows 8 to 10), and a way to open a Parts row by its id after the substation has switched ("Go to the row" is built; it must work from another screen).
+- **`parts-network`** owns the picker and `parts.py`: (1) the part field and the popover as one script that every owner calls (`App.partField(id, config)`; the home of the file is the lead's
+  to give, since `index.html` and `ui.js` are shared); (2) `parts.option()` extended with the facts, the marks, the role, the ordering code and the tags, which it takes from the library
+  part, not from rules of its own; (3) the parts a row does not offer, each with its reason, from the same function that decides what a row offers (`row_choices`); (4) its own call sites
+  (rows 1 to 3) and the row numbering of "Names of rows". It needs from `library-parts`: the tag groups and the state and source of a part, the day they exist; until then the picker works with no chips.
+- **The other owners** (`panel-detailing`, `panel-layout`, `issue-outputs`, the lead) each swap one call site in a small change once the picker exists. None needs the other two.
+- **Order:** `library-parts` tags and figures and `parts-network` picker can go at once; the pane's Where used needs the usage scan only; the call-site swaps follow the picker.
+
+**What the API returns for the picker** (one list per field; the UI adds no rule): per part `part_id`, `make`, `model`, `role`, `ordering_code`, `facts` (strings), `tags` (each with its group),
+`marks` (each `kind` and text and tooltip), `current`; per part not offered also `reason`; per list `rule` (the sentence), the library name and version, and which categories it spans.
 
 ### Device editor
 - **Route:** `#/library/device/<part id>`, or the same page for a new device. Breadcrumb Library › part id.
@@ -470,6 +519,9 @@ front view. The Workbook preview (above) is unchanged.
   warning marker in its row with the reason in the tooltip and the accessible name. A one-line legend
   above the table says what the warning marker and the override dot mean. A pinned unit's U cell
   reads "Pinned" in words.
+- **Marks and names on a unit (design rulings, M135).** A selected unit carries the `check` icon before its name; a KVM or console at waist height carries the
+  `waist` glyph (a short dashed rule), never a check (`components.md` "Rack", "Two marks, two meanings"). A unit is named by its row's label as Parts shows it, and a row with
+  several units adds "(1 of 2)" after it (`components.md` "Part row", "Names of rows").
 - **Keyboard:** the same key map as the Panels board (`editing.md` "Racks: one component and one key map"); the
   selection bar is above the front views and offers the board's actions (Up 1 U, Down 1 U, Move…, Pin here or
   Unpin, Open on Parts, Delete, Keys). Plain arrow keys no longer move a unit.
@@ -622,7 +674,10 @@ reviewed by the design owner and is the intended behaviour; the prototype in
   ports* show only in the first section; the second reads "Edited above: the device's rows share one
   port plan." and shows only its own engine result (Q97 (a)).
 - **Home.** With no projects the table is replaced by "No projects yet" with the
-  workspace folder, and the library-update banner stays.
+  workspace folder. The library-update banner follows the same rule with or without projects (M129,
+  "Library update" under Home): it shows **only while the library the app ships is newer than the
+  installed one**, with *Import…* and *Dismiss*, and an empty Home with nothing newer shows no banner at
+  all. (The prototype's banner, "Got a device library update?", is the M9 design and always shows.)
 
 ## Cross-cutting behaviour
 
