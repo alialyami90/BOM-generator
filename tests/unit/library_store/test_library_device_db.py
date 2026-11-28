@@ -293,6 +293,12 @@ def test_a_tier_supply_value_outside_its_rule_is_refused(extra: str, field: str)
     _refused(_tier(extra), f"low.{field}")
 
 
+def test_q106_a_tier_may_name_the_source_its_power_is_read_from() -> None:
+    parse_device_records(
+        _tier("power_note: n, power_source: 'https://a/ds.pdf', sources: ['https://a/ds.pdf']")
+    )
+
+
 def test_a_tier_may_carry_inrush_figures() -> None:
     parse_device_records(
         _tier("inrush_a: 12.5, inrush_ms: 3, inrush_basis: datasheet, inrush_note: n")

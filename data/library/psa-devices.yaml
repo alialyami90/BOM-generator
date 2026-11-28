@@ -1774,10 +1774,10 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://www.barcodesinc.com/cisco/part-ie-9320-22s2c4x-a.htm"
+        ref: "https://cisco.com/c/en/us/products/collateral/switches/catalyst-ie9300-rugged-series/catalyst-ie9300-rugged-series-ds.html"
       inrush_a:
         kind: datasheet
-        ref: "https://www.barcodesinc.com/cisco/part-ie-9320-22s2c4x-a.htm"
+        ref: "https://cisco.com/c/en/us/products/collateral/switches/catalyst-ie9300-rugged-series/catalyst-ie9300-rugged-series-ds.html"
       height_u:
         kind: datasheet
         ref: "https://www.barcodesinc.com/cisco/part-ie-9320-22s2c4x-a.htm"
@@ -2097,10 +2097,10 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://www.barcodesinc.com/cisco/part-ie-9320-22s2c4x-a.htm"
+        ref: "https://cisco.com/c/en/us/products/collateral/switches/catalyst-ie9300-rugged-series/catalyst-ie9300-rugged-series-ds.html"
       inrush_a:
         kind: datasheet
-        ref: "https://www.barcodesinc.com/cisco/part-ie-9320-22s2c4x-a.htm"
+        ref: "https://cisco.com/c/en/us/products/collateral/switches/catalyst-ie9300-rugged-series/catalyst-ie9300-rugged-series-ds.html"
       height_u:
         kind: datasheet
         ref: "https://www.barcodesinc.com/cisco/part-ie-9320-22s2c4x-a.htm"
@@ -2307,7 +2307,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://mall.industry.siemens.com/mall/en/WW/Catalog/Product/6GK6023-0AS24-4DC0-Z"
+        ref: "https://cdn.shopify.com/s/files/1/0455/5286/1338/files/RSG2300_series.pdf"
       height_u:
         kind: datasheet
         ref: "https://mall.industry.siemens.com/mall/en/WW/Catalog/Product/6GK6023-0AS24-4DC0-Z"
@@ -2359,7 +2359,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://assets.new.siemens.com/siemens/assets/api/uuid:7c5d5b6f-4c7a-4917-b9d4-4781694f0bb6/di-pa-ci-rst2228-brochure-en.pdf"
+        ref: "https://www.manualslib.com/manual/1618609/Siemens-Ruggedcom-Rst2228.html?page=37"
       height_u:
         kind: datasheet
         ref: "https://assets.new.siemens.com/siemens/assets/api/uuid:7c5d5b6f-4c7a-4917-b9d4-4781694f0bb6/di-pa-ci-rst2228-brochure-en.pdf"
@@ -2535,7 +2535,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://www.xsnet.com.au/product/cisco/48319/isa-3000-4c-k9"
+        ref: "https://bxin.cisco.com/c/dam/global/zh_cn/products/collateral/security/industrial-security-appliance-isa/data-sheet-c78-735839.pdf"
       height_u:
         kind: datasheet
         ref: "https://www.xsnet.com.au/product/cisco/48319/isa-3000-4c-k9"
@@ -2581,7 +2581,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://www.xsnet.com.au/product/cisco/48318/isa-3000-2c2f-k9"
+        ref: "https://bxin.cisco.com/c/dam/global/zh_cn/products/collateral/security/industrial-security-appliance-isa/data-sheet-c78-735839.pdf"
       height_u:
         kind: datasheet
         ref: "https://www.xsnet.com.au/product/cisco/48318/isa-3000-2c2f-k9"
@@ -2632,10 +2632,10 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://www.connection.com/product/cisco-cisco-catalyst-ir8340-rugged-r/ir8340-k9/41420808"
+        ref: "https://www.cisco.com/c/en/us/products/collateral/routers/catalyst-ir8300-rugged-series-router/nb-06-cat-ir8340-rugged-ser-rout-ds-cte-en.html"
       inrush_a:
         kind: datasheet
-        ref: "https://www.connection.com/product/cisco-cisco-catalyst-ir8340-rugged-r/ir8340-k9/41420808"
+        ref: "https://www.cisco.com/c/en/us/products/collateral/routers/catalyst-ir8300-rugged-series-router/nb-06-cat-ir8340-rugged-ser-rout-ds-cte-en.html"
       height_u:
         kind: datasheet
         ref: "https://www.connection.com/product/cisco-cisco-catalyst-ir8340-rugged-r/ir8340-k9/41420808"
@@ -2861,7 +2861,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://www.meinbergglobal.com/english/products/lantime-m600-gps-ptpv2.htm"
+        ref: "https://www.meinbergglobal.com/english/archive/ptp-time-server-gps.htm"
       height_u:
         kind: assumed
         ref: "alternative not checked against its datasheet"
@@ -2946,7 +2946,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://arbiter.com/catalog/product/model-1201b-c-gnss-satellite-precision-time-synchronized-clock-100ns.php"
+        ref: "https://www.arbiter.com/files/product-attachments/1201.pdf"
       height_u:
         kind: datasheet
         ref: "https://arbiter.com/catalog/product/model-1201b-c-gnss-satellite-precision-time-synchronized-clock-100ns.php"
@@ -2990,7 +2990,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://arbiter.com/catalog/product/model-1206b-c-gnss-satellite-precision-time-synchronized-clock-40ns.php"
+        ref: "https://www.arbiter.com/files/product-attachments/1206.pdf"
       height_u:
         kind: datasheet
         ref: "https://arbiter.com/catalog/product/model-1206b-c-gnss-satellite-precision-time-synchronized-clock-40ns.php"
@@ -3715,7 +3715,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://ipc2u.com/catalog/ecu-4553-r12sae"
+        ref: "https://automation.lubielectronics.com/wp-content/uploads/2022/06/ECU-4553.pdf"
       height_u:
         kind: datasheet
         ref: "https://ipc2u.com/catalog/ecu-4553-r12sae"
@@ -3746,7 +3746,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://www.walkerindustrial.com/ECU-4784-D55SBE-Advantech-p/ecu-4784-d55sbe.htm"
+        ref: "https://f.ipc2u.com/files/add/doc/54c/DSECU-4784.pdf"
       height_u:
         kind: datasheet
         ref: "https://www.walkerindustrial.com/ECU-4784-D55SBE-Advantech-p/ecu-4784-d55sbe.htm"
@@ -3777,7 +3777,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://walkerindustrial.com/ECU-4784-E56SAE-Advantech-p/ecu-4784-e56sae.htm"
+        ref: "https://dtsheet.com/doc/2822481/advantech-ecu-4784-intel-xeon-iec-61850-3-certified-power..."
       height_u:
         kind: datasheet
         ref: "https://walkerindustrial.com/ECU-4784-E56SAE-Advantech-p/ecu-4784-e56sae.htm"
@@ -3857,7 +3857,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://www.advantech.com/en/products/1-2mlc1h/fpm-724w/mod_50895519-12b6-42d7-ac9e-3f54e4582765"
+        ref: "https://www.pbtech.com/product/IPCAVH221479/Advantech-FPM-724W-P9AE-238-Full-HD-Industrial-Mon"
       height_u:
         kind: datasheet
         ref: "https://www.advantech.com/en/products/1-2mlc1h/fpm-724w/mod_50895519-12b6-42d7-ac9e-3f54e4582765"
@@ -4902,7 +4902,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://steinerelectric.com/Product/nVent-HOFFMAN-EL900D-EL-Enclosure-Light-With-Door-Operated-Switch-Connection100-to-240-VACPlastic-1189476"
+        ref: "https://origin-nvent.nvent.com/en-pt/hoffman/products/el-led-enclosure-light-0/pdf"
       height_u:
         kind: datasheet
         ref: "https://steinerelectric.com/Product/nVent-HOFFMAN-EL900D-EL-Enclosure-Light-With-Door-Operated-Switch-Connection100-to-240-VACPlastic-1189476"
@@ -4927,7 +4927,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://www.lemu.dk/en/product/led-cabin-light-el1200ds-bf-id-7857990968"
+        ref: "https://origin-nvent.nvent.com/en-pt/hoffman/products/el-led-enclosure-light-0/pdf"
       height_u:
         kind: datasheet
         ref: "https://www.lemu.dk/en/product/led-cabin-light-el1200ds-bf-id-7857990968"
@@ -4952,7 +4952,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://mc-mc.com/Product/nvent-hoffman-el1200m"
+        ref: "https://origin-nvent.nvent.com/en-pt/hoffman/products/el-led-enclosure-light-0/pdf"
       height_u:
         kind: datasheet
         ref: "https://mc-mc.com/Product/nvent-hoffman-el1200m"
@@ -5000,7 +5000,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://uk.rs-online.com/web/p/filter-fans/0497567"
+        ref: "https://static.chipdip.ru/lib/801/DOC022801495.pdf"
       height_u:
         kind: datasheet
         ref: "https://uk.rs-online.com/web/p/filter-fans/0497567"
@@ -5072,7 +5072,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://buerklin.com/en/p/stego/panel-mount-fans/01874-0-30/80H7921"
+        ref: "https://ie.rs-online.com/web/p/filter-fans/9159996"
       height_u:
         kind: datasheet
         ref: "https://buerklin.com/en/p/stego/panel-mount-fans/01874-0-30/80H7921"
@@ -5313,7 +5313,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://dacpol.eu/en/10966-series-etr011"
+        ref: "https://www.stego-group.com/en-us/products/etr-011"
       height_u:
         kind: datasheet
         ref: "https://dacpol.eu/en/10966-series-etr011"
@@ -5345,7 +5345,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://www.elektramat.nl/finder-40-52-8-230-0000-find-relais-2w-8a-230vac"
+        ref: "https://uk.rs-online.com/web/p/power-relays/0376824"
       height_u:
         kind: datasheet
         ref: "https://www.elektramat.nl/finder-40-52-8-230-0000-find-relais-2w-8a-230vac"
@@ -5377,7 +5377,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://powermatic.net/part/finder/55.34.8.230.5040/826418"
+        ref: "https://www.buerklin.com/en/p/finder/industrial-relays/55-34-8-230-0050/34G2569"
       height_u:
         kind: assumed
         ref: "alternative not checked against its datasheet"
@@ -5409,7 +5409,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://powermatic.net/part/finder/55.34.8.230.0050/826410"
+        ref: "https://www.buerklin.com/en/p/finder/industrial-relays/55-34-8-230-0050/34G2569"
       height_u:
         kind: datasheet
         ref: "https://powermatic.net/part/finder/55.34.8.230.0050/826410"
@@ -6209,7 +6209,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://screenmoove.com/products/samsung-qb55c-lh55qbcebgcxen-55-professional-smart-signage-display"
+        ref: "https://manuals.plus/m/fcff16567b7ef1fd9afaca15fb667e7f5b58da621cbdc22a15f12db3134e7c98"
       height_u:
         kind: datasheet
         ref: "https://screenmoove.com/products/samsung-qb55c-lh55qbcebgcxen-55-professional-smart-signage-display"
@@ -6232,7 +6232,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://screenmoove.com/products/samsung-qm55c-lh55qmcebgcxen-55-4k-ultra-hd-smart-digital-signage-display"
+        ref: "https://www.fullcompass.com/prod/625803-samsung-qm55c-55-commercial-4k-uhd-display"
       height_u:
         kind: datasheet
         ref: "https://screenmoove.com/products/samsung-qm55c-lh55qmcebgcxen-55-4k-ultra-hd-smart-digital-signage-display"
@@ -6255,7 +6255,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://www.scan.co.uk/products/55-samsung-qm55b-t-4k-uhd-interactive-touch-display-hdmi-dp-rs232c-rj45-500nit-24-7"
+        ref: "https://manuals.plus/m/49c2821705d0b8e382bfbb5e36db238ee007a922cac79d56d62209a1773a5561"
       height_u:
         kind: datasheet
         ref: "https://www.scan.co.uk/products/55-samsung-qm55b-t-4k-uhd-interactive-touch-display-hdmi-dp-rs232c-rj45-500nit-24-7"
@@ -8618,7 +8618,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://mall.industry.siemens.com/mall/en/EN/Catalog/Product/6GK5324-4GG10-4JR2"
+        ref: "https://www.mouser.com/datasheet/3/5917/1/6GK53244GG104JR2_datasheet_en.pdf"
       height_u:
         kind: datasheet
         ref: "https://mall.industry.siemens.com/mall/en/EN/Catalog/Product/6GK5324-4GG10-4JR2"
@@ -8784,7 +8784,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://steinerelectric.com/Catalog/Automation-And-Pneumatics/Industrial-Computer-And-Human-Machine-Interface/Industrial-Computers/Siemens-6AG41415BB170FA0-Siemens-IPC427E-1044846"
+        ref: "https://www.standardelectricsupply.com/userfiles/ad/documents/Siemens_6AG41415BB020DA0_Manual.pdf"
       height_u:
         kind: assumed
         ref: "alternative not checked against its datasheet"
@@ -8813,10 +8813,10 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://mall.industry.siemens.com/mall/es/WW/Catalog/Product/6AG4112-3HR13-4BJ1"
+        ref: "https://cache.industry.siemens.com/dl/files/884/109763884/att_973803/v1/ipc647e_operating_instructions_enUS_en-US.pdf"
       inrush_a:
-        kind: assumed
-        ref: "alternative not checked against its datasheet"
+        kind: datasheet
+        ref: "https://cache.industry.siemens.com/dl/files/884/109763884/att_973803/v1/ipc647e_operating_instructions_enUS_en-US.pdf"
       height_u:
         kind: assumed
         ref: "alternative not checked against its datasheet"
@@ -8840,7 +8840,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://dattech.com.vn/p/6ag4114-3mr12-3bx1/"
+        ref: "https://cache.industry.siemens.com/dl/files/148/109763148/att_970856/v1/ipc847e_operating_instructions_enUS_en-US.pdf"
       height_u:
         kind: assumed
         ref: "alternative not checked against its datasheet"

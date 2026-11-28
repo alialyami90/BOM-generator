@@ -744,6 +744,7 @@ records:
         unit_power_w: 25.0
         power_basis: datasheet_typical
         power_note: 'Archived product page: power consumption ''25W'' (not stated as max)'
+        power_source: https://www.meinbergglobal.com/english/archive/ptp-time-server-gps.htm
         inrush_basis: not_given
         sources:
         - https://www.meinbergglobal.com/english/archive/ptp-time-server-gps.htm
@@ -808,6 +809,7 @@ records:
         power_basis: datasheet_max
         power_note: 'Data sheet: universal supply 100-350 Vdc 30 W maximum (AC: 20 VA max); 24-48 Vdc
           supply 30 W max'
+        power_source: https://www.arbiter.com/files/product-attachments/1201.pdf
         inrush_basis: not_given
         sources:
         - https://www.arbiter.com/files/product-attachments/1201.pdf
@@ -865,6 +867,7 @@ records:
         unit_power_w: 75.0
         power_basis: datasheet_max
         power_note: 'Data sheet: ''100 Vdc to 350 Vdc, 75 W maximum'' (AC 20 VA max; 24-48 Vdc 75 W max)'
+        power_source: https://www.arbiter.com/files/product-attachments/1206.pdf
         inrush_basis: not_given
         sources:
         - https://www.arbiter.com/files/product-attachments/1206.pdf
@@ -1759,6 +1762,7 @@ records:
         unit_power_w: 10.0
         power_basis: datasheet_typical
         power_note: 'Data sheet: ''Power Consumption (typical) 10 W''; no maximum given'
+        power_source: https://automation.lubielectronics.com/wp-content/uploads/2022/06/ECU-4553.pdf
         inrush_basis: not_given
         sources:
         - https://automation.lubielectronics.com/wp-content/uploads/2022/06/ECU-4553.pdf
@@ -1792,6 +1796,7 @@ records:
         power_basis: datasheet_typical
         power_note: '2016 data sheet: ''25 W (ECU-4784-D55SBE/ D56SBE/ C25SAE/ E15SAE) (Typical)''; no
           maximum given'
+        power_source: https://f.ipc2u.com/files/add/doc/54c/DSECU-4784.pdf
         inrush_basis: not_given
         sources:
         - https://f.ipc2u.com/files/add/doc/54c/DSECU-4784.pdf
@@ -1822,6 +1827,7 @@ records:
         power_basis: datasheet_typical
         power_note: '2018 data sheet: power consumption ''35W'' (typical); no maximum given; PSU module
           is FSP 150 W'
+        power_source: https://dtsheet.com/doc/2822481/advantech-ecu-4784-intel-xeon-iec-61850-3-certified-power...
         inrush_basis: not_given
         sources:
         - https://dtsheet.com/doc/2822481/advantech-ecu-4784-intel-xeon-iec-61850-3-certified-power...
@@ -1858,6 +1864,7 @@ records:
           configuration; the same manual p. 111 gives 24 W (Temperature or Determinism optimized), 29 W
           (Standard) or 36 W (Performance optimized) typical at full CPU load, plus 2 W for an SSD.
           The 64.8 W is the 24 V input, behind any 125/24 V converter.'
+        power_source: https://www.standardelectricsupply.com/userfiles/ad/documents/Siemens_6AG41415BB020DA0_Manual.pdf
         inrush_basis: not_given
         sources:
         - https://www.standardelectricsupply.com/userfiles/ad/documents/Siemens_6AG41415BB020DA0_Manual.pdf
@@ -1889,6 +1896,7 @@ records:
           of this code (Core i7-8700); Core i3 89 W, Xeon 120 W. Add 7.3 W per SATA hard disk, 3.6 W
           per 2.5 in SSD, 5.9 W per M.2 NVMe SSD (same table). No maximum per configuration;
           p. 143 gives 255 W as the total permissible power consumption.'
+        power_source: https://cache.industry.siemens.com/dl/files/884/109763884/att_973803/v1/ipc647e_operating_instructions_enUS_en-US.pdf
         inrush_a: 80
         inrush_ms: 3.6
         inrush_basis: datasheet
@@ -1927,6 +1935,7 @@ records:
           this code (Xeon E-2176G); Core i5/i7 103 W, Core i3 89 W. Add 7.3 W per SATA hard disk,
           3.6 W per 2.5 in SSD, 5.9 W per M.2 NVMe SSD (same table). No maximum per configuration;
           p. 152 gives 255 W as the total permissible power consumption.'
+        power_source: https://cache.industry.siemens.com/dl/files/148/109763148/att_970856/v1/ipc847e_operating_instructions_enUS_en-US.pdf
         inrush_basis: not_given
         sources:
         - https://cache.industry.siemens.com/dl/files/148/109763148/att_970856/v1/ipc847e_operating_instructions_enUS_en-US.pdf

@@ -10,6 +10,7 @@ import shutil
 from dataclasses import replace
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 import yaml
@@ -543,6 +544,123 @@ def test_an_alternatives_computed_power_is_sourced_to_its_datasheet(shipped: Lib
     source = moxa.sources["unit_power_w"]
     assert source.kind == "datasheet"
     assert "0.313 x 110" in source.ref
+
+
+# plan Q106, Q107: an alternative cites the document its note names, by its basis
+
+IPC647E_INSTRUCTIONS = (
+    "https://cache.industry.siemens.com/dl/files/884/109763884/att_973803/v1/"
+    "ipc647e_operating_instructions_enUS_en-US.pdf"
+)
+# The shops and product pages the tiers' urls point at (data/device-db)
+SHOP_PAGES = {
+    "barcodesinc.com",
+    "buerklin.com",
+    "connection.com",
+    "dacpol.eu",
+    "dattech.com.vn",
+    "elektramat.nl",
+    "fullcompass.com",
+    "gexpro.com",
+    "ie.rs-online.com",
+    "ipc2u.com",
+    "ipd.com.au",
+    "knitec.com",
+    "lemu.dk",
+    "mall.industry.siemens.com",
+    "mc-mc.com",
+    "motorsandcontrol.com",
+    "pbtech.com",
+    "ph.rs-online.com",
+    "powermatic.net",
+    "scan.co.uk",
+    "screenmoove.com",
+    "shop.electro-matic.com",
+    "solutionsdirectonline.com",
+    "steinerelectric.com",
+    "twen.rs-online.com",
+    "uk.rs-online.com",
+    "walkerindustrial.com",
+    "xsnet.com.au",
+}
+NAMES_A_DOCUMENT = re.compile(
+    r"data ?sheet|operating instructions|installation guide|spec sheet|information sheet", re.I
+)
+
+
+def _tiers() -> list[tuple[str, dict[str, Any]]]:
+    """Each device-db tier that is a part of its own, with its library part id."""
+    found = []
+    for path in sorted((REPO / "data" / "device-db").glob("*.yaml")):
+        for record in yaml.safe_load(path.read_text(encoding="utf-8"))["records"]:
+            for alternative in record["alternatives"]:
+                slug = re.sub(r"[^A-Z0-9]+", "-", alternative["make"].upper()).strip("-")
+                for name, tier in alternative["tiers"].items():
+                    if not tier.get("same_as"):
+                        found.append((f"{record['part_id']}.{slug}-{name.upper()}", tier))
+    return found
+
+
+def test_q106_finding_30_an_alternatives_power_cites_the_document_its_note_names(
+    shipped: Library,
+) -> None:
+    # The notes name the operating instructions and the data sheet; the urls are shop pages.
+    ipc = shipped.get("SEL-3355.SIEMENS-MID")
+    scalance = shipped.get("SEL-2730M-EXT.SIEMENS-LOW")
+    assert ipc is not None
+    assert scalance is not None
+
+    assert ipc.sources["unit_power_w"].ref == IPC647E_INSTRUCTIONS
+    assert scalance.sources["unit_power_w"].ref.endswith("6GK53244GG104JR2_datasheet_en.pdf")
+
+
+def test_q106_a_power_note_that_names_a_site_cites_that_sites_source(shipped: Library) -> None:
+    fan = shipped.get("SK3243-FAN.STEGO-MID")  # "RS: 95 W, 480 mA"; its url is Buerklin's
+    relay = shipped.get("IPR-2903685.FINDER-HIGH")  # "Bürklin: coil ..."; its url is Powermatic's
+    assert fan is not None
+    assert relay is not None
+
+    assert fan.sources["unit_power_w"].ref == "https://ie.rs-online.com/web/p/filter-fans/9159996"
+    assert relay.sources["unit_power_w"].ref.startswith("https://www.buerklin.com/")
+
+
+def test_q106_no_alternatives_power_cites_a_shop_page_when_its_note_names_a_document(
+    shipped: Library,
+) -> None:
+    cited = []
+    for part_id, tier in _tiers():
+        part = shipped.get(part_id)
+        note = tier.get("power_note") or ""
+        if part is None or tier.get("power_basis") not in ("datasheet_max", "datasheet_typical"):
+            continue
+        if NAMES_A_DOCUMENT.search(note):
+            ref = part.sources["unit_power_w"].ref
+            host = re.sub(r"^www\.", "", ref.split("/")[2])
+            cited.append((part_id, ref in (tier.get("sources") or [tier["url"]]), host))
+
+    assert len(cited) > 20
+    assert [c for c in cited if not c[1] or c[2] in SHOP_PAGES] == []
+
+
+def test_q106_a_power_source_that_is_not_one_of_the_tiers_sources_is_refused() -> None:
+    build = _build_module()
+    tier = {"verified": True, "url": "https://shop/a", "sources": ["https://maker/ds.pdf"]}
+    tier |= {"power_basis": "datasheet_max", "power_source": "https://elsewhere/ds.pdf"}
+    alternative = {"make": "M", "tiers": {"low": tier}}
+    record = {"part_id": "P", "sources": [], "alternatives": [alternative]}
+
+    with pytest.raises(ValueError, match=r"P\.M-LOW: power_source"):
+        build._tier_source(record, "P.M-LOW", "unit_power_w")
+
+
+def test_q107_an_alternatives_inrush_is_cited_by_its_inrush_basis(shipped: Library) -> None:
+    # The IPC647E tier is not verified as a whole; its inrush is read from its instructions.
+    ipc = shipped.get("SEL-3355.SIEMENS-MID")
+    assert ipc is not None
+
+    source = ipc.sources["inrush_a"]
+
+    assert (source.kind, source.ref) == ("datasheet", IPC647E_INSTRUCTIONS)
 
 
 # plan M81: function tags for library search
