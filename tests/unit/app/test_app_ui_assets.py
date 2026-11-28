@@ -3662,9 +3662,11 @@ def test_n11_14_a_problem_whose_place_is_its_label_names_it_once(tmp_path: Path)
     assert _m133_rows(snaps["open"]["html"])[0].split(" | ")[1] == "Parts"
 
 
-def test_n11_14_a_stopped_run_keeps_the_engines_text_for_copy_details(tmp_path: Path) -> None:
-    """polish-v07 N11.14: the Not checked row says the checks stopped, in words; the engine's
-    own text is not on the page but goes with Copy details."""
+def test_n11_14_a_stopped_run_says_so_in_words_and_keeps_the_engines_text(
+    tmp_path: Path,
+) -> None:
+    """polish-v07 N11.14: the Not checked row says the checks stopped, in words, with the
+    engine's own text under it (it often names what to fix); Copy details copies both."""
     stopped = "The checks stopped inside the app. Nothing was changed."
     detail = "psa1: busbar 'x' is not in the library catalogue"
     engine = {"run": False, "reason": stopped, "detail": detail, "items": []}
@@ -3678,13 +3680,10 @@ def test_n11_14_a_stopped_run_keeps_the_engines_text_for_copy_details(tmp_path: 
     )
     html = snaps["open"]["html"]
 
-    assert _m133_rows(html)[-1].split(" | ") == [
-        "Not checked",
-        "Engine checks",
-        stopped,
-        "Copy details",
-    ]
-    assert detail not in html
+    state, item, found, action = _m133_rows(html)[-1].split(" | ")
+    assert (state, item, action) == ("Not checked", "Engine checks", "Copy details")
+    assert found.startswith(stopped)
+    assert found.endswith(detail.replace("'", "&#39;")) or found.endswith(detail)
     assert 'aria-label="Copy details: Engine checks"' in html
     assert snaps["call"]["copied"] == [f"{stopped}\n{detail}"]
     assert any("Copied" in t for t in snaps["call"]["toasts"])

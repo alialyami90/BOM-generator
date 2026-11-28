@@ -91,9 +91,10 @@
       return { state: p.level === 'error' ? 'error' : 'warn', item: p.label || p.where || 'Input files', where: p.label && p.where !== p.label ? p.where : '', message: App.problemText(p),
         action: `<button class="btn btn--secondary btn--sm" data-action="checks-goto" data-i="${n}"${what ? ` aria-label="${esc(`${to}: ${what}`)}"` : ''}>${esc(to)}</button>` };
     });
-    /* polish-v07 N11.14: a stopped run says so in words; the engine's own text goes with Copy details */
+    /* polish-v07 N11.14: a stopped run says so in words. The engine's own text stays under it, as it often
+       names what to fix ("busbar 'x' is not in the library catalogue"), and goes with Copy details. */
     const copy = d.engine.detail ? '<button class="btn btn--ghost btn--sm" aria-label="Copy details: Engine checks" data-action="checks-copy">Copy details</button>' : '';
-    if (!d.engine.run) rows.push({ state: 'not_checked', item: 'Engine checks', where: '', message: d.engine.reason, action: copy });
+    if (!d.engine.run) rows.push({ state: 'not_checked', item: 'Engine checks', where: '', message: d.engine.reason, sub: d.engine.detail || '', action: copy });
     else d.engine.items.forEach((i, n) => rows.push({ state: i.accepted ? 'accepted' : i.status, item: itemName(i), where: itemWhere(i), message: i.message, sub: i.accepted ? `Accepted: ${i.accepted}` : '', action: itemActions(i, n) }));
     return rows.map((r, n) => ({ ...r, n })).sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state) || a.n - b.n);
   }
