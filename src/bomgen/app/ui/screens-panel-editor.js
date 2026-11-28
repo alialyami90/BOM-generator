@@ -236,7 +236,10 @@
       : mirror ? banner('info', `<b>Mirror of ${mirrored}.</b> It takes its devices, enclosure and options from that panel, so they are shown here as they are. Change them on ${mirrored}.`, `<a class="btn btn--secondary btn--sm" href="#/panels/${esc(h.mirror_of)}">Open ${mirrored}</a>`)
       : banner('info', '<b><a href="#/panels">Hand-written panels</a>.</b> Everything on this panel is yours to set here.');
     const other = !gen && HD.dirty() && hPanel !== h.id ? `<div class="pe-mb-4">${banner('warn', `<b>Unsaved changes on ${esc(hName)}.</b> Save or discard them before you change this panel.`, `<a class="btn btn--secondary btn--sm" href="#/panels/${esc(hPanel)}">Open ${esc(hName)}</a>`)}</div>` : '';
-    const engine = p.engine_error ? `<div class="pe-mb-4">${banner('warn', `<b>The engine stopped on this substation.</b> ${esc(p.engine_error)}`, '<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>')}</div>` : '';
+    /* M160: an engine stop reads as on every other page (docs/ui/states.md 7.1), the sentence in words with
+       the engine's own text under it; the panel under it still shows and can still be edited */
+    const engine = p.reason ? `<div class="pe-mb-4">${banner('warn', `<b>${esc(p.reason)}</b>${p.detail ? `<div class="small muted">${esc(p.detail)}</div>` : ''}`,
+      `<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>${p.detail ? '<button class="btn btn--ghost btn--sm" data-action="pe-copy">Copy details</button>' : ''}`)}</div>` : '';
     const body = gen ? { enclosure, devices, ports, options, terminals, document: docTab, yaml }[t](p)
       : t === 'yaml' ? yaml(p) : mirror || other || t === 'ports' ? readOnly(p, t)
         : { enclosure: handEnclosure, devices: handDevices, options: handOptions, terminals, document: docTab }[t](p);
@@ -245,6 +248,11 @@
       <div class="pe-mb-4">${intro}</div>${other}${engine}
       ${tabs('panel', TABS.map(([k, x]) => [k, x, mirror ? '' : tabMark(k)]), t, 'Panel sections')}
       <div role="tabpanel" aria-labelledby="tab-panel-${t}" class="pe-mt-4">${body}</div>${F.bar()}</div>`;
+  };
+  ACTIONS['pe-copy'] = () => {  // M160: both lines, as on Checks
+    const text = `${PE.page.reason}\n${PE.page.detail}`;
+    const fallback = () => { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); };
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(fallback).then(() => toast('Copied'));
   };
 
   App.panelEditor.reload = reload;  // Parts and Project › Overview write the spare terminals (M57)
@@ -293,7 +301,7 @@
       <div class="table-wrap"><table class="table"><thead><tr><th>Device</th><th>Part</th><th class="num pe-w-80">Height</th><th class="pe-w-90">Side</th><th class="pe-w-110">Origin</th><th class="pe-w-190"><span class="sr-only">Action</span></th></tr></thead>
       <tbody>${p.devices.map((d, i) => `<tr><td>${esc(d.name)}<span class="cell-sub">${esc(d.label)}</span></td><td>${esc(d.part_label)}<span class="cell-sub"><span class="mono">${esc(d.part_id)}</span></span></td><td class="num">${d.height_u ? d.height_u + ' U' : 'DIN rail'}</td><td>${d.side ? 'Side ' + esc(d.side) : 'Common'}</td>
         <td>${d.origin === 'pinned' ? badge('info', 'Pinned', 'pin') : '<span class="muted small">Layout</span>'}</td>
-        <td><button class="btn btn--ghost btn--sm" data-action="pe-show" data-i="${i}">${icon('elevation')}Show on Panel layout</button></td></tr>`).join('')}</tbody></table>
+        <td><button class="btn btn--ghost btn--sm" aria-label="Show on Panel layout, ${esc(d.name)}" data-action="pe-show" data-i="${i}">${icon('elevation')}Show on Panel layout</button></td></tr>`).join('')}</tbody></table>
       <div class="table-foot"><span>${plural(p.devices.length, 'unit')} in this panel</span></div></div>`;
   }
   ACTIONS['pe-show'] = (el) => {
@@ -544,7 +552,7 @@
       + (eff && subject ? reasonLine(PE.page, subject, eff, d.value, name) : '');
   }
   function terminals(p) {
-    if (!p.terminals.length) return `<p class="muted">${p.engine_error ? 'The strips show once the engine runs on this substation.' : 'This panel has no terminal strips.'}</p>`;
+    if (!p.terminals.length) return `<p class="muted">${p.reason ? 'The strips show once the engine runs on this substation.' : 'This panel has no terminal strips.'}</p>`;
     const gen = p.panel.generated, own = gen && S.optScope === 'own', pre = gen ? `${own ? p.panel.number : 'all'}.` : '';
     const ov = p.options.find((x) => x.key === 'terminal_overrides'), bo = p.options.find((x) => x.key === 'terminal_block_overrides');
     const inherited = (o, code) => (own && !o.own ? str(o.shared[code]) : '');  // this panel's own list replaces the shared one

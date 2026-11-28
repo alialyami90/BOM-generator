@@ -16,7 +16,7 @@ from typing import Any
 from ruamel.yaml.comments import CommentedMap
 
 from bomgen.app.network import _board
-from bomgen.app.output import problems_of
+from bomgen.app.output import problems_of, stopped
 from bomgen.app.substations import Resolved, resolve
 from bomgen.checks import check_report, duplicate_tag_checks
 from bomgen.engine.errors import EngineError
@@ -269,12 +269,14 @@ def _written_refused(
 def panel_page(
     project_file: Path, substation_id: str, panel_id: str, store: LibraryStore
 ) -> dict[str, Any]:
-    """The panel editor's view of one panel, or the substation's problems when it can't load."""
+    """The panel editor's view of one panel, or the substation's problems when it can't load;
+    when the engine stops the panel still loads, ``reason`` says so in words and ``detail``
+    holds the engine's own text (M160)."""
     found = resolve(project_file, substation_id, store)
     page: dict[str, Any] = {
         "problems": problems_of(project_file, found, store),
         "reason": None,
-        "engine_error": None,
+        "detail": None,
         "panel": None,
         # refused values in the panel's options, on their fields (plans M106, M124)
         "refused": [],
@@ -323,7 +325,8 @@ def panel_page(
             if i.check == "override" and i.panel_id == panel.id and i.subject
         }
     except EngineError as exc:
-        page["engine_error"] = str(exc)
+        page["reason"] = stopped("automatic values for this substation")  # M160: as on Checks
+        page["detail"] = str(exc)
     busbars = loaded.library.catalogues.busbars
     chosen = [busbars[k].tag or k for k in panel.options.grounding_busbars if k in busbars]
     tagging = _tagging(loaded, panel)
