@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 import yaml
 
-from bomgen.app.parts import parts_page, supply_text
+from bomgen.app.parts import parts_page, row_choices, supply_text
 from bomgen.build import build_substation
 from bomgen.engine.layout import layout_preview, with_layout
 from bomgen.engine.network import automatic_sfp
@@ -25,8 +25,8 @@ from bomgen.library_store.csv_export import export_csv
 from bomgen.library_store.csv_import import preview_csv_import
 from bomgen.library_store.package import pack
 from bomgen.library_store.store import LibraryStore
-from bomgen.models.library import SOURCED_FIELDS, DeviceType, Library, McbBrand
-from bomgen.models.substation import Equipment
+from bomgen.models.library import SOURCED_FIELDS, Category, DeviceType, Library, McbBrand
+from bomgen.models.substation import Equipment, EquipmentRole
 
 REPO = Path(__file__).resolve().parents[2]
 SHIPPED = REPO / "data" / "library" / "psa-devices.yaml"
@@ -908,10 +908,10 @@ def test_m101_a_search_for_1g_sfp_finds_every_switch_and_firewall_with_1g_cages(
     assert found == caged  # and no part without 1G cages
 
 
-def test_m101_a_search_for_24_v_dc_finds_the_nine_24_v_parts(shipped: Library) -> None:
+def test_m101_a_search_for_24_v_dc_finds_the_24_v_parts(shipped: Library) -> None:
     parts = {p.part_id for p in shipped.devices if p.supply_type == "VDC" and p.voltage_v == 24}
 
-    assert len(parts) == 9  # audit 2.3
+    assert len(parts) == 10  # audit 2.3, and the FPM-3171G rack monitor (plan M105)
     assert _m101_tagged(shipped, "24 V DC") == parts
 
 
@@ -1453,3 +1453,293 @@ def test_m103_the_shipped_library_survives_the_csv_round_trip(tmp_path: Path) ->
 
     assert preview.problems == []
     assert preview.library == base
+
+
+# plan M105: the records of M104 (findings 36 and 37, data/device-db/new-class-parts.yaml) as
+# shipped parts. Each part: category, make, model, ordering code, supply, watts, feeds, height.
+M105_PARTS: dict[str, tuple[Any, ...]] = {
+    "CONSOLE-ADV-96KVM-R17V1C": (
+        "console",
+        "Advantech",
+        "96KVM-R17V1C",
+        "96KVM-R17V1C-EU",
+        "230 V AC",
+        25,
+        0,
+        1,
+    ),
+    "SEL-3610": ("gateway", "SEL", "SEL-3610", None, "125 V DC", 30, 1, 1),
+    "NPORT-6650-16-HV-T": (
+        "gateway",
+        "Moxa",
+        "NPort 6650-16-HV-T",
+        "NPort 6650-16-HV-T",
+        "125 V DC",
+        17.6,
+        1,
+        1,
+    ),
+    "RMC30-HI": ("gateway", "Siemens", "RUGGEDCOM RMC30", None, "125 V DC", 2, 1, 0),
+    "IMS-M1000S": ("gps_clock", "Meinberg", "LANTIME IMS-M1000S", None, "125 V DC", 100, 2, 1),
+    "RMC8388-HI": ("component", "Siemens", "RUGGEDCOM RMC8388", None, "125 V DC", 7, 1, 0),
+    "SEL-3360E": ("workstation", "SEL", "SEL-3360E", None, "125 V DC", 48, 1, 0),
+    "FPM-3171G-X0AE": ("console", "Advantech", "FPM-3171G", "FPM-3171G-X0AE", "24 V DC", 42, 1, 8),
+    "HP-LJ-M404DN": ("peripheral", "HP", "LaserJet Pro M404dn", "W1A53A", "230 V AC", 495, 0, 0),
+    "PATCH-RJ45-2M": ("cable", "Panduit", "UTP28SP2MBU", "UTP28SP2MBU", None, None, 0, 0),
+    "PATCH-RJ45-5M": ("cable", "Panduit", "UTP28SP5MBU", "UTP28SP5MBU", None, None, 0, 0),
+    "RBX-RSG907R-HI": (
+        "redbox",
+        "Siemens",
+        "RUGGEDCOM RSG907R",
+        "6GK6490-7RB00-1CN0-Z",
+        "125 V DC",
+        15.3,
+        2,
+        0,
+    ),
+    "MC-RMC40-HI": (
+        "media_converter",
+        "Siemens",
+        "RUGGEDCOM RMC40",
+        "RMC40-HI-MLML-XX",
+        "125 V DC",
+        5,
+        1,
+        0,
+    ),
+    "MC-PTC-101-M-SC-HV": (
+        "media_converter",
+        "Moxa",
+        "PTC-101-M-SC-HV",
+        "PTC-101-M-SC-HV",
+        "125 V DC",
+        4.1,
+        1,
+        0,
+    ),
+}
+# The records that give no part, and why: what device-research or Ali has to give first
+M105_LEFT_OUT = {
+    "CONSOLE-AH-F1417": "no power, input range or ordering code for its 125 V DC option",
+    "KVM-AH-F1417-801K": "no power, input range or ordering code for its 125 V DC option",
+    "PANDUIT-DP24688TGY": "a copper panel would take the FOPP's tag (ADR 0030, Q58)",
+    # already parts as alternatives, with other figures: SEL-3555-GW.SIEMENS-LOW at 15 W
+    # assumed (the record's 12 W is the PS-8622's output) and FGR-60F.CISCO-HIGH with a 30 A
+    # inrush (the record gives none)
+    "SICAM-A8000-CP-8031": "no input power: 12 W is the supply's output rating",
+    "IR8340-K9": "its record gives no inrush; FGR-60F.CISCO-HIGH's gives 30 A",
+    "DCDC-QUINT4-PS-48-110DC-24DC-2-5": "a record only (gap-closure L8); no category",
+    "DCDC-CP-E-24-2-5": "a record only (gap-closure L8); no category",
+    "INV-CSI500-5E-FX": "a record only (gap-closure L8); no category",
+}
+
+
+def _m105_records() -> dict[str, dict[str, Any]]:
+    path = REPO / "data" / "device-db" / "new-class-parts.yaml"
+    return {r["part_id"]: r for r in yaml.safe_load(path.read_text(encoding="utf-8"))["records"]}
+
+
+def _m105_part(shipped: Library, part_id: str) -> DeviceType:
+    part = shipped.get(part_id)
+    assert part is not None, part_id
+    return part
+
+
+def test_m105_each_new_class_record_is_a_shipped_part_or_left_out_with_a_reason(
+    shipped: Library,
+) -> None:
+    records = _m105_records()
+
+    assert set(records) == set(M105_PARTS) | set(M105_LEFT_OUT)
+    assert [p for p in M105_LEFT_OUT if shipped.get(p) is not None] == []
+    for part_id in M105_PARTS:
+        part = _m105_part(shipped, part_id)
+        # Q112 (a): a record of its own, with no alternatives, is an original in its own group
+        assert (part.alt_group, part.tier, part.state) == (part_id, None, "released"), part_id
+        assert records[part_id]["alternatives"] == [], part_id
+
+
+def test_m105_each_new_part_is_the_part_its_list_entry_names(shipped: Library) -> None:
+    for part_id, expected in M105_PARTS.items():
+        part = _m105_part(shipped, part_id)
+
+        assert (
+            part.category,
+            part.make,
+            part.model,
+            part.ordering_code,
+            supply_text(part),
+            part.unit_power_w,
+            part.power_supplies,
+            part.height_u,
+        ) == expected, part_id
+
+
+def _m105_groups(groups: list[dict[str, Any]]) -> list[tuple[Any, ...]]:
+    """A record's port groups as the library writes them: an SFP cage names no media."""
+    return [
+        (
+            g["count"],
+            g["speed"],
+            g["media"] if g["kind"] == "fixed" else None,
+            g["kind"],
+            g["usable_for"],
+        )
+        for g in groups
+    ]
+
+
+def test_m105_each_new_part_carries_the_figures_its_record_gives(shipped: Library) -> None:
+    for part_id in M105_PARTS:
+        record = _m105_records()[part_id]
+        part, datasheet = _m105_part(shipped, part_id), record["datasheet"]
+        power = datasheet.get("power") or {}
+        rated = datasheet.get("operating_temp_c")
+
+        assert part.category == datasheet["ratings"]["library_category"], part_id
+        assert part.make == record["make"], part_id
+        assert part.height_u == datasheet["height_u"], part_id
+        assert (part.input_v_min, part.input_v_max) == (
+            datasheet.get("input_v_min"),
+            datasheet.get("input_v_max"),
+        ), part_id
+        assert part.inrush_a == datasheet.get("inrush_a"), part_id
+        if part.supply_type is not None:
+            assert part.unit_power_w in (power.get("typical_w"), power.get("max_w")), part_id
+        if part.supply_type == "VDC":
+            assert part.power_supplies == (2 if power["redundant_psu"] else 1), part_id
+        ports = [(g.count, g.speed, g.media, g.kind, g.usable_for) for g in part.ports]
+        assert ports == _m105_groups(datasheet.get("port_groups") or []), part_id
+        temperature = part.operating_temp_c.model_dump() if part.operating_temp_c else None
+        assert temperature == rated, part_id
+
+
+def test_m105_a_serial_server_is_a_shipped_part_with_its_sourced_power(shipped: Library) -> None:
+    records = _m105_records()
+    for part_id, watts in (("SEL-3610", 30), ("NPORT-6650-16-HV-T", 17.6), ("RMC30-HI", 2)):
+        server = _m105_part(shipped, part_id)
+
+        assert (server.category, server.unit_power_w, server.supply_type) == (
+            "gateway",
+            watts,
+            "VDC",
+        ), part_id
+        source = server.sources["unit_power_w"]
+        assert (source.kind, source.ref) == (
+            "datasheet",
+            records[part_id]["datasheet"]["datasheet_url"],
+        ), part_id
+
+
+def test_m105_each_sized_figure_cites_its_record(shipped: Library) -> None:
+    records = _m105_records()
+    for part_id in M105_PARTS:
+        part = _m105_part(shipped, part_id)
+        sheet = records[part_id]["datasheet"]["datasheet_url"]
+
+        cited = {name: (s.kind, s.ref) for name, s in part.sources.items()}
+
+        expected = {
+            name: ("datasheet", sheet)
+            for name in SOURCED_FIELDS
+            if getattr(part, name) not in (None, [])
+        }
+        assert cited == expected, part_id
+
+
+def test_m105_the_new_parts_get_the_tags_their_data_implies(shipped: Library) -> None:
+    tags = {
+        "CONSOLE-ADV-96KVM-R17V1C": ["Console", "230 V AC", "rack"],
+        "SEL-3610": ["Gateway", "2-port", "100M RJ45", "125 V DC", "-40 °C", "rack"],
+        "NPORT-6650-16-HV-T": ["Gateway", "1-port", "100M RJ45", "125 V DC", "-40 °C", "rack"],
+        "RMC30-HI": ["Gateway", "1-port", "100M RJ45", "125 V DC", "-40 °C"],
+        "IMS-M1000S": [
+            "GPS clock",
+            "2-port",
+            "1G RJ45",
+            "1G SFP",
+            "125 V DC",
+            "dual feed",
+            "rack",
+        ],
+        "RMC8388-HI": ["Component", "1-port", "100M RJ45", "125 V DC", "-40 °C"],
+        "SEL-3360E": ["Workstation", "125 V DC", "-40 °C"],
+        "FPM-3171G-X0AE": ["Console", "24 V DC", "rack"],
+        "HP-LJ-M404DN": ["Peripheral", "230 V AC"],
+        "PATCH-RJ45-2M": ["Cable"],
+        "PATCH-RJ45-5M": ["Cable"],
+        "RBX-RSG907R-HI": [
+            "RedBox",
+            "7-port",
+            "100M MM",
+            "1G SFP",
+            "125 V DC",
+            "dual feed",
+            "-40 °C",
+        ],
+        "MC-RMC40-HI": ["Media converter", "4-port", "100M RJ45", "100M MM", "125 V DC", "-40 °C"],
+        "MC-PTC-101-M-SC-HV": [
+            "Media converter",
+            "2-port",
+            "100M RJ45",
+            "100M MM",
+            "125 V DC",
+            "-40 °C",
+        ],
+    }
+
+    assert {p: _m105_part(shipped, p).tags for p in M105_PARTS} == tags
+
+
+def test_m105_the_networked_parts_carry_their_level_and_type(shipped: Library) -> None:
+    # ADR 0030: the serial servers as gateways, the clock and the computer at L2 with their
+    # category's type, as the ADR 0038 roles
+    levels = {
+        "SEL-3610": ("L2", "GW"),
+        "NPORT-6650-16-HV-T": ("L2", "GW"),
+        "RMC30-HI": ("L2", "GW"),
+        "IMS-M1000S": ("L2", "GPS"),
+        "SEL-3360E": ("L2", "SRV/OAS/EAS"),
+        "RBX-RSG907R-HI": ("L2", "RBX"),
+        "MC-RMC40-HI": ("L2", "MC"),
+        "MC-PTC-101-M-SC-HV": ("L2", "MC"),
+    }
+
+    for part_id, expected in levels.items():
+        part = _m105_part(shipped, part_id)
+        assert (part.purdue_level, part.tag_type) == expected, part_id
+        assert part.tag_pattern is None, part_id
+
+
+def test_m105_the_rj45_cords_carry_their_media_and_length(shipped: Library) -> None:
+    for part_id, length in (("PATCH-RJ45-2M", 2), ("PATCH-RJ45-5M", 5)):
+        cord = _m105_part(shipped, part_id)
+
+        assert (cord.media, cord.length_m, cord.excluded_from_power) == ("RJ45", length, True)
+
+
+def test_m105_the_sel_3360e_takes_its_typical_power_and_its_datasheet_inrush(
+    shipped: Library,
+) -> None:
+    # as plan Q54 for the SEL computers: 48 W typical; its 157 W is the cold start
+    computer = _m105_part(shipped, "SEL-3360E")
+
+    assert (computer.unit_power_w, computer.inrush_a, computer.inrush_ms) == (48, 15, None)
+
+
+def test_m105_the_printer_draws_its_printing_watts_as_an_intermittent_load(
+    shipped: Library,
+) -> None:
+    printer = _m105_part(shipped, "HP-LJ-M404DN")
+
+    assert (printer.unit_power_w, printer.load_type, printer.height_u) == (495, "INTERMITTENT", 0)
+
+
+def test_m105_the_console_role_offers_the_console_drawer_and_the_rack_monitor(
+    shipped: Library,
+) -> None:
+    offered = row_choices(shipped, EquipmentRole.CONSOLE, Category.CONSOLE, None)
+    kvms = row_choices(shipped, EquipmentRole.KVM, Category.KVM, None)
+
+    assert [p.part_id for p in offered] == ["CONSOLE-ADV-96KVM-R17V1C", "FPM-3171G-X0AE"]
+    assert kvms == []  # the one KVM record, KVM-AH-F1417-801K, is left out (M105_LEFT_OUT)
