@@ -240,7 +240,9 @@
   let suggested = null;  // { rows, warnings, reason } from suggest_cables
   const suggestBody = () => {
     if (!suggested) return '<p class="muted"><span class="spinner"></span> Reading the port plans…</p>';
-    if (suggested.reason) return banner('bad', `<b>No suggestions.</b> ${esc(suggested.reason)}.`);
+    /* M151: an engine stop reads as on Checks, the sentence in words with the engine's own text under it */
+    if (suggested.reason) return banner('bad', `<b>No suggestions.</b> ${esc(suggested.reason)}${suggested.detail ? `<div class="small muted">${esc(suggested.detail)}</div>` : '.'}`,
+      suggested.detail ? '<button class="btn btn--ghost btn--sm" data-action="lm-suggest-copy">Copy details</button>' : '');
     if (!suggested.rows.length) return '<div class="empty"><b>Nothing to suggest.</b><div class="muted small">Every cord the port plans call for is already on the list.</div></div>';
     const rows = suggested.rows.map((r, i) => `<tr><td><input type="checkbox" id="lm-sg-${i}" checked aria-label="Add ${r.qty} from ${esc(r.from_tag)} to ${esc(r.to_tag)}"></td><td class="mono small">${esc(r.from_tag)}</td><td class="mono small">${esc(r.to_tag)}<span class="cell-sub">${esc(r.rule)}</span></td>
       <td class="small"><span class="lm-part">${esc(nameOf(part(r.part_id) || r) || r.description)}</span>${r.part_id ? `<span class="cell-sub mono">${esc(r.part_id)}</span>` : ''}${r.speed || r.media ? `<span class="cell-sub">${esc([r.speed, r.media].filter(Boolean).join(' '))}</span>` : ''}</td><td class="num">${r.length_m == null ? '<span class="muted">—</span>' : r.length_m}<span class="cell-sub">${CLASSES[r.length_class]}</span></td><td class="num">${r.qty}</td></tr>`).join('');
@@ -260,6 +262,11 @@
     $('.dialog').classList.add('dialog--wide');
     Bridge.call('suggest_cables', S.project.file, S.sub).then((d) => { suggested = d; showSuggest(); })
       .catch((err) => { suggested = { reason: err.message.replace(/[.]$/, ''), rows: [], warnings: [] }; showSuggest(); });
+  };
+  ACTIONS['lm-suggest-copy'] = () => {  // M151
+    const text = `${suggested.reason}\n${suggested.detail}`;
+    const fallback = () => { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); };
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(fallback).then(() => toast('Copied'));
   };
   document.addEventListener('change', (e) => {
     if (e.target.id === 'lm-sg-all') $$('.dialog input[id^="lm-sg-"]').forEach((x) => { x.checked = e.target.checked; });

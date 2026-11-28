@@ -64,7 +64,7 @@ WORKBOOK_SUFFIX = ".xlsx"
 
 
 def stopped(what: str) -> str:
-    """An engine stop in words, one wording for Checks and Spares (polish-v07 N11.14, M148);
+    """An engine stop in words, one wording on every page (polish-v07 N11.14, M148, M151);
     the page shows the engine's own text under it and copies both."""
     return f"The {what} stopped inside the app. Nothing was changed."
 
@@ -75,6 +75,12 @@ class OutputRefusedError(Exception):
     def __init__(self, kind: str, message: str) -> None:
         super().__init__(message)
         self.kind = kind
+
+    @classmethod
+    def engine(cls, what: str, exc: Exception) -> OutputRefusedError:
+        """An engine stop: the sentence in words, then the engine's own text on its own
+        line, which the page shows under it (M151)."""
+        return cls("engine", f"{stopped(what)}\n{exc}")
 
 
 def problems_of(project_file: Path, found: Resolved, store: LibraryStore) -> list[dict[str, Any]]:
@@ -359,7 +365,7 @@ def export_summary_csv(
     try:
         rows = summary_rows(found.loaded, build_bom(found.loaded))
     except EngineError as exc:
-        raise OutputRefusedError("engine", f"The engine stopped: {exc}") from None
+        raise OutputRefusedError.engine("Summary BOM export", exc) from None
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\r\n")
     writer.writerow(SUMMARY_HEADERS)
@@ -433,7 +439,7 @@ def issue_changes(
     try:
         result = build_bom(loaded)
     except EngineError as exc:
-        raise OutputRefusedError("engine", f"The engine stopped: {exc}") from None
+        raise OutputRefusedError.engine("build", exc) from None
     report = None
     if previous is not None:
         loose_sheet = loaded.substation.output.sheet_names.loose_material
@@ -482,7 +488,7 @@ def build_file(
     try:
         outcome = build_substation(loaded, path, previous=previous)
     except EngineError as exc:
-        raise OutputRefusedError("engine", f"The engine stopped: {exc}") from None
+        raise OutputRefusedError.engine("build", exc) from None
     except (WriterError, PermissionError) as exc:
         if _locked(exc) and folder.is_dir() and not os.access(folder, os.W_OK):
             raise OutputRefusedError(

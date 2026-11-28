@@ -202,7 +202,11 @@
       <p class="muted small">Loading the inputs, running the engine, building the sheets, then writing the workbook. This takes a few seconds.</p></div>`;
     if (B.state === 'open') result = banner('bad', `<b>The file could not be written.</b> <span class="mono">${esc(B.name)}</span> is open in another program, such as Excel. Close it there and try again, or save under a different name.`,
       '<div class="row row--nowrap"><button class="btn btn--primary btn--sm" data-action="build-run">Try again</button><button class="btn btn--secondary btn--sm" data-action="build-rename">Save as new name</button></div>');
-    if (B.state === 'failed') result = banner('bad', `<b>The workbook was not written.</b> ${esc(B.error.message)}`);
+    if (B.state === 'failed') {  // M151: an engine stop is the sentence in words, then the engine's own text on its next line
+      const m = B.error.message, cut = B.error.kind === 'engine' ? m.indexOf('\n') : -1;
+      result = cut < 0 ? banner('bad', `<b>The workbook was not written.</b> ${esc(m)}`)
+        : banner('bad', `<b>The workbook was not written.</b> ${esc(m.slice(0, cut))}<div class="small muted">${esc(m.slice(cut + 1))}</div>`, '<button class="btn btn--ghost btn--sm" data-action="build-copy">Copy details</button>');
+    }
     if (B.state === 'done' && shown) result = done(B.result);
     return `<div class="page">${pageHead('Build', 'Write this substation\'s workbook once the checks are clear.')}
       ${head ? `<div id="b-readiness">${head}</div>` : ''}
@@ -338,6 +342,11 @@
     const text = $('#bi-desc').value.trim();
     if (!text) { $('#bi-err').innerHTML = banner('bad', 'Describe the issue, for example Issued for approval.'); return; }
     closeDialog(); build(false, text);
+  };
+  ACTIONS['build-copy'] = () => {
+    const text = B.error.message;
+    const fallback = () => { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); };
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(fallback).then(() => toast('Copied'));
   };
   ACTIONS['build-rename'] = () => { keep(); B.state = 'ready'; App.render(); const n = $('#b-name'); if (n) { n.focus(); n.select(); } };
   ACTIONS['build-folder'] = () => { keep(); Bridge.call('choose_folder').then((f) => { if (f) { B.folder = f; App.render(); } }).catch((err) => toast(err.message, 'error')); };

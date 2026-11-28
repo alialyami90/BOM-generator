@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from bomgen.app.output import problems_of, summary_rows
+from bomgen.app.output import problems_of, stopped, summary_rows
 from bomgen.app.substations import resolve
 from bomgen.engine.errors import EngineError
 from bomgen.engine.pipeline import build as build_bom
@@ -171,9 +171,14 @@ def _sheets(result: BuildResult, names: dict[str, str]) -> dict[str, Any]:
 
 
 def preview_page(project_file: Path, substation_id: str, store: LibraryStore) -> dict[str, Any]:
-    """The workbook's sheets for one substation, or why there is nothing to show."""
+    """The workbook's sheets for one substation, or why there is nothing to show; for an
+    engine stop ``detail`` holds the engine's own text."""
     found = resolve(project_file, substation_id, store)
-    page: dict[str, Any] = {"problems": problems_of(project_file, found, store), "reason": None}
+    page: dict[str, Any] = {
+        "problems": problems_of(project_file, found, store),
+        "reason": None,
+        "detail": None,
+    }
     loaded = found.loaded
     if loaded is None:
         count = len(found.problems)
@@ -182,7 +187,8 @@ def preview_page(project_file: Path, substation_id: str, store: LibraryStore) ->
     try:
         result = build_bom(loaded)
     except EngineError as exc:
-        page["reason"] = f"The engine stopped: {exc}"
+        page["reason"] = stopped("workbook preview")  # M151: as on Checks
+        page["detail"] = str(exc)
         return page
     names = {panel.id: panel.cabinet_name for panel in loaded.panels}
     sheet_names = loaded.substation.output.sheet_names

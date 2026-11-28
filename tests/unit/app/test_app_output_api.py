@@ -483,6 +483,46 @@ def test_build_is_blocked_by_input_errors(app: api.Api, project: Path, tmp_path:
     assert refused(app.build_workbook(str(project), "gis01", str(tmp_path))) == "has_errors"
 
 
+_M151_STOP = "psa1: busbar 'x' is not in the library catalogue"
+
+
+@pytest.mark.parametrize(
+    ("call", "what"),
+    [
+        ("build_workbook", "build"),
+        ("issue_changes", "build"),
+        ("export_summary_csv", "Summary BOM export"),
+    ],
+)
+def test_an_engine_stop_on_build_says_so_in_words_and_keeps_the_engines_text(
+    app: api.Api,
+    project: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    call: str,
+    what: str,
+) -> None:
+    """M151 (Q161): the refusal's first line is the sentence in words, as on Checks; the
+    engine's own text, which often names what to fix, is its second line."""
+
+    def stops(*args: object, **kwargs: object) -> object:
+        raise EngineError(_M151_STOP)
+
+    monkeypatch.setattr(output, "build_bom", stops)
+    monkeypatch.setattr(output, "build_substation", stops)
+    args = {
+        "build_workbook": (str(tmp_path / "out"),),
+        "issue_changes": (),
+        "export_summary_csv": (str(tmp_path / "summary.csv"),),
+    }[call]
+    envelope = getattr(app, call)(str(project), "gis01", *args)
+
+    assert refused(envelope) == "engine"
+    assert envelope["error"]["message"] == (
+        f"The {what} stopped inside the app. Nothing was changed.\n{_M151_STOP}"
+    )
+
+
 def test_a_workbook_open_in_excel_is_reported_as_open(
     app: api.Api, project: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
