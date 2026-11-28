@@ -4,6 +4,7 @@ for the page, with each library part's make and model and the panels an item can
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -74,7 +75,7 @@ def loose_page(project_file: Path, substation_id: str, store: LibraryStore) -> d
     return page
 
 
-def _records(project: Project, store: LibraryStore) -> dict[str, DeviceRecord]:
+def _records(project: Project, store: LibraryStore) -> Mapping[str, DeviceRecord]:
     """The installed library's device records (their data quality); none for a library
     loaded from a file, or when the records cannot be read."""
     if project.library.file is not None:
