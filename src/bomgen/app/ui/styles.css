@@ -658,6 +658,12 @@ body.is-dragging-dev { user-select: none; }
 .db-section > .form, .db-section > .table-wrap { margin-top: var(--space-3); }
 .db-spares { max-width: 640px; }
 .db-pct { max-width: 140px; }
+/* Failure block (components.md "Failure block", plan G2): a page whose data could not be read */
+.failure { max-width: 640px; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); background: var(--color-danger-soft); border: 1px solid var(--color-danger); border-radius: var(--radius-sm); }
+.failure-title { display: flex; gap: var(--space-2); align-items: center; font-size: var(--type-heading-size); line-height: var(--type-heading-leading); font-weight: var(--weight-semibold); }
+.failure-title > svg { color: var(--color-danger-text); }
+.failure-msg { max-width: 70ch; }
+.failure-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 /* Home and Project: the library the app ships and the one a project names (plan M129) */
 .home-banner { margin-bottom: var(--space-4); }
 .lib-uses { margin-top: var(--space-2); color: var(--color-warning); }

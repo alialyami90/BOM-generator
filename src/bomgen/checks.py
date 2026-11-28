@@ -13,7 +13,7 @@ import json
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 
-from bomgen.engine.network import port_plan
+from bomgen.engine.network import other_make_sfps, port_plan
 from bomgen.engine.overrides import override_checks
 from bomgen.engine.units import DeviceRow, expand_devices
 from bomgen.io.derived import derived_id
@@ -58,6 +58,7 @@ def check_report(loaded: LoadedSubstation, result: BuildResult) -> CheckReport:
     ]
     for panel, rows in expanded:
         items += sfp_slot_checks(panel, rows)
+        items += sfp_make_checks(panel, rows, loaded.library)  # plan M121
     items += duplicate_tag_checks(expanded)
     items += untagged_device_checks(expanded)
     names = {panel.id: panel.cabinet_name for panel in loaded.panels}
@@ -197,6 +198,32 @@ def sfp_slot_checks(panel: Panel, rows: Sequence[DeviceRow]) -> list[CheckItem]:
                 values=values,
             )
         )
+    return items
+
+
+def sfp_make_checks(panel: Panel, rows: Sequence[DeviceRow], library: Library) -> list[CheckItem]:
+    """A warning per row and speed and media whose automatic SFP is of another make than
+    the row's part (plan M121): the library has no SFP of the row's make for them."""
+    items = []
+    for row in rows:
+        host = _part_name(row.device)
+        for speed, media, part in other_make_sfps(panel, row, library):
+            ports = f"{speed.value} {media.value}"
+            message = (
+                f"{host} takes {_part_name(part)} SFPs for its {ports} ports, as the library "
+                f"has no {row.device.make} SFP for {ports}. Choose an SFP for this row on "
+                "Parts, or add one of that make to the library"
+            )
+            items.append(
+                CheckItem(
+                    check="sfp_make",
+                    status=CheckStatus.WARN,
+                    panel_id=panel.id,
+                    subject=row.tag or host,
+                    message=f"{row.tag}: {message}" if row.tag else message,
+                    values={"speed": speed.value, "media": media.value, "sfp": part.part_id},
+                )
+            )
     return items
 
 

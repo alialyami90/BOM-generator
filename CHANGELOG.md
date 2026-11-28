@@ -9,6 +9,28 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A page whose data could not be read is no longer a dead end. Settings, Checks, Build, Workbook
+  preview, Panels, Loose material and Panel layout show one failure block: it says in plain words
+  what went wrong, with Retry, a link to Checks and Copy details for support. Error codes and
+  file names no longer appear on the page (G2, M107). Seen in Edge with a substation file moved
+  away: the block, Retry while it is still gone, and recovery once it is back.
+- The window works on a small or scaled-up laptop screen. The page was laid out at no less than
+  1280 x 720 with nothing to scroll, so on a 1366 x 768 screen at 125 % the Help button, three
+  rail items, the save bar and the bottom of every page were out of reach. The page now lays out
+  down to 960 x 480, its areas scroll inside the window, a long path in the status bar shortens,
+  and the window's own minimum is 960 x 540 (G7, M112). Measured in Edge at 1093 x 560.
+- A part for another supply voltage is flagged. Checks warns for every BOM row whose part's
+  input range, or else its nominal voltage, does not take the station's 125 V DC or 230 V AC (or
+  what the design basis states), even with no design basis. The Parts picker shows each part's
+  supply ("24 V DC", "230 V AC") and marks an alternative on another supply than the row's part
+  (G14, M119).
+- An automatic SFP of another make than its switch, firewall or other fibre row is a Checks
+  warning, "SFPs of the host make". It names the row's BOM tag, both makes and models, and says to
+  choose an SFP on Parts or add one of that make to the library. An SFP chosen on Parts is never
+  flagged (G16, M121).
+- The digital-input capacity check says what to do when it fails: how many points and how many
+  modules of the DI module already on the I/O rack are missing, the rack's tag and the panel's
+  name, and where to add them (N7, M128).
 - Typing in a field and pressing Tab keeps the focus on the next field, and the first click after
   typing is taken. Before, every change redrew the page in the middle of the key press or the
   click: the focus fell back to the top of the page and a click on Save or Discard right after
@@ -79,6 +101,13 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Library psa-devices 1.26.0: LC-LC patch cords (OM3 and OS2, 2 m and 5 m) that the cable
+  suggestions pick; a Rittal enclosure heater and hygrostat as the heater and hygrostat roles, so
+  a panel that asks for one builds; SFPs for the SEL switches, 100M and 10G single-mode RUGGEDCOM
+  SFPs, a 10G SR SFP and the FortiGate Rugged 1G LX; MCB ratings of 20 to 63 A in every set, so a
+  13 A socket builds (the C60H-DC set has no 32 A); the fibre count of the Hubbell FEUR shelves
+  and the ports of the RSPE35 and RLMC1005M2-HV alternatives. The two 100M single-mode SFPs
+  listed under the multimode group are retired for the same parts in their own group (M103).
 - An SFP part and quantity on a firewall, an EXT switch and any row with fibre ports (M88, ADR
   0041). The Parts page shows SFP rows on every row whose port plan has fibre. A typed total is
   stored as the spare in the row's own port plan, or as the row's SFP spare for an EXT switch's
@@ -122,6 +151,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Projects, the Library and every check open faster: the library and device files are parsed
+  with libyaml, about eight times faster than before, with the same result (N3).
 - Build: the buttons read "Build a draft" and "Build as issued…", each with a line saying what it
   does. The result reads "Draft written." or "Rev B issued.". An issue line gives the rev, the
   last issue and whether the substation was edited since, and the last result clears once the

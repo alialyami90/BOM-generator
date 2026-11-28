@@ -30,7 +30,7 @@
       LM.state = 'loading';
       const current = () => LM.key === key;
       Bridge.call('loose_material', S.project.file, S.sub)
-        .then((d) => { if (current()) reset(d); }).catch((err) => { if (current()) { LM.error = err; toast(err.message, 'error'); } })
+        .then((d) => { if (current()) { reset(d); LM.error = null; } }).catch((err) => { if (current()) { LM.error = err; if (LM.data) toast(err.message, 'error'); } })  // with no list, the failure block says it (plan G2)
         .then(() => { if (current()) { LM.state = 'loaded'; App.render(); } });
     }
     return LM.state === 'loaded' ? LM : null;
@@ -68,7 +68,7 @@
   SCREENS.loose = () => {
     if (!real()) return `<div class="page">${pageHead('Loose material', LEDE)}<div class="empty"><b>Open a substation first.</b></div></div>`;
     const l = load();
-    if (!l || !l.data) return `<div class="page">${pageHead('Loose material', l && l.error ? esc(l.error.message) : 'Reading the list…')}</div>`;
+    if (!l || !l.data) return `<div class="page">${LM.error ? pageHead('Loose material', LEDE) + App.failure({ title: 'Could not read the loose material', doing: 'reading the loose material', error: LM.error, cache: LM }) : pageHead('Loose material', 'Reading the list…')}</div>`;
     const d = l.data;
     if (d.reason) return `<div class="page">${pageHead('Loose material', LEDE)}${banner('bad', `<b>The list cannot be shown.</b> ${esc(d.reason)}.`, '<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>')}</div>`;
     const head = pageHead('Loose material', LEDE, ADD());
