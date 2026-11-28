@@ -138,7 +138,7 @@ replaced entry "superseded by …".
   last line in a variable and branch on it; write the full output to a file so the failure can
   be read. And read the `ruff` lines, not only the pytest line: a lint error went to a PR that
   said "ruff clean".
-- **A heredoc turns `\n` and `›` in inline Python into the real character** (again, three
+- **A heredoc turns `\n` and `\u203a` in inline Python into the real character** (the Edit tool does the same to `\u203a`) (again, three
   times in one day). Write an edit script to a file with the Write tool and run it with the
   repo path as its argument.
 - **Two agents reported the same pytest summary line to the hundredth of a second.** They had
