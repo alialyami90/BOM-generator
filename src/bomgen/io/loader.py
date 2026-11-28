@@ -29,6 +29,7 @@ from bomgen.io.references import (
     panel_issues,
     project_issues,
     rating_issues,
+    role_issues,
     socket_issues,
     substation_issues,
 )
@@ -444,6 +445,7 @@ def _generated_panel_issues(
         socket = housekeeping.get("socket") if isinstance(housekeeping, dict) else None
         issues += socket_issues(source, (*loc, "housekeeping", "socket"), socket, library)
         issues += rating_issues(source, generated_name(generated, loc), own, library, loc)
+        issues += role_issues(source, generated_name(generated, loc), own, library, loc)
     return issues
 
 

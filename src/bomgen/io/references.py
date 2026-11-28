@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
+from bomgen.engine.housekeeping import missing_roles
 from bomgen.engine.mcb import amps_list
 from bomgen.io.errors import Issue, Loc, format_location
 from bomgen.io.yaml_source import YamlSource
@@ -237,11 +238,41 @@ def rating_issues(
     return issues
 
 
+# The housekeeping parts a panel option asks for (ADR 0032): the option's path under
+# ``options``, the value that asks, and its label as the panel editor shows it (plan M124).
+ROLE_FIELDS: dict[str, tuple[Loc, object, str]] = {
+    "heater": (("housekeeping", "heater"), True, "Heater"),
+    "hygrostat": (("housekeeping", "hygrostat"), True, "Hygrostat"),
+    "smoke_detector": (("smoke_detector",), "supplied", "Smoke detector"),
+}
+
+
+def role_issues(
+    source: YamlSource,
+    name: str,
+    options: Mapping[str, object],
+    library: Library,
+    prefix: Loc = ("options",),
+) -> list[Issue]:
+    """Each housekeeping part ``options`` (found at ``prefix`` in ``source``) asks for that
+    the library has none of (plan M124), in the engineer's words: the panel's name, the
+    field's label and the reason."""
+    missing = missing_roles(library)
+    issues: list[Issue] = []
+    for role, (path, asks, label) in ROLE_FIELDS.items():
+        value: object = options
+        for key in path:
+            value = value.get(str(key)) if isinstance(value, Mapping) else None
+        if role in missing and type(value) is type(asks) and value == asks:
+            issues.append(_issue(source, (*prefix, *path), f"{name}, {label}: {missing[role]}"))
+    return issues
+
+
 def panel_issues(
     panel: Panel, source: YamlSource, library: Library, library_name: str
 ) -> list[Issue]:
-    """Unknown parts, port-plan keys matching no device, unknown grounding busbars, and MCB
-    ratings the catalogue set lacks."""
+    """Unknown parts, port-plan keys matching no device, unknown grounding busbars, MCB
+    ratings the catalogue set lacks, and housekeeping parts the library lacks."""
     issues: list[Issue] = []
     known_parts = set(library.part_ids())
     for index, device in enumerate(panel.devices):
@@ -265,8 +296,10 @@ def panel_issues(
             issues.append(_unknown_busbar(source, ("options", "grounding_busbars", index), busbar))
     socket_loc: Loc = ("options", "housekeeping", "socket")
     issues += socket_issues(source, socket_loc, panel.options.housekeeping.socket, library)
-    options = panel.options.model_dump(include=set(RATING_FIELDS) | {"housekeeping"})
+    read = set(RATING_FIELDS) | {"housekeeping", "smoke_detector"}
+    options = panel.options.model_dump(include=read)
     issues += rating_issues(source, panel.cabinet_name, options, library)
+    issues += role_issues(source, panel.cabinet_name, options, library)
     return issues
 
 
@@ -275,12 +308,13 @@ def mirror_issues(mirror: PanelMirror, source: YamlSource, library: Library) -> 
 
     A mirror inherits the busbars of the panel it mirrors, which ``panel_issues`` already
     checked there; only a list the mirror file sets itself is checked here. So are a chosen
-    socket and the MCB ratings.
+    socket, the MCB ratings and the housekeeping parts asked for.
     """
     housekeeping = mirror.options.get("housekeeping")
     socket = housekeeping.get("socket") if isinstance(housekeeping, dict) else None
     issues = socket_issues(source, ("options", "housekeeping", "socket"), socket, library)
     issues += rating_issues(source, mirror.cabinet_name, mirror.options, library)
+    issues += role_issues(source, mirror.cabinet_name, mirror.options, library)
     busbars = mirror.options.get("grounding_busbars")
     if not isinstance(busbars, list):
         return issues

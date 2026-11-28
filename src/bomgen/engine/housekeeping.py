@@ -52,6 +52,20 @@ def kit_counts(panel: Panel, ventilation: Ventilation) -> KitCounts:
     )
 
 
+OPTIONAL_ROLES = ("heater", "hygrostat", "smoke_detector")  # a panel option asks for each
+
+
+def missing_roles(library: Library) -> dict[str, str]:
+    """The optional roles the library's housekeeping catalogue has no part for, each with
+    the reason in the engineer's words (plan M124)."""
+    kit = library.catalogues.housekeeping
+    return {
+        role: f"This library has no {role.replace('_', ' ')} part"
+        for role in OPTIONAL_ROLES
+        if getattr(kit, role) is None
+    }
+
+
 def kit_role(panel: Panel, library: Library, role: str) -> HousekeepingRef:
     """A housekeeping role the panel's options ask for; an error when the library lacks it."""
     ref: HousekeepingRef | None = getattr(library.catalogues.housekeeping, role)

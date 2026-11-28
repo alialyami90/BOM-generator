@@ -76,13 +76,15 @@ def _library_catalogue_refs() -> set[str]:
     return refs
 
 
-# Files of records added by plan M102 under Q112 (a): parts the example library does not have, with
-# none, one or two alternative brands and a tier only where a distinct part exists. library-parts
-# turns them into shipped-library parts (M103); the example library never gets them (Q38).
+# Files of records added by plan M102 and M104 under Q112 (a): parts the example library does not
+# have, with none, one or two alternative brands and a tier only where a distinct part exists.
+# library-parts turns them into shipped-library parts (M103, M105); the example library never gets
+# them (Q38).
 FEATURE_FILES = {
     "fibre-feature-parts.yaml",
     "housekeeping-feature-parts.yaml",
     "mcb-ratings.yaml",
+    "new-class-parts.yaml",
 }
 
 
@@ -218,7 +220,8 @@ def test_switch_lists_port_groups_with_a_role_for_the_sizer(part_id: str) -> Non
 
 
 def test_only_switches_carry_port_groups() -> None:
-    with_groups = {r["part_id"] for r in RECORDS if "port_groups" in r["datasheet"]}
+    # a new record (plan M104, Q112 (a)) may list the port groups of a router, converter or server
+    with_groups = {r["part_id"] for r in RECORDS if "port_groups" in r["datasheet"]} - FEATURE_IDS
     assert with_groups == set(_library_switches())
 
 
@@ -461,3 +464,81 @@ def test_m102_the_redbox_and_converter_alternatives_list_port_groups() -> None:
         assert group["speed"] in PORT_SPEEDS
         assert group["kind"] in PORT_KINDS
         assert group["usable_for"] in PORT_ROLES
+
+
+# --- Plan M104: records for new device classes (Q112, Q113, M94) -------------------------------
+
+NEW_CLASS_RECORDS = yaml.safe_load((DB_DIR / "new-class-parts.yaml").read_text(encoding="utf-8"))[
+    "records"
+]
+NEW_CLASS_CATEGORIES = {
+    "kvm", "console", "gateway", "rtac", "gps_clock", "component", "workstation", "monitor",
+    "peripheral", "redbox", "media_converter", "patch_panel", "cable", "network_switch",
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("record", NEW_CLASS_RECORDS, ids=_ids(NEW_CLASS_RECORDS))
+def test_m104_a_new_class_record_names_the_library_category_it_becomes(
+    record: dict[str, Any],
+) -> None:
+    assert record["datasheet"]["ratings"]["library_category"] in NEW_CLASS_CATEGORIES
+
+
+@pytest.mark.parametrize("record", NEW_CLASS_RECORDS, ids=_ids(NEW_CLASS_RECORDS))
+def test_m104_a_rack_mount_monitor_or_console_is_a_console_never_a_monitor(
+    record: dict[str, Any],
+) -> None:
+    # M94: `monitor` and `peripheral` are desk parts the layout puts in no generated panel
+    ratings = record["datasheet"]["ratings"]
+    if ratings["library_category"] in {"monitor", "peripheral"}:
+        assert record["datasheet"]["mounting_kind"] == "external"
+    if record["datasheet"]["mounting_kind"] == "rack" and "LCD" in record["description"]:
+        assert ratings["library_category"] in {"console", "kvm"}
+
+
+@pytest.mark.parametrize("record", NEW_CLASS_RECORDS, ids=_ids(NEW_CLASS_RECORDS))
+def test_m104_a_powered_new_part_states_supply_voltage_and_where_the_power_comes_from(
+    record: dict[str, Any],
+) -> None:
+    ratings = record["datasheet"]["ratings"]
+    assert ratings["supply_type"] in SUPPLY_TYPES
+    if ratings["supply_type"] == "none":
+        assert "power" not in record["datasheet"]
+        return
+    assert ratings["nominal_voltage_v"] > 0
+    assert ratings["power_basis"] in POWER_BASES
+    assert ratings["power_note"]
+    assert record["datasheet"]["power"]["input"]
+    assert _is_number(
+        record["datasheet"]["power"].get("max_w", record["datasheet"]["power"].get("typical_w"))
+    )
+
+
+def test_m104_a_ruggedcom_part_takes_the_make_siemens() -> None:
+    for record in NEW_CLASS_RECORDS:
+        if "RUGGEDCOM" in record["datasheet"]["full_name"]:
+            assert record["make"] == "Siemens"
+
+
+def test_m104_every_new_network_part_lists_port_groups_the_sizing_can_read() -> None:
+    network = [
+        r
+        for r in NEW_CLASS_RECORDS
+        if r["datasheet"]["ratings"]["library_category"]
+        in {"gateway", "gps_clock", "component", "network_switch", "redbox", "media_converter"}
+        and r["datasheet"]["mounting_kind"] in {"rack", "din_rail"}
+    ]
+    assert network
+    for record in network:
+        groups = record["datasheet"]["port_groups"]
+        assert groups, record["part_id"]
+        for group in groups:
+            assert group.keys() >= PORT_GROUP_KEYS, group
+            assert group["speed"] in PORT_SPEEDS
+            assert group["kind"] in PORT_KINDS
+            assert group["usable_for"] in PORT_ROLES
+
+
+def test_m104_a_kvm_or_console_record_exists_for_the_layout_rule() -> None:
+    categories = {r["datasheet"]["ratings"]["library_category"] for r in NEW_CLASS_RECORDS}
+    assert {"kvm", "console"} <= categories
