@@ -72,6 +72,15 @@ def test_preview_lists_every_check_and_the_contents(
     assert preview.manifest.library_name == "psa-devices"
 
 
+def test_n11_26_the_preview_names_the_project_as_its_project_yaml_does(
+    workspace: Path, package: Path, store: LibraryStore
+) -> None:
+    """polish-v07 N11.26: the review says the project's name, not its folder id."""
+    preview = preview_project_import(package, workspace=workspace, store=store)
+
+    assert preview.name == "JAFURAH JFGP2 PKG.3"
+
+
 def test_a_good_package_for_a_new_project_can_be_imported(
     tmp_path: Path, workspace: Path, package: Path, store: LibraryStore
 ) -> None:
