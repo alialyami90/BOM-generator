@@ -29,7 +29,7 @@
   /* ADR 0040: a risky override warns until it has a reason; the reason is edited where the override is listed. */
   const reasonable = (i) => i.check === 'override' && (open(i) || !!(i.values && i.values.reason));
 
-  /* One cached answer per (project file, substation id); "Run checks again" and a build reload it. */
+  /* One cached answer per (project file, substation id); a save, a change on disk and a build as issued reload it. */
   function cache(name, call) {
     const c = cache[name] || (cache[name] = { key: '', state: 'idle', data: null, error: null });
     const key = `${S.project.file}#${S.sub}`;
@@ -38,21 +38,14 @@
       c.state = 'loading';
       const current = () => c.key === key;
       call().then((d) => { if (current()) { c.data = d; c.error = null; } }).catch((err) => { if (current()) { c.error = err; if (c.data) toast(err.message, 'error'); } })  // with no answer, the failure block says it (plan G2)
-        .then(() => { if (current()) { c.state = 'loaded'; summarize(); App.render(); } });
+        .then(() => { if (current()) { c.state = 'loaded'; App.render(); } });
     }
     return c.state === 'loaded' || c.data ? c : null;  // a reload keeps showing the last answer
   }
   const reload = (name) => { if (cache[name]) cache[name].state = 'idle'; };
-  App.onDiskChange(() => { Object.keys(cache).forEach(reload); });
-  /* The nav and status bar show the last answer for this substation. */
-  function summarize() {
-    const c = cache.checks && cache.checks.data, t = cache.target && cache.target.data;
-    const problems = (c || t || {}).problems;
-    if (!problems) return;
-    S.verify = { key: `${S.project.file}#${S.sub}`, errors: problems.filter((p) => p.level === 'error').length,
-      warnings: problems.filter((p) => p.level === 'warning').length + (c ? c.engine.items.filter(open).length : 0),
-      failed: !!(c && c.engine.failed) };
-  }
+  App.onDiskChange(() => reload('target'));
+  /* Plan G9: the checks are the shell's one answer, the one the rail and the status bar show; it runs them. */
+  cache.checks = App.checks;
   /* Plan G2: while the cache holds an error the failure block stands in for the page, also while it retries. */
   const waiting = (title, c, lede, failed) => `<div class="page">${c && c.error ? pageHead(title) + App.failure({ ...failed, error: c.error, cache: c }) : pageHead(title, lede)}</div>`;
 
@@ -60,20 +53,17 @@
   let level = 'all'; let levelKey = ''; let running = false;
   SCREENS.checks = () => {
     if (!real()) return `<div class="page">${pageHead('Checks')}<div class="empty"><b>Open a substation first.</b></div></div>`;
-    const c = cache('checks', () => Bridge.call('run_checks', S.project.file, S.sub)
-      .finally(() => { if (running) { running = false; toast('Checks finished'); } }));
-    if (!c || !c.data) return waiting('Checks', cache.checks, 'Loading the files and running the checks…', { title: 'Checks could not run', doing: 'running the checks', checks: false });
+    App.readiness();  // runs the checks when there is no answer for these files
+    const c = App.checks;
+    if (!c.data) return waiting('Checks', c, 'Loading the files and running the checks…', { title: 'Checks could not run', doing: 'running the checks', checks: false });
     if (levelKey !== c.key) { level = 'all'; levelKey = c.key; }  // each substation opens on every problem
     const { problems, engine } = c.data;
-    const flagged = engine.items.filter(open).length;
     const errors = problems.filter((p) => p.level === 'error').length, warnings = problems.length - errors;
     const shown = problems.filter((p) => level === 'all' || p.level === (level === 'errors' ? 'error' : 'warning'));
-    const head = errors ? banner('bad', `<b>${plural(errors, 'error')} must be fixed before you can build.</b> Warnings do not block a build.`)
-      : engine.failed ? banner('bad', '<b>An engine check failed.</b> The workbook can still be built; read the failed checks below first.', '<a class="btn btn--secondary btn--sm" href="#/build">Go to Build</a>')
-      : banner('ok', `<b>No errors.</b> You can build the workbook.${warnings || flagged ? ` ${[warnings && plural(warnings, 'warning'), flagged && plural(flagged, 'engine flag')].filter(Boolean).join(' and ')} worth reading first.` : ''}`, '<a class="btn btn--primary btn--sm" href="#/build">Go to Build</a>');
+    const busy = running || c.slow;  // docs/ui/states.md 5.1 Checking: the page keeps the last answer
     return `<div class="page">${pageHead('Checks', 'Problems in the input files, then the engine\'s own checks on the result.',
-      `<button class="btn btn--secondary" data-action="checks-rerun" ${running ? 'aria-busy="true" disabled' : ''}>${running ? '<span class="spinner"></span>Checking…' : icon('refresh') + 'Run checks again'}</button>`)}
-      ${head}
+      `<button class="btn btn--secondary" data-action="checks-rerun" ${busy ? 'aria-busy="true" disabled' : ''}>${busy ? '<span class="spinner"></span>Checking…' : icon('refresh') + 'Run checks again'}</button>`)}
+      ${checksBanner(c.data.readiness)}
       <div class="toolbar" style="margin-top:var(--space-5)"><h2 style="margin-right:var(--space-3)">Problems</h2>
         ${problems.length < 2 ? '' : [['all', `All ${problems.length}`], ['errors', `Errors ${errors}`], ['warnings', `Warnings ${warnings}`]].map(([k, t]) => `<button class="chip" aria-pressed="${level === k}" data-action="checks-level" data-v="${k}">${t}</button>`).join('')}</div>
       ${!problems.length ? '<p class="muted">The input files load without problems.</p>' : `<div class="table-wrap"><table class="table"><thead><tr><th style="width:100px">Level</th><th>Where</th><th>What is wrong</th><th style="width:170px"><span class="sr-only">Action</span></th></tr></thead><tbody>
@@ -86,6 +76,14 @@
       ${engine.run ? engineTable(engine.items) : `<p class="muted">${esc(engine.reason)} Then run the checks again.</p>`}
       ${unusedTable(c.data.unused || [])}</div>`;
   };
+  /* docs/ui/states.md 5.1: the readiness line, in the engine's state */
+  function checksBanner(r) {
+    const n = r.counts;
+    if (r.state === 'blocked') return banner('bad', `<b>${plural(n.errors, 'error')} ${n.errors === 1 ? 'blocks' : 'block'} the build.</b> Fix ${n.errors === 1 ? 'it' : 'them'} below; the checks run again when you save.`);
+    if (r.state === 'do_not_issue') return banner('bad', `<b>${plural(n.failed, 'check')} failed. Do not issue.</b> You can still build a draft.`, '<a class="btn btn--secondary btn--sm" href="#/build">Go to Build</a>');
+    if (r.state === 'partly_checked') return banner('info', `<b>${plural(n.skipped, 'check')} skipped.</b> The others passed or are listed below. A skipped check says what it needs.`);
+    return banner('ok', `<b>Ready.</b> No errors, no failed checks.${n.warnings ? ` ${plural(n.warnings, 'warning')} to read first.` : ''}`, '<a class="btn btn--primary btn--sm" href="#/build">Go to Build</a>');
+  }
   function engineTable(items) {
     if (!items.length) return '<p class="muted">The engine has nothing to check in this substation yet.</p>';
     const groups = [...new Set(items.map((i) => i.check))];
@@ -101,7 +99,7 @@
     <p class="muted small">No warning matches these any more. They stay in the file until you remove them.</p>
     <div class="table-wrap" style="margin-top:var(--space-3)"><table class="table"><thead><tr><th>Check</th><th style="width:110px">Panel</th><th>Subject</th><th>Reason</th><th style="width:110px"><span class="sr-only">Action</span></th></tr></thead><tbody>
       ${list.map((a) => `<tr><td>${esc(CHECKS[a.check] || a.check)}</td><td class="mono small">${esc(a.panel_id || '—')}</td><td class="wrap">${esc(a.subject || '')}</td><td class="wrap">${esc(a.reason)}</td><td><button class="btn btn--ghost btn--sm" data-action="checks-unaccept" data-i="${a.index}">${icon('trash')}Remove</button></td></tr>`).join('')}</tbody></table></div>`);
-  const rechecked = (page) => { cache.checks.data = page; reload('target'); summarize(); App.render(); };
+  const rechecked = (page) => { App.checked(page); reload('target'); App.render(); };
   ACTIONS['checks-accept'] = (el) => {
     const i = cache.checks.data.engine.items[+el.dataset.i];
     dialog({ title: 'Accept this warning?', body: `<div class="form"><p>${esc(CHECKS[i.check] || i.check)}${i.panel_id ? ` · <span class="mono">${esc(i.panel_id)}</span>` : ''}: ${esc(i.message)}</p>
@@ -135,7 +133,11 @@
   const goto = (i) => (i.values && i.values.field ? ` <button class="btn btn--secondary btn--sm" data-action="checks-field" data-loc="${esc(i.values.field)}">Go to the field</button>` : '');
   ACTIONS['checks-field'] = (el) => { App.fix({ file: 'substation.yaml', location: el.dataset.loc }); };
   ACTIONS['checks-level'] = (el) => { level = el.dataset.v; App.render(); };
-  ACTIONS['checks-rerun'] = () => { running = true; reload('checks'); reload('target'); App.render(); };
+  ACTIONS['checks-rerun'] = () => {
+    running = true; reload('target');
+    App.recheck().then(() => { running = false; toast('Checks finished'); App.render(); });
+    App.render();
+  };
   ACTIONS['checks-goto'] = (el) => {
     App.fix(cache.checks.data.problems[+el.dataset.i]);
   };
@@ -153,15 +155,16 @@
     return B.state !== 'done' || !B.recheck;
   }
   App.onDiskChange(() => { B.recheck = true; });
-  window.addEventListener('hashchange', () => { if (App.route().a === 'build' && cache.target) { B.recheck = true; reload('target'); App.render(); } });
+  window.addEventListener('hashchange', () => { if (App.route().a === 'build' && cache.target && cache.target.state === 'loaded') { B.recheck = true; reload('target'); App.render(); } });
   SCREENS.build = () => {
     if (!real()) return `<div class="page">${pageHead('Build')}<div class="empty"><b>Open a substation first.</b></div></div>`;
     const c = cache('target', () => Bridge.call('build_target', S.project.file, S.sub));
     if (!c || !c.data) return waiting('Build', cache.target, 'Reading the substation…', { title: 'Could not read the substation for the build', doing: 'reading the substation for the build' });
     const t = c.data;
     if (B.key !== c.key) Object.assign(B, { key: c.key, state: 'ready', result: null, error: null, name: t.file_name || '', folder: t.folder, compare: false, previous: '' });
-    const errors = t.problems.filter((p) => p.level === 'error').length, warnings = t.problems.length - errors + t.flags;
-    const blocked = errors > 0, busy = B.state === 'building', shown = settle(c), line = issueLine(t);
+    const warnings = t.problems.filter((p) => p.level === 'warning').length + t.flags;
+    const r = App.readiness(), errors = r.state === 'blocked' ? r.counts.errors : 0;  // plan G9: the rail's answer
+    const busy = B.state === 'building', shown = settle(c), line = issueLine(t), head = readinessLine(r);
     let result = '';
     if (busy) result = `<div class="stack" style="max-width:520px"><h3>Building…</h3><div class="progress progress--busy" role="progressbar" aria-label="Build progress"><i></i></div>
       <p class="muted small">Loading the inputs, running the engine, building the sheets, then writing the workbook. This takes a few seconds.</p></div>`;
@@ -170,9 +173,9 @@
     if (B.state === 'failed') result = banner('bad', `<b>The workbook was not written.</b> ${esc(B.error.message)}`);
     if (B.state === 'done' && shown) result = done(B.result);
     return `<div class="page">${pageHead('Build', 'Write this substation\'s workbook once the checks are clear.')}
-      ${blocked ? banner('bad', `<b>${plural(errors, 'error')} ${errors === 1 ? 'blocks' : 'block'} the build.</b> Fix ${errors === 1 ? 'it' : 'them'} under Checks, then come back.`, '<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>') : ''}
+      ${head}
       ${line ? `<p class="build-issue-line" aria-live="polite">${line}</p>` : ''}
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:var(--space-6);align-items:start;margin-top:${blocked ? 'var(--space-5)' : '0'}">
+      <div class="build-grid${head ? ' build-grid--after' : ''}">
       <div>
         <div class="form" style="max-width:640px">
           ${field('File name', editable(input('b-name', B.name, { mono: true })), t.file_name ? (B.name === t.file_name ? 'From the pattern in Settings → Output.' : `The pattern in Settings → Output gives <span class="mono">${esc(t.file_name)}</span>.`) : 'The pattern in Settings → Output gives the name once the files load.')}
@@ -191,6 +194,17 @@
       <aside><h3>This workbook contains</h3>${t.sheets ? `<ul class="checklist" style="margin-top:var(--space-3)">${t.sheets.map((s) => `<li>${icon('preview')}<span>${s.cabinet ? `Sheet ${esc(s.name)}: ${esc(s.cabinet)}` : esc(s.name)}</span></li>`).join('')}</ul>` : '<p class="muted small" style="margin-top:var(--space-2)">The sheets are listed once the files load without errors.</p>'}
         <dl class="kv" style="margin-top:var(--space-4);grid-template-columns:120px 1fr"><dt>Library</dt><dd>${esc(t.library.name)} ${esc(t.library.version)}</dd><dt>Revision</dt><dd>${esc(t.revision || '—')}${t.issue.refusal ? ' (issued)' : ''}</dd><dt>Warnings</dt><dd>${warnings ? `${warnings} (do not block)` : 'None'}</dd></dl></aside></div></div>`;
   };
+  /* Plan G9, docs/ui/states.md 5.5: the readiness line, from the same answer as Checks and the rail. */
+  function readinessLine(r) {
+    const n = r.counts || {}, to = '<a class="btn btn--secondary btn--sm" href="#/checks">Open Checks</a>';
+    if (r.state === 'could_not_run') return App.failure({ title: 'Checks could not run', doing: 'running the checks', error: App.checks.error, cache: App.checks });
+    if (r.state === 'blocked') return banner('bad', `<b>${plural(n.errors, 'error')} ${n.errors === 1 ? 'blocks' : 'block'} the build.</b> Fix ${n.errors === 1 ? 'it' : 'them'} under Checks, then come back.`, to);
+    if (r.state === 'do_not_issue') return banner('bad', `<b>${plural(n.failed, 'check')} failed. Do not issue.</b> You can build a draft; Build as issued… will refuse.`, to);
+    if (r.state === 'partly_checked') return banner('info', `<b>${plural(n.skipped, 'check')} skipped.</b> Build a draft to read the full report.`, to);
+    if (r.state === 'not_checked') return banner('info', '<b>Not checked yet.</b> The build runs its own check report.', to);
+    if (r.state === 'checking') return banner('info', '<b>Checking…</b>', to);
+    return '';  // Ready: the issue line says the rest
+  }
   /* Plan G11, docs/ui/states.md 5.5: the issue line, worded from the engine's facts. */
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const day = (iso) => { const [y, m, d] = iso.split('-'); return `${+d} ${MONTHS[m - 1]} ${y}`; };
@@ -246,7 +260,7 @@
     B.state = 'building'; B.issue = issue; App.render();
     Bridge.call('build_workbook', S.project.file, S.sub, B.folder, B.name, B.compare && B.previous ? B.previous : null, replace, issue || null)
       .then((r) => {
-        Object.assign(B, { state: 'done', result: r, issue: null }); reload('checks');
+        Object.assign(B, { state: 'done', result: r, issue: null });  // an issue writes the register: the shell sees it (plan G9)
         if (!r.checks.failed_count) toast(r.issued ? `Rev ${r.issued.rev} issued` : 'Draft written');  // a failed check: the alert says it
         if (r.issued) { reload('target'); App.preview.reload(); }
         if (B.open && !r.checks.failed_count) Bridge.call('open_file', r.path).catch((err) => toast(err.message, 'error'));

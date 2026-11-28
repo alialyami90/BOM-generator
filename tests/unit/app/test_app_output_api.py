@@ -13,7 +13,7 @@ import pytest
 import xlsxwriter.workbook
 
 from bomgen import build, pdf
-from bomgen.app import api
+from bomgen.app import api, output
 from bomgen.engine.errors import EngineError
 from bomgen.io import lifecycle
 from bomgen.io.yaml_source import read_yaml
@@ -124,6 +124,105 @@ def test_checks_list_input_errors_and_do_not_run_the_engine(app: api.Api, projec
 
 def test_checks_of_an_unknown_substation_are_refused(app: api.Api, project: Path) -> None:
     assert refused(app.run_checks(str(project), "nope")) == "not_found"
+
+
+# -- Readiness (plan G9, docs/ui/states.md section 4): one meaning, decided here --
+
+WARNING = {"level": "warning", "file": "s.yaml", "location": "library", "message": "old"}
+ERROR = {"level": "error", "file": "s.yaml", "location": "equipment", "message": "no parts"}
+
+
+def _item(status: str, accepted: str | None = None) -> CheckItem:
+    """A check item; ``model_construct`` lets a test use ``skipped``, which G13 adds."""
+    known: dict[str, Any] = {s.value: s for s in CheckStatus}
+    return CheckItem.model_construct(
+        check="airflow",
+        status=known.get(status, status),
+        panel_id="psa1",
+        message="m",
+        values={},
+        accepted=accepted,
+    )
+
+
+def _report(*statuses: str) -> CheckReport:
+    return CheckReport.model_construct(items=tuple(_item(s) for s in statuses))
+
+
+def test_g9_readiness_is_blocked_by_an_error() -> None:
+    assert output.readiness([ERROR, WARNING], None) == {
+        "state": "blocked",
+        "counts": {"errors": 1, "failed": 0, "warnings": 1, "skipped": 0},
+    }
+
+
+def test_g9_readiness_is_blocked_when_the_engine_stopped_with_no_input_error() -> None:
+    """No report and no located error: the engine stopped, so the build cannot run, and its
+    stop is the one error the count names."""
+    assert output.readiness([WARNING], None)["state"] == "blocked"
+    assert output.readiness([WARNING], None)["counts"]["errors"] == 1
+
+
+def test_g9_readiness_is_do_not_issue_with_a_failed_check_and_no_error() -> None:
+    assert output.readiness([], _report("fail", "fail", "warn", "skipped", "pass")) == {
+        "state": "do_not_issue",
+        "counts": {"errors": 0, "failed": 2, "warnings": 1, "skipped": 1},
+    }
+
+
+def test_g9_readiness_is_partly_checked_with_a_skipped_check_and_no_failure() -> None:
+    assert output.readiness([], _report("skipped", "warn", "pass")) == {
+        "state": "partly_checked",
+        "counts": {"errors": 0, "failed": 0, "warnings": 1, "skipped": 1},
+    }
+
+
+def test_g9_readiness_is_ready_with_only_warnings_left() -> None:
+    """Warnings never change Ready; an accepted warning is not counted (ADR 0036)."""
+    report = CheckReport.model_construct(
+        items=(_item("pass"), _item("warn"), _item("warn", accepted="agreed"))
+    )
+    assert output.readiness([WARNING], report) == {
+        "state": "ready",
+        "counts": {"errors": 0, "failed": 0, "warnings": 2, "skipped": 0},
+    }
+
+
+def test_g9_run_checks_and_build_target_give_the_same_readiness(
+    app: api.Api, project: Path
+) -> None:
+    checks = ok(app.run_checks(str(project), "gis01"))
+    target = ok(app.build_target(str(project), "gis01"))
+
+    assert checks["readiness"]["state"] in {"ready", "do_not_issue", "partly_checked"}
+    assert target["readiness"] == checks["readiness"]
+    items = checks["engine"]["items"]
+    assert checks["readiness"]["counts"]["failed"] == sum(i["status"] == "fail" for i in items)
+
+
+def test_g9_a_substation_without_parts_reads_blocked(app: api.Api, project: Path) -> None:
+    lifecycle.create_substation(project, "b", "b")
+
+    for page in (ok(app.run_checks(str(project), "b")), ok(app.build_target(str(project), "b"))):
+        assert page["readiness"]["state"] == "blocked"
+        assert page["readiness"]["counts"]["errors"] == 1
+
+
+def test_g9_the_build_gives_the_readiness_of_its_own_check_report(
+    app: api.Api, project: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report = CheckReport(
+        items=tuple(
+            CheckItem(check="dc_main", status=s, panel_id="psa1", message="x")
+            for s in (CheckStatus.FAIL, CheckStatus.PASS)
+        )
+    )
+    monkeypatch.setattr(build, "check_report", lambda loaded, result: report)
+
+    result = ok(app.build_workbook(str(project), "gis01", str(tmp_path)))
+
+    assert result["readiness"]["state"] == "do_not_issue"
+    assert result["readiness"]["counts"]["failed"] == 1
 
 
 # -- Build --

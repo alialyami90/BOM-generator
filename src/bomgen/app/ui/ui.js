@@ -138,8 +138,9 @@
       <button class="bar-btn bar-btn--icon" data-action="theme" aria-label="Theme: ${S.theme}. Change theme" title="Theme: ${S.theme}">${icon(S.theme === 'dark' ? 'moon' : 'sun')}</button>
       <button class="bar-btn bar-btn--icon" data-action="help" aria-label="Help" title="Help">${icon('help')}</button>`;
   }
-  function navItem(href, ic, label, tail = '', tailCls = '', disabled = false, cur = false) {
-    return `<a href="${disabled ? '#' : href}" ${cur ? 'aria-current="page"' : ''} ${disabled ? 'aria-disabled="true" tabindex="-1" style="opacity:.45;pointer-events:none"' : ''}>${icon(ic)}<span>${label}</span>${tail ? `<span class="tail ${tailCls}">${tail}</span>` : ''}</a>`;
+  /* tip: the tail's tooltip; name: what the item's accessible name adds after its label (plan G9) */
+  function navItem(href, ic, label, tail = '', tailCls = '', disabled = false, cur = false, tip = '', name = '') {
+    return `<a href="${disabled ? '#' : href}"${name ? ` aria-label="${esc(label)}: ${esc(name)}"` : ''} ${cur ? 'aria-current="page"' : ''} ${disabled ? 'aria-disabled="true" tabindex="-1"' : ''}>${icon(ic)}<span>${label}</span>${tail ? `<span class="tail ${tailCls}"${tip ? ` title="${esc(tip)}"` : ''}>${tail}</span>` : ''}</a>`;
   }
   function renderNav() {
     const r = route().a, np = hasProject(), p = curProject();
@@ -148,10 +149,15 @@
     /* APP-24: "Not set up" until the first parts; else a count of rows whose part the library lacks, as on Checks */
     const unknown = () => { const sp = App.sub && App.sub.peek(); return sp && sp.parts ? sp.parts.rows.filter((x) => x.part_id && !x.known).length : 0; };
     const partsTail = !ns ? '' : noParts() ? `${icon('warn')}Not set up` : unknown() ? `${icon('error')}${unknown()} ${unknown() === 1 ? 'error' : 'errors'}` : '';
-    const v = ns && S.verify && S.verify.key === `${S.project.file}#${S.sub}` ? S.verify : null;  // the last checks of the open substation
-    const buildTail = v ? (v.errors ? `${icon('error')}Blocked` : `${icon('check')}Ready`) : '';
-    const checksTail = v ? (v.errors ? `${icon('error')}${v.errors} ${v.errors === 1 ? 'error' : 'errors'}` : v.failed ? `${icon('error')}Failed` : `${icon('check')}Clear`) : '';
-    const bad = !!v && (v.errors > 0 || v.failed);
+    /* docs/ui/states.md 5.2: Build's tail is the readiness word, Checks' the most serious count */
+    const rd = ns ? readiness() : null, counts = rd ? counted(rd.counts) : [], line = counts.map((x) => x.text).join(', ');
+    const moved = !!rd && rd.state === 'not_checked' && checks.moved;
+    const [bic, bword, bcls] = rd ? READY[rd.state] : [];
+    const buildTip = !rd ? '' : moved ? MOVED : [bword, line].filter(Boolean).join(', ');
+    const ran = !!rd && ['blocked', 'do_not_issue', 'partly_checked', 'ready'].includes(rd.state);
+    const [cic, cword, ccls] = !rd ? [] : counts.length ? [counts[0].ic, counts[0].text, counts[0].cls] : ran ? ['check', 'Passed', 'ok']
+      : rd.state === 'could_not_run' ? ['error', 'Could not run', 'bad'] : READY[rd.state];
+    const checksTip = !rd ? '' : moved ? MOVED : line || cword;
     const projTail = !np ? '' : p.status === 'bad' ? `${icon('error')}${p.statusText}` : p.status === 'warn' ? `${icon('warn')}1` : `${icon('check')}`;
     const switcher = np ? `<div class="nav-switch"><label class="sr-only" for="sub-switch">Substation</label><select class="select" id="sub-switch" data-action="sub-switch">${S.sub ? '' : '<option value="">Choose a substation…</option>'}${p.substations.map((x) => `<option value="${x.id}" ${x.id === S.sub ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : '';
     $('#nav').innerHTML = `
@@ -167,16 +173,16 @@
       ${navItem('#/loose', 'pkg', 'Loose material', App.looseCount && App.looseCount() != null ? String(App.looseCount()) : '', '', !ns, r === 'loose')}
       ${navItem('#/spares', 'shield', 'Spares', '', '', !ns, r === 'spares')}
       <div class="nav-group">Verify and issue</div>
-      ${navItem('#/checks', 'checks', 'Checks', checksTail, bad ? 'bad' : 'ok', !ns, r === 'checks')}
+      ${navItem('#/checks', 'checks', 'Checks', rd ? `${mark(cic)}${cword}` : '', ccls || '', !ns, r === 'checks', checksTip, moved ? `${cword}. ${MOVED}` : checksTip)}
       ${navItem('#/preview', 'preview', 'Workbook preview', '', '', !ns, r === 'preview')}
-      ${navItem('#/build', 'build', 'Build', buildTail, v && v.errors ? 'bad' : 'ok', !ns, r === 'build')}` : ''}
+      ${navItem('#/build', 'build', 'Build', rd ? `${mark(bic)}${bword}` : '', `${bcls || ''} tail--wrap`, !ns, r === 'build', buildTip, moved ? `${bword}. ${MOVED}` : buildTip)}` : ''}
       <div class="nav-foot">App ${S.app ? esc(S.app.version) : ''}<br>Works offline. Nothing leaves this PC.</div>`;
   }
   const saveState = () => (unsaved() ? `<span class="warn">${icon('warn')} Unsaved changes</span>` : '');
   function renderStatus() {
     const ns = hasSub(), np = hasProject(), p = curProject();
     $('#status').innerHTML = S.backend === 'no' ? `<span class="bad">${icon('error')} Engine not reachable</span>`
-      : ns ? `${saveState()}<span class="status-path mono" title="${esc(curSub().file)}">${esc(curSub().file)}</span><span class="sp"></span>`
+      : ns ? `${saveState()}<span class="status-path mono" title="${esc(curSub().file)}">${esc(curSub().file)}</span><span class="sp"></span>${checksButton()}`
       : np ? `${saveState()}<span class="status-path" title="${esc(p.path)}">${esc(p.path)}</span><span class="sp"></span><span>${p.substations.length} ${p.substations.length === 1 ? 'substation' : 'substations'}</span>`
       : `<span>No project open</span><span class="sp"></span><span>${S.firstRun ? 'Library: none installed' : ''}</span>`;
   }
@@ -430,7 +436,7 @@
   Bridge.call = (name, ...args) => {
     if (name === 'file_stamps') return call(name, ...args);
     calls += 1; busy += 1;
-    return call(name, ...args).finally(() => { busy -= 1; });
+    return call(name, ...args).finally(() => { busy -= 1; if (!busy) setTimeout(watch, 0); });  // a save? (plan G9)
   };
   const projectFile = () => (hasProject() && S.project.file) || null;
   window.addEventListener('blur', () => {
@@ -445,6 +451,7 @@
       if (calls !== before.at) return;
       const names = [...new Set(Object.keys({ ...before.s, ...now }).filter((k) => before.s[k] !== now[k]).map((k) => k.split('/').pop()))];
       if (!names.length) return;
+      stale();
       if (unsaved()) { disk = { names }; render(); return; }
       reloadAll().then(() => toast(`${diskNames(names)} changed on disk. Reloaded.`, 'refresh'));
     }).catch(() => {});
@@ -455,6 +462,70 @@
   ACTIONS['disk-reload'] = () => { GUARDS.filter((g) => g.screen === route().a).forEach((g) => g.reset()); disk = null; S.dirty = false; reloadAll().then(() => toast('Reloaded from disk', 'refresh')); };
   ACTIONS['disk-keep'] = () => { disk = null; render(); toast('Your changes stay. Saving writes them over the file.', 'info'); };
   window.addEventListener('hashchange', () => { if (disk && !unsaved()) disk = null; });
+
+  /* ---------- readiness of the open substation (docs/ui/states.md 4, 5.2 and 5.3; plan G9) ----------
+     The engine decides it (`readiness` in each run_checks answer); the shell keeps the last answer and says Not
+     checked, Checking… or Checks could not run while it has none. The checks run once a substation opens and again
+     after every save (decision D1 (a)). A save is any call after which the project's files changed: once the bridge
+     is quiet, the Bridge.call wrapper above reads the file stamps (`watch`). So no screen runs the checks itself, and
+     an unsaved draft, which writes nothing, changes nothing here. Checks and Build draw from this same answer. */
+  const checks = { key: '', state: 'idle', data: null, error: null, slow: false, moved: false };
+  let runs = 0, seen = null;  // the newest run; the stamps of the files it checks
+  const subKey = () => (S.backend === 'yes' && hasSub() && S.project.real ? `${S.project.file}#${S.sub}` : '');
+  const shown = () => { if (['checks', 'build'].includes(route().a)) render(); else { renderNav(); renderStatus(); } };  // conflict C8
+  function recheck() {  // resolves once the answer is in
+    const key = subKey();
+    if (!key) return Promise.resolve();
+    const n = ++runs, file = S.project.file;
+    if (checks.key !== key) Object.assign(checks, { key, data: null, error: null, moved: false });
+    Object.assign(checks, { state: 'loading', slow: false });
+    setTimeout(() => { if (n === runs && checks.state === 'loading') { checks.slow = true; shown(); } }, 300);
+    call('file_stamps', file).then((s) => { if (n === runs) seen = { key, s: JSON.stringify(s) }; }).catch(() => {});
+    return call('run_checks', file, S.sub)
+      .then((d) => { if (n === runs) Object.assign(checks, { data: d, error: null }); })
+      .catch((err) => { if (n === runs) Object.assign(checks, { data: null, error: err }); })  // the old counts go
+      .then(() => { if (n === runs) { Object.assign(checks, { state: 'loaded', slow: false, moved: false }); shown(); } });
+  }
+  function watch() {
+    const key = subKey();
+    if (busy || !key || checks.key !== key) return;
+    call('file_stamps', S.project.file).then((s) => {
+      if (busy || subKey() !== key || (seen && seen.key === key && seen.s === JSON.stringify(s))) return;
+      recheck();
+    }).catch(() => {});
+  }
+  /* An endpoint that answers with the checks page (accepting a warning) gives the answer directly. */
+  const checked = (page) => { runs += 1; Object.assign(checks, { key: subKey(), state: 'loaded', data: page, error: null, slow: false, moved: false }); };
+  const stale = () => { if (!subKey()) return; Object.assign(checks, { data: null, error: null }); recheck(); checks.moved = true; };  // the files changed behind the app
+  /* The open substation's readiness, { state, counts }: the engine's, or the shell's own while it has no answer. */
+  function readiness() {
+    const key = subKey();
+    if (!key) return null;
+    if (checks.key !== key || checks.state === 'idle') recheck();
+    if (checks.slow) return { state: 'checking' };
+    if (checks.error) return { state: 'could_not_run' };
+    if (!checks.data) return { state: 'not_checked' };
+    return checks.data.readiness;
+  }
+  const READY = { blocked: ['error', 'Blocked', 'bad'], do_not_issue: ['error', 'Do not issue', 'bad'], partly_checked: ['info', 'Partly checked', ''],
+    ready: ['check', 'Ready', 'ok'], not_checked: ['help', 'Not checked', ''], checking: ['', 'Checking…', ''], could_not_run: ['error', 'Checks could not run', 'bad'] };
+  const MOVED = 'The files changed. The checks run again.';
+  const COUNTED = [['errors', 'error', 'error', 'bad'], ['failed', 'failed', 'error', 'bad'], ['warnings', 'warning', 'warn', 'warn'], ['skipped', 'skipped', 'info', '']];
+  /* The count line's parts, most serious first, zero counts left out; failed and skipped take no s (states.md 2). */
+  const counted = (c) => COUNTED.filter(([k]) => c && c[k]).map(([k, one, ic, cls]) => ({ text: `${c[k]} ${one}${c[k] === 1 || !['error', 'warning'].includes(one) ? '' : 's'}`, ic, cls }));
+  const mark = (ic) => (ic ? icon(ic) : '<span class="spinner" aria-hidden="true"></span>');
+  /* The status bar's button to Checks (states.md 5.3): the count line, or the readiness word when there is nothing to count. */
+  function checksButton() {
+    const rd = readiness();
+    if (!rd) return '';
+    const counts = counted(rd.counts), w = counts.find((x) => x.ic === 'warn');
+    const [ic, text, cls] = rd.state === 'ready' ? ['check', `Ready${w ? ` · ${w.text}` : ''}`, 'ok']
+      : counts.length ? [counts[0].ic, counts.map((x) => x.text).join(' · '), counts[0].cls] : READY[rd.state];
+    const left = GUARDS.filter((g) => g.screen === route().a && g.dirty()).reduce((t, g) => t + g.changes(), 0);
+    const tip = rd.state === 'not_checked' && checks.moved ? MOVED
+      : left ? `These checks ran on the saved files. ${left} ${left === 1 ? 'change is' : 'changes are'} not saved.` : '';
+    return `<a class="status-checks" href="#/checks" aria-label="Checks: ${esc(text.replace(/ · /g, ', '))}. Open Checks."${tip ? ` title="${esc(tip)}"` : ''}><span class="status-checks-mark ${cls}">${mark(ic)}</span>${esc(text)}</a>`;
+  }
 
   /* ---------- keyboard: F6 moves between the rail, the page and the status bar; Ctrl+O opens a project (APP-27) ---------- */
   document.addEventListener('keydown', (e) => {
@@ -550,7 +621,7 @@
     };
     ACTIONS[o.prefix + 'save'] = () => { D.save(); };
     let then = null;  // where the person was going when the leave dialog opened
-    GUARDS.push({ screen: o.screen, dirty: () => D.dirty() && !D.saving, reset: () => D.reset(), ask: (next) => {
+    GUARDS.push({ screen: o.screen, dirty: () => D.dirty() && !D.saving, changes: () => n(D.draft), reset: () => D.reset(), ask: (next) => {
       then = next;
       const c = n(D.draft), bad = n(D.errors), why = bad ? `${bad} ${bad === 1 ? 'field needs' : 'fields need'} fixing before you can save.` : '';
       dialog({ title: 'Save the changes first?', body: `<p>You have ${c} unsaved change${c === 1 ? '' : 's'} on this page. They are saved to ${esc(o.file)}.</p>${bad ? `<p class="small" id="${o.prefix}leave-why" style="color:var(--color-danger-text);display:flex;gap:6px">${icon('error')}${esc(why)}</p>` : ''}`,
@@ -567,5 +638,5 @@
     return D;
   }
 
-  window.App = { onDiskChange, $, $$, esc, S, ACTIONS, SCREENS, badge, verified, banner, tabs, field, input, select, pageHead, dialog, closeDialog, toast, go, render, setAppInfo, checkList, route, hasProject, hasSub, curProject, curSub, renderStatus, draftForm, derived, changedField, changedCell, fixLine, whereToFix, fix, fixButtons, failure };
+  window.App = { onDiskChange, $, $$, esc, S, ACTIONS, SCREENS, badge, verified, banner, tabs, field, input, select, pageHead, dialog, closeDialog, toast, go, render, setAppInfo, checkList, route, hasProject, hasSub, curProject, curSub, renderStatus, draftForm, derived, changedField, changedCell, fixLine, whereToFix, fix, fixButtons, failure, checks, readiness, recheck, checked };
 })();

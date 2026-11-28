@@ -11,6 +11,7 @@ import csv
 import dataclasses
 import io
 import os
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -114,6 +115,7 @@ def checks_page(project_file: Path, substation_id: str, store: LibraryStore) -> 
     found = resolve(project_file, substation_id, store)
     engine: dict[str, Any] = {"run": False, "reason": None, "failed": False, "items": []}
     unused: list[dict[str, Any]] = []
+    report: CheckReport | None = None
     missing = _not_ready(found)
     if found.loaded is None:
         engine["reason"] = f"{_errors(found)} must be fixed before the engine checks run."
@@ -127,11 +129,41 @@ def checks_page(project_file: Path, substation_id: str, store: LibraryStore) -> 
         else:
             engine = {"run": True, "reason": None, "failed": report.failed, "items": report.items}
             unused = _unused(found.loaded, report)
+    problems = problems_of(project_file, found, store) + missing
     return {
-        "problems": problems_of(project_file, found, store) + missing,
+        "problems": problems,
         "engine": engine,
         "unused": unused,  # acceptances no warning matches any more (ADR 0036)
+        "readiness": readiness(problems, report),  # plan G9
     }
+
+
+def readiness(problems: Sequence[Mapping[str, Any]], report: CheckReport | None) -> dict[str, Any]:
+    """A substation's readiness (``docs/ui/states.md`` section 4, plan G9) from the loader's
+    located problems and the engine's check report, with the counts the screens show beside
+    it: ``{"state": "blocked" | "do_not_issue" | "partly_checked" | "ready", "counts":
+    {"errors", "failed", "warnings", "skipped"}}``. Without a report the engine did not
+    check and the build cannot run, so its stop counts as an error. A ``skipped`` check
+    (plan G13) keeps a substation from Ready."""
+    items = report.items if report is not None else ()
+    errors = sum(1 for p in problems if p["level"] == "error")
+    counts = {
+        "errors": errors if report is not None else max(errors, 1),
+        "failed": sum(1 for i in items if i.status == CheckStatus.FAIL),
+        "warnings": sum(1 for p in problems if p["level"] == "warning")
+        + (report.open_warnings if report is not None else 0),
+        "skipped": sum(1 for i in items if i.status == "skipped"),
+    }
+    state = (
+        "blocked"
+        if counts["errors"]
+        else "do_not_issue"
+        if counts["failed"]
+        else "partly_checked"
+        if counts["skipped"]
+        else "ready"
+    )
+    return {"state": state, "counts": counts}
 
 
 def _unused(loaded: LoadedSubstation, report: CheckReport) -> list[dict[str, Any]]:
@@ -152,6 +184,7 @@ def build_target(project_file: Path, substation_id: str, store: LibraryStore) ->
     loaded = found.loaded
     name = sheets = revision = inputs = None
     flags = 0
+    report: CheckReport | None = None
     issue: dict[str, Any] = {"refusal": None, "record": None}  # ADR 0036
     if loaded is not None:
         issue = _issue(loaded)
@@ -163,12 +196,13 @@ def build_target(project_file: Path, substation_id: str, store: LibraryStore) ->
             workbook = build_workbook(loaded, bom)
             report = check_report(loaded, bom)
         except EngineError:
-            pass  # Checks names the engine's problem; Build refuses with it
+            report = None  # Checks names the engine's problem; Build refuses with it
         else:
             flags = report.open_warnings
             cabinets = {panel.sheet_name: panel.cabinet_name for panel in loaded.panels}
             sheets = [{"name": s.name, "cabinet": cabinets.get(s.name)} for s in workbook.sheets]
     library = found.project.library
+    problems = problems_of(project_file, found, store) + _not_ready(found)
     return {
         "file_name": name,
         "folder": folder,
@@ -180,7 +214,8 @@ def build_target(project_file: Path, substation_id: str, store: LibraryStore) ->
         "include": sorted(loaded.substation.output.include) if loaded else [],  # ADR 0035
         "issue": issue,
         "inputs": inputs,  # plan G11: a build's result stands while its inputs are these
-        "problems": problems_of(project_file, found, store) + _not_ready(found),
+        "problems": problems,
+        "readiness": readiness(problems, report),  # plan G9
     }
 
 
@@ -409,6 +444,7 @@ def build_file(
         "issued": issued,
         "not_issued": not_issued,
         "inputs": inputs,  # plan G11: what it was built from, as build_target gives it
+        "readiness": readiness(problems_of(project_file, found, store), report),  # plan G9
     }
 
 
