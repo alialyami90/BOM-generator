@@ -1097,6 +1097,27 @@ def test_row_notes_on_parts_panels_loose_preview_and_build() -> None:
     assert "ACTIONS['build-notes'] = includeSheet('notes');" in verify
 
 
+def test_removing_a_used_vendor_list_asks_first_and_every_removal_offers_undo() -> None:
+    """G6 (M111): a used list is removed only from a dialog naming its substations (the
+    page's ``used_by`` holds their names), Cancel first; every removal's toast has Undo."""
+    js = (UI_DIR / "screens-projects.js").read_text(encoding="utf-8")
+    block = js[js.index("  const removeList = ") : js.index("  const reregister = ")]
+    ask = block[block.index("  ACTIONS['vl-remove'] = ") :]
+    assert "if (!users.length) return removeList(i);" in ask
+    assert "dialog({ title: `Remove ${esc(v.name)}?`" in ask
+    assert "${esc(andList(users))}" in ask
+    cancel = ask.index('<button class="btn btn--secondary" data-action="close">Cancel</button>')
+    assert cancel < ask.index('<button class="btn btn--danger" data-action="vl-remove-do"')
+    assert "{ closeDialog(); removeList(Number(el.dataset.i)); }" in ask
+    remove = block[: block.index("  ACTIONS['vl-remove'] = ")]
+    assert "Bridge.call('remove_vendor_list', curProject().file, i).then((r) => {" in remove
+    assert (
+        "toast(`Removed ${v.name}`, 'trash', "
+        "() => Bridge.call('restore_vendor_list', file, r.removed)"
+    ) in remove
+    assert 'style="' not in block
+
+
 def test_ied_schedule_sheet_switch_and_preview_tab() -> None:
     # plan M80: an optional IED Schedule sheet, chosen on Build, previewed as a tab.
     verify = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
@@ -1681,22 +1702,13 @@ def test_design_basis_sets_the_nameplate_text_of_a_redbox_and_a_media_converter(
     assert Tagging.model_validate({"nameplate_pattern": dict.fromkeys(keys, "{tag}")})
 
 
-def test_removing_a_used_vendor_list_asks_first_and_every_removal_offers_undo() -> None:
-    """G6 (M111): a used list is removed only from a dialog naming its substations (the
-    page's ``used_by`` holds their names), Cancel first; every removal's toast has Undo."""
-    js = (UI_DIR / "screens-projects.js").read_text(encoding="utf-8")
-    block = js[js.index("  const removeList = ") : js.index("  const reregister = ")]
-    ask = block[block.index("  ACTIONS['vl-remove'] = ") :]
-    assert "if (!users.length) return removeList(i);" in ask
-    assert "dialog({ title: `Remove ${esc(v.name)}?`" in ask
-    assert "${esc(andList(users))}" in ask
-    cancel = ask.index('<button class="btn btn--secondary" data-action="close">Cancel</button>')
-    assert cancel < ask.index('<button class="btn btn--danger" data-action="vl-remove-do"')
-    assert "{ closeDialog(); removeList(Number(el.dataset.i)); }" in ask
-    remove = block[: block.index("  ACTIONS['vl-remove'] = ")]
-    assert "Bridge.call('remove_vendor_list', curProject().file, i).then((r) => {" in remove
-    assert (
-        "toast(`Removed ${v.name}`, 'trash', "
-        "() => Bridge.call('restore_vendor_list', file, r.removed)"
-    ) in remove
-    assert 'style="' not in block
+def test_a_refused_mcb_rating_is_shown_on_its_field_when_the_panel_opens() -> None:
+    """Plan M106: the page's refused ratings become the field messages of the panel's form,
+    the hand-written one's or the generated panels' (scoped all or by number), keyed as the
+    form keys the option and the housekeeping branch rating."""
+    editor = (UI_DIR / "screens-panel-editor.js").read_text(encoding="utf-8")
+    assert "PE.page = p; seedRefused(p);" in editor
+    assert "D = gen ? PD : HD" in editor
+    assert "`${all ? 'all' : r.path[2]}.`" in editor
+    assert "`hk.${scope}${f.slice(1).join('.')}` : `o.${scope}${f[0]}`" in editor
+    assert "D.errors[k] = r.message" in editor

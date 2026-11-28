@@ -1530,7 +1530,9 @@ One PR each, test first, golden values unchanged. Each entry names the agent tha
   the firewall to `engine/network.py`'s, which hand-written panels use, moves three golden tests
   (psa1 and psa2 would get 10 cable managers, not the workbook's 9), so it waits for Q101.
   *Q101 answered (a) on 2026-11-27:* one rule, the layout's, everywhere; the example's
-  firewall rows set `cable_manager: false`, so the golden values hold. To build.
+  firewall rows set `cable_manager: false`, so the golden values hold. *Built:*
+  `engine/network.py` reads the layout's `CABLE_MANAGED`; ADR 0013 and the spec's group C
+  rule carry the dated note.
 - **M93 — Duplicate parts retired, data defects fixed.** *`device-research`, then `library-parts`;
   Q80.* Point 4. Found in psa-devices 1.17.0: 7 groups of true duplicates (six `FR-TRAN-SX.*` and
   `SFP-1G-SX-MM.*` pairs, and `FGR-60F.MOXA-MID` with `-HIGH`); 12 groups where one orderable item
@@ -1596,6 +1598,11 @@ One PR each, test first, golden values unchanged. Each entry names the agent tha
 - **M94 — Desk parts stay out of the cabinets.** *`panel-layout`; Q81.* Point 6. Reported by
   reading, to confirm first: a monitor or keyboard (0 U, "on the workstation desk") is placed as a
   0 U unit in a generated PSA cabinet and its row offers a rack priority and a panel. Size S.
+  *Built (#427):* confirmed by running it (a monitor and a
+  keyboard row landed in psa2 as 0 U units). The layout racks no `monitor` or `peripheral` part
+  (`engine/layout.py` `DESK`) and warns (`desk-part`) when no manual panel lists it; Parts offers
+  such a row no panel or rack priority. It changes R5: Ali accepted the ADR 0013 amendment
+  and answered Q102 (a) on 2026-11-27.
 
 **Order.** M82 first (a bug on every page). Then M83 and M89, which answer points 3 and 5 directly,
 with M85 and M84 beside them in `library-parts`. Then M86 and M87, then M90 and M91. M88 waits for
@@ -1656,6 +1663,38 @@ from the audit, the workflow review, the library expansion below and the UI crit
 asked for all of it to be closed ("I want everything to be closed"), from step 0 on. An item
 gets its milestone number (M106 on) when it is dispatched. Its decisions (D1 to D15) stay on the
 recommended answer, and each becomes a section 6 question when Ali answers it.
+
+Milestone numbers for the must-do items (handed out 2026-11-28; G19 is M102 and M103):
+
+- **M106** (G1) an MCB rating the set lacks is refused. *`panel-detailing`.*
+- **M107** (G2) a failed load is never a dead end. *Lead, with `ui-design`'s failure block.*
+- **M108** (G3) error toasts stay until dismissed. *Lead.*
+- **M109** (G4) dialogs focus the first field and Enter confirms. *Lead.*
+- **M110** (G5) focus survives a redraw. *Lead.*
+- **M111** (G6) removing a vendor list asks first or can be undone. *`setup-design-basis`.*
+- **M112** (G7) the window works below 1280 × 720. *Lead.*
+- **M113** (G8) one set of words for a check and for readiness. *`ui-design`.* **Done
+  (#447):** [`docs/ui/states.md`](ui/states.md) has the six states, readiness, what each
+  screen shows, the wording G10, G11, G13 and G17 use, the names "Panel layout" and
+  "Workbook preview" with the list of places to rename, and `components.md` has the failure
+  block for G2. Ali still has to read the page (G8's "done when"); Q114 to Q118.
+- **M114** (G9) readiness is never blank or out of date. *Lead, `issue-outputs`,
+  `setup-design-basis`; D1.*
+- **M115** (G10) a build with a failed check is not shown as a success. *`issue-outputs`.*
+- **M116** (G11) a draft and an issue cannot be confused. *`issue-outputs`; D2.*
+- **M117** (G12) the vendor-list and lifecycle checks read the built BOM. *Lead.*
+- **M118** (G13) a skipped check is said out loud. *Lead, `issue-outputs`.*
+- **M119** (G14) a part for another supply voltage is flagged. *Lead, `parts-network`,
+  `library-parts`; D3.*
+- **M120** (G15) a DC main at or below its largest branch is flagged. *`panel-detailing`;
+  D4 (Q110).*
+- **M121** (G16) an automatic SFP of another make is flagged. *Lead, `parts-network`.*
+- **M122** (G17) Checks and the layout screen stop contradicting each other.
+  *`panel-layout`, `ui-design`.*
+- **M123** (G18) the spares policy and the cord lengths can be typed in the app.
+  *`setup-design-basis`.*
+- **M124** (G20) the panel editor offers no housekeeping part the library lacks.
+  *`panel-detailing`.*
 
 ### M101–M105 — Library expansion (audit of 2026-11-27)
 
@@ -2199,7 +2238,8 @@ successor once research confirms them (recommended). (b) Merge the role copies i
 and move the role's values to the equipment row (a large change with its own ADR; it touches
 ADRs 0017, 0024 and 0030). (c) Leave the data as it is and only change the lists.
 
-**Q81 — Where a monitor and a keyboard go** (M94). *Open, to confirm first.* If the layout does
+**Q81 — Where a monitor and a keyboard go** (M94). *Answered (Ali, 2026-11-27): (a), built
+as M94 (#427), with Q102.* If the layout does
 place them as 0 U units in a PSA cabinet: (a) they stay with the workstation console, out of the
 generated cabinets (recommended). (b) They become loose material. (c) Keep today's placement.
 
@@ -2329,7 +2369,7 @@ has no role, so the cable suggestions take an L2 plan to be an L2 part's or any 
 uplinks; only `l3_uplinks_per_l2: 0` with an L1 part on the L2 row misreads it. (a) Not now
 (recommended, built). (b) The layout writes a role on each `DeviceInstance` (a model change).
 
-**Q101 — A firewall's cable manager in a hand-written panel** (M92). *Answered (Ali, 2026-11-27): (a); to build.* A
+**Q101 — A firewall's cable manager in a hand-written panel** (M92). *Answered (Ali, 2026-11-27): (a), built.* A
 generated panel gives a firewall a 1U cable manager (`engine/layout.py` `CABLE_MANAGED`, spec
 "Automatic panel layout"); a hand-written panel does not (`engine/network.py` `CABLE_MANAGED`,
 spec "Cable managers: 9 per network cabinet"). The example's psa1 and psa2 are hand-written and
@@ -2340,6 +2380,14 @@ hand-written panel with a firewall gains a cable manager). (b) Keep the two rule
 the spec. (c) The layout's rule drops the firewall too (generated panels lose one cable manager
 per firewall).
 
+**Q102 — Where a desk row reaches the BOM** (M94). *Answered (Ali, 2026-11-27): (a), as
+built (#427).* With the
+monitor and keyboard kept out of the generated cabinets: (a) the engineer lists them in the
+console panel, as the example's `ws` does, and the layout warns while none lists them
+(recommended: smallest, manual panels stay untouched by the layout, R7). (b) The build adds desk
+rows to the console panel by itself (a pipeline change, and a rule for a substation with no
+console panel). (c) Parts stops offering Monitor and Keyboard and mouse in Add a device (reverses
+M38, APP-23).
 **Q103 — An external link through the firewall in the cable suggestions** (M100). *Answered (Ali, 2026-11-27): (a), as built.* (a) No change: the suggestion stays switch to outside, the firewall's own cords come
 from its port plan (recommended). (b) Two cords: switch to firewall in the cabinet, firewall to
 outside at the link's length. (c) The cord starts from the firewall.
@@ -2390,3 +2438,24 @@ alternatives on new records.
 library already has, another only where none of them builds the device; Ali strikes or adds makes
 in the M104 table first (recommended). (b) Ali gives the approved vendor list first. (c) The
 researcher's choice.
+
+**Q114 — Who runs the checks for the Home and Project lists** (M113, M114). *Open; (a)
+assumed.* (a) The app runs them in the background for the substations a list shows, one at a
+time, so a row says Ready only when it is; about 3 s for 20 projects of 5 substations
+(recommended). (b) A row reads "Not checked" until its substation has been opened.
+
+**Q115 — One table or two on Checks** (M113). *Open; (a) assumed.* (a) One table "Checks" with
+one Item column and one State column (recommended; G8 asks for the one column). (b) Keep
+"Problems" and "Engine checks" as two tables, with the new words.
+
+**Q116 — Does a skipped check stop "Build as issued…"** (M113, M118). *Open; (a) assumed.*
+(a) No: the issue dialog warns "N checks were skipped" (recommended; the engine decides what
+stops an issue). (b) Yes, as a failed check does.
+
+**Q117 — The rail's longest readiness text** (M113, M114). *Open; to decide on the built app.*
+"Checks could not run" beside "Build" in the 216 px rail at 125 % scaling. (a) Keep it when
+it fits, else "Could not run" (recommended).
+
+**Q118 — *Copy details* on the failure block** (M113, M107). *Open; (a) assumed.* It puts the
+technical text (keys, file names) on the clipboard for whoever supports the app, without
+showing it on screen. (a) Keep the button (recommended). (b) Leave it out.
