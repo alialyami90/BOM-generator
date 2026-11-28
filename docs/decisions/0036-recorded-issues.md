@@ -21,6 +21,11 @@ the agent implementation plan reserves this ADR for milestone M66. The sheet its
    `checked`, `approved` (names as they were at issue) and `accepted_warnings` (a copy of the
    accepted warnings in force at issue, point 4). Revs are unique within a substation. The
    example has none, so golden values don't move.
+
+   *Added (2026-11-28, M116, gap closure G11):* a record also holds `inputs_sha256`, the
+   fingerprint of the inputs the workbook was built from, so the Build page can say whether
+   the substation was edited since the issue. It is absent on older records, for which that
+   is not known.
 2. **Build as issued.** A new Build page action next to Build. It asks for the description in a
    dialog, writes the workbook and its check report as Build does, hashes the file and appends
    the record with the register's rev, today's date and the names. It refuses when the register's

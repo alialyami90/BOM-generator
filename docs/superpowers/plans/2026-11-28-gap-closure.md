@@ -140,9 +140,9 @@ recommended option on all seven items in another session.
       new ADR and changes a make name in the golden values; Q101 (a); Q95 to Q97, Q100, Q103 to
       Q105 and Q108 confirmed; Q106, Q107 and Q109 to be built.
 - [x] Merge drafts #427, #434 and #430, the last as psa-devices 1.23.0.
-- [ ] Build M88 (`parts-network`), Q98 and Q99 (`device-research`, `library-parts`), Q101, Q106,
-      Q107 and Q109. *Merged: Q101 (#446), M88 (#452), Q98 and Q99 as psa-devices 1.24.0
-      (#455). Open: Q109 (#459), Q106 and Q107 as psa-devices 1.25.0 (#462).*
+- [x] Build M88 (`parts-network`), Q98 and Q99 (`device-research`, `library-parts`), Q101, Q106,
+      Q107 and Q109. *Q101 (#446), M88 (#452), Q98 and Q99 as psa-devices 1.24.0 (#455), Q109
+      (#459), Q106 and Q107 as psa-devices 1.25.0 (#462).*
 - [ ] Release v0.7.0 after all of it (Ali's answer). G1 is small and needs no decision, so it
       can ride in v0.7.0 if Ali wants.
 
@@ -183,7 +183,7 @@ No decision needed for any of these.
   - **Done when:** New project, New substation and Rename open with the caret in the name field
     and Enter presses the main button; delete dialogs keep Cancel as the default; an outside
     click closes only a dialog with nothing typed; the page behind is `inert`.
-- [ ] **G5. Focus survives a redraw.** (UI 8)
+- [x] **G5. Focus survives a redraw.** (UI 8) *M110, #467.*
   - **Proof:** by reading only: every `change` redraws the page (`ui.js:419-426`). The critique
     says to confirm it in the real app first.
   - **Owner:** lead. Ali or the installed app confirms the symptom first.
@@ -230,7 +230,8 @@ No decision needed for any of these.
   - **Owner:** `issue-outputs`.
   - **Done when:** the banner is red and reads "Written with N failed checks. Do not issue",
     the failures come first, and the workbook is not opened by itself.
-- [ ] **G11. A draft and an issue cannot be confused.** (UI 4) **Needs D2.**
+- [x] **G11. A draft and an issue cannot be confused.** (UI 4) **Needs D2.** *M116, #463,
+      on D2 (a).*
   - **Proof:** "Build workbook" is the main button and "Build as issued…" is explained by a
     tooltip; the last "Workbook written" banner stays after an edit
     (`screens-verify.js:145,170`).
@@ -263,7 +264,8 @@ No decision needed for any of these.
     station's, on a substation with no design basis; the example's own parts pass and the golden
     values hold; the picker option and *Use this instead* show the voltage, and a chip marks an
     alternative on another supply (rule 4).
-- [ ] **G15. A DC main at or below its largest branch is flagged.** (A2.2) **Needs D4 (Q110).**
+- [x] **G15. A DC main at or below its largest branch is flagged.** (A2.2) **Needs D4 (Q110).**
+      *M120, #465, on D4 (a).*
   - **Proof:** with the shipped library `psa3` and `ws` have a 6 A main over a 6 A branch and
     `dc_main` passes. `housekeeping.branch_ratings` can also put a 16 A branch under a 6 A CINC.
   - **Owner:** `panel-detailing`, lead (`checks.py:268`). After G17.
@@ -307,7 +309,8 @@ This step uses other agents than steps 1 and 2, so it can run beside them from t
     amended for C11 to C13.
   - **Done when:** the plan's five acceptance builds pass as tests, and its guards are in
     `tests/unit/test_shipped_library.py`.
-- [ ] **G20. The panel editor does not offer a housekeeping part the library lacks.** (A2.6)
+- [x] **G20. The panel editor does not offer a housekeeping part the library lacks.** (A2.6)
+      *M124, #458.*
   - **Proof:** the editor lists heater, hygrostat and smoke detector as choices
     (`screens-panel-editor.js:32,36`); choosing one stops the build. Still needed after M103,
     for a local library and for the 1.15.0 library installed today.
