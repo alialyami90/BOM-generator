@@ -86,16 +86,91 @@ compares the modified time of the open project and substation files.
 | Record | Entry point | What the person enters | What the app fills in |
 | --- | --- | --- | --- |
 | Project | Home › **New project…** (dialog) | Name, client (optional), device library (default: the active one), whether to add a first substation and its name | The folder, named from the project (shown, with "Change where projects are kept"), shared defaults from the spec, an empty document register, the library version stamp |
-| Substation | Project › Substations › **New substation…** (dialog), or **Create from this…** | Start from (blank, a project template (plan M55), or a copy), name; a blank one then shows *Cabinets and documents*: cabinet number, cabinet name and tag prefix patterns, enclosure (make, model, H × D × W, base frame height, cable entry), and number, revision and issue date of the BOM, power and heat documents, filled in from the previous substation or the example's values (plan M51) | Folder from the name, three calculation documents in the register; a value left as filled in from the seeds is marked assumed, and Checks warns while a document number is TBD |
+| Substation | Project › Substations › **New substation…** (dialog), or **Create from this…** | Step 1: name, start from (blank, a project template (plan M55), or a copy) and, for a blank one, the cabinet number, cabinet name and tag prefix patterns. Step 2, blank only: the design basis (DC and AC voltage, time synchronisation, Purdue scope, vendor list), prefilled and marked Assumed (plan N8, below) | Folder from the name; the enclosure and the three calculation documents from the previous substation or the example's values, marked assumed (plan M51), and three calculation documents in the register; Checks warns while a document number is TBD or a design value is assumed |
 | Template | Substation › Settings › General › **Save as template…** (dialog) | Name, description (optional) | `templates/<key>.yaml` in the project folder: design basis, brands, spares, panel look, parts and roles, loose items; no panels, documents or quantities |
 | Document | Project › Documents › **Add** (dialog) | Substation, name, number, revision, issue date | The register key |
 | Part row | Parts › **Add a device** (category menu) | The category; then the part, part number, quantity, A and B and overrides in the row | Role from the category; data from the library part |
 | Hand-written panel | Panels › **Add hand-written panel…** | Name, cabinet number, kind | Tag prefix, empty devices |
 
 A new substation opens on **Parts** with a **setup card** that lists what is left, in order: the number of
-field IEDs, a part for each device row, then "Show panel layout" (was "Generate preview"). Each step is done when its data exists.
+field IEDs, a part for each device row, confirm the design basis (plan N8, when a value is assumed), then "Show panel layout" (was "Generate preview"). Each step is done when its data exists.
 Creating never needs a path, a file name or YAML. The folder name of a substation is fixed once it
 exists; its **name** can change at any time (Rename), so file paths in a `.bomproj` do not move.
+
+### New substation: two steps (plan N8, M126)
+
+Decision D8 (a), conflicts C1 and UI critique 34. A new substation keeps the seeds the engine needs, but asks
+for the **design basis** before it is made and says which of its values nobody has confirmed. The dialog is
+two steps for **a blank substation**. A copy or a template is created from step 1 (it brings its own design
+basis, so nothing is asked twice). Component rules: [`components.md`](components.md) "Dialog" (two-step) and
+"Assumed mark"; the words Checks uses: [`states.md`](states.md) section 6.5.
+
+**Step 1 of 2, "New substation"** (five fields at most; the cabinet fields only for a blank one):
+
+| Field | Control | Notes |
+| --- | --- | --- |
+| Name | Text, required, **the first field** | "The folder is made from the name and stays the same if you rename it later." Empty on Next: marked, "Enter a name, for example GIS Substation 04.", focus stays |
+| Start from | Select: A blank substation, Template: …, A copy of … | Choosing a copy or a template hides the cabinet fields, shows what it takes ("A copy keeps the equipment, network, spares, design basis, design constants and loose material…") and turns Next into **Create substation** (and removes "Step 1 of 2") |
+| Cabinet number | Text, mono | "{n} is the panel number, for example {n:04d} for 0001." |
+| Cabinet name | Text, mono | |
+| Tag prefix | Text, mono | |
+
+The enclosure (make, model, three sizes, base frame, cable entry) and the three calculation documents (number,
+revision and issue date each) are **not asked in the dialog**: with them step 1 held 19 fields, which is over
+the limit the dialog component sets (it already did before this design). They are filled in from the previous
+substation, marked Assumed, and edited where they live: the panel's Enclosure tab (shared by all generated
+panels) and Project › Documents, whose "Assumed date" mark and *Confirm* already exist. A line under the
+cabinet fields says so. This is open question N8-1.
+
+**Step 2 of 2, "<Name>: design basis"**: five fields, the first with the caret when the step opens.
+
+| Field | Control | Prefilled from |
+| --- | --- | --- |
+| DC supply voltage, V | Number, mono | the previous substation, else the engine's standard (125) |
+| AC supply voltage, V | Number, mono | the previous substation, else the standard (230) |
+| Time synchronisation | Select, "Not stated" first | the previous substation, else the engine's standard if it has one |
+| Purdue scope | Select, "Not stated" first | as above |
+| Vendor list | Select of the project's lists, "None" first | the previous substation |
+
+- **The previous substation** is the one made last in this project, named by the API with the values. The
+  step's status line says where the values came from: "Filled in from GIS Substation 01." or "Filled in with
+  the standard values." A value the previous substation had not confirmed is Assumed here too.
+- **Assumed on every prefilled value**, on the right of the label row. A value with no standard is
+  "Not stated", carries no mark and its check will read Skipped (`states.md` 6.3).
+- **Confirm all** (secondary, small) beside the status line; editing a field removes that field's mark; the
+  status line counts what is left ("4 of 5 values are assumed", "All 5 values are confirmed") and is
+  `aria-live="polite"`. Nothing is required: Create is always available.
+- **Footer:** Back (ghost, left), Cancel, **Create substation** (primary). Enter in either number field presses
+  Create. Back keeps both steps' values. Esc cancels the dialog.
+- **After Create:** the new substation opens on **Parts** with its setup card, whose steps now are: the number
+  of field IEDs, a part for each device, **Confirm the design basis** ("4 values are assumed from GIS Substation
+  01. Confirm them or change them." with *Open Design basis*; done when none is left), show the panel layout.
+  A toast says "GIS Substation 04 created. 4 design values are assumed: confirm them under Settings, Design
+  basis."
+
+**Settings › Design basis, afterwards.** The five fields carry the same Assumed badge, each with a ghost
+**Confirm** button, and a warning banner at the top of the tab with **Confirm all** (`components.md` "Assumed
+mark"). Confirming or changing a value is an ordinary form edit (Changed marker, save bar); Save changes
+writes it and the mark, the banner, the setup-card step and the Checks row go together. The other fields of the
+tab (tags, nameplate text, notes) are not prefilled and never marked.
+
+**What the dialog needs from the API** (the screens show, they decide nothing): the form call returns, besides
+the cabinet defaults, `design_basis` with each of the five fields' value, its source ("previous", "standard" or
+none) and the previous substation's name; the create call takes the values and which of them the engineer
+confirmed; the substation page returns which design-basis fields are assumed (the existing `# ASSUMED` mark
+convention is the model for storing it, the engine owner decides) and a writer that confirms a list of them;
+`run_checks` returns the Checks row of `states.md` 6.5.
+
+**Open questions (N8).**
+
+1. **N8-1: where the enclosure and the three documents are asked.** (a) Out of the dialog, filled in from the
+   previous substation and marked Assumed, edited on their own pages (as above). (b) A third step, "Enclosure
+   and documents", with today's 16 fields, keeping the dialog's five-field limit by waiving it for that one
+   step. (c) Keep them on step 1 and the design basis on step 2, waiving the limit on step 1. **Recommended: (a).**
+   Those values are already Assumed today and Checks already warns on a TBD document number; the dialog gains a
+   question that matters more (the design basis) without growing, and an engineer who has the numbers can enter
+   them in Project › Documents once for the whole project.
+2. **N8-2: assumed values and readiness.** `states.md` open question 6; recommended (a), a Warning.
 
 ## Deleting and undoing
 
@@ -107,6 +182,84 @@ exists; its **name** can change at any time (Rename), so file paths in a `.bompr
 | Delete a project | Dialog; the project name must be typed | A `.bomproj` is saved first in the app's Deleted folder; Home keeps "Restore deleted project" for 30 days |
 | Board move, pin, delete | None | Undo (button, toast, Ctrl+Z) and "Reset to automatic" |
 | Remove a vendor list | Dialog naming the substations that use it, when any do; Cancel is the default | Toast with Undo: the list and its substations' choice come back |
+
+## Parts rows: focus and unsaved changes (plan N10, M125)
+
+UI critique 17 and 18, conflict C2. Parts is a form page (save bar), yet a row also holds structural actions
+that write at once (add, remove, move, pin a switch, add an accessory). Today those lock while any value is
+unsaved, and a row holds 12 to 20 controls. The design: **a row is a summary, one row at a time is open, and
+the structural actions never wait for a save.** What a row shows is in [`components.md`](components.md) "Part
+row"; this section says how focus moves and what an unsaved draft does.
+
+**Which row is open.** One row, the **focused row**, shows its details. It is a state of the page, not part of
+the draft: a save, a discard, a reload of the Result card or a check running does not open, close or move it.
+
+| Input | Result |
+| --- | --- |
+| Click or press the summary button | Toggles that row. Opening a row closes the one that was open |
+| Press anywhere else in a row: a field, the empty part of the row | That row becomes the focused row (it never closes by a press inside it) |
+| Press elsewhere on the page | The focused row stays open |
+| Enter or Space on the summary button | Toggles that row, focus stays on the button |
+| ↑ or ↓ on a summary button | Focus moves to the previous or next row's summary button; nothing opens. Home and End go to the first and last row |
+| Alt+↑ or Alt+↓ on a summary button | Moves the row up or down one place (below) |
+| Tab and Shift+Tab | The page's order: summary, part, part number, quantity, menu, then the details when the row is open, then the next row. **Tab never opens or closes a row**, so tabbing down a column of parts does not shift the page |
+| *Go to the row* (from Panel layout or Checks), the save bar's "needs fixing" jump, *Add a device* | Script moves focus to a field in that row, and the row opens |
+| Esc in the details | Focus returns to the row's summary button; the row stays open. Esc in a value being edited cancels the edit, as before |
+
+**The page does not move under the pointer.** When opening a row closes another one above it, the page scrolls
+by the height the closed row lost, in the same frame, so the field that was pressed stays where it was and the
+click completes. The prototype does this and measures it: with the L1 switch row (303 px open, 82 px closed) open
+above, pressing the Operator workstation's quantity left its top edge at 472.19 px before and after. Builders
+test it with `getBoundingClientRect` (within 1 px) for a row above, and below, the focused one.
+
+**An unsaved draft on a row that is not focused.** The row shows a Changed dot before its role label, "N unsaved"
+among its marks, and the drafted values in its facts (`components.md`); a changed part, part number or quantity
+keeps its own marker; an invalid value is an error mark and a `danger` border. The save bar counts every
+change on the page, so nothing hides in a closed row.
+
+**Structural actions work with a draft.** The draft is **keyed by the row's id**, not by its position, so a
+row keeps its draft when it moves and loses only its own when it goes. (Today the draft keys hold the row index,
+and every write re-reads the page, which is why the actions lock.) At save, the UI turns each id into the row's
+current index.
+
+| Action | Today | Aligned |
+| --- | --- | --- |
+| Move up, Move down (menu, or Alt+↑ and Alt+↓ on the summary) | The menu button is disabled: "Save or discard the changes first" | Writes the new order at once; the draft is kept and follows its row. Toast "Moved L2 switch up. Your 3 unsaved changes are kept." with Undo (moves it back; the draft is untouched). Focus stays on the moved row's summary |
+| Add a device | Disabled | Opens its dialog, writes the row at once, draft kept. The new row is the focused row with its part focused. Toast "Added Firewall. Pick its part. Your 3 unsaved changes are kept." |
+| Remove (menu) | Disabled | Writes at once. **Nothing is asked.** The row's own draft goes with it: "Removed Gateway and its 2 unsaved changes." with Undo, which brings back the row **and** its draft. Drafts on other rows stay; the save bar's count drops by the removed row's changes and the bar goes when none is left. Focus moves to the next row's summary (the previous one for the last row) |
+| Pin this switch… (SFPs group) | Disabled | Writes at once; the row's draft values are kept |
+| Add accessory, remove accessory, accessory quantity | Add is disabled | Write at once; the draft is kept |
+| IED schedule: add a row, remove a row; External links: add a link, remove a link | Disabled | Same rule as device rows: written at once, the draft kept and keyed by a row key that survives the write; remove takes its row's draft with it, Undo brings both back |
+| Import CSV… (IED schedule) | Disabled | The one action that **asks**: it replaces the schedule's rows, so when any has an unsaved change the dialog adds "N unsaved changes in them are discarded." above its Import button. Without such a change it asks nothing more than today |
+| Show panel layout | Disabled: "Save your changes first." | **Stays disabled.** It is not structural: the layout is built from the saved file |
+| Quick count against IED schedule | Disabled while unsaved | Switching the view needs no save and works; Quick count stays disabled while the schedule has rows |
+
+- **What is kept:** every unsaved value of every row that is still there. **What is asked:** nothing, except
+  Import CSV… above and the leave-page dialog of the save bar (Keep editing, Discard changes, Save and leave),
+  which is unchanged.
+- **Discard** restores the saved values and nothing else. It does not undo a move, an add or a remove, which
+  were written when they happened and have their own Undo. When a structural action has happened since the last
+  save its toast says so: "Changes discarded. Rows you moved, added or removed stay as they are."
+- **The only lock** is a write in flight. While a save or a structural write runs (a few hundred milliseconds)
+  the structural controls show their busy state and ignore a click, as every busy button does; they are not
+  disabled for the time a person takes to type.
+- **A file changed on disk** keeps the banner of "When the file changes behind the app", with the draft in it.
+- **Row ids:** the engine's equipment ids (the role or a name made unique when a row is added) are stable
+  across a move and across the page being read again, which is what the keys need. If a row ever has no id
+  the UI cannot hold a draft for it, and the screens report that as a bug.
+
+**Open questions (N10).**
+
+1. **N10-1: does Tab open a row?** (a) No: Tab, Shift+Tab and the arrows only move the focus; Enter or Space
+   opens (as above). (b) Yes: the row that holds the focus is open, so tabbing down the part column opens and
+   closes a row at each stop and the page shifts as it goes. **Recommended: (a)**, because a keyboard user
+   tabbing 12 rows would otherwise move the page 12 times and lose the place; the cost is one extra key to open a
+   row, and a mouse user (who presses a field) loses nothing.
+2. **N10-2: the part number and the quantity at rest.** (a) Both stay editable on the second line, as today
+   (a row at rest is 82 px, 12 rows are 984 px). (b) Read as text in the facts and edited in the details: a row
+   at rest is one line of about 44 px, 12 rows fit one screen, but every edit of a part number or a quantity
+   costs a press to open the row. **Recommended: (a)**: they are the two fields an engineer edits down the whole
+   page, and the plan asks for no new control, not for fewer of the three that exist.
 
 ## Panels board: drag, drop, pin, delete
 
@@ -171,24 +324,128 @@ yet. To move one, add it to layout.overrides in substation.yaml." and the blocks
 - Moves never re-flow other devices silently. If a move does not fit, it is refused.
 - **Panel layout (M22; was Device preview)** uses the same contract on its front views, with pointer events as on the board
   (M19). A drop at a U writes a pin with that position. A KVM or console may be dropped away from waist
-  height: the pin wins, and the unit is marked "Pinned away from waist height". Its keyboard path is the
-  selected unit bar: Up 1 U, Down 1 U and Unpin, or Arrow Up and Down on the selected unit; a move
-  pins with the same toast and Undo, and Unpin hands the unit back to the layout.
+  height: the pin wins, and the unit is marked "Pinned away from waist height". Its keyboard path is the key map
+  of "Racks: one component and one key map" (Alt+↑ ↓ ← →, P, U, O, Delete); a move pins with the same toast and
+  Undo, and Unpin hands the unit back to the layout.
 
 ### Keyboard
 
-Tab to a block; Enter or Space selects it; then:
-
-- **Alt + ↑ / ↓** move it one position up or down in its panel.
-- **Alt + ← / →** move it to the neighbouring panel (a pair moves to the neighbouring pair).
-- **Move…** in the selection bar opens the destination list with the panel and a position (where the layout
-  puts it, at the top, at the bottom), and greys out panels that do not fit with the reason.
-- **Delete** removes the selected device (the pair, if it has a partner); **Ctrl+Z** undoes.
+One key map for the board and Panel layout: see "Racks: one component and one key map" below (Alt+↑ ↓ ← → move,
+P pins, U unpins, O opens the row on Parts, Delete deletes, Ctrl+Z undoes, ? shows the keys). **Move…** in the
+selection bar opens the destination list with the panel and a position (where the layout puts it, at the top, at
+the bottom), and greys out panels that do not fit with the reason.
 
 ### Delete
 
 Delete removes a device from the BOM (`layout.removed`). It is not a pin. The toast says so ("Deleted Gateway
 (both units) from the BOM") with Undo, and the list offers Restore.
+
+## Racks: one component and one key map (plan N9, M127)
+
+UI critique 14, 21, 38, 41 and 46's neighbours; decided by Ali on 2026-11-27: the Panels board and Panel layout
+**stay two screens and are aligned**. They draw one rack component ([`components.md`](components.md) "Rack"),
+follow one selection, pin, delete and undo contract and one key map. The contract of "Panels board: drag, drop,
+pin, delete" above holds for both; this section is what changes in it.
+
+### The key map (both screens)
+
+Keys act on the unit that has the keyboard focus (a rack block, or its row in the Panel layout table). Plain
+arrows are left to the page, so nothing a person scrolls with moves a unit by accident.
+
+| Key | Does | Notes |
+| --- | --- | --- |
+| Tab, Shift+Tab | Visit the units | Panel by panel, left to right, each panel from the top |
+| Enter or Space | Select the unit, or clear the selection | The bar above the racks names it |
+| Alt+↑, Alt+↓ | Move it up or down one place in its panel and pin it | A place is the next spot the engine allows: past the neighbouring unit, or one U into free space. Not offered, and the bar's button hidden, when the engine finds none |
+| Alt+←, Alt+→ | Move it to the next panel before or after, and pin it (a redundant pair to the neighbouring pair) | The layout puts it in that panel; a panel that cannot take it gives the usual "Not moved." banner |
+| P | Pin it where it is | Already pinned: the status line says "Already pinned." |
+| U | Unpin it: the layout places it again | Not pinned: "Not pinned." |
+| O | Open the unit's row on Parts | The row opens and its part is focused (plan N10) |
+| Delete | Delete it from the BOM (a pair goes together) | One undo step. Nothing is asked, because the Undo is complete; it is **announced**: the toast "Deleted L1 switch 2 (both units) from the BOM. Press Ctrl+Z to undo." and the same text in the live region |
+| Ctrl+Z | Undo the last pin, unpin, move or delete | One history for both screens while the substation is open, so a pin made on Panel layout is undone from the board and the other way round |
+| Esc | Cancel a drag; otherwise clear the selection | |
+| ? | Show the keys | |
+
+Alt+drag moves one unit of a pair, as before. The keys do nothing on a read-only rack (hand-written panels).
+
+**Where the keys are shown.** (1) The **Keys** button at the right of the selection bar and of the hint, on both
+screens, opens the legend; `?` opens it from anywhere on the page. (2) Each bar button carries its key in its
+tooltip and in `aria-keyshortcuts`. (3) The hint says "Press ? for the keys." (4) The menus show them where a
+menu offers the action (the Parts row menu: Move up `Alt+↑`). Nothing is shown only in a tooltip.
+
+**Delete on Panel layout.** The unit and its table row are the same thing the board shows, and a unit that
+should not be in the BOM is as likely to be noticed here as there, so Panel layout offers Delete with the same
+rules (`layout.removed`, one undo step, Restore from the board's "N pinned · M deleted" list). Open question N9-1.
+
+### What each screen did, and what it does now
+
+| Aspect | Panels board today | Panel layout today | Aligned (both) |
+| --- | --- | --- | --- |
+| Rack width | 232 px | 268 px | 232 px; the layout's frames still scroll sideways when they do not fit |
+| Header | Name link to the panel editor, side badge | Name button that filters the table, side badge | Name is a link to the panel editor; the table is filtered by its chips |
+| Meter and counts | Meter, "21 of 32 U used · 11 U free" | No meter, "23 of 32 U used · waist 1000 mm" | Meter, "23 of 32 U used · 9 U free", then the waist key, then the problem line when any panel has one |
+| Ruler and waist line | None | U ruler every 5 U, dashed waist line | Both |
+| Base frame, DIN-rail footer | Footer "N DIN-rail parts · no rack space" | Base frame band and a footer listing the tags | Base frame band and the footer with tags |
+| Unit text | Role name, part id in mono from 2 U | BOM tag in mono, height | Role name and number; the BOM tag in mono from 2 U (the API gives the board the tag, as Panel layout has it) |
+| Height of a unit with a cable manager | "1 U" and a band "Cable manager 1 U" | "1 U + CM" and a centred "Cable manager" band, filled | "1 U" and the band "Cable manager · 1 U", dashed rule, no fill, 17 px |
+| Text size in blocks | 11.5 px | 10 to 11.5 px | 12 px or more |
+| Grip icon on a unit | A grip at the left | None | None on either: the `grab` cursor and the hint say a unit can be dragged, and the tag keeps its room |
+| Blank plates | Drawn as 1 U gaps with a rule | Not drawn (empty well) | Drawn, from the engine's block list |
+| Free space, reserve | Dashed and dotted boxes | Not drawn | Both |
+| Selected unit | Fill, border and a 2 px outline in the action colour: it looks like the focus ring | Fill and a 1 px ring | Fill, border and a 4 px left bar inside; the focus ring is outside, 2 px `focus` |
+| Partner of a selected pair unit | Dashed outline | None | Dashed outline on both |
+| Pin mark | Pin icon at the right of the block | Pin icon after the tag; "Pinned" in the table | The pin icon before the height; "pinned" in the accessible name; the table keeps "Pinned" |
+| Select and clear | Click, Enter, Space toggle | Click, Enter, Space toggle | Unchanged |
+| Selection bar | Above the racks | Below the front views | Above the racks, one bar |
+| Bar actions | Move pair…, Move this unit only…, Pin here, Unpin, Delete pair | Up 1 U, Down 1 U, Unpin | Up 1 U, Down 1 U, Move… (pair: Move pair…, Move this unit only…), Pin here or Unpin, Open on Parts, Delete, Keys, close |
+| Move… dialog | Yes | No | Yes, on both; the destination list shows each panel and the resulting U, greyed with the reason when it does not fit |
+| Pin here | A button | None | A button and P |
+| Open the device's row | None | "Go to the row" only in the issue box | A button and O, on both |
+| Delete | Button and Delete key, silent | None | Button and Delete key, announced, one undo step |
+| Keys that move a unit | Alt+↑ ↓ ← → | Plain ↑ and ↓ on a selected unit (1 U) | Alt+↑ ↓ ← →; plain arrows are the page's |
+| Undo | Header button, Ctrl+Z, toast | Toast only | Header button on both, Ctrl+Z on both, toast; one shared history |
+| Drag feedback | Green or red border, insertion line | Green or red border, ghost "U 9" | Both keep their position marker and add the drag line in words |
+| Refused drop | Banner "Not moved. … Nothing was changed." | The same | Unchanged |
+| What a pin writes | A position among the panel's rack devices | A top U | A panel and a U for both; positions already saved keep working and show at the U they give (needs, below) |
+| Where the keys are shown | `aria-keyshortcuts` on Move…, a help icon about blank plates | A hint "Or drag it on the front view" | The Keys button, `?`, tooltips, the hint |
+| Hint with nothing selected | A long sentence | A different sentence | One sentence: "Select a unit to see its tag, drag it to a panel or a position, or pin it. Press ? for the keys." |
+| Read-only (hand-written panels) | No grips, no pins, one banner | The same, a different banner | The same rack, no grip or drop target, one banner each (their sentences stay) |
+
+### What the builders need from the engine and the API
+
+The screens draw and send; they do not compute a place, a gap or a fit.
+
+- **One rack model per panel**, the same call shape for both screens: an ordered list of blocks `{kind: unit |
+  plate | free | reserve, top_u, height_u}` and, per unit, `device`, `n`, `side`, the **BOM tag**, the part id, its
+  own height and its cable manager height, `pinned`, and the waist state. Today `substation_layout` gives a
+  board-shaped panel (`block_u`, `plate_below_u`, `free_u`, no tag) and `device_preview` a U-shaped one (`top_u`,
+  no plates); the plates and the free runs come from the engine in both.
+- **A pin is a panel and a top U.** The board's drop and its Alt+↑ ↓ currently write `position`; both screens write
+  the U (`top_u`), and a saved `position` pin is shown at the U it gives. If the engine cannot, this table keeps
+  one row: "What a pin writes".
+- **`next_place(overrides, unit, direction)`** returns the nearest placement the engine accepts in that direction
+  (a swap with the neighbouring unit, or one U into free space) or none; it drives Alt+↑ ↓ and the Up and Down
+  buttons on both screens (Panel layout probes `check_layout` for 1 U today, which fails on a packed rack).
+- **`check_layout`** (exists) keeps answering drag, Move… and the keys; its reason is the sentence the drag line and
+  the banner show.
+- **One undo history** kept by the app for the open substation: each pin, unpin, move, delete and reset on either
+  screen is one entry (the write's "before"), so Ctrl+Z works across both.
+- **Delete on Panel layout** needs the writer the board already uses (`set_layout_removed`) from that screen.
+- **Icons:** `keys` (a keyboard) is new in the icon set; the prototype draws it.
+
+**Open questions (N9).**
+
+1. **N9-1: Delete on Panel layout.** (a) Offer it, with the board's rules (as above). (b) Keep Delete on the board
+   only; on Panel layout the key says "Delete is on the Panels board." and the bar has no Delete button.
+   **Recommended: (a)**: Ali asked for one key map, and a unit that should not be in the BOM is as visible here
+   as there. (b) is the smaller build; the table above then keeps one row: "Delete".
+2. **N9-2: what a pin writes.** (a) A panel and a U on both screens (as above; needs the engine to read
+   `position` pins as U). (b) Each screen keeps its own: a position on the board, a U on Panel layout; the keys
+   and the words are aligned all the same. **Recommended: (a)**; it is the only way Alt+↑ ↓ means the same on
+   both, and if the engine cannot, (b) costs the board nothing it has today.
+3. **N9-3: the board's unit text.** (a) Role name, and the BOM tag from 2 U up, which asks the API to give the
+   board the tag (as above). (b) The board keeps the part id on its second line. **Recommended: (a)**; the tag is
+   what the table, the Checks rows and the workbook call the unit.
 
 ## Panel editor (v0.2)
 
@@ -250,6 +507,28 @@ shows what a new record starts with. Labels are the user-facing words; model nam
 | Device library | Select of installed versions | Default is the active one |
 | Add a first substation now | Checkbox, on | Shows its name field |
 
+### New substation dialog (plan N8, M126)
+
+Step 1 of 2 (five fields; the three cabinet fields only when it starts blank):
+
+| Field | Control | Notes |
+| --- | --- | --- |
+| Name | Text, required, first | Becomes the folder name; "Enter a name, for example GIS Substation 04." |
+| Start from | Select | A blank substation, a template, or a copy of one of the project's substations; a copy or a template skips step 2 |
+| Cabinet number | Text, mono | `{n}` is the panel number |
+| Cabinet name | Text, mono | |
+| Tag prefix | Text, mono | |
+
+Step 2 of 2, blank substations only (five fields, each prefilled and marked Assumed until confirmed or changed):
+
+| Field | Control | Notes |
+| --- | --- | --- |
+| DC supply voltage, V | Number, mono | Previous substation, else the engine's standard; first field, the caret |
+| AC supply voltage, V | Number, mono | As above |
+| Time synchronisation | Select, "Not stated" first | A value with no standard stays Not stated, unmarked |
+| Purdue scope | Select, "Not stated" first | As above |
+| Vendor list | Select of the project's lists, "None" first | Previous substation |
+
 ### Project › Overview
 
 | Field | Control | Notes |
@@ -293,6 +572,7 @@ substations whose design basis names it). **New vendor list…** and **Edit…**
 | --- | --- |
 | Design basis | DC and AC supply voltage ("Design constants use it unless this substation sets its own"), LAN redundancy (read-only: duplicated LAN, A and B), time synchronisation and Purdue scope (selects, "Not stated" first), vendor list (a select of the project's lists, "None" first; plan M53a), **Device tags**: side letters and the first number of L2, L1 and L3, and notes; an emptied field is removed (ADR 0031, plan M52b) |
 | Design basis, spares and cords (plan M123) | **Spare parts** (the Spares page's *Edit the policy* opens the tab here, `#/settings/basis/spares`): *Minimum spares per part* (whole number; empty uses the model's 1), then a table with one row per kind of library part: a checkbox *Spares for SFPs*, *Spares for switches* and so on, and the percentage of the installed quantity (number with a **%** affix, off while its kind is unticked; empty is 0, so a ticked kind gets the minimum). The ticks are one list, `design_basis.spares_policy.categories`; each percentage is `spares_policy.percent.<kind>`. **Cord lengths** for *Suggest cables*: *Patch cord length inside a cabinet* (empty uses 2 m), *Patch cord length between cabinets* (5 m) and *Cord length to the L3 network and external links* (empty: those cords get no length and stay free text), under `design_basis.cables`. An empty field shows the model's default, which the page gives (`design_basis.defaults`), so the screen repeats no number. A percentage below 0 or a length of 0 m or less is marked at the field in words ("Enter a percentage of 0 or more, for example 10.", "Enter a length in metres above 0, for example 2.") before anything is written |
+| Design basis, Assumed (plan N8, M126) | An **Assumed** badge and a **Confirm** button on each of DC and AC supply voltage, time synchronisation, Purdue scope and vendor list while the value is unconfirmed; a warning banner with **Confirm all** at the top of the tab. Confirming or changing is a form edit saved with Save changes; the mark, the banner, the setup-card step and the Checks row go when none is left |
 | General | Substation name (editable; it is also the second line of each BOM title, so there is no separate title-line field), substation id (read-only: "Names the substation in the register and in tags"), **Catalogue brands** (one select each for MCBs, aux contacts and terminal blocks; the first option is "Same as the project (ABB S200)"), the read-only **From the project** block with a link to the overview |
 | Documents | One select per calculation sheet (Power, Heat dissipation, Heat calculations) from the register, with its number, revision and date shown |
 | Output | Main document (select), file name pattern with the resulting name shown, the sheet names (Loose Material, Power, Heat dissipation, Heat calculations, Summary BOM). Whether the Summary BOM is written (`output.include`, ADR 0035) is a switch on the Build page, saved at once |
@@ -324,6 +604,7 @@ Part picking design §3 and §4 (ADR 0024 when M20 lands). All fields write `sub
 | SFP part and total on any row with fibre (M88, ADR 0041) | The same SFP select and derived values on every row whose port plan has fibre (a firewall, an EXT switch, any other row); none on a row without, such as a monitor or a KVM | `equipment[i].sfp[].part_id`, `.extra`; the total's spare goes in the row's own `equipment[i].port_plan` (per unit, on the first allocation of that speed and media), or in `equipment[i].sfp[].spare` when the row has no such allocation (an EXT switch's external links) | "Enter at least 2: PSA1-EXT-FW-A01 has 2 1G MM links, and each link needs an SFP." · "Enter 6 or 8: … has 2 units, and each takes the same spare SFPs." · Checks warns "SFP choice for 1G SM is not used" |
 | Time accessories | The library part's own accessories, read-only; added ones: quantity, remove; *Add accessory* | `loose_material.items` rows, linked to the time server row by part (M23 decision 2); no `time_accessory` role is written | "Enter a whole number, 1 or more." |
 | Row order | Move up / Move down in the row menu | the order of `equipment` | — |
+| Where a field is shown (plan N10, M125) | At rest a row shows the part, the part number, the quantity and the row menu, plus a one-line summary; every other row field of this table (the detail values, A and B, Cable manager, Alarm on branch MCB trip, Rack priority and Panel, the L2 link, the SFP rows, BOM text, accessories) is in the focused row's details, in the groups of `components.md` "Part row". Their paths, controls and validation do not change | — | — |
 | MCB make and series | Two selects (AC, DC) | `catalogue_choice.mcb`, `catalogue_choice.mcb_dc` | As in Settings |
 | Terminal blocks | Select | `catalogue_choice.terminal_blocks` | As in Settings |
 
