@@ -20,6 +20,8 @@ from bomgen.library_store.package import pack
 from bomgen.library_store.store import LibraryStore
 
 EXAMPLES = Path(__file__).parents[3] / "examples"
+# the shipped library's version, written once (plan N5)
+SHIPPED_VERSION = (EXAMPLES.parent / "data" / "library" / "VERSION").read_text("utf-8").strip()
 NAME = "psa-devices"
 PART = "SEL-3555-RTAC"
 
@@ -636,7 +638,9 @@ def project_on_installed_library(tmp_path: Path) -> tuple[str, int]:
     folder = tmp_path / "workspace" / "jfgp2"
     shutil.copytree(EXAMPLES, folder)
     text = (folder / "project.yaml").read_text(encoding="utf-8")
-    text = text.replace("  file: library.yaml\n", "").replace("version: 1.25.0", "version: 1.0.0")
+    text = text.replace("  file: library.yaml\n", "").replace(
+        f"version: {SHIPPED_VERSION}", "version: 1.0.0"
+    )
     (folder / "project.yaml").write_text(text, encoding="utf-8")
     equipment = read_yaml(folder / "substations" / "gis01" / "substation.yaml").data["equipment"]
     index = next(i for i, e in enumerate(equipment) if e.get("part_id") == PART)

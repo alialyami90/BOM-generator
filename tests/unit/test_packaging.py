@@ -138,7 +138,10 @@ def test_release_workflow_packs_the_default_library_the_project_names_before_com
     )
     project = yaml.safe_load((PACKAGING.parent / "examples" / "project.yaml").read_text("utf-8"))
     library = project["library"]
-    assert f"--name {library['name']} --version {library['version']}" in workflow
+    # the version and the notes come from data/library (plan N5), not from the workflow
+    assert library["version"] == LIBRARY_VERSION
+    assert f"--name {library['name']} --version $version" in workflow
+    assert "--notes $notes" in workflow
     assert "--add data\\device-db --out out\\default.bomlib" in workflow
     assert workflow.index("library pack data\\library\\psa-devices.yaml") < workflow.index(
         "Compile the installer"
@@ -153,9 +156,8 @@ def test_release_workflow_proves_the_first_start_install_and_that_a_reinstall_ke
     library = yaml.safe_load((PACKAGING.parent / "examples" / "project.yaml").read_text("utf-8"))[
         "library"
     ]
-    version = library["version"].replace(".", r"\.")
     # The first start must show the version the pack step names, not a stale one.
-    assert f"{library['name']}\\s+{version} \\(active\\)" in workflow
+    assert f"{library['name']}\\s+$([regex]::Escape($version)) \\(active\\)" in workflow
     assert 'Show-Window "Second start"' in workflow
     assert "The library store changed on the second start" in workflow
 
@@ -230,3 +232,29 @@ def test_release_from_main_tags_the_tested_commit_in_the_same_run() -> None:
 def test_release_runs_on_main_and_tags_are_never_cancelled() -> None:
     concurrency = release_workflow()["concurrency"]
     assert concurrency["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}"
+
+
+# Plan N5 (audit 3.5): the shipped library's version is written once, in data/library/VERSION,
+# and its notes in data/library/NOTES.md, in place of four hand edits per library milestone.
+LIBRARY_DIR = PACKAGING.parent / "data" / "library"
+LIBRARY_VERSION = (LIBRARY_DIR / "VERSION").read_text(encoding="utf-8").strip()
+
+
+def test_the_shipped_library_version_is_written_once() -> None:
+    assert re.fullmatch(r"\d+\.\d+\.\d+", LIBRARY_VERSION)
+    workflow = (PACKAGING.parent / ".github" / "workflows" / "release.yml").read_text("utf-8")
+    assert workflow.count("data\\library\\VERSION") == 2  # the pack step and the first start
+    assert not re.search(r"psa-devices[^\n]*\d+\.\d+\.\d+", workflow)
+    readme = (PACKAGING.parent / "README.md").read_text(encoding="utf-8")
+    assert LIBRARY_VERSION not in readme  # its commands read the file or say <version>
+
+
+def test_the_library_notes_start_with_the_shipped_version() -> None:
+    """The pack step joins the version lines of NOTES.md, newest first, into the package's
+    release notes; the newest is the version being shipped."""
+    notes = (LIBRARY_DIR / "NOTES.md").read_text(encoding="utf-8").splitlines()
+    versions = [line.split(":", 1)[0] for line in notes if re.match(r"\d+\.\d+\.\d+: ", line)]
+    assert versions[0] == LIBRARY_VERSION
+    assert len(versions) == len(set(versions)) >= 24
+    workflow = (PACKAGING.parent / ".github" / "workflows" / "release.yml").read_text("utf-8")
+    assert "data\\library\\NOTES.md" in workflow
