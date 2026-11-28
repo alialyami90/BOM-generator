@@ -74,7 +74,8 @@ path exists before relying on it.
   either. Don't move golden values without an ADR. Only Ali marks ADRs Accepted. Don't commit `.xlsx`.
   Don't force-push (LESSONS "Branch restart"). Don't bump the version outside a release PR (on main it
   publishes at once). Don't push tags.
-- Next free numbers: ADR 0045 (0044 is G13's, Proposed), Q136, milestone M129 (M128 is N7;
+- Next free numbers: ADR 0045 (0044 is G13's, Proposed), Q144, milestone M134 (M129 to M133
+  are in `plan.md` "Gap closure"; M128 is N7;
   M125 to M127 are the designs of N10,
   N8 and N9; M106 to M124 are the gap closure's
   must-do items, `plan.md` "Gap closure"; ADR 0043 is Q99's, the one make name). Handed out on 2026-11-27 for the library
