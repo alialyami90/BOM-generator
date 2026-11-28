@@ -349,6 +349,60 @@ def test_a_new_device_with_a_part_id_in_use_is_refused(app: api.Api) -> None:
     assert ok(app.library_pending())["count"] == 0
 
 
+# Plan N13 (D11 (a)): a part the engineer adds starts as a draft, so Review lists it
+
+
+def test_n13_a_part_added_in_the_library_starts_as_draft(app: api.Api) -> None:
+    ok(app.add_library_device("SITE-CABLE", "component", "Local", "Cable", None))
+
+    assert ok(app.library_device("SITE-CABLE"))["device"]["state"] == "draft"
+    assert [r["part_id"] for r in ok(app.library_health())["review"]] == ["SITE-CABLE"]
+
+
+def test_n13_a_copy_starts_as_a_draft_with_no_successor_or_last_change(app: api.Api) -> None:
+    ok(
+        app.add_library_edits(
+            [
+                {"op": "set", "path": ["devices", PART, "state"], "value": "obsolete"},
+                {"op": "set", "path": ["devices", PART, "successor"], "value": "SEL-2488"},
+                {"op": "set", "path": ["devices", PART, "note"], "value": "replaced, ECN 12"},
+            ]
+        )
+    )
+
+    ok(app.add_library_device("SEL-3555-RTAC-B", "rtac", "SEL", "SEL-3555 B", PART))
+
+    device = ok(app.library_device("SEL-3555-RTAC-B"))["device"]
+    assert device["state"] == "draft"
+    assert device["successor"] is None
+    assert device["note"] is None
+    assert device["unit_power_w"] == ok(app.library_device(PART))["device"]["unit_power_w"]
+
+
+def test_n13_an_added_alternative_starts_as_a_draft(app: api.Api) -> None:
+    ok(app.add_library_device("RST-NEW", "network_switch", "X", "Y", "RST2228-L2", "RST2228-L2"))
+
+    assert ok(app.library_device("RST-NEW"))["device"]["state"] == "draft"
+
+
+def test_n13_a_new_part_is_saved_as_a_draft(app: api.Api) -> None:
+    ok(app.add_library_device("SITE-CABLE", "component", "Local", "Cable", None))
+
+    ok(app.apply_library_edits("site cable"))
+
+    reply = ok(app.library_device("SITE-CABLE"))
+    assert reply["saved"]["state"] == "draft"
+    assert ok(app.library_pending())["count"] == 0
+
+
+def test_n13_an_edit_keeps_the_state_of_a_part_in_the_library(app: api.Api) -> None:
+    ok(app.add_library_edits([state(PART, "reviewed")]))
+
+    ok(app.add_library_edits([{"op": "set", "path": ["devices", PART, "make"], "value": "Acme"}]))
+
+    assert ok(app.library_device(PART))["device"]["state"] == "reviewed"
+
+
 def test_a_deleted_device_is_listed_as_removed(app: api.Api) -> None:
     ok(app.add_library_edits([{"op": "remove", "path": ["devices", "SEL-2488"]}]))
     entries = ok(app.library_pending())["entries"]

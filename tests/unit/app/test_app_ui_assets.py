@@ -1516,8 +1516,53 @@ def test_the_deprecated_minimum_branch_mcb_is_shown_read_only_with_why() -> None
     row = re.search(r"\['min_branch_mcb_a', '([^']*)', '(\w+)', '([^']*)'", edit)
     assert row
     assert row.group(2) == "fixed"
-    assert "ADR 0019" in row.group(3)
     assert "no longer" in row.group(3)
+    assert "rated power and the inrush current" in row.group(3)
+
+
+def test_n11_17_the_library_says_why_the_minimum_branch_mcb_is_deprecated_without_an_adr() -> None:
+    """Polish row N11.17: the sentence stands without the ADR number."""
+    edit = (UI_DIR / "screens-libedit.js").read_text(encoding="utf-8")
+    row = re.search(r"\['min_branch_mcb_a', '([^']*)', '(\w+)', '([^']*)'", edit)
+    assert row
+    assert row.group(3).endswith("sized from the rated power and the inrush current.")
+    library = (UI_DIR / "screens-library.js").read_text(encoding="utf-8")
+    assert "(the library's ${esc(d.mcb)} is deprecated)" in library
+    assert "ADR 0019" not in edit + library
+
+
+def test_c15_the_health_tab_says_the_library_check_could_not_run() -> None:
+    """Polish row C15, in the words of states.md section 3: *Checks could not run*."""
+    library = (UI_DIR / "screens-library.js").read_text(encoding="utf-8")
+    assert "<b>The library check could not run.</b> ${esc(HEALTH.failed)}" in library
+    assert "could not be checked" not in library
+
+
+def test_l1_24_the_library_screens_have_no_inline_style() -> None:
+    """polish-v07 L1.24 (M149): the 114 style attributes of the three Library screens are
+    classes of their own section, each of them styled."""
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    section = css[css.index("its CSV import (polish-v07 L1.24)") :]
+    for name in ("screens-library.js", "screens-libedit.js", "screens-libcsv.js"):
+        js = (UI_DIR / name).read_text(encoding="utf-8")
+        assert "style=" not in js, name
+        used = {
+            cls
+            for attr in re.findall(r'class="([^"]*)"', js)
+            for cls in re.findall(r"\blib-[a-z0-9-]+", attr)  # also inside a template's quotes
+        }
+        assert used, name
+        for cls in used:
+            assert re.search(rf"\.{re.escape(cls)}\b[^-]", section), (name, cls)
+
+
+def test_n13_add_a_device_says_the_new_part_is_a_draft() -> None:
+    """Plan N13: a part added in the Library starts as a draft, and the toast says so."""
+    edit = (UI_DIR / "screens-libedit.js").read_text(encoding="utf-8")
+    assert (
+        "toast(`${id} added to pending changes as a draft. It joins the library when you apply"
+        " them.`, 'plus')" in edit
+    )
 
 
 def test_the_panels_board_drags_with_pointer_events_not_html5_drag_and_drop() -> None:
@@ -4946,7 +4991,7 @@ def test_the_library_detail_pane_shows_a_parts_function_tags(tmp_path: Path) -> 
     )
 
     assert shown == [
-        '<dt>Function tags</dt><dd class="row" style="gap:4px"><plain>RTAC<plain>SFP</dd>',
+        '<dt>Function tags</dt><dd class="row lib-gap-4px"><plain>RTAC<plain>SFP</dd>',
         "",
     ]
     js = LIBRARY.read_text(encoding="utf-8")
