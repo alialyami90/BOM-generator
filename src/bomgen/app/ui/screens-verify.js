@@ -21,6 +21,7 @@
     supply: 'Parts take the station supply',  // plan M119
     sfp_choice: 'SFP choices in use',
     ac_main: 'Incoming AC MCB above its branches',
+    sfp_make: 'SFPs of the host make',  // plan M121
   };
   const STATUS = { pass: ['ok', 'Pass', 'check'], warn: ['warn', 'Flag', 'warn'], fail: ['bad', 'Fail', 'error'] };
   const status = (s) => badge(...STATUS[s]);

@@ -5,7 +5,7 @@ from datetime import date
 from typing import Any
 
 import pytest
-from engine_factories import device, get, library, panel, powered, switch
+from engine_factories import device, get, library, panel, powered, sfp, switch
 
 from bomgen.checks import (
     ac_main_checks,
@@ -25,6 +25,7 @@ from bomgen.checks import (
     render_json,
     render_text,
     sfp_choice_checks,
+    sfp_make_checks,
     sfp_slot_checks,
     untagged_device_checks,
     unused_acceptances,
@@ -126,6 +127,109 @@ def test_slots_scale_with_the_rows_units() -> None:
 def test_host_without_port_inventory_is_a_warning() -> None:
     (item,) = sfp_items("FW", mm(2))
     assert item.status is CheckStatus.WARN
+
+
+# Plan M121 (G16): an automatic SFP of another make than its host's is flagged.
+
+SEL_SWITCH = switch(
+    "SEL-SW",
+    "L1",
+    make="SEL",
+    model="SEL-2743",
+    ports=[{"count": 8, "speed": "1G", "kind": "sfp_slot"}],
+)
+SIEMENS_SFPS = (
+    sfp("SX", "1G", "MM", make="Siemens") | {"model": "6GK6000-8FG51-0AA0"},
+    sfp("LX", "1G", "SM", make="Siemens") | {"model": "6GK6000-8FG52-0AA0"},
+)
+
+
+def make_items(
+    host: dict[str, Any], *sfps: dict[str, Any], choice: list[dict[str, Any]] | None = None
+) -> list[CheckItem]:
+    """``host`` with 1G MM up- and downlinks and 1G SM downlinks, choosing ``choice``."""
+    lib = library(host, *SIEMENS_SFPS, *sfps)
+    part = get(lib, host["part_id"])
+    if choice:  # the host carries the choice, as its derived part does (ADR 0024)
+        part = part.model_copy(update={"sfp_choice": [SfpChoice.model_validate(c) for c in choice]})
+        devices = [part if d.part_id == part.part_id else d for d in lib.devices]
+        lib = lib.model_copy(update={"devices": devices})
+    plan = {"uplinks": [mm(1)], "downlinks": [mm(4), {"count": 2, "speed": "1G", "media": "SM"}]}
+    p = panel([{"part_id": part.part_id}], port_plans={part.part_id: plan})
+    return sfp_make_checks(p, expand_devices(p, lib), lib)
+
+
+def test_m121_an_automatic_sfp_of_another_make_warns_once_per_speed_and_media() -> None:
+    items = make_items(SEL_SWITCH)
+
+    assert [(i.check, i.status, i.panel_id, i.subject) for i in items] == [
+        ("sfp_make", CheckStatus.WARN, "psa1", "PSA1-L1-ESW-A11"),
+        ("sfp_make", CheckStatus.WARN, "psa1", "PSA1-L1-ESW-A11"),
+    ]
+    assert items[0].message == (
+        "PSA1-L1-ESW-A11: SEL SEL-2743 takes Siemens 6GK6000-8FG51-0AA0 SFPs for its 1G MM "
+        "ports, as the library has no SEL SFP for 1G MM. Choose an SFP for this row on Parts, "
+        "or add one of that make to the library"
+    )
+    assert "Siemens 6GK6000-8FG52-0AA0 SFPs for its 1G SM ports" in items[1].message
+    assert items[0].values == {"speed": "1G", "media": "MM", "sfp": "SX"}
+
+
+def test_m121_an_automatic_sfp_of_the_hosts_own_make_passes_silently() -> None:
+    own = (sfp("SEL-SX", "1G", "MM", make="SEL"), sfp("SEL-LX", "1G", "SM", make="SEL"))
+    assert make_items(SEL_SWITCH, *own) == []
+
+
+def test_m121_an_sfp_chosen_on_parts_is_never_flagged_whatever_its_make() -> None:
+    chosen: list[dict[str, Any]] = [
+        {"speed": "1G", "media": "MM", "part_id": "SX"},
+        {"speed": "1G", "media": "SM", "spare": 1},  # no part chosen: still automatic
+    ]
+    (item,) = make_items(SEL_SWITCH, choice=chosen)
+    assert item.values["media"] == "SM"
+
+
+def test_m121_a_firewall_with_fibre_is_checked_as_a_switch_is() -> None:
+    """M88: every row that takes an automatic SFP, not only the sized switches."""
+    firewall = powered("FW", "firewall", make="Fortinet", model="FortiGate 60F", tag_type="FW")
+    items = make_items(firewall | {"purdue_level": "EXT"})
+    assert [i.subject for i in items] == ["PSA1-EXT-FW-A01", "PSA1-EXT-FW-A01"]
+    assert items[0].message.startswith("PSA1-EXT-FW-A01: Fortinet FortiGate 60F takes Siemens")
+
+
+def test_m121_check_report_flags_the_siemens_sfps_of_a_sel_l1_switch(tmp_path: Any) -> None:
+    """The audit's 2.4: SEL-2743 as the L1 switch, laid out with the shipped library."""
+    import shutil
+    from pathlib import Path
+
+    from bomgen.checks import check_report
+    from bomgen.engine.layout import write_generated_panels
+    from bomgen.engine.pipeline import build
+    from bomgen.io.loader import load_substation
+
+    repo = Path(__file__).resolve().parents[3]
+    shutil.copytree(repo / "examples", tmp_path / "ex")
+    shutil.copyfile(
+        repo / "data" / "library" / "psa-devices.yaml", tmp_path / "ex" / "library.yaml"
+    )
+    file = tmp_path / "ex" / "substations" / "gis01" / "substation.yaml"
+    loaded = load_substation(file)
+    assert [i for i in check_report(loaded, build(loaded)).items if i.check == "sfp_make"] == []
+    text = file.read_text(encoding="utf-8").replace("RST2228-L1-24MM", "SEL-2743")
+    file.write_text(text.replace("fed_from: psa3", "fed_from: psa1"), encoding="utf-8")
+    write_generated_panels(file, replace_hand_written=True, backup=False)
+    loaded = load_substation(file)
+
+    items = [i for i in check_report(loaded, build(loaded)).items if i.check == "sfp_make"]
+
+    assert [(i.panel_id, i.subject, i.status) for i in items] == [
+        ("psa1", "PSA1-L1-ESW-A11 to A18", CheckStatus.WARN),
+        ("psa2", "PSA2-L1-ESW-B11 to B18", CheckStatus.WARN),
+    ]
+    assert items[0].message.startswith(
+        "PSA1-L1-ESW-A11 to A18: SEL SEL-2743 takes Siemens 6GK6000-8FG51-0AA0 SFPs for its "
+        "1G MM ports, as the library has no SEL SFP for 1G MM."
+    )
 
 
 def test_main_below_design_current_fails() -> None:
