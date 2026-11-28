@@ -1277,6 +1277,216 @@ def test_an_original_lists_its_alternatives_by_tier(tmp_path: Path) -> None:
     assert rows[at + 7]["depth"] == 0
 
 
+def _toast_run(steps: str, tmp_path: Path) -> Any:
+    """Runs ui.js's ``toast`` in node on a small stand-in page with a clock the test moves.
+    ``steps`` is JavaScript that calls ``toast``, ``tick(ms)``, ``fire(type)`` and ``click(sel)``
+    and ends with ``out(value)``."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    js = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    start = js.index("  function toast(")
+    source = js[start : js.index("\n  }\n", start) + 5]
+    script = tmp_path / "toast.js"
+    script.write_text(
+        "let now = 0, timers = [], shown = [], hover = false, focused = null;\n"
+        "const setTimeout = (f, ms) => {\n"
+        "  const t = { f, at: now + ms }; timers.push(t); return t; };\n"
+        "const clearTimeout = (t) => { timers = timers.filter((x) => x !== t); };\n"
+        "const Date = { now: () => now };\n"
+        "const tick = (ms) => { now += ms; const due = timers.filter((t) => t.at <= now);\n"
+        "  timers = timers.filter((t) => t.at > now); due.forEach((t) => t.f()); };\n"
+        "const icon = (name) => `<i>${name}</i>`, esc = (s) => s;\n"
+        "const element = () => {\n"
+        "  const el = { listeners: {}, attrs: {}, kids: {}, innerHTML: '', className: '' };\n"
+        "  el.setAttribute = (k, v) => { el.attrs[k] = v; };\n"
+        "  el.addEventListener = (type, f) => (el.listeners[type] ||= []).push(f);\n"
+        "  el.querySelector = (sel) => {\n"
+        "    const attr = sel.slice(1, -1);\n"
+        "    if (!el.innerHTML.includes(attr)) return null;\n"
+        "    return (el.kids[attr] ||= Object.assign(element(), { parent: el }));\n"
+        "  };\n"
+        "  el.remove = () => { shown = shown.filter((x) => x !== el); };\n"
+        "  el.matches = () => hover;\n"
+        "  el.contains = (other) => !!other && other.parent === el;\n"
+        "  return el;\n"
+        "};\n"
+        "const document = { createElement: element, get activeElement() { return focused; } };\n"
+        "const $ = () => ({ appendChild: (el) => shown.push(el) });\n"
+        f"{source}\n"
+        "const fire = (type, event = {}) =>\n"
+        "  (shown[0].listeners[type] || []).forEach((f) => f({ type, ...event }));\n"
+        "const click = (attr) =>\n"
+        "  shown[0].querySelector(`[${attr}]`).listeners.click.forEach((f) => f());\n"
+        "const out = (value) => console.log(JSON.stringify(value));\n"
+        f"{steps}\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, text=True, check=True)
+    return json.loads(run.stdout)
+
+
+def test_an_error_toast_stays_until_it_is_dismissed(tmp_path: Path) -> None:
+    """Gap closure G3 (M108): an error is not taken away after 3.6 s; its Dismiss button
+    closes it, and it is announced as an alert."""
+    steps = (
+        "toast('The file is locked', 'error'); tick(600000);\n"
+        "const stayed = shown.length, t = shown[0];\n"
+        "const alert = t.attrs.role, label = t.innerHTML.includes('aria-label=\"Dismiss\"');\n"
+        "click('data-toast-close');\n"
+        "out([stayed, alert, label, shown.length]);"
+    )
+    assert _toast_run(steps, tmp_path) == [1, "alert", True, 0]
+
+
+def test_a_toast_that_is_not_an_error_goes_by_itself(tmp_path: Path) -> None:
+    steps = (
+        "toast('Saved'); tick(3599); const before = shown.length; tick(1);\n"
+        "const plain = shown.length;\n"
+        "toast('Removed', 'trash', () => {}); tick(7999); const undo = shown.length; tick(1);\n"
+        "out([before, plain, undo, shown.length]);"
+    )
+    assert _toast_run(steps, tmp_path) == [1, 0, 1, 0]
+
+
+def test_a_toast_timer_pauses_while_the_pointer_or_the_focus_is_on_it(tmp_path: Path) -> None:
+    """Gap closure G3 (M108): the time left is kept while the pointer is over the toast or the
+    focus is on its Undo, and runs on when both have left."""
+    steps = (
+        "toast('Removed', 'trash', () => {}); tick(5000);\n"
+        "hover = true; fire('mouseenter'); tick(60000); const hovered = shown.length;\n"
+        "focused = shown[0].querySelector('[data-toast-undo]'); fire('focusin');\n"
+        "hover = false; fire('mouseleave'); tick(60000); const kept = shown.length;\n"
+        "focused = null; fire('focusout', { relatedTarget: null });\n"
+        "tick(2999); const running = shown.length; tick(1);\n"
+        "out([hovered, kept, running, shown.length]);"
+    )
+    assert _toast_run(steps, tmp_path) == [1, 1, 1, 0]
+
+
+def test_the_toasts_come_first_in_the_tab_order() -> None:
+    """Gap closure G3 (M108): after a removal redraws the page the focus is back at the top,
+    so the toasts must be the first stop for Undo to be the next Tab."""
+    html = (UI_DIR / "index.html").read_text(encoding="utf-8")
+    assert html.index('id="toasts"') < html.index('class="skip"') < html.index('id="bar"')
+
+
+def _dialog_run(steps: str, tmp_path: Path) -> Any:
+    """Runs ui.js's ``dialog``, ``closeDialog`` and page-wide handlers in node on a stand-in
+    page. ``steps`` is JavaScript that sets ``parts`` (the dialog's first ``field``, its
+    ``primary`` button and its ``buttons``), calls ``dialog({})``, ``key(event)``, ``typed()``
+    and ``outside()`` and ends with ``out(value)``."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    js = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    overlay = js[js.index("  let lastFocus = null;") : js.index("  function toast(")]
+    events = js[js.index("  /* ---------- events ---------- */") : js.index("  ACTIONS.tab = ")]
+    scrim = next(line for line in js.splitlines() if line.startswith("  ACTIONS.scrim = "))
+    script = tmp_path / "dialog.js"
+    script.write_text(
+        "const listeners = {}, ACTIONS = {}, S = { dirty: false }, renderStatus = () => {};\n"
+        "let focused = 'page';\n"
+        "const item = (name, more = {}) => ({ name, inert: false, disabled: false,\n"
+        "  focus() { focused = name; }, click() { clicked.push(name); }, ...more });\n"
+        "const clicked = [], behind = [item('bar'), item('shell'), item('status')];\n"
+        "const ov = { innerHTML: '', dataset: {} };\n"
+        "let parts = { field: null, primary: null, buttons: [] };\n"
+        "const document = {\n"
+        "  get activeElement() { return item(focused); },\n"
+        "  addEventListener: (type, f) => (listeners[type] ||= []).push(f),\n"
+        "};\n"
+        "const $ = (sel) => {\n"
+        "  if (sel === '#overlay') return ov;\n"
+        "  if (!ov.innerHTML) return null;\n"
+        "  if (sel === '#overlay .dialog') return {};\n"
+        "  if (sel.includes('input')) return parts.field;\n"
+        "  if (sel.includes('.foot .btn--primary')) return parts.primary;\n"
+        "  return sel.includes('.btn') ? parts.buttons[0] || null : null;\n"
+        "};\n"
+        "const $$ = (sel) => (sel.includes('#bar') ? behind : []);\n"
+        f"{overlay}\n{events}\n{scrim}\n"
+        "const inside = (more) => ({ dataset: {}, closest: (sel) =>\n"
+        "  (sel === '#overlay' ? ov : null), ...more });\n"
+        "const fire = (type, event) => (listeners[type] || []).forEach((f) => f(event));\n"
+        "const key = (k, target) => fire('keydown', { key: k, target, preventDefault() {} });\n"
+        "const typed = () => fire('input', { target: inside({ tagName: 'INPUT' }) });\n"
+        "const outside = () => { const el = { tagName: 'DIV', dataset: { action: 'scrim' } };\n"
+        "  el.closest = () => el; fire('click', { target: el }); };\n"
+        "const out = (value) => console.log(JSON.stringify(value));\n"
+        f"{steps}\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, text=True, check=True)
+    return json.loads(run.stdout)
+
+
+FORM_DIALOG = (
+    "parts = { field: item('field'), primary: item('create'),\n"
+    "  buttons: [item('cancel'), item('create')] };\n"
+    "dialog({ title: 'New project', body: '', actions: '' });\n"
+)
+DELETE_DIALOG = (
+    "parts = { field: null, primary: null, buttons: [item('cancel'), item('delete')] };\n"
+    "dialog({ title: 'Delete this project?', body: '', actions: '' });\n"
+)
+
+
+def test_a_dialog_with_a_field_opens_with_the_caret_in_it(tmp_path: Path) -> None:
+    """Gap closure G4 (M109): New project, New substation and Rename start in the name field,
+    not on Cancel."""
+    assert _dialog_run(FORM_DIALOG + "out(focused);", tmp_path) == "field"
+
+
+def test_a_dialog_without_a_field_keeps_its_first_button_as_the_default(tmp_path: Path) -> None:
+    """Gap closure G4 (M109): a delete dialog still opens on Cancel."""
+    assert _dialog_run(DELETE_DIALOG + "out(focused);", tmp_path) == "cancel"
+
+
+def test_enter_in_a_dialog_field_presses_the_main_button(tmp_path: Path) -> None:
+    """Gap closure G4 (M109): Enter in a text field confirms; it does not in a text area, in a
+    field that took the key itself (the part picker's search), on a disabled main button or in
+    a dialog with no main button (a delete)."""
+    steps = (
+        FORM_DIALOG + "const text = inside({ tagName: 'INPUT', type: 'text' });\n"
+        "key('Enter', text); const pressed = clicked.length;\n"
+        "key('Enter', inside({ tagName: 'TEXTAREA' })); const area = clicked.length;\n"
+        "key('Enter', inside({ tagName: 'INPUT', type: 'checkbox' }));\n"
+        "const box = clicked.length;\n"
+        "fire('keydown', { key: 'Enter', target: text, defaultPrevented: true });\n"
+        "const taken = clicked.length;\n"
+        "parts.primary.disabled = true; key('Enter', text); const off = clicked.length;\n"
+        "closeDialog();\n" + DELETE_DIALOG + "key('Enter', text);\n"
+        "out([clicked[0], pressed, area, box, taken, off, clicked.length]);"
+    )
+    assert _dialog_run(steps, tmp_path) == ["create", 1, 1, 1, 1, 1, 1]
+
+
+def test_an_outside_click_closes_only_a_dialog_with_nothing_typed(tmp_path: Path) -> None:
+    """Gap closure G4 (M109): a click beside the dialog no longer throws away what was typed;
+    Escape and Cancel still close it."""
+    steps = (
+        FORM_DIALOG
+        + "outside(); const untouched = ov.innerHTML === '';\n"
+        + FORM_DIALOG
+        + "typed(); outside(); const kept = ov.innerHTML !== '';\n"
+        "key('Escape', inside({})); const escaped = ov.innerHTML === '';\n"
+        + FORM_DIALOG
+        + "outside(); out([untouched, kept, escaped, ov.innerHTML === '']);"
+    )
+    assert _dialog_run(steps, tmp_path) == [True, True, True, True]
+
+
+def test_the_page_behind_a_dialog_is_inert(tmp_path: Path) -> None:
+    """Gap closure G4 (M109): the bar, the page and the status bar cannot be reached while a
+    dialog is open, and are back when it closes with the focus where it was."""
+    steps = (
+        FORM_DIALOG + "const open = behind.map((el) => el.inert);\n"
+        "closeDialog(); out([open, behind.map((el) => el.inert)]);"
+    )
+    assert _dialog_run(steps, tmp_path) == [[True, True, True], [False, False, False]]
+
+
 def test_a_search_that_matches_an_alternative_shows_it(tmp_path: Path) -> None:
     parts = _shipped_library_rows()
 
@@ -1681,211 +1891,13 @@ def test_design_basis_sets_the_nameplate_text_of_a_redbox_and_a_media_converter(
     assert Tagging.model_validate({"nameplate_pattern": dict.fromkeys(keys, "{tag}")})
 
 
-def _toast_run(steps: str, tmp_path: Path) -> Any:
-    """Runs ui.js's ``toast`` in node on a small stand-in page with a clock the test moves.
-    ``steps`` is JavaScript that calls ``toast``, ``tick(ms)``, ``fire(type)`` and ``click(sel)``
-    and ends with ``out(value)``."""
-    node = shutil.which("node")
-    if node is None:
-        pytest.skip("node is not installed")
-    js = (UI_DIR / "ui.js").read_text(encoding="utf-8")
-    start = js.index("  function toast(")
-    source = js[start : js.index("\n  }\n", start) + 5]
-    script = tmp_path / "toast.js"
-    script.write_text(
-        "let now = 0, timers = [], shown = [], hover = false, focused = null;\n"
-        "const setTimeout = (f, ms) => {\n"
-        "  const t = { f, at: now + ms }; timers.push(t); return t; };\n"
-        "const clearTimeout = (t) => { timers = timers.filter((x) => x !== t); };\n"
-        "const Date = { now: () => now };\n"
-        "const tick = (ms) => { now += ms; const due = timers.filter((t) => t.at <= now);\n"
-        "  timers = timers.filter((t) => t.at > now); due.forEach((t) => t.f()); };\n"
-        "const icon = (name) => `<i>${name}</i>`, esc = (s) => s;\n"
-        "const element = () => {\n"
-        "  const el = { listeners: {}, attrs: {}, kids: {}, innerHTML: '', className: '' };\n"
-        "  el.setAttribute = (k, v) => { el.attrs[k] = v; };\n"
-        "  el.addEventListener = (type, f) => (el.listeners[type] ||= []).push(f);\n"
-        "  el.querySelector = (sel) => {\n"
-        "    const attr = sel.slice(1, -1);\n"
-        "    if (!el.innerHTML.includes(attr)) return null;\n"
-        "    return (el.kids[attr] ||= Object.assign(element(), { parent: el }));\n"
-        "  };\n"
-        "  el.remove = () => { shown = shown.filter((x) => x !== el); };\n"
-        "  el.matches = () => hover;\n"
-        "  el.contains = (other) => !!other && other.parent === el;\n"
-        "  return el;\n"
-        "};\n"
-        "const document = { createElement: element, get activeElement() { return focused; } };\n"
-        "const $ = () => ({ appendChild: (el) => shown.push(el) });\n"
-        f"{source}\n"
-        "const fire = (type, event = {}) =>\n"
-        "  (shown[0].listeners[type] || []).forEach((f) => f({ type, ...event }));\n"
-        "const click = (attr) =>\n"
-        "  shown[0].querySelector(`[${attr}]`).listeners.click.forEach((f) => f());\n"
-        "const out = (value) => console.log(JSON.stringify(value));\n"
-        f"{steps}\n",
-        encoding="utf-8",
-    )
-    run = subprocess.run([node, str(script)], capture_output=True, text=True, check=True)
-    return json.loads(run.stdout)
-
-
-def test_an_error_toast_stays_until_it_is_dismissed(tmp_path: Path) -> None:
-    """Gap closure G3 (M108): an error is not taken away after 3.6 s; its Dismiss button
-    closes it, and it is announced as an alert."""
-    steps = (
-        "toast('The file is locked', 'error'); tick(600000);\n"
-        "const stayed = shown.length, t = shown[0];\n"
-        "const alert = t.attrs.role, label = t.innerHTML.includes('aria-label=\"Dismiss\"');\n"
-        "click('data-toast-close');\n"
-        "out([stayed, alert, label, shown.length]);"
-    )
-    assert _toast_run(steps, tmp_path) == [1, "alert", True, 0]
-
-
-def test_a_toast_that_is_not_an_error_goes_by_itself(tmp_path: Path) -> None:
-    steps = (
-        "toast('Saved'); tick(3599); const before = shown.length; tick(1);\n"
-        "const plain = shown.length;\n"
-        "toast('Removed', 'trash', () => {}); tick(7999); const undo = shown.length; tick(1);\n"
-        "out([before, plain, undo, shown.length]);"
-    )
-    assert _toast_run(steps, tmp_path) == [1, 0, 1, 0]
-
-
-def test_a_toast_timer_pauses_while_the_pointer_or_the_focus_is_on_it(tmp_path: Path) -> None:
-    """Gap closure G3 (M108): the time left is kept while the pointer is over the toast or the
-    focus is on its Undo, and runs on when both have left."""
-    steps = (
-        "toast('Removed', 'trash', () => {}); tick(5000);\n"
-        "hover = true; fire('mouseenter'); tick(60000); const hovered = shown.length;\n"
-        "focused = shown[0].querySelector('[data-toast-undo]'); fire('focusin');\n"
-        "hover = false; fire('mouseleave'); tick(60000); const kept = shown.length;\n"
-        "focused = null; fire('focusout', { relatedTarget: null });\n"
-        "tick(2999); const running = shown.length; tick(1);\n"
-        "out([hovered, kept, running, shown.length]);"
-    )
-    assert _toast_run(steps, tmp_path) == [1, 1, 1, 0]
-
-
-def test_the_toasts_come_first_in_the_tab_order() -> None:
-    """Gap closure G3 (M108): after a removal redraws the page the focus is back at the top,
-    so the toasts must be the first stop for Undo to be the next Tab."""
-    html = (UI_DIR / "index.html").read_text(encoding="utf-8")
-    assert html.index('id="toasts"') < html.index('class="skip"') < html.index('id="bar"')
-
-
-def _dialog_run(steps: str, tmp_path: Path) -> Any:
-    """Runs ui.js's ``dialog``, ``closeDialog`` and page-wide handlers in node on a stand-in
-    page. ``steps`` is JavaScript that sets ``parts`` (the dialog's first ``field``, its
-    ``primary`` button and its ``buttons``), calls ``dialog({})``, ``key(event)``, ``typed()``
-    and ``outside()`` and ends with ``out(value)``."""
-    node = shutil.which("node")
-    if node is None:
-        pytest.skip("node is not installed")
-    js = (UI_DIR / "ui.js").read_text(encoding="utf-8")
-    overlay = js[js.index("  let lastFocus = null;") : js.index("  function toast(")]
-    events = js[js.index("  /* ---------- events ---------- */") : js.index("  ACTIONS.tab = ")]
-    scrim = next(line for line in js.splitlines() if line.startswith("  ACTIONS.scrim = "))
-    script = tmp_path / "dialog.js"
-    script.write_text(
-        "const listeners = {}, ACTIONS = {}, S = { dirty: false }, renderStatus = () => {};\n"
-        "let focused = 'page';\n"
-        "const item = (name, more = {}) => ({ name, inert: false, disabled: false,\n"
-        "  focus() { focused = name; }, click() { clicked.push(name); }, ...more });\n"
-        "const clicked = [], behind = [item('bar'), item('shell'), item('status')];\n"
-        "const ov = { innerHTML: '', dataset: {} };\n"
-        "let parts = { field: null, primary: null, buttons: [] };\n"
-        "const document = {\n"
-        "  get activeElement() { return item(focused); },\n"
-        "  addEventListener: (type, f) => (listeners[type] ||= []).push(f),\n"
-        "};\n"
-        "const $ = (sel) => {\n"
-        "  if (sel === '#overlay') return ov;\n"
-        "  if (!ov.innerHTML) return null;\n"
-        "  if (sel === '#overlay .dialog') return {};\n"
-        "  if (sel.includes('input')) return parts.field;\n"
-        "  if (sel.includes('.foot .btn--primary')) return parts.primary;\n"
-        "  return sel.includes('.btn') ? parts.buttons[0] || null : null;\n"
-        "};\n"
-        "const $$ = (sel) => (sel.includes('#bar') ? behind : []);\n"
-        f"{overlay}\n{events}\n{scrim}\n"
-        "const inside = (more) => ({ dataset: {}, closest: (sel) =>\n"
-        "  (sel === '#overlay' ? ov : null), ...more });\n"
-        "const fire = (type, event) => (listeners[type] || []).forEach((f) => f(event));\n"
-        "const key = (k, target) => fire('keydown', { key: k, target, preventDefault() {} });\n"
-        "const typed = () => fire('input', { target: inside({ tagName: 'INPUT' }) });\n"
-        "const outside = () => { const el = { tagName: 'DIV', dataset: { action: 'scrim' } };\n"
-        "  el.closest = () => el; fire('click', { target: el }); };\n"
-        "const out = (value) => console.log(JSON.stringify(value));\n"
-        f"{steps}\n",
-        encoding="utf-8",
-    )
-    run = subprocess.run([node, str(script)], capture_output=True, text=True, check=True)
-    return json.loads(run.stdout)
-
-
-FORM_DIALOG = (
-    "parts = { field: item('field'), primary: item('create'),\n"
-    "  buttons: [item('cancel'), item('create')] };\n"
-    "dialog({ title: 'New project', body: '', actions: '' });\n"
-)
-DELETE_DIALOG = (
-    "parts = { field: null, primary: null, buttons: [item('cancel'), item('delete')] };\n"
-    "dialog({ title: 'Delete this project?', body: '', actions: '' });\n"
-)
-
-
-def test_a_dialog_with_a_field_opens_with_the_caret_in_it(tmp_path: Path) -> None:
-    """Gap closure G4 (M109): New project, New substation and Rename start in the name field,
-    not on Cancel."""
-    assert _dialog_run(FORM_DIALOG + "out(focused);", tmp_path) == "field"
-
-
-def test_a_dialog_without_a_field_keeps_its_first_button_as_the_default(tmp_path: Path) -> None:
-    """Gap closure G4 (M109): a delete dialog still opens on Cancel."""
-    assert _dialog_run(DELETE_DIALOG + "out(focused);", tmp_path) == "cancel"
-
-
-def test_enter_in_a_dialog_field_presses_the_main_button(tmp_path: Path) -> None:
-    """Gap closure G4 (M109): Enter in a text field confirms; it does not in a text area, in a
-    field that took the key itself (the part picker's search), on a disabled main button or in
-    a dialog with no main button (a delete)."""
-    steps = (
-        FORM_DIALOG + "const text = inside({ tagName: 'INPUT', type: 'text' });\n"
-        "key('Enter', text); const pressed = clicked.length;\n"
-        "key('Enter', inside({ tagName: 'TEXTAREA' })); const area = clicked.length;\n"
-        "key('Enter', inside({ tagName: 'INPUT', type: 'checkbox' }));\n"
-        "const box = clicked.length;\n"
-        "fire('keydown', { key: 'Enter', target: text, defaultPrevented: true });\n"
-        "const taken = clicked.length;\n"
-        "parts.primary.disabled = true; key('Enter', text); const off = clicked.length;\n"
-        "closeDialog();\n" + DELETE_DIALOG + "key('Enter', text);\n"
-        "out([clicked[0], pressed, area, box, taken, off, clicked.length]);"
-    )
-    assert _dialog_run(steps, tmp_path) == ["create", 1, 1, 1, 1, 1, 1]
-
-
-def test_an_outside_click_closes_only_a_dialog_with_nothing_typed(tmp_path: Path) -> None:
-    """Gap closure G4 (M109): a click beside the dialog no longer throws away what was typed;
-    Escape and Cancel still close it."""
-    steps = (
-        FORM_DIALOG
-        + "outside(); const untouched = ov.innerHTML === '';\n"
-        + FORM_DIALOG
-        + "typed(); outside(); const kept = ov.innerHTML !== '';\n"
-        "key('Escape', inside({})); const escaped = ov.innerHTML === '';\n"
-        + FORM_DIALOG
-        + "outside(); out([untouched, kept, escaped, ov.innerHTML === '']);"
-    )
-    assert _dialog_run(steps, tmp_path) == [True, True, True, True]
-
-
-def test_the_page_behind_a_dialog_is_inert(tmp_path: Path) -> None:
-    """Gap closure G4 (M109): the bar, the page and the status bar cannot be reached while a
-    dialog is open, and are back when it closes with the focus where it was."""
-    steps = (
-        FORM_DIALOG + "const open = behind.map((el) => el.inert);\n"
-        "closeDialog(); out([open, behind.map((el) => el.inert)]);"
-    )
-    assert _dialog_run(steps, tmp_path) == [[True, True, True], [False, False, False]]
+def test_a_refused_mcb_rating_is_shown_on_its_field_when_the_panel_opens() -> None:
+    """Plan M106: the page's refused ratings become the field messages of the panel's form,
+    the hand-written one's or the generated panels' (scoped all or by number), keyed as the
+    form keys the option and the housekeeping branch rating."""
+    editor = (UI_DIR / "screens-panel-editor.js").read_text(encoding="utf-8")
+    assert "PE.page = p; seedRefused(p);" in editor
+    assert "D = gen ? PD : HD" in editor
+    assert "`${all ? 'all' : r.path[2]}.`" in editor
+    assert "`hk.${scope}${f.slice(1).join('.')}` : `o.${scope}${f[0]}`" in editor
+    assert "D.errors[k] = r.message" in editor
