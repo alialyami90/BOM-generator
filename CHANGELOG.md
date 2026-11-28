@@ -61,6 +61,12 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Library psa-devices 1.24.0: the five RUGGEDCOM parts (the two RST-2228 switches and their
+  three SFPs) carry the make Siemens, as every other part of that maker does (Q99 (a), ADR
+  0043). The BOM's MAKE column, the part picker and the Library list read "Siemens"; model
+  and ordering code are unchanged. A vendor list that names Ruggedcom must say Siemens once
+  the new library is imported. The Moxa high tier of the FGR-60F orders the MXsecurity
+  licence with the hardware, `EDR-G9010-VPN-2MGSFP-HV-T + LIC-MXsecurity-NEW-XN-SR` (Q98 (a)).
 - A firewall in a hand-written panel takes a cable manager, as it already did in a generated
   panel: one rule for every panel (M92, Q101 (a), ADR 0013 amended). Set *Cable manager* off
   on the firewall row to keep a panel without one, as the example project now does; its 9 per

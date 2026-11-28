@@ -640,7 +640,7 @@ def test_check_report_warns_by_the_design_basis_vendor_list() -> None:
 
     example = Path(__file__).resolve().parents[3] / "examples" / "substations" / "gis01"
     loaded = load_substation(example / "substation.yaml")
-    avl = VendorList(key="avl", name="Client AVL", makes=["Ruggedcom"], parts_allowed=[])
+    avl = VendorList(key="avl", name="Client AVL", makes=["Siemens"], parts_allowed=[])
     project = loaded.project.model_copy(update={"vendor_lists": [avl]})
     substation = loaded.substation.model_copy(
         update={"design_basis": DesignBasis(vendor_list="avl")}
@@ -648,7 +648,7 @@ def test_check_report_warns_by_the_design_basis_vendor_list() -> None:
     with_list = replace(loaded, project=project, substation=substation)
     items = check_report(with_list, build(with_list)).items
     flagged = {i.subject for i in items if i.check == "vendor_list"}
-    assert "SEL-2488" in flagged  # a SEL part on a Ruggedcom-only list
+    assert "SEL-2488" in flagged  # a SEL part on a Siemens-only list
     assert "RST2228-L2" not in flagged
     plain = check_report(loaded, build(loaded)).items
     assert not [i for i in plain if i.check == "vendor_list"]

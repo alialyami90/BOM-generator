@@ -829,3 +829,19 @@ def test_adr_0038_a_redbox_and_a_media_converter_build_with_their_l2_link_and_mc
         for line in lines:
             assert line.tag is not None
             assert [m for m in built.branch_mcbs if m.unit_tag == line.tag], line.tag
+
+
+def test_adr_0043_the_ruggedcom_family_carries_the_make_siemens(shipped: Library) -> None:
+    """One make name: RUGGEDCOM is the product line and stays in a model, never the make."""
+    for library in (shipped, load_library(EXAMPLE)):
+        assert not [d.part_id for d in library.devices if d.make and d.make.lower() == "ruggedcom"]
+    by_id = {device.part_id: device for device in shipped.devices}
+    for part in ("RST2228-L2", "RST2228-L1-24MM", "SFP-1G-LX-SM", "SFP-1G-SX-MM", "SFP-100M-FX-MM"):
+        assert by_id[part].make == "Siemens"
+    assert by_id["RST2228-L2"].model == "RST-2228"  # the model and the code did not change
+
+
+def test_q98_the_fgr_60f_moxa_high_tier_orders_the_mxsecurity_licence(shipped: Library) -> None:
+    by_id = {device.part_id: device for device in shipped.devices}
+    mid, high = by_id["FGR-60F.MOXA-MID"], by_id["FGR-60F.MOXA-HIGH"]
+    assert high.ordering_code == f"{mid.ordering_code} + LIC-MXsecurity-NEW-XN-SR"
