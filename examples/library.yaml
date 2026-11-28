@@ -3097,7 +3097,7 @@ devices:
     tag_type: FAN
     supply_type: VAC
     voltage_v: 230
-    unit_power_w: 65
+    unit_power_w: 100
     load_type: INTERMITTENT
     alt_group: SK3243-FAN
     tier: low

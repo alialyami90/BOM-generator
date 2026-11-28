@@ -6,6 +6,7 @@ and [`VERSION`](VERSION) holds the number of the first one (plan N5). A library
 milestone adds a line here, changes `VERSION` and `examples/project.yaml`, and rebuilds
 `psa-devices.yaml`.
 
+1.27.0: the Pfannenberg PF 65.000 fan alternative draws 100 W (its maker's 60 Hz figure, not 65 W) and its description gives 380 m3/h with its outlet filter; the Hirschmann RSPE35 RedBox alternative draws 36 W (its maker's brochure maximum, not 18 W); the SCALANCE XR324-4M EEC and RST2228 alternatives of the SEL-2730M-EXT cite Siemens' own data sheet and installation manual (findings 2, 30, 34).
 1.26.0: LC-LC patch cords (OM3 and OS2, 2 m and 5 m) that the cable suggestions pick; a Rittal enclosure heater and hygrostat as the heater and hygrostat roles; SFPs for the SEL switches, 100M and 10G single-mode RUGGEDCOM SFPs, a 10G SR SFP and the FortiGate Rugged 1G LX; MCB ratings of 20 to 63 A in every set (the C60H-DC set has no 32 A); the fibre count of the Hubbell FEUR shelves and the ports of the RSPE35 and RLMC1005M2-HV alternatives; the two 100M single-mode SFPs listed under the multimode group are retired for the same parts in their own group (plan M103).
 1.25.0: an alternative's datasheet power cites the document its power note names, and its inrush is cited by its inrush basis; 30 parts' sources change, no figure changes (plan Q106, Q107).
 1.24.0: the five RUGGEDCOM originals (the RST-2228 switches and their three SFPs) carry the make Siemens (plan Q99, ADR 0043); the FGR-60F Moxa high tier orders the MXsecurity licence with the hardware (Q98).

@@ -493,8 +493,8 @@ records:
       low:
         model: PF 65.000 230 V
         ordering_code: '11665104055'
-        description: 320 x 320 mm filter fan, approx. 480-505 m3/h filtered / 831 m3/h unimpeded, 230
-          V AC
+        description: 320 x 320 mm filter fan, 380 m3/h with the PFA 60.000 outlet filter / 831 m3/h
+          unimpeded, 230 V AC
         url: https://www.motorsandcontrol.com/11665104055-pfannenberg.html
         notes: 'Code-to-voltage mapping from distributor listing only M14: Distributor lists it as IP55
           (the 104 position in the code). Noise 54 dB. No starting current given. RS lists 480 m3/h filtered
@@ -516,11 +516,13 @@ records:
           not the current figure for this code.'
         power_source: https://www.pfannenberg.com/en/PF-65000-230V-T12-7035/11665104055
         inrush_basis: not_given
-        airflow_m3h: 505
+        airflow_m3h: 380
         ratings:
           airflow_free_m3h: 831
-          airflow_note: 505 m3/h = 297 CFM 'w/Filter' (Motors & Control); 831 m3/h unimpeded from RS listing
-            title (RS 025-1071); 50/60 Hz split not given
+          airflow_note: 'Pfannenberg product page for 11665104055: 380 m3/h with the PFA 60.000 outlet
+            filter, 480 / 505 m3/h unimpeded (50 / 60 Hz). The earlier 505 m3/h = 297 CFM ''w/Filter''
+            (Motors & Control) is the unimpeded 60 Hz figure; 831 m3/h unimpeded from RS listing title
+            (RS 025-1071)'
         sources:
         - https://www.motorsandcontrol.com/11665104055-pfannenberg.html
         - https://twen.rs-online.com/web/p/filter-fans/0251071
