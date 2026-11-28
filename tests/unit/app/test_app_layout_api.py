@@ -127,6 +127,21 @@ def test_layout_warnings_show_and_do_not_block_build(
     assert ok(app.build_workbook(str(project), "gis01", str(tmp_path)))["path"]
 
 
+def test_n11_13_a_layout_problem_names_the_panel_not_its_id(
+    app: api.Api, project: Path, substation: Path
+) -> None:
+    """polish-v07 N11.13: "layout: psa2" stays the location Go to the field reads; the
+    screen prints the label and the panel's name."""
+    psa1 = substation.parent / "panels" / "psa1.yaml"
+    psa1.write_text(psa1.read_text() + "generated: true\n")
+
+    checks = ok(app.run_checks(str(project), "gis01"))
+
+    (found,) = [p for p in checks["problems"] if p["location"] == "layout: psa2"]
+    assert found["label"] == "Panel layout"
+    assert found["where"] == found["panel_name"] == "PSA Cabinet - 002"
+
+
 def test_hand_written_panels_are_built_as_they_are(app: api.Api, project: Path) -> None:
     target = ok(app.build_target(str(project), "gis01"))
 

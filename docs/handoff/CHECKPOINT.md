@@ -3,6 +3,23 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-11-28, late night: G9 complete; N1, N16 and the designs of N19 merged (Lead)
+
+- **Base:** main after #496.
+- **Merged since the night entry:** #489 (docs batch 4), #490 (M101, psa-devices 1.28.0), #491
+  (the five MCB codes confirmed), #492 (G9's lists), #493 (M136, the board's keys and delete),
+  #494 (M135, the design of N19 and four rulings), #496 (M137, the shell's part of N16, by the
+  lead).
+- **Open:** draft #475 (G13) and draft #495 (N14), both waiting for Ali; M133's branch, in its
+  last test run; the fifth docs batch with this entry.
+- **Seen in Edge:** M137 (the theme following Windows and kept across a reload, the hover
+  contrast, the line under the switcher, the title and the heading's focus across the data
+  arriving, a failed load still taking the focus); M133's Checks table, where a mistyped key had
+  lost its key, file and line, and after the fix reads "substation.yaml, line 142" and
+  "not_a_field: unknown key (check spelling)".
+- **Running when written:** M138, M139 and M140 (NEXT.md "In work").
+- **Next:** NEXT.md "Start here".
+
 ## 2026-11-28, night: G9 merged, 19 of 20 must-do items; the next six tasks dispatched (Lead)
 
 - **Base:** main after #488.

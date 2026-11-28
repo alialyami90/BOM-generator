@@ -29,7 +29,7 @@ from typing import Any, Literal, Protocol
 from pydantic import BaseModel, ValidationError
 
 from bomgen import __version__
-from bomgen.app import library_csv
+from bomgen.app import library_csv, settings
 from bomgen.app.cables import cables_page
 from bomgen.app.catalogue_edit import CatalogueEditError
 from bomgen.app.catalogues import catalogues_page
@@ -118,6 +118,7 @@ from bomgen.project_store.manifest import PROJECT_SUFFIX
 from bomgen.project_store.workspace import default_workspace
 
 APP_TITLE = "BOM Generator"
+THEMES = ("light", "dark", "system")  # "system" follows Windows
 # webview.FileDialog values, kept here so pywebview is imported only by window.py
 OPEN_DIALOG, FOLDER_DIALOG, SAVE_DIALOG = 10, 20, 30
 FILE_TYPES = {
@@ -140,9 +141,10 @@ class FileDialogWindow(Protocol):
 class AppError(Exception):
     """A refusal the API itself makes; ``kind`` reaches the page like a ``RefusalKind``."""
 
-    def __init__(self, kind: str, message: str) -> None:
+    def __init__(self, kind: str, message: str, problems: Sequence[Mapping[str, Any]] = ()) -> None:
         super().__init__(message)
         self.kind = kind
+        self.problems = problems  # the located problems behind it (plan Q140)
 
 
 def _first(chosen: object) -> str | None:
@@ -222,8 +224,17 @@ def to_json(value: object) -> object:
     return value
 
 
-def error(kind: str, message: str) -> Envelope:
-    return {"ok": False, "error": {"kind": kind, "message": message}}
+def error(kind: str, message: str, **more: object) -> Envelope:
+    """A refusal for the page; ``more`` adds ``problems`` (plan Q140) or ``details``."""
+    return {"ok": False, "error": {"kind": kind, "message": message, **more}}
+
+
+# polish-v07 N11.16, docs/ui/states.md section 7: an unexpected failure in words; the
+# exception's text goes to the log and to the failure block's Copy details
+INTERNAL_MESSAGE = (
+    "Something went wrong inside the app. Try again, and if it happens again tell the "
+    "person who supports this app what you were doing."
+)
 
 
 def endpoint[**P](method: Callable[P, object]) -> Callable[P, Envelope]:
@@ -234,6 +245,8 @@ def endpoint[**P](method: Callable[P, object]) -> Callable[P, Envelope]:
         try:
             return {"ok": True, "data": to_json(method(*args, **kwargs))}
         except AppError as exc:
+            if exc.problems:
+                return error(exc.kind, str(exc), problems=to_json(list(exc.problems)))
             return error(exc.kind, str(exc))
         except LibraryPackageError as exc:
             return error(exc.kind.value, str(exc))
@@ -241,7 +254,7 @@ def endpoint[**P](method: Callable[P, object]) -> Callable[P, Envelope]:
             return error("io", str(exc))
         except Exception as exc:  # the page must get text it can show, not a dead promise
             traceback.print_exc()
-            return error("internal", f"{type(exc).__name__}: {exc}")
+            return error("internal", INTERNAL_MESSAGE, details=f"{type(exc).__name__}: {exc}")
 
     return wrapper
 
@@ -377,7 +390,20 @@ class Api:
             "project_file": self._project_file,
             "workspace": default_workspace(self._env),
             "libraries": self._library_store().list(),
+            "theme": self._saved_theme(),
         }
+
+    def _saved_theme(self) -> str | None:
+        """The theme the engineer chose, or None: the app then follows Windows."""
+        theme = settings.read(default_app_home(self._env)).get("theme")
+        return theme if theme in THEMES else None
+
+    @endpoint
+    def set_theme(self, theme: str) -> None:
+        """Remember the theme the engineer chose; "system" follows Windows."""
+        if theme not in THEMES:
+            raise AppError("invalid_request", f"There is no theme {theme!r}.")
+        settings.write(default_app_home(self._env), "theme", theme)
 
     @endpoint
     def choose_file(self, kind: str) -> str | None:
@@ -2226,7 +2252,9 @@ class Api:
         try:
             yield
         except ProjectInvalidError as exc:
-            raise AppError("project_invalid", f"The project cannot be read: {exc}") from None
+            raise AppError(
+                "project_invalid", f"The project cannot be read: {exc}", exc.problems
+            ) from None
         except SubstationNotFoundError:
             raise AppError(
                 "not_found", f"The project has no substation {substation_id!r}"

@@ -102,6 +102,10 @@ def check_report(loaded: LoadedSubstation, result: BuildResult) -> CheckReport:
         )
         items += vendor_list_checks(on_bom, choice, loaded.library, avl)
     items += override_checks(loaded, result)
+    items = [  # polish-v07 N11.10: the screens name the panel
+        i.model_copy(update={"panel_name": names.get(i.panel_id)}) if i.panel_id else i
+        for i in items
+    ]
     report = CheckReport(items=tuple(items))
     checks = loaded.substation.checks
     return apply_acceptances(report, checks.accepted) if checks else report
@@ -1073,9 +1077,15 @@ def render_text(report: CheckReport) -> str:
 def render_json(report: CheckReport) -> str:
     data = {
         "failed": report.failed,
-        # an acceptance's reason only when there is one, so older reports read the same
+        # an acceptance's reason, a label and a panel name only when there is one, so older
+        # reports read the same
         "items": [
-            item.model_dump(mode="json", exclude=None if item.accepted else {"accepted"})
+            item.model_dump(
+                mode="json",
+                exclude={
+                    k for k in ("accepted", "label", "panel_name") if getattr(item, k) is None
+                },
+            )
             for item in report.items
         ],
     }
