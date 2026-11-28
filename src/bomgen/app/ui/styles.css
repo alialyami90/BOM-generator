@@ -523,6 +523,28 @@ body.is-dragging-dev { user-select: none; }
 /* Loose material (docs/ui/editing.md, Loose material v0.2) */
 .lm-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); align-items: start; }
 @media (max-width: 900px) { .lm-cards { grid-template-columns: 1fr; } }
+/* Loose material: its own spacing and column widths (polish-v07 L1.23), and a part named by make and model (N11.46) */
+.lm-part { display: block; }
+.lm-notice { margin-bottom: var(--space-4); }
+.empty.lm-empty { max-width: 720px; }
+.lm-empty-lede { max-width: 56ch; margin: 4px auto 12px; }
+.stack.lm-sections { gap: var(--space-5); }
+.lm-main { min-width: 0; }
+.table.lm-table--cables { min-width: 1420px; }
+.table .lm-no { width: 44px; }
+.table .lm-col-part { min-width: 190px; } .table .lm-col-tag { min-width: 230px; } .table .lm-col-note { min-width: 180px; }
+.table .lm-col-qty { width: 110px; } .table .lm-col-fed { width: 200px; } .table .lm-col-end { min-width: 150px; }
+.table .lm-col-len { width: 96px; } .table .lm-col-act { width: 40px; } .table .lm-col-pick { width: 36px; }
+.lm-foot { margin-top: var(--space-3); max-width: 68ch; }
+.card.lm-card { padding: var(--space-4); }
+.kv.lm-kv { margin-top: var(--space-2); grid-template-columns: 78px 1fr; }
+.lm-kv b { font-weight: 500; }
+.lm-card-note { margin-top: var(--space-2); }
+.lm-none { padding: 12px; }
+.lm-warn { margin-bottom: var(--space-3); }
+.lm-lede { margin-bottom: var(--space-2); }
+.table-wrap.lm-suggest { max-height: 50vh; }
+.lm-leave-why { color: var(--color-danger-text); display: flex; gap: 6px; }
 .pick-list { display: grid; border: 1px solid var(--color-border-control); border-radius: var(--radius-sm); background: var(--color-surface); max-height: 240px; overflow: auto; }
 .pick-row { display: flex; align-items: center; gap: var(--space-3); padding: 7px 10px; cursor: pointer; border-top: 1px solid var(--color-border); }
 .pick-row:first-child { border-top: 0; }
@@ -715,6 +737,11 @@ body.is-dragging-dev { user-select: none; }
 .eu-part { font-family: var(--font-sans); color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .eu-sel { display: inline-flex; color: var(--color-action-text); }  /* L1.9: the selected block's mark */
 .eu-sel svg.i { width: 12px; height: 12px; }
+/* Design rulings 2 and 4 of M135 (M139): a unit is named by its row, its tag on the second line; waist height has its own mark */
+.eu-name { flex: 1; min-width: 0; font-weight: var(--weight-medium); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eu-main .eu-name { flex: none; }
+.eu-main .eu-name + .eu-tag { color: var(--color-text-muted); }
+.eu-flag--waist { color: var(--color-action-text); }
 /* L1.6, L1.7: a refused column or front view is hatched (after .elev.drop-bad, whose background would clear it) */
 .bcol.drop-bad, .elev.drop-bad { border-style: dashed; background-image: repeating-linear-gradient(-45deg, transparent 0 6px, var(--color-surface) 6px 9px); }
 /* L1.7: a refused ghost says why, on a hatched fill */

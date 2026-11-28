@@ -723,3 +723,56 @@ def test_m131_stand_ins_say_automatic_default_and_shared_in_words(
     shared = _editor_run({"psa1": page}, steps, tmp_path)
     assert 'placeholder="Shared 1"' in shared
     assert 'placeholder="Shared:' not in shared
+
+
+# -- M142: the panel editor's follow-ups to M133 (docs/ui/polish-v07.md) --
+
+
+def test_n11_41_the_page_carries_each_override_items_label_and_panel_name(
+    hand_pages: dict[str, Any],
+) -> None:
+    """polish-v07 N11.41: the words Checks and Build print for an override of this panel."""
+    assert hand_pages["psa1"]["overrides"]["main_mcb"] == {
+        "label": "Main MCB rating",
+        "panel_name": "PSA Cabinet - 001",
+    }
+
+
+def test_n11_41_the_reason_dialog_names_its_item_from_the_engines_label(
+    hand_pages: dict[str, Any], tmp_path: Path
+) -> None:
+    """polish-v07 N11.41: the dialog's line is the item's ``panel_name · label``, not the
+    button's; with no item yet (a strip with no override) the button's label stays."""
+    page = hand_pages["psa1"]
+    page["override_reasons"] = {"main_mcb": "Client feeds it at 16 A", "terminals.XIP": "Spare"}
+    page["overrides"]["main_mcb"] = {"label": "Main MCB (engine)", "panel_name": "PSA one"}
+    overrides = next(o for o in page["options"] if o["key"] == "terminal_overrides")
+    overrides |= {"own": True, "value": {"XIP": 2}}
+    steps = (
+        "const opened = (html, subject) => {\n"
+        '  const at = html.indexOf(`data-action="pe-reason" data-subject="${subject}"`);\n'
+        "  const tag = html.slice(at, html.indexOf('>', at));\n"
+        '  const dataset = Object.fromEntries([...tag.matchAll(/data-(\\w+)="([^"]*)"/g)]\n'
+        "    .map((m) => [m[1], m[2]]));\n"
+        "  ACTIONS['pe-reason']({ dataset }); return said[said.length - 1][2]; };\n"
+        "out([opened(await view('psa1', 'options'), 'main_mcb'),\n"
+        "  opened(await view('psa1', 'terminals'), 'terminals.XIP')]);"
+    )
+    main, strip = _editor_run({"psa1": page}, steps, tmp_path)
+
+    assert main.startswith('<div class="form"><p>PSA one · Main MCB (engine)</p>')
+    assert strip.startswith('<div class="form"><p>PSA Cabinet - 001 · Terminal strip XIP</p>')
+
+
+def test_l1_12_the_hand_written_banner_links_to_the_board(
+    hand_pages: dict[str, Any], tmp_path: Path
+) -> None:
+    """polish-v07 L1.12: "Hand-written panels" is a link to the board, where it is explained
+    once; the panel editor does not explain it again."""
+    html = _editor_run(hand_pages, "out(await view('ws'));", tmp_path)
+
+    assert (
+        '<b><a href="#/panels">Hand-written panels</a>.</b> Everything on this panel is yours to '
+        "set here."
+    ) in html
+    assert "The layout does not touch it" not in html

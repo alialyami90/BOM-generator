@@ -229,9 +229,10 @@ def _label(entry: Equipment, category: Category | None) -> str:
     return CATEGORY_LABEL.get(category, "Other") if category is not None else "Other"
 
 
-def _numbered(rows: list[dict[str, Any]]) -> None:
+def numbered_labels(rows: list[dict[str, Any]]) -> None:
     """Rows that share a label get a number in page order ("Monitor 1", "Monitor 2"): Parts
-    titles a row by its label alone (polish-v07 N11.32)."""
+    titles a row by its label alone (polish-v07 N11.32). Panel layout and the Panels board
+    name rows through it too (design ruling 4 of M135)."""
     total = Counter(r["label"] for r in rows)
     seen: Counter[str] = Counter()
     for r in rows:
@@ -834,5 +835,5 @@ def parts_page(project_file: Path, substation_id: str, store: LibraryStore) -> d
             "vendor_list": avl.name if avl is not None else None,
         }
     }
-    _numbered(found["parts"]["rows"])
+    numbered_labels(found["parts"]["rows"])
     return found

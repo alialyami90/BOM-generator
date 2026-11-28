@@ -7,6 +7,7 @@ the bridge replies.
 
 import json
 import shutil
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,7 @@ from bomgen.app import api
 from bomgen.app.library_edit import Pending, PendingEdits, describe, merge
 from bomgen.io.loader import load_library
 from bomgen.io.yaml_source import read_yaml
+from bomgen.library_store import device_db
 from bomgen.library_store.package import pack
 from bomgen.library_store.store import LibraryStore
 
@@ -703,3 +705,46 @@ def test_a_project_on_its_own_library_file_cannot_propose(app: api.Api, tmp_path
     error = refused(app.propose_library_edit(project, "gis01", 0, "unit_power_w", "measured", "x"))
 
     assert error["kind"] == "invalid_edit"
+
+
+# -- the device records are read once (gap-closure N4, audit 3.3) ---------------------------
+
+
+@pytest.fixture
+def n4_app_parses(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """An empty records cache, and one entry per parse of a device database."""
+    monkeypatch.setattr(device_db, "_RECORDS", OrderedDict())
+    parses: list[int] = []
+    real = device_db.parse_device_records
+
+    def counted(*args: Any, **kwargs: Any) -> Any:
+        parses.append(1)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(device_db, "parse_device_records", counted)
+    return parses
+
+
+def test_n4_the_records_are_read_once_for_two_library_calls(
+    app_db: api.Api, n4_app_parses: list[int]
+) -> None:
+    ok(app_db.library_overview())
+    ok(app_db.library_device(PART))
+    ok(app_db.library_alternatives(PART))
+    ok(app_db.library_catalogues())
+    ok(app_db.library_health())
+
+    assert len(n4_app_parses) == 1
+
+
+def test_n4_an_edit_that_writes_a_local_version_is_seen_at_once(
+    app_db: api.Api, n4_app_parses: list[int]
+) -> None:
+    assert ok(app_db.library_overview())["records"][PART]["datasheet"]["weight_kg"] == 9.07
+    ok(app_db.set_library_record_fields(PART, {"datasheet.weight_kg": 10.5}))
+
+    ok(app_db.apply_library_edits("datasheet"))
+
+    overview = ok(app_db.library_overview())
+    assert overview["library"]["version"] == "1.0.0+local.1"
+    assert overview["records"][PART]["datasheet"]["weight_kg"] == 10.5

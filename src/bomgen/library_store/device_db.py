@@ -9,8 +9,11 @@ the version folder like any other member.
 
 from __future__ import annotations
 
+import threading
+from collections import OrderedDict
 from collections.abc import Mapping
 from pathlib import PurePosixPath
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Annotated, Any, Literal, Self
 
 import yaml
@@ -246,12 +249,22 @@ def parse_device_records(
     return records
 
 
-def load_device_records(store: LibraryStore, name: str, version: str) -> dict[str, DeviceRecord]:
-    """The installed version's device-database records; `{}` when it ships none."""
+# Parsed device databases, most recently used last (gap-closure N4). Keyed by the files' names
+# and bytes, as `io/yaml_source` keys on the text: an import, a local version or a file changed
+# behind the app reads as new bytes, so a stale answer cannot come back. Reading the bytes is
+# cheap; parsing them is what the Library's calls repeated. Only a database that parsed
+# cleanly is kept, and callers get a read-only view of frozen records.
+_RECORDS: OrderedDict[tuple[tuple[str, bytes], ...], Mapping[str, DeviceRecord]] = OrderedDict()
+_RECORDS_MAX = 8
+_RECORDS_LOCK = threading.Lock()
+
+
+def load_device_records(store: LibraryStore, name: str, version: str) -> Mapping[str, DeviceRecord]:
+    """The installed version's device-database records, read-only; empty when it ships none."""
     library_dir = store.library_file(name, version).parent
     folder = library_dir / DEVICE_DB_DIR
     if not folder.is_dir():
-        return {}
+        return MappingProxyType({})
     files: dict[str, bytes] = {}
     try:
         for path in sorted(folder.iterdir()):
@@ -262,12 +275,23 @@ def load_device_records(store: LibraryStore, name: str, version: str) -> dict[st
             f"library {name} {version}: cannot read {DEVICE_DB_DIR}: {exc}",
             RefusalKind.STORE_DAMAGED,
         ) from exc
+    key = tuple(files.items())
+    with _RECORDS_LOCK:  # the app reads from more than one thread
+        records = _RECORDS.get(key)
+        if records is not None:
+            _RECORDS.move_to_end(key)
+            return records
     try:
-        return parse_device_records(files, kind=RefusalKind.STORE_DAMAGED)
+        records = MappingProxyType(parse_device_records(files, kind=RefusalKind.STORE_DAMAGED))
     except LibraryPackageError as exc:
         raise LibraryPackageError(
             f"library {name} {version}: installed device database is damaged: {exc}", exc.kind
         ) from exc
+    with _RECORDS_LOCK:
+        _RECORDS[key] = records
+        if len(_RECORDS) > _RECORDS_MAX:
+            _RECORDS.popitem(last=False)
+    return records
 
 
 __all__ = [

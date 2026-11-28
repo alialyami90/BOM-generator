@@ -23,7 +23,8 @@ project (name, with the open substation's name under it), spacer, library chip, 
 help button. The library chip is a link to the Library screen: a status dot
 (green installed, red none) plus `name version`. The theme button cycles light,
 dark and system, announces the new theme, and has the current mode in its
-accessible name.
+accessible name. **Plan D7 (M140, proposed):** the help button is the **Keys and words** button (below): until that dialog is built the button is not shown (plan L1.14); then it keeps its place and icon, takes the name
+"Keys and words" and `aria-keyshortcuts="?"`.
 
 | State | Behaviour |
 | --- | --- |
@@ -97,6 +98,25 @@ button that looks like a link (`link-btn`) is for actions inside a sentence.
 26 px, outlined; pressed state has `actionSoft` fill, cobalt border and medium
 weight; `aria-pressed`. Shows an optional muted count. Used for the BOM group
 and problem-level filters.
+
+**Two variants (plan N2, M140, proposed).** A chip with a **count of 0** is dashed with muted text and `aria-disabled="true"`: it stays in its place and does nothing. A **removable chip** (`chip--x`) is a pressed
+chip with an `x` icon after its words, one per filter that is on; it is a button, and its accessible name says what it does: "Remove the filter Supply: 125 V DC".
+
+### Library filters (plan N2, M140, proposed)
+
+The Filters button and its popover, on the Library's Devices list; the chips and the groups are in `screens.md` "Library list". **Proposed, not approved.**
+
+| Part | Spec |
+| --- | --- |
+| **Filters button** | Secondary button with the `filter` icon and "Filters"; when any filter is on, a cobalt count (18 px high, 12 px medium text, `action` fill, `onAction` text) after the word, and `aria-label` "Filters, 3 on". `aria-expanded`, `aria-controls`, `aria-haspopup="dialog"` |
+| **Popover** | The popover of the part picker (`popover` radius and shadow, rises 8 px over 240 ms), non-modal, anchored under the toolbar, 640 px wide or the page's width, at most 520 px and the window's height less 140 px; `role="dialog"` labelled "Filters". Header (title, close icon button), body (scrolls), foot (`surfaceSunken`: live count, *Clear all* ghost, primary "Show N parts") |
+| **Group row** | A 112 px label (13 px medium) and the chips, wrapping; `role="group"` labelled by the label. The chips of a group are **one tab stop**, ← → move among them (roving `tabindex`), Enter or Space toggles |
+| **Number field** | "Ports, at least": a 120 px numeric field with the unit "ports" in an affix, placeholder "e.g. 24", applies as it is typed. A value that is not a whole number sets `aria-invalid` and the line "Enter a whole number, for example 24." in place of the muted sentence beside it; nothing is filtered while it is invalid |
+| **Live count** | The foot's sentence is `role="status"` (polite); every change also puts "31 parts match." in the list's hidden status line |
+| **Active filters row** | See `screens.md`; removable chips and the link *Clear filters*, `role="group"` labelled "Filters that are on" |
+| **Closing** | Esc, the close button, **Show N parts**, or a press outside; the focus returns to the Filters button. With reduced motion the popover does not rise |
+
+What it does not do: it has no Apply button (a change applies when it is made), keeps no history, and does not write to disk.
 
 ### Segmented control
 Joined options, 30 px, one selected (`action` fill). Built on radio inputs, so
@@ -257,10 +277,10 @@ At most two marks are drawn, worst first, then "+2" in muted text with the rest 
 "Record" in the last row keeps the two systems apart: the device database's grade of the *record* (`verified`) is not the model's `sources` of a *figure*.
 Plan L9 later makes them one; N19 only stops the one hiding the other.
 
-**Search.** Every word typed must match somewhere in the part's make, model, ordering code, part id, role or tags (so "moxa 24-port"
-works). Matching ignores case, spaces, dashes and dots, so "rst2228" finds "RST-2228" and "-40" finds "-40 °C". The description is not
-searched: it is a template with placeholders ("LAN-{lan} Industrial Ethernet switch"). The list keeps the order the API gave: the current part first,
-then the parts on the vendor list, then the rest by make and model.
+**Search.** Every word typed must match somewhere in the part's make, model, ordering code, part id, **description**, role or tags (so "moxa 24-port"
+works). Matching ignores case, spaces, dashes and dots, so "rst2228" finds "RST-2228" and "-40" finds "-40 °C". The list keeps the order the API gave: the current part first,
+then the parts on the vendor list, then the rest by make and model. **Plan M140 (proposed) amends this paragraph:** the description, with each `{placeholder}` removed, is searched (it was left out
+because it is a template, "LAN-{lan} Industrial Ethernet switch"), and the search is the one function the Library shares ("Part search" below).
 
 **Tags and chips.** The tags are the library's (M101): category and level, ports by speed and medium, the port count, supply, dual
 supply, temperature class, rack mounting. The API sends each tag with its group, because grouping tags by their text is a
@@ -272,7 +292,7 @@ classification and the UI decides nothing.
 | Level | "L1 switch", "L2 switch" | only when the list spans levels |
 | Ports | "1G SFP", "10G SFP", "100M MM", "1G RJ45", "1G MM" | yes |
 | Port count | "24-port" | no: it has too many values; typing "24-port" finds it |
-| Supply | "125 V DC", "24 V DC", "230 V AC", "Dual supply" | yes |
+| Supply | "125 V DC", "24 V DC", "230 V AC", "Dual supply" (M140: "Dual feed" is its own yes-or-no chip, as in the Library) | yes |
 | Temperature | "-40 °C" | yes |
 | Mounting | "Rack" | yes |
 
@@ -327,6 +347,30 @@ sits in colour or in a tooltip only. The count is a `status`. With reduced motio
 parts* becomes the group with reasons; the data-quality badge shows only when it is not confirmed, and the model's assumed figures and a part's state
 show for the first time; the sub-line's supply voltage stays; search and chips are new; the picker opens inside dialogs.
 
+### Part search (plans N2 and N19, M140: one behaviour)
+
+**Proposed, not approved.** Workflow finding 13: a part cannot be found by what it does. The Library's search box and the part picker's search box are **one function, written once** (`App.partFind(query, part)`;
+the home of the file is the lead's to give), so a word that finds a part in one finds it in the other. The picker's own search paragraph above says what it matched on; this section is the rule.
+
+| Rule | Behaviour |
+| --- | --- |
+| **Words** | The query is split on spaces. **Every word must match**: "moxa 24-port" is a Moxa part with 24 ports |
+| **Matching** | A word matches when it appears **anywhere** in a field, not only at the start. Case, spaces, dashes, dots and every other mark are ignored on both sides, so "rst2228" finds "RST-2228" and "6gk6222 6ab00" finds "6GK6222-6AB00". A word of digits only matches any number in any field ("40" finds "2740" and "-40 °C"): the filters are the exact route |
+| **Fields** | make, model, ordering code, part id, **description**, the role (the category's name, and the level, "L2 switch"), the tags, and the port count written as the tag writes it ("28-port") |
+| **Description** | Searched, with each `{placeholder}` taken out (the API supplies it that way). The N19 picker left it out because the template has placeholders; seven parts lack a make or a model (a spool and a splice holder with no model, four cables with no make, the patch cords with neither) and are known only by it. **This amends the picker's Search paragraph** |
+| **Why it was found** | When the row shows none of the text a word matched, the row says so in muted text on a line of its own: "Code 6GK6222-6AB00", "Part ID RST2228-L2", or the description. Tags and the role are on the row already |
+| **Placeholder** | "Search make, model, code, or a figure such as 24-port" in both; the Library's box is 400 px wide so it reads whole |
+| **Nothing found** | The sentence of the list's own empty state; the picker's and the Library's both end "Check the spelling, or search by make, model, ordering code or a figure such as 24-port or 125 V DC." |
+| **A part with no tags** | A part added in the app has none until its owner types some. It is found by everything else, and by "28-port" because that word is read from its ports. Its filters work (they read fields, `screens.md` "Library list") |
+
+**What differs, on purpose.** The picker keeps the API's order (the row's part first, then the vendor list) and shows the reasons a part is not offered; the Library keeps the library's order or the sort and folds alternatives
+under their original, opening one that only an alternative matched. The picker's chips are tags in groups; the Library's filters read the same facts from fields, so the two agree wherever a part has tags, and the Library is right for a part
+that has none. **Two words change in the picker's chip table** (question M140-10): "Dual supply" becomes the single chip "Dual feed", and "Rack" becomes "Rack-mount", each its own yes-or-no chip across groups, because the tags read
+"dual feed" and "rack" and a "Dual supply" chip inside the Supply group would mean "125 V DC or dual".
+
+**Tests (`library-parts`, `parts-network`):** both screens call the one function; "moxa 24-port" finds the one Moxa part with 24 ports in 1.28.0 (SEL-2730M-EXT.MOXA-HIGH, the PT-G7728) and no other Moxa part; "6GK6222-6AB00" finds by code and the row says "Code"; "rst 2228" finds "RST-2228"; a part with
+no `tags` is found by "28-port"; a description-only part ("fiber management spool") is found.
+
 ### File picker field
 A mono text field showing the path, plus a "Browse…" secondary button that
 opens the native Windows picker. Paths are never typed blind: invalid paths show
@@ -379,7 +423,23 @@ Columns: numbers right-aligned, text left, status last. Headers are real `th`
 with `scope`. Tables never wrap ids; descriptions wrap only where marked.
 Horizontal overflow scrolls inside the table, the page never scrolls sideways.
 Sortable columns (library, projects) show a sort button in the header with
-`aria-sort`; not all prototype tables implement sorting.
+`aria-sort`; not all prototype tables implement sorting. The Library list's headings are specified in full below
+("Sortable column heading", plan N2, proposed).
+
+### Sortable column heading (plan N2, M140, proposed)
+
+**Proposed, not approved.** UI critique 31: no table can be sorted. The Library's Devices list is the first; the same heading serves Home's projects and any later table.
+
+| Aspect | Spec |
+| --- | --- |
+| **Markup** | `<th scope="col">` with `aria-sort` set to `ascending`, `descending` or `none`, holding one `<button>` with the heading's words, an icon and a hidden suffix |
+| **Icon** | Unsorted: the `sort` icon (two arrows) at 55% opacity. Ascending: `chevu`; descending: `chevd`; both 12 px, in `actionText`, and the heading's words in the heading colour |
+| **Cycle** | Ascending, descending, then none (the table's own order). A different heading starts at ascending |
+| **Suffix** | Hidden text after the words: ", not sorted. Press to sort" · ", sorted ascending. Press to reverse" · ", sorted descending. Press to return to the library's order" |
+| **Target** | At least 24 px high (`size.target.min`); the focus ring is 2 px `focus`, 2 px outside |
+| **Empty values** | Rows with nothing in the column come last in both directions |
+| **Announced** | A polite status line, "Sorted by ports, most ports first.", and the table's foot says the same in words with a link back to the table's own order, so the sort is never shown by an icon alone |
+| **Keys** | Enter and Space on the button; no key sorts from a cell |
 
 ### Badge
 20 px, 12 px medium text, 2 px radius, soft fill, optional 12 px icon. Kinds:
@@ -542,6 +602,11 @@ dialog closes it only while nothing has been typed in it (plan G4). A dialog
 never holds a form longer than five fields; use a screen for more, or split
 the dialog into steps.
 
+**Reference dialog (plans D7 and N16, M140, proposed).** A dialog that is read, not filled in: the Keys and words window. It is **720 px wide** (the window less 32 px when that is less), at most the window's height less
+64 px, the body scrolls and the title and footer stay. It holds no form, so the five-field rule does not apply; it keeps every other rule (focus trapped, the page inert, Esc closes, the focus returns). It opens on its
+first tab. The footer has one primary button, **Close**, and at the left a muted sentence. The tablist is the Tabs component with its arrow keys; the panel is `tabindex="0"` so a keyboard user can scroll it. Specified in
+"Keys and words dialog" below.
+
 **Two-step dialog (plan N8, M126).** A dialog whose task has two parts that each fit five fields. Anatomy: the
 title as usual, then a muted 12 px "Step 1 of 2" after it in the same heading (so the accessible name reads
 "New substation Step 1 of 2"); the body of the step; the footer.
@@ -555,6 +620,25 @@ title as usual, then a muted 12 px "Step 1 of 2" after it in the same heading (s
 | Back | Keeps what was typed on both steps; nothing is read again from the engine |
 | Esc | Cancels the whole dialog, as for any dialog. An outside click closes a dialog only while nothing in it has changed (G4); from step 2 on it never closes |
 | Size | 520 px wide on both steps; the second step may be shorter, the dialog is not resized in width |
+
+### Keys and words dialog (plans D7 and N16, M140, proposed)
+
+**Proposed, not approved.** The window behind the Help button and the `?` key; the screens' side is in `screens.md` "Keys and words". Prototype: Prototype states ▸ Keys and words.
+
+| Part | Spec |
+| --- | --- |
+| **Title** | "Keys and words", 18 px, `aria-labelledby`. No "Help" and no "User guide": the product has none |
+| **Tabs** | **Keys**, **Words** (the Tabs component; ← → switch; the panel is the one `tabpanel`, labelled by its tab) |
+| **Lead line** | 12 px muted, above the first block: "The keys of this screen come first. Then the keys that work everywhere, and the other screens'." (or, on a screen with none, "The keys that work everywhere come first. A screen with keys of its own lists them below.") |
+| **A block** | An `h3` (14 px semibold; "On this screen: " before the current screen's title), an optional muted note (12 px), then a two-column table: keys (200 px, no wrap) and what they do (13 px). Rows have a hairline rule; no zebra |
+| **A key** | `kbd` (11.5 px mono, 1 px `borderControl`, 2 px bottom border, 3 px radius): "Alt+↑", "Ctrl+Z", "Esc". Two keys that do the same are joined by a muted "or"; keys pressed together are written with "+" in one `kbd`. Arrows are the characters ← → ↑ ↓. Nothing here is an image |
+| **A word** | A two-column definition list on the Words tab: the word (170 px; for a check word, the **state badge** of `states.md`, so the icon and colour match the screens) and one or two sentences. Group headings are `h3` |
+| **Footer** | Left, muted 12 px: "Press `?` to open or close this window." Right, **Close** (primary) |
+| **Focus** | Opens on the active tab. Closing returns the focus to the Help button, or to the element that had it when `?` opened the dialog |
+| **Scroll** | The body scrolls; at 960 × 540 the dialog is about 476 px high and the body 300 px. The scroll position is not kept between openings; the block of the current screen is first, so it is on screen |
+| **Source of the rows** | The registry `App.registerKeys`, one entry per screen, written by the screen that handles the key. The dialog formats; it owns no key. The words are one list in one file |
+
+Measured in the prototype at 1280 × 720: the dialog is 720 × 656 px, its body 542 px and scrolls (the Keys tab is 1,637 px of content with the library's block first, the Words tab 1,237 px). Nothing is clipped.
 
 ### Save bar
 Fixed to the foot of the content area while a form page has unsaved changes; it has a

@@ -435,7 +435,7 @@ class Api:
                 f"library {installed.name} {installed.active} is damaged: {exc}",
                 RefusalKind.STORE_DAMAGED,
             ) from exc
-        records: dict[str, DeviceRecord] = {}
+        records: Mapping[str, DeviceRecord] = {}
         records_problem: str | None = None
         try:
             records = load_device_records(store, installed.name, installed.active)

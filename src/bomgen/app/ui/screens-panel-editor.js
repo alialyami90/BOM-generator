@@ -167,7 +167,9 @@
   };
   ACTIONS['pe-reason'] = (el) => {
     const p = PE.page, subject = el.dataset.subject, reason = (p.override_reasons || {})[subject] || '';
-    App.dialog({ title: 'Why this override?', body: `<div class="form"><p>${esc(p.panel.cabinet_name)} · ${esc(el.dataset.name)}</p>${App.field('Reason', App.input('pe-or-reason', reason, { placeholder: 'For example, the client feeds this panel at 6 A' }).replace('data-dirty="1"', 'data-dirty="0"'), 'Saved beside the override and printed on the Revision History sheet of the next issue. Empty removes it.')}<div id="pe-or-err"></div></div>`,
+    /* the Overrides item's own words, as Checks and Build print them; the button's until there is one (N11.41) */
+    const item = (p.overrides || {})[subject], line = item && item.label ? `${item.panel_name || p.panel.cabinet_name} · ${item.label}` : `${p.panel.cabinet_name} · ${el.dataset.name}`;
+    App.dialog({ title: 'Why this override?', body: `<div class="form"><p>${esc(line)}</p>${App.field('Reason', App.input('pe-or-reason', reason, { placeholder: 'For example, the client feeds this panel at 6 A' }).replace('data-dirty="1"', 'data-dirty="0"'), 'Saved beside the override and printed on the Revision History sheet of the next issue. Empty removes it.')}<div id="pe-or-err"></div></div>`,
       actions: `<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="pe-reason-do" data-subject="${esc(subject)}">Save reason</button>` });
     setTimeout(() => { const n = document.getElementById('pe-or-reason'); if (n) n.focus(); }, 0);
   };
@@ -232,7 +234,7 @@
       ? banner('info', '<b>Written by the layout.</b> Its devices come from Parts and where you place them on Panel layout or the board. Numbering, enclosure, port plans, options and the document are yours to set.',
         '<a class="btn btn--secondary btn--sm" href="#/parts">Open Parts</a><a class="btn btn--secondary btn--sm" href="#/device-preview">Open Panel layout</a>')
       : mirror ? banner('info', `<b>Mirror of ${mirrored}.</b> It takes its devices, enclosure and options from that panel, so they are shown here as they are. Change them on ${mirrored}.`, `<a class="btn btn--secondary btn--sm" href="#/panels/${esc(h.mirror_of)}">Open ${mirrored}</a>`)
-      : banner('info', '<b>Hand-written panel.</b> The layout does not touch it. Everything on it is yours to set here.');
+      : banner('info', '<b><a href="#/panels">Hand-written panels</a>.</b> Everything on this panel is yours to set here.');
     const other = !gen && HD.dirty() && hPanel !== h.id ? `<div class="pe-mb-4">${banner('warn', `<b>Unsaved changes on ${esc(hName)}.</b> Save or discard them before you change this panel.`, `<a class="btn btn--secondary btn--sm" href="#/panels/${esc(hPanel)}">Open ${esc(hName)}</a>`)}</div>` : '';
     const engine = p.engine_error ? `<div class="pe-mb-4">${banner('warn', `<b>The engine stopped on this substation.</b> ${esc(p.engine_error)}`, '<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>')}</div>` : '';
     const body = gen ? { enclosure, devices, ports, options, terminals, document: docTab, yaml }[t](p)
