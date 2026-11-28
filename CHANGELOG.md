@@ -9,6 +9,23 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Settings and Parts name the first problem in words (where, the field, the message) with its fix
+  and *Open checks*; the Project page lists its problems the same way. A mistyped key still shows
+  its file, line and key. Settings opens on General with Design basis second. The register,
+  vendor lists, the import review, Export and the delete dialog name things in words, not keys.
+  A substation row has Open and a "⋯" menu, and Enter on a button in a row presses that button
+  (it opened the substation before). A Project tab with unsaved or refused values is marked
+  (M141).
+- Spares no longer stays on "Reading the spares list…" when its list cannot be read: it shows
+  the failure block with Retry. An engine stop on Checks and on Spares says so in words and
+  keeps the engine's own sentence under it, with *Copy details* (M143, M148).
+- The fix button on every problem banner names what it leads to for a screen reader ("Go to the
+  field: Field IEDs, Parts"). The import checklist reads "Signature: Skipped. Packages are not
+  signed." and "2 later checks: Not checked". The Help button, which only said the guide is not
+  written, is gone until its dialog is built. A project name cut in the rail shows in full as a
+  tooltip. A derived value has a dotted line under it, so it shows it can be pressed (M145).
+- The register's "Used by" names panels by their names, and reads "Not known", not "Not used",
+  while the project has errors (M150).
 - Checks lists every problem and every engine check in one table (State, Item, What it found,
   Action), each named by its field and the panel's name ("Main MCB covers the feed current ·
   PSA Cabinet - 001"), never by a key, a file path or a panel id. Passed checks sit behind their
@@ -213,6 +230,32 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Library psa-devices 1.29.0: new device classes from the device database: an Advantech console
+  drawer and 8 U rack monitor for the console role, the SEL-3610, Moxa NPort 6650-16-HV-T and
+  RUGGEDCOM RMC30 serial servers, a Meinberg LANTIME IMS-M1000S time server, a RUGGEDCOM RMC8388
+  PTP to IRIG-B converter, an SEL-3360E substation computer, an HP laser printer, a RUGGEDCOM
+  RSG907R RedBox, RUGGEDCOM RMC40 and Moxa PTC-101 media converters, and Cat6 RJ45 patch cords
+  of 2 m and 5 m that the cable suggestions pick. The example builds as before (N18, M105).
+- A part added in the Library (Add device, a copy, an alternative) or as a new row of a CSV
+  starts as a draft: Library › Review lists it and Checks warns while a project uses it. A copy
+  no longer brings its source's successor or last change. An empty state cell in a CSV keeps an
+  existing part's state; it reset it to released before (N13, M149).
+- Build splits its switches into "Optional sheets", saved with the substation, and "This
+  build", not remembered. A blocked build's buttons point at the banner. Workbook preview's tabs
+  read "1 · PSA Cabinet - 001", and Mark shows on a row's hover or focus. Spares names left-out
+  lines and library parts by make and model (M143).
+- The engine names a Parts row as every screen does: a layout message reads "L1 switch (2 of 3,
+  side A) cannot go …", the waist warning "KVM (PSA1-L2-GPS-A01) is pinned …", a Parts override
+  on Checks "Unit power, I/O rack (SEL SEL-2240)" and a problem's place "Parts, Fibre patch panel
+  (Hubbell FEUR96LCSM)" (M146).
+- Home and the Project page load each project once, not once per substation, to show its
+  readiness: the list takes about half the time (M143, M150).
+- Checks, Build, Workbook preview, Spares, Loose material and the three Library screens carry no
+  inline styles; a test keeps each screen's count from going up (M143, M145, M149).
+- Device records: the open ends of the new device classes researched again. The Cisco IR8340's
+  inrush is 30 A at 125 V and its supply code is PWR-RGD-AC-DC; the SICAM CP-8031 draws 4.2 W
+  itself; no ordering code could be verified on a maker's page, and none is marked so. The
+  shipped library does not change.
 - The Library opens faster: the device records are parsed once and read again only when their
   files change (an import, another active version, an edit, a change on disk). The Library
   overview takes about 33 ms where it took 97, a device 50 where it took 127 (N4, M138).

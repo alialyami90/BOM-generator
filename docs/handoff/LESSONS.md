@@ -240,6 +240,20 @@ replaced entry "superseded by …".
   `test_suggest_cables_dialog_cable_columns_and_preview_tab` (#501, caught by CI). The module
   takes about 35 s.
 
+- **After merging main into an agent's branch, run ruff and mypy before pushing** (30 s). The
+  merge can be clean and the result wrong: M146 moved `row_label` out of `app/parts.py` while
+  M143, already on main, had started importing it from there (#509 failed the type check in CI).
+- **Walk every screen in Edge after a batch of merges.** `steps_smoke.js` in the session's
+  harness opens the example and visits all twelve screens, collecting `error` and
+  `unhandledrejection` events and whether a page is stuck on "Reading…". **Restart the harness
+  server first**: it keeps the Python it started with, and screens newer than its replies throw
+  errors that are not real (a `TypeError … startsWith` cost a detour).
+- **An agent's "recommended" answer can lose what the engineer needs.** Three times in one day a
+  tidy wording dropped a fact from the screen: a mistyped key's file and line (M133), a
+  breaker's tag (M142), the engine's sentence on a stop (M143). The briefs now end with: "ask of
+  every text you changed what it showed before, and whether each of those facts is still there",
+  and the lead reads each before-and-after text in a report as a list of facts, not as prose.
+
 ### Reviewing a PR
 
 1. `git fetch -q origin main refs/pull/N/head:refs/remotes/pr/N` (wrap in `timeout 90` with retries;
