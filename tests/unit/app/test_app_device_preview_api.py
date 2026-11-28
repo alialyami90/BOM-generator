@@ -166,6 +166,29 @@ def test_an_ac_unit_shows_its_ac_branch_mcb(tmp_path: Path, project: Path) -> No
     assert gw["ps2"] is None
 
 
+def test_m152_a_branch_mcb_row_names_its_breaker_and_its_load_as_checks_does(
+    tmp_path: Path, project: Path
+) -> None:
+    """Plan M152: a branch MCB's row in the trial layout's list reads as its line on Checks,
+    the label (the breaker's tag, the supply, the load by make and model and the unit's tag)
+    and then the check's sentence, which keeps the BOM description of the load."""
+    library = project.parent / "library.yaml"
+    text = library.read_text(encoding="utf-8")
+    floor = "    power_supplies: 2\n    min_branch_mcb_a: 2\n    hwio_points: 1  # 'Panel 3'!H4\n"
+    assert text.count(floor) == 1  # SEL-2488's
+    library.write_text(text.replace(floor, floor.replace("a: 2", "a: 10")), "utf-8")
+
+    page = device_preview_page(project, "gis01", LibraryStore(tmp_path / "libraries"))
+
+    rows = {i["subject"]: i["message"] for i in page["issues"] if i["kind"] == "branch_mcb"}
+    assert rows["PSA1-Q1.8"] == (
+        "Branch MCB PSA1-Q1.8 for power supply 1 of SEL SEL-2488 (PSA1-L2-GPS-A01): "
+        "2 A for L2_GPS_A01 PS1: running 0.52 A, floor 2 A; set by floor; the library's "
+        "min_branch_mcb_a 10 A is no longer used (plan Q35)"
+    )
+    assert rows["PSA1-Q2.8"].startswith("Branch MCB PSA1-Q2.8 for power supply 2 of SEL SEL-2488")
+
+
 def test_the_page_counts_the_panel_files_so_no_panels_is_not_called_hand_written(
     tmp_path: Path, project: Path
 ) -> None:
