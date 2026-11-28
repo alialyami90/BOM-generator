@@ -115,6 +115,36 @@ replaced entry "superseded by …".
 - **The suite is green on Windows since M95.** A local failure on the PC is real: do not keep
   a baseline list of expected failures.
 
+- **Node is installed on the PC (2026-11-28):** v26 at `C:\Program Files\nodejs`, on Git Bash's
+  PATH. The node-based UI tests run; the VS Code stand-in is no longer needed. Tell every agent
+  so, or it reports the node tests as skipped.
+- **The real UI in Edge, without the window (2026-11-28).** Edge is the engine WebView2 uses, so
+  it shows what the app's window will do. In a scratch folder: `npm install playwright-core`
+  (no browser download), a `serve.py` that serves `src/bomgen/app/ui` over HTTP and answers
+  `POST /call {name, args}` from `bomgen.app.api.Api(env=os.environ)`, and a `run.js` that
+  launches `chromium.launch({ channel: 'msedge', headless: true })`, exposes
+  `__py(name, args)` with `page.exposeFunction` (it posts to `/call` from node) and sets
+  `window.pywebview = { api: new Proxy({}, { get: (_, n) => (...a) => window.__py(n, a) }) }`
+  in an init script. Workspace: copy `examples/` into a `BOMGEN_WORKSPACE` folder; pack and
+  import `examples/library.yaml` into a `BOMGEN_LIBRARY_HOME` folder under the version
+  `examples/project.yaml` names. Open the project row (`tr[data-action="open-proj"]`), then
+  the substation row (`open-sub`), then set `location.hash`. It confirmed G5 before any code
+  (focus on the body after Tab; a real pointer click after typing swallowed), measured G7 at
+  1093 x 560 and drove G2's failure block. Use `page.mouse.down()`, wait 90 ms, `up()` for a
+  click that must behave like a hand; `page.click` on a stale handle proves nothing. The
+  scripts live in the session scratchpad and are gone after a reboot.
+- **Never pipe the gate into `tail` inside an `&&` chain, and never follow it with `;`.** The
+  exit code is `tail`'s, so the commit and the push go out with a failing test. Capture the
+  last line in a variable and branch on it; write the full output to a file so the failure can
+  be read. And read the `ruff` lines, not only the pytest line: a lint error went to a PR that
+  said "ruff clean".
+- **A heredoc turns `\n` and `›` in inline Python into the real character** (again, three
+  times in one day). Write an edit script to a file with the Write tool and run it with the
+  repo path as its argument.
+- **Two agents reported the same pytest summary line to the hundredth of a second.** They had
+  written their output to the same scratch file. Tell each agent to write its pytest output
+  inside its own worktree and to quote the line from there; the session scratchpad is shared.
+
 ### PRs and GitHub
 
 - PR body starts with the attribution block from the session's instructions (copy it from there, not
@@ -145,6 +175,29 @@ replaced entry "superseded by …".
   cannot stop a message that resumes a finished agent while a new instance of it runs: do not send
   one. If an agent was stopped and still counts as running, its marker is in the folder the
   refusal names.
+
+- **A day of nine agents (2026-11-28): what kept it moving.**
+  - *No `CHANGELOG.md`, `plan.md` or gap-closure edit in a feature PR.* Every PR added a line at
+    the top of the same lists, so every merge made the others conflict, and each conflict is a
+    15 minute CI run. The lead records merged PRs in docs-only batches instead.
+  - *Tests go beside their area, never at the end of `test_app_ui_assets.py` or
+    `test_checks.py`,* and a new helper gets a name no other helper has: two branches each
+    added `_verify_js` and one shadowed the other. For a branch that did append,
+    `git merge origin/main`, take main's file and insert the branch's tail before a test of its
+    own area.
+  - *A branch stacked on one that was squash-merged:* `git checkout -B <branch> origin/main`
+    and `git cherry-pick <its own commits>`. Merging main instead conflicts on every line the
+    lower branch touched.
+  - *Two green PRs can turn main red.* #460 added a test that read the example's make and #455
+    changed that make; each passed against the main it saw. After a batch of merges run the
+    whole suite on main; `gh pr update-branch <n>` then re-runs the PRs that failed on it.
+  - *A new check id needs its label* in `CHECKS` in `screens-verify.js`, one id per line, or
+    `test_every_engine_check_has_a_name_on_checks_and_build` fails; that test only sees ids
+    written as `check="…"`.
+  - *An agent that must stop at a golden value says so and stops* (G13 did): the lead then
+    lets it finish as a draft PR with a Proposed ADR, and Ali decides.
+  - *One line in another area's file* (a label, a loader call) is allowed in the dispatch and
+    listed in the agent's report (Q134).
 
 ### Reviewing a PR
 
