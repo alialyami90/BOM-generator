@@ -4122,10 +4122,8 @@ def test_n11_13_the_failure_block_names_an_unknown_key_and_its_file_and_line(
     )
     block = _block(snaps["open"]["html"])
 
-    assert (
-        '<p class="failure-msg" id="failure-msg">not_a_field: This setting is not known. Check the spelling.</p>'
-        in block
-    )
+    said = "not_a_field: This setting is not known. Check the spelling."
+    assert f'<p class="failure-msg" id="failure-msg">{said}</p>' in block
     assert 'aria-label="Show the line: substation.yaml, line 142"' in block
 
 
