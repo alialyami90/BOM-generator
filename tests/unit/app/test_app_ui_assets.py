@@ -978,6 +978,79 @@ def test_g2_copy_details_copies_the_technical_text_and_says_copied(tmp_path: Pat
     assert any("<span>Copied</span>" in t for t in snaps["copy"]["toasts"])
 
 
+_M133_LOCATED: dict[str, Any] = {
+    "ok": False,
+    "error": {
+        "kind": "project_invalid",
+        "message": "The project cannot be read: project.yaml:3 libary: unknown key",
+        "problems": [
+            {
+                "level": "error",
+                "file": "C:/p/project.yaml",
+                "line": 3,
+                "location": "libary",
+                "message": "This setting is not known. Check the spelling.",
+                "label": None,
+                "where": "project.yaml, line 3",
+                "panel_name": None,
+            },
+            {
+                "level": "error",
+                "file": "C:/p/gis01/panels/psa1.yaml",
+                "line": 55,
+                "location": "options.main_mcb_override_a",
+                "message": "The main MCB is set to 7 A, but the MCB set has only 6, 10 and 16 A.",
+                "label": "Main MCB rating",
+                "where": "PSA Cabinet - 001",
+                "panel_name": "PSA Cabinet - 001",
+            },
+        ],
+    },
+}
+
+
+def test_q140_the_failure_block_goes_to_the_first_located_problem_named_in_words(
+    tmp_path: Path,
+) -> None:
+    """Plan Q140 (1), polish-v07 C10: the API now sends the located problems; Go to the
+    field's accessible name says where; an unknown key is named as written, with its file."""
+    snaps = _failed_load(
+        tmp_path, ("screens-substation.js",), "#/settings", {"parts_page": [_M133_LOCATED]}
+    )
+    block = _block(snaps["open"]["html"])
+    assert (
+        '<button class="btn btn--primary" id="failure-go" data-action="failure-go"'
+        ' aria-label="Open the project: project.yaml, line 3" aria-describedby="failure-msg">'
+        "Open the project</button>"
+    ) in block
+    assert "libary: This setting is not known. Check the spelling." in block  # its key as written
+    for technical in ("project_invalid", "C:/p"):
+        assert technical not in snaps["open"]["html"], technical
+
+
+def test_n11_16_copy_details_carries_the_exception_text_the_message_leaves_out(
+    tmp_path: Path,
+) -> None:
+    internal = {
+        "ok": False,
+        "error": {
+            "kind": "internal",
+            "message": "Something went wrong.",
+            "details": "KeyError: 'psa9'",
+        },
+    }
+    snaps = _failed_load(
+        tmp_path,
+        ("screens-substation.js",),
+        "#/settings",
+        {"parts_page": [internal]},
+        ("open", "copy"),
+    )
+    [details] = snaps["copy"]["copied"]
+    assert "details: KeyError: 'psa9'" in details
+    assert "psa9" not in snaps["open"]["html"]
+
+
 def test_g2_the_block_takes_the_focus_when_the_page_was_just_opened(tmp_path: Path) -> None:
     snaps = _failed_load(
         tmp_path, ("screens-substation.js",), "#/settings", {"parts_page": [INTERNAL]}
@@ -2364,8 +2437,8 @@ def test_every_engine_check_has_a_name_on_checks_and_build() -> None:
     names = js[js.index("const CHECKS = {") : js.index("};", js.index("const CHECKS = {"))]
     assert ids
     assert [i for i in ids if f"{i}:" not in names] == []
-    # Build's list names the device the way the Checks table does
-    assert "i.subject ? ` · ${esc(i.subject)}` : ''" in js
+    # Build's list names the device the way the Checks table does (polish-v07 C13)
+    assert "i.label || CHECKS[i.check] || i.check, i.label ? '' : i.subject" in js
 
 
 def test_device_preview_with_no_panel_files_offers_to_lay_them_out() -> None:
@@ -3103,6 +3176,223 @@ def test_g9_checks_keeps_its_page_while_a_long_run_is_busy(tmp_path: Path) -> No
     assert _g9_tail(snaps["wait"]["nav"], "#/build")["text"] == "Checking…"
 
 
+def _m133_item(status: str, **more: Any) -> dict[str, Any]:
+    return {
+        "check": "dc_main",
+        "status": status,
+        "panel_id": None,
+        "subject": None,
+        "message": f"{status} message",
+        "values": {},
+        "accepted": None,
+        "label": None,
+        "panel_name": None,
+        **more,
+    }
+
+
+_M133_ITEMS = [
+    _m133_item("pass", message="6 A covers 1.5 A", panel_id="psa3", panel_name="PSA Cabinet - 003"),
+    _m133_item(
+        "warn",
+        check="override",
+        subject="main_mcb",
+        panel_id="psa1",
+        panel_name="PSA Cabinet - 001",
+        label="Main MCB rating",
+        message="6 A instead of the automatic 10 A; below the automatic value: give a reason",
+        values={"automatic": "10 A", "override": "6 A"},
+    ),
+    _m133_item(
+        "fail",
+        check="airflow",
+        panel_id="psa2",
+        panel_name="PSA Cabinet - 002",
+        message="391 m3/h is short of 716 m3/h",
+    ),
+    _m133_item(
+        "warn",
+        check="branch_mcb",
+        subject="PSA1-L2-ESW-A01 PS1",
+        panel_id="psa1",
+        panel_name="PSA Cabinet - 001",
+        accepted="Agreed with the client",
+    ),
+]
+_M133_PROBLEM = {
+    "level": "error",
+    "file": "C:/p/gis01/substation.yaml",
+    "line": 12,
+    "location": "design_basis.dc_voltage_v",
+    "message": "Enter the battery voltage, for example 125.",
+    "label": "DC supply voltage",
+    "where": "Settings, Design basis",
+    "panel_name": None,
+}
+
+
+def _m133_checks(problems: list[dict[str, Any]], engine: dict[str, Any], **more: Any) -> Any:
+    data = {
+        **CHECKS_PAGE["data"],
+        "problems": problems,
+        "engine": engine,
+        "readiness": {
+            "state": "blocked",
+            "counts": {"errors": 1, "failed": 1, "warnings": 1, "skipped": 0},
+        },
+        **more,
+    }
+    return {"ok": True, "data": data}
+
+
+def _m133_rows(html: str) -> list[str]:
+    """The Checks table's rows as text, cell by cell."""
+    body = html[html.index("<tbody>") : html.index("</tbody>")]
+    rows = re.findall(r"<tr[^>]*>(.*?)</tr>", body, re.S)
+    cells = [re.findall(r"<td[^>]*>(.*?)</td>", r, re.S) for r in rows]
+    return [" | ".join(" ".join(re.sub(r"<[^>]+>", " ", c).split()) for c in row) for row in cells]
+
+
+def test_c1_c4_checks_is_one_table_in_states_words_by_state(tmp_path: Path) -> None:
+    """polish-v07 C1 to C4 (docs/ui/states.md 5.1): one table headed Checks, the columns
+    State, Item, What it found and Action; Error, Failed, Warning, then Accepted; Passed
+    rows only behind their chip; a chip per non-zero count."""
+    reply = _m133_checks([_M133_PROBLEM], {"run": True, "failed": True, "items": _M133_ITEMS})
+    snaps = _failed_load(tmp_path, ("screens-verify.js",), "#/checks", {"run_checks": [reply]})
+    html = snaps["open"]["html"]
+
+    assert "<h2>Checks</h2>" in html
+    for gone in ("<h2>Problems</h2>", "<h2>Engine checks</h2>", ">Flag<", ">Pass<", ">Fail<"):
+        assert gone not in html, gone
+    head = html[html.index("<thead>") : html.index("</thead>")]
+    assert re.findall(r"<th(?: [^>]*)?>(.*?)</th>", head) == [
+        "State",
+        "Item",
+        "What it found",
+        '<span class="sr-only">Action</span>',
+    ]
+    rows = _m133_rows(html)
+    assert [r.split(" | ")[:2] for r in rows] == [
+        ["Error Blocks the build", "DC supply voltage Settings, Design basis"],
+        ["Failed Do not issue", "Fans cover the heat load PSA Cabinet - 002"],
+        ["Warning", "Main MCB rating PSA Cabinet - 001"],
+        ["Accepted", "Branch MCB covers the device PSA Cabinet - 001 · PSA1-L2-ESW-A01 PS1"],
+    ]
+    assert "Accepted: Agreed with the client" in rows[3]
+    chips = re.findall(r'data-action="checks-level" data-v="(\w+)">([^<]*)<', html)
+    assert chips == [
+        ("all", "All 4"),
+        ("errors", "Errors 1"),
+        ("failed", "Failed 1"),
+        ("warnings", "Warnings 1"),
+        ("accepted", "Accepted 1"),
+        ("passed", "Passed 1"),
+    ]
+    assert "1 check passed." in html
+    for key in ("psa1", "psa2", "substation.yaml", "dc_voltage_v", "main_mcb<", ":12"):
+        assert key not in html, key
+
+
+def test_c10_every_action_names_the_field_and_where_for_a_screen_reader(tmp_path: Path) -> None:
+    reply = _m133_checks([_M133_PROBLEM], {"run": True, "failed": True, "items": _M133_ITEMS})
+    snaps = _failed_load(tmp_path, ("screens-verify.js",), "#/checks", {"run_checks": [reply]})
+    html = snaps["open"]["html"]
+
+    assert 'aria-label="Go to the field: DC supply voltage, Settings, Design basis"' in html
+    assert 'aria-label="Give a reason…: Main MCB rating, PSA Cabinet - 001"' in html
+
+
+_M133_UNNAMED = {
+    "level": "error",
+    "file": "C:/p/gis01/substation.yaml",
+    "line": 142,
+    "location": "not_a_field",
+    "message": "unknown key (check spelling)",
+    "label": None,
+    "where": "substation.yaml, line 142",
+    "panel_name": None,
+}
+
+
+def test_n11_13_a_problem_with_no_field_names_its_key_and_its_file_and_line(
+    tmp_path: Path,
+) -> None:
+    """A typo in a hand-edited file: the key as written is what is wrong, the file and its
+    line are where; the row and Show the line say both."""
+    reply = _m133_checks([_M133_UNNAMED], {"run": False, "reason": "x", "items": []})
+    snaps = _failed_load(tmp_path, ("screens-verify.js",), "#/checks", {"run_checks": [reply]})
+    html = snaps["open"]["html"]
+
+    assert _m133_rows(html)[0].split(" | ")[1:3] == [
+        "substation.yaml, line 142",
+        "not_a_field: unknown key (check spelling)",
+    ]
+    assert 'aria-label="Show the line: substation.yaml, line 142"' in html
+
+
+def test_c10_no_action_on_checks_has_an_accessible_name_that_names_nothing(
+    tmp_path: Path,
+) -> None:
+    bare = {**_M133_UNNAMED, "where": None, "line": None, "location": ""}
+    problems = [_M133_PROBLEM, _M133_UNNAMED, bare]
+    reply = _m133_checks(problems, {"run": True, "failed": True, "items": _M133_ITEMS})
+    snaps = _failed_load(tmp_path, ("screens-verify.js",), "#/checks", {"run_checks": [reply]})
+    names = re.findall(r'aria-label="([^"]*)"', snaps["open"]["html"])
+
+    assert names
+    assert [n for n in names if not n.strip() or n.rstrip().endswith(":")] == []
+
+
+def test_n11_13_the_failure_block_names_an_unknown_key_and_its_file_and_line(
+    tmp_path: Path,
+) -> None:
+    failed = {"ok": False, "error": {"kind": "project_invalid", "message": "x",
+                                     "problems": [_M133_UNNAMED]}}  # fmt: skip
+    snaps = _failed_load(
+        tmp_path, ("screens-substation.js",), "#/settings", {"parts_page": [failed]}
+    )
+    block = _block(snaps["open"]["html"])
+
+    assert (
+        '<p class="failure-msg" id="failure-msg">not_a_field: unknown key (check spelling)</p>'
+        in block
+    )
+    assert 'aria-label="Show the line: substation.yaml, line 142"' in block
+
+
+def test_c9_checks_that_did_not_run_are_one_not_checked_row(tmp_path: Path) -> None:
+    reason = "1 error must be fixed before the checks can run."
+    reply = _m133_checks([_M133_PROBLEM], {"run": False, "reason": reason, "items": []})
+    snaps = _failed_load(tmp_path, ("screens-verify.js",), "#/checks", {"run_checks": [reply]})
+    rows = _m133_rows(snaps["open"]["html"])
+
+    assert rows[-1].split(" | ")[:3] == ["Not checked", "Engine checks", reason]
+    assert "Then run the checks again." not in snaps["open"]["html"]
+
+
+def test_c12_unused_acceptances_name_the_item_and_its_panel(tmp_path: Path) -> None:
+    unused = [
+        {
+            "index": 0,
+            "check": "dc_main",
+            "panel_id": "psa1",
+            "subject": "gone",
+            "reason": "Old",
+            "panel_name": "PSA Cabinet - 001",
+        }
+    ]
+    reply = _m133_checks([], {"run": True, "failed": False, "items": []}, unused=unused)
+    snaps = _failed_load(tmp_path, ("screens-verify.js",), "#/checks", {"run_checks": [reply]})
+    html = snaps["open"]["html"]
+    table = html[html.index("<h2>Unused acceptances</h2>") :]
+
+    assert re.findall(r"<th(?: [^>]*)?>(.*?)</th>", table)[:2] == ["Item", "Reason"]
+    assert (
+        'Main MCB covers the feed current<span class="cell-sub">PSA Cabinet - 001 · gone' in table
+    )
+    assert "psa1" not in table
+
+
 def test_spares_page_and_preview_tab() -> None:
     # plan M64: a Spares page under Loose material and a Spare Parts Preview tab.
     ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
@@ -3218,9 +3508,11 @@ def _build_js(result: dict[str, Any], tmp_path: Path, *, open_on: bool = True) -
     ]
     done = js[js.index("  function done(r) {") : js.index("  const keep = ")]
     build = js[js.index("  function build(replace") : js.index("  function confirmReplace()")]
+    names = js[js.index("  const CHECKS = {") : js.index("};", js.index("  const CHECKS = {")) + 2]
     script = tmp_path / "build-result.js"
     script.write_text(
-        'const icon = (n) => `<i data-icon="${n}"></i>`, CHECKS = {};\n'
+        'const icon = (n) => `<i data-icon="${n}"></i>`;\n'
+        + f"{names}\n"
         + "\n".join(helpers)
         + f"\n{done}\n{build}\n"
         f"const R = {json.dumps(result)};\n"
@@ -3322,6 +3614,32 @@ def test_g10_a_build_with_no_failed_check_is_as_before(tmp_path: Path) -> None:
     assert "Do not issue" not in html
     assert "not opened" not in html
     assert _build_js(_built(0), tmp_path, open_on=False)["calls"] == ["build_workbook"]
+
+
+def test_c11_c13_builds_lines_name_the_panel_and_the_item_and_say_passed(tmp_path: Path) -> None:
+    """polish-v07 C11 and C13: "PSA Cabinet - 001 · Main MCB rating: …", and "N passed"."""
+    built = _built(0)
+    built["checks"]["items"] = [
+        {"check": "override", "status": "warn", "panel_id": "psa1", "subject": "main_mcb",
+         "panel_name": "PSA Cabinet - 001", "label": "Main MCB rating",
+         "message": "6 A instead of the automatic 10 A"},
+        {"check": "branch_mcb", "status": "warn", "panel_id": "psa2", "subject": "PSA2-GW PS1",
+         "panel_name": "PSA Cabinet - 002", "label": None, "message": "a warning"},
+        {"check": "airflow", "status": "pass", "panel_id": "psa3", "message": "a pass"},
+    ]  # fmt: skip
+    html = _build_js(built, tmp_path)["html"]
+
+    assert (
+        "<span>PSA Cabinet - 001 · Main MCB rating: 6 A instead of the automatic 10 A</span>"
+        in html
+    )
+    assert (
+        "<span>PSA Cabinet - 002 · Branch MCB covers the device · PSA2-GW PS1: a warning</span>"
+        in html
+    )
+    assert "3 checks: 1 passed, 2 to read." in html
+    for key in ("psa1", "psa2", "main_mcb"):
+        assert key not in html, key
 
 
 def _verify_js(tmp_path: Path, start: str, end: str, body: str) -> Any:

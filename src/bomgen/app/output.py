@@ -19,7 +19,7 @@ import openpyxl
 
 from bomgen import pdf
 from bomgen.app.projects import library_note
-from bomgen.app.substations import Resolved, resolve
+from bomgen.app.substations import Resolved, _library, described, places, resolve
 from bomgen.build import build_substation, issue_refusal, record_issue, workbook_name
 from bomgen.checks import check_report, unused_acceptances
 from bomgen.engine.errors import EngineError
@@ -68,7 +68,19 @@ def problems_of(project_file: Path, found: Resolved, store: LibraryStore) -> lis
         rows.append(
             {"level": "warning", "file": project_file, "location": "library", "message": note}
         )
-    return rows
+    return _described(project_file, found, store, rows)
+
+
+def _described(
+    project_file: Path, found: Resolved, store: LibraryStore, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Each problem with its field's label and its place by name (polish-v07 N11.13)."""
+    if not rows:
+        return rows
+    loaded = found.loaded or found.source
+    library = loaded.library if loaded else _library(project_file, found.project, store)
+    at = places(project_file, found.file, loaded, library)
+    return [described(row, at) for row in rows]
 
 
 def _errors(found: Resolved) -> str:
@@ -116,9 +128,12 @@ def checks_page(project_file: Path, substation_id: str, store: LibraryStore) -> 
     engine: dict[str, Any] = {"run": False, "reason": None, "failed": False, "items": []}
     unused: list[dict[str, Any]] = []
     report: CheckReport | None = None
-    missing = _not_ready(found)
+    missing = _described(project_file, found, store, _not_ready(found))
     if found.loaded is None:
-        engine["reason"] = f"{_errors(found)} must be fixed before the engine checks run."
+        count = len(found.problems)  # polish-v07 N11.14: the Not checked row's sentence
+        engine["reason"] = (
+            f"{count} error{'' if count == 1 else 's'} must be fixed before the checks can run."
+        )
     elif missing:
         engine["reason"] = missing[0]["message"]
     else:
@@ -170,8 +185,13 @@ def _unused(loaded: LoadedSubstation, report: CheckReport) -> list[dict[str, Any
     accepted = loaded.substation.checks.accepted if loaded.substation.checks else []
     unused = unused_acceptances(report, accepted)
     shown = {"check", "panel_id", "subject", "reason"}
+    names = {p.id: p.cabinet_name for p in loaded.panels}
     return [
-        {"index": index, **a.model_dump(mode="json", include=shown)}
+        {
+            "index": index,
+            **a.model_dump(mode="json", include=shown),
+            "panel_name": names.get(a.panel_id) if a.panel_id else None,  # polish-v07 C12
+        }
         for index, a in enumerate(accepted)
         if a in unused
     ]
@@ -202,7 +222,9 @@ def build_target(project_file: Path, substation_id: str, store: LibraryStore) ->
             cabinets = {panel.sheet_name: panel.cabinet_name for panel in loaded.panels}
             sheets = [{"name": s.name, "cabinet": cabinets.get(s.name)} for s in workbook.sheets]
     library = found.project.library
-    problems = problems_of(project_file, found, store) + _not_ready(found)
+    problems = problems_of(project_file, found, store) + _described(
+        project_file, found, store, _not_ready(found)
+    )
     return {
         "file_name": name,
         "folder": folder,

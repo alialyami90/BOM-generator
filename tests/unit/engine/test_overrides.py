@@ -8,6 +8,7 @@ import pytest
 from bomgen.checks import check_report
 from bomgen.engine.overrides import Override, override_checks, overrides, risky_notes
 from bomgen.engine.pipeline import build
+from bomgen.engine.spares import spares
 from bomgen.io.loader import LoadedSubstation, load_substation
 from bomgen.models.bom import BuildResult
 from bomgen.models.library import Category
@@ -206,6 +207,38 @@ def test_the_check_report_carries_the_overrides_group(example: LoadedSubstation)
         (i.panel_id, i.subject, i.status) for i in items
     ]
     assert report.open_warnings >= 1
+
+
+def test_n11_9_each_override_carries_its_label_in_words(example: LoadedSubstation) -> None:
+    """polish-v07 N11.9: the subject stays the key; the label is what the screen prints."""
+    clock = next(d for d in example.library.devices if d.category is Category.GPS_CLOCK)
+    row = Equipment(
+        id="clock",
+        part_id=clock.part_id,
+        role=EquipmentRole.TIME_SERVER,
+        overrides=PartOverrides(unit_power_w=12.5),
+    )
+    loaded = with_substation(
+        example,
+        equipment=[*example.substation.equipment, row],
+        layout=Layout(overrides=[DeviceMove(device="clock", panel=2)]),
+        spares_list=SparesList(items={SX: 2}),
+    )
+    found = by_subject(loaded)
+    part = f"{clock.make} {clock.model}"
+    line = next(s for s in spares(*built(loaded)).lines if s.ordering_code == SX)
+    assert found[("psa1", "main_mcb")].label == "Main MCB rating"
+    assert found[("psa3", "terminals.XDIN")].label == "Terminal strip XDIN"
+    assert found[("psa3", "ventilation")].label == "Ventilation"
+    assert found[(None, "parts.clock.unit_power_w")].label == f"Unit power, {part}"
+    assert found[(None, "layout.clock")].label == f"Pin on the Panels board, {part}"
+    assert found[(None, f"spares.{SX}")].label == f"Spare quantity, {line.make} {line.model}"
+    assert all(o.label for o in found.values())
+
+
+def test_n11_9_the_override_check_items_carry_the_label(example: LoadedSubstation) -> None:
+    items = [i for i in override_checks(*built(example)) if i.subject == "main_mcb"]
+    assert {i.label for i in items} == {"Main MCB rating"}
 
 
 def test_risky_notes_are_what_an_issue_records(example: LoadedSubstation) -> None:

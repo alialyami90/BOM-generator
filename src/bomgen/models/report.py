@@ -25,6 +25,10 @@ class CheckItem(OutputModel):
     message: str
     values: dict[str, int | float | str] = Field(default_factory=dict)
     accepted: str | None = None  # a warning's acceptance reason (ADR 0036)
+    # polish-v07 N11.9, N11.10: what the screens print; ``subject`` and ``panel_id`` stay
+    # the keys an acceptance or a reason is stored under
+    label: str | None = None  # what is checked, in words, where the check's name says too little
+    panel_name: str | None = None  # the cabinet name of ``panel_id``
 
 
 class CheckReport(OutputModel):
