@@ -170,7 +170,9 @@ def _page(
             else None
         ),
         "yaml": text,
-        "problems": [described(dataclasses.asdict(i), at) for i in problems],  # N11.13
+        "problems": [  # N11.13; each is an error, as on Checks (`fixButtons` looks for one)
+            described({"level": "error", **dataclasses.asdict(i)}, at) for i in problems
+        ],
     }
     if substation is None:
         return page
