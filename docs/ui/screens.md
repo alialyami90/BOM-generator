@@ -607,8 +607,12 @@ reviewed by the design owner and is the intended behaviour; the prototype in
 - **Keyboard:** Ctrl+S saves, Ctrl+O opens a project, F6 moves between the
   navigation, content and status bar, Esc closes dialogs and popovers. Every
   action is reachable without a mouse.
-- **Scaling:** designed at 100%, 125% and 150% Windows scaling; minimum window
-  1280 × 720.
+- **Scaling:** designed at 100%, 125% and 150% Windows scaling, for a window of
+  1280 × 720 and larger. It works below that (plan G7): a 1366 × 768 screen at 125%
+  leaves about 1093 × 560, where the page area and the navigation scroll inside the
+  window and the bar, the status bar and the save bar stay in view. The window's
+  minimum is 960 × 540; below the page's floor of 960 × 480 the window itself
+  scrolls, so no control is out of reach.
 
 ## What the app needs from the engine
 

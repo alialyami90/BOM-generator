@@ -176,8 +176,8 @@
   function renderStatus() {
     const ns = hasSub(), np = hasProject(), p = curProject();
     $('#status').innerHTML = S.backend === 'no' ? `<span class="bad">${icon('error')} Engine not reachable</span>`
-      : ns ? `${saveState()}<span class="mono" style="font-size:12px">${esc(curSub().file)}</span><span class="sp"></span>`
-      : np ? `${saveState()}<span>${esc(p.path)}</span><span class="sp"></span><span>${p.substations.length} ${p.substations.length === 1 ? 'substation' : 'substations'}</span>`
+      : ns ? `${saveState()}<span class="status-path mono" title="${esc(curSub().file)}">${esc(curSub().file)}</span><span class="sp"></span>`
+      : np ? `${saveState()}<span class="status-path" title="${esc(p.path)}">${esc(p.path)}</span><span class="sp"></span><span>${p.substations.length} ${p.substations.length === 1 ? 'substation' : 'substations'}</span>`
       : `<span>No project open</span><span class="sp"></span><span>${S.firstRun ? 'Library: none installed' : ''}</span>`;
   }
   /* No bridge: the UI must never stand in for the engine, so every page says so (audit 2026-10-30, finding 1). */
