@@ -443,7 +443,8 @@ def test_the_page_redraw_and_the_draft_form_use_the_focus_keeping_redraw() -> No
     main = js[js.index("  function renderMain()") : js.index("  function render() {")]
     assert main.index("holdFocus(m)") < main.index("m.innerHTML = ") < main.index("giveFocus(m, ")
     assert main.index("giveFocus(m, ") < main.index("if (fixing)")
-    form = js[js.index("  function draftForm(o) {") : js.index("    ACTIONS[o.prefix + 'first-bad']")]
+    end = js.index("    ACTIONS[o.prefix + 'first-bad']")
+    form = js[js.index("  function draftForm(o) {") : end]
     assert form.count("renderSoon();") == 2
     assert "queueMicrotask(render)" not in form
     assert "render();" not in form.replace("renderSoon();", "")
