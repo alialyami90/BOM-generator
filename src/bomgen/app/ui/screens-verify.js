@@ -18,7 +18,9 @@
     duplicate_tag: 'Unique device tags', untagged_device: 'Devices carry a tag', document_number_placeholder: 'Document number typed',
     part_source: 'Power and inrush from a source', vendor_list: 'Parts on the vendor list', part_state: 'Parts released, not draft or obsolete',
     design_basis: 'Design basis', override: 'Overrides (ADR 0040)',
-    sfp_choice: 'SFP choices in use', ac_main: 'Incoming AC MCB above its branches'
+    supply: 'Parts take the station supply',  // plan M119
+    sfp_choice: 'SFP choices in use',
+    ac_main: 'Incoming AC MCB above its branches',
   };
   const STATUS = { pass: ['ok', 'Pass', 'check'], warn: ['warn', 'Flag', 'warn'], fail: ['bad', 'Fail', 'error'] };
   const status = (s) => badge(...STATUS[s]);

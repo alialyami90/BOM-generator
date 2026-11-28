@@ -336,6 +336,7 @@
     const draw = () => {
       const t = q.value.trim().toLowerCase(), base = wide ? all : own;
       const cur = all.find((o) => o.part_id === btn.value), opts = cur && !base.some((o) => o.part_id === cur.part_id) ? [cur, ...base] : base;  // a pick made in the whole list stays shown
+      const otherSupply = (o) => !!(cur && cur.supply && o.supply && o.supply !== cur.supply);  // plan M119: the chip only where it differs
       const found = t ? opts.filter((o) => [o.part_id, o.make, o.model, altLine(o), ...(o.tags || [])].join(' ').toLowerCase().includes(t))
         : [...opts.filter((o) => o.part_id === btn.value), ...opts.filter((o) => o.part_id !== btn.value)];  // the current part first
       const shown = found.slice(0, 8), first = !t && btn.dataset.first ? [{ part_id: '', sizing: true }] : [];
@@ -347,7 +348,7 @@
           : o.all
           ? `<div role="option" id="pk-${i}" data-all="1" aria-selected="false"><span>${wide ? 'Show the parts for this row' : 'Search all parts'}</span><span class="sub">${wide ? `${own.length} for this row.` : `All ${all.length}, not only the ${own.length} for this row.`}</span></div>`
           : `<div role="option" id="pk-${i}" data-v="${esc(o.part_id)}" aria-selected="false"><span>${esc(nameOf(o))}${o.part_id === btn.value ? ` <span class="muted small">current</span>` : ''}</span>
-          <span class="sub">${esc([wide ? o.level : '', altLine(o), FMT.supply_type(o.supply_type), o.unit_power_w != null ? `${o.unit_power_w} W` : ''].filter((x) => x && x !== '—').join(' · '))}</span><span class="right">${o.on_list === false ? App.badge('warn', 'Not on the list', 'warn') : ''}${App.verified(o.data_quality) || ''}</span></div>`).join('');
+          <span class="sub">${esc([wide ? o.level : '', altLine(o), o.supply, o.unit_power_w != null ? `${o.unit_power_w} W` : ''].filter((x) => x && x !== '—').join(' · '))}</span><span class="right">${otherSupply(o) ? App.badge('warn', `Not ${cur.supply}`, 'warn') : ''}${o.on_list === false ? App.badge('warn', 'Not on the list', 'warn') : ''}${App.verified(o.data_quality) || ''}</span></div>`).join('');
       hint.innerHTML = `${found.length > shown.length ? `Showing ${shown.length} of ${found.length}. Type to narrow the list. ` : ''}From ${esc(lib.name)} ${esc(lib.version)}. <kbd class="kbd">↑</kbd> <kbd class="kbd">↓</kbd> to move, <kbd class="kbd">Enter</kbd> to pick, <kbd class="kbd">Esc</kbd> to close.`;
       active = 0; markActive();
     };

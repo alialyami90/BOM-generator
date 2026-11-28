@@ -1442,6 +1442,19 @@ def test_parts_marks_parts_off_the_vendor_list() -> None:
     assert "vendor_list: 'Parts on the vendor list'" in verify
 
 
+def test_m119_the_picker_shows_the_supply_and_marks_another_one() -> None:
+    """Plan M119 (G14): the option's line says "24 V DC"; a chip only where the supply differs
+    from the row's part (gap-closure rule 4: no new control on the row)."""
+    js = PARTS.read_text(encoding="utf-8")
+    assert "altLine(o), o.supply, o.unit_power_w != null" in js
+    assert (
+        "const otherSupply = (o) => !!(cur && cur.supply && o.supply && o.supply !== cur.supply);"
+        in js
+    )
+    assert "${otherSupply(o) ? App.badge('warn', `Not ${cur.supply}`, 'warn') : ''}" in js
+    assert "FMT.supply_type(o.supply_type)" not in js
+
+
 def test_issue_actions_on_build_checks_register_and_preview() -> None:
     # ADR 0036, plan M66b: Build as issued, Accept with reason, names per document, history tab.
     verify = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
