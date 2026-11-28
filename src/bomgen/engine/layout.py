@@ -74,9 +74,10 @@ IssueKind = Literal[
     "pin-outside-rack",
     "panel-limit",
     "panel-hint",
+    "desk-part",
 ]
 WARNING_KINDS: frozenset[IssueKind] = frozenset(
-    {"stale-override", "stale-removal", "replaced-panel", "panel-hint"}
+    {"stale-override", "stale-removal", "replaced-panel", "panel-hint", "desk-part"}
 )
 
 
@@ -159,6 +160,8 @@ PRIORITY: dict[Category, int] = {
     Category.WORKSTATION: 3,
 }
 WAIST: frozenset[Category] = frozenset({Category.KVM, Category.CONSOLE})
+# on the workstation desk: no generated panel takes them (plan M94, Q81 (a))
+DESK: frozenset[Category] = frozenset({Category.MONITOR, Category.PERIPHERAL})
 
 
 def _stack_order(unit: Unit) -> tuple[int, int, str, int]:
@@ -747,12 +750,26 @@ def _external(loaded: LoadedSubstation, side: Side) -> list[L2Link]:
 
 def _units(loaded: LoadedSubstation, plan: NetworkPlan, issues: list[LayoutIssue]) -> list[Unit]:
     devices = {d.part_id: d for d in loaded.library.devices}
+    manual = {
+        d.part_id for p in loaded.panels if p.id in loaded.manual_panel_ids for d in p.devices
+    }
     units: list[Unit] = []
     for rank, entry in enumerate(loaded.substation.equipment):
         if entry.role is EquipmentRole.ANNUNCIATOR:  # loose material, not racked (M45, Q51)
             continue
         part_id = _part_id(entry, plan)
         device = devices[part_id]
+        if device.category in DESK:
+            if entry.part_id not in manual:
+                issues.append(
+                    LayoutIssue(
+                        "desk-part",
+                        entry.id,
+                        f"{entry.part_id} sits on the workstation desk, so no generated panel "
+                        "takes it; list it in the console panel to have it in the BOM",
+                    )
+                )
+            continue
         if device.height_u is None:
             issues.append(
                 LayoutIssue(
