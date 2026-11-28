@@ -782,7 +782,8 @@ const change = async (id, value) => {
 };
 const key = (k, target) => (T.docL.keydown || []).forEach((f) => f({ key: k, target,
   preventDefault() {} }));
-const out = (v) => { console.log(JSON.stringify(v)); process.exit(0); };
+// leave once the answer is written: a pipe takes 64 KB at a time on Linux
+const out = (v) => { process.stdout.write(JSON.stringify(v) + '\n', () => process.exit(0)); };
 """
 
 
@@ -1139,8 +1140,8 @@ const STEPS = {
 };
 (async () => {
   for (const s of STEP_LIST) { const [k, arg] = s.split(':'); await STEPS[k](arg); }
-  console.log(JSON.stringify(snaps));
-  process.exit(0);
+  // leave once the answer is written: a pipe takes 64 KB at a time on Linux
+  process.stdout.write(JSON.stringify(snaps) + '\n', () => process.exit(0));
 })();
 """
 
@@ -5981,7 +5982,8 @@ def _m137_shell(steps: str, tmp_path: Path) -> Any:
         + _M137_PRELUDE
         + "\n".join(sources)
         + _M137_DRIVER
-        + f"(async () => {{ {steps}\n console.log(JSON.stringify(out)); process.exit(0); }})();\n",
+        + f"(async () => {{ {steps}\n"
+        + "process.stdout.write(JSON.stringify(out) + '\\n', () => process.exit(0)); })();\n",
         encoding="utf-8",
     )
     run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
