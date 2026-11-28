@@ -995,7 +995,7 @@ def test_the_register_rows_are_two_lines() -> None:
     proj = (UI_DIR / "screens-projects.js").read_text(encoding="utf-8")
     assert 'after: `<span class="cell-sub mono">${esc(d.key)}</span>`' not in proj
     assert "The issue date${assumed === 1 ? '' : 's'} of ${count(assumed, 'document')}" in proj
-    assert ".replace(`${d.substation}: `, '')" in proj
+    assert "(u.startsWith(own) ? u.slice(own.length) : u)" in proj  # M150: by its name
 
 
 def test_loose_material_wording_from_the_146_review() -> None:
@@ -1752,8 +1752,53 @@ def test_the_deprecated_minimum_branch_mcb_is_shown_read_only_with_why() -> None
     row = re.search(r"\['min_branch_mcb_a', '([^']*)', '(\w+)', '([^']*)'", edit)
     assert row
     assert row.group(2) == "fixed"
-    assert "ADR 0019" in row.group(3)
     assert "no longer" in row.group(3)
+    assert "rated power and the inrush current" in row.group(3)
+
+
+def test_n11_17_the_library_says_why_the_minimum_branch_mcb_is_deprecated_without_an_adr() -> None:
+    """Polish row N11.17: the sentence stands without the ADR number."""
+    edit = (UI_DIR / "screens-libedit.js").read_text(encoding="utf-8")
+    row = re.search(r"\['min_branch_mcb_a', '([^']*)', '(\w+)', '([^']*)'", edit)
+    assert row
+    assert row.group(3).endswith("sized from the rated power and the inrush current.")
+    library = (UI_DIR / "screens-library.js").read_text(encoding="utf-8")
+    assert "(the library's ${esc(d.mcb)} is deprecated)" in library
+    assert "ADR 0019" not in edit + library
+
+
+def test_c15_the_health_tab_says_the_library_check_could_not_run() -> None:
+    """Polish row C15, in the words of states.md section 3: *Checks could not run*."""
+    library = (UI_DIR / "screens-library.js").read_text(encoding="utf-8")
+    assert "<b>The library check could not run.</b> ${esc(HEALTH.failed)}" in library
+    assert "could not be checked" not in library
+
+
+def test_l1_24_the_library_screens_have_no_inline_style() -> None:
+    """polish-v07 L1.24 (M149): the 114 style attributes of the three Library screens are
+    classes of their own section, each of them styled."""
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    section = css[css.index("its CSV import (polish-v07 L1.24)") :]
+    for name in ("screens-library.js", "screens-libedit.js", "screens-libcsv.js"):
+        js = (UI_DIR / name).read_text(encoding="utf-8")
+        assert "style=" not in js, name
+        used = {
+            cls
+            for attr in re.findall(r'class="([^"]*)"', js)
+            for cls in re.findall(r"\blib-[a-z0-9-]+", attr)  # also inside a template's quotes
+        }
+        assert used, name
+        for cls in used:
+            assert re.search(rf"\.{re.escape(cls)}\b[^-]", section), (name, cls)
+
+
+def test_n13_add_a_device_says_the_new_part_is_a_draft() -> None:
+    """Plan N13: a part added in the Library starts as a draft, and the toast says so."""
+    edit = (UI_DIR / "screens-libedit.js").read_text(encoding="utf-8")
+    assert (
+        "toast(`${id} added to pending changes as a draft. It joins the library when you apply"
+        " them.`, 'plus')" in edit
+    )
 
 
 def test_the_panels_board_drags_with_pointer_events_not_html5_drag_and_drop() -> None:
@@ -3533,6 +3578,39 @@ def test_n11_24_the_register_names_a_document_by_its_title_else_its_number(
     assert any("<span>Removed Power sheet</span>" in t for t in toasts)
 
 
+def _m150_used_by_cells(html: str) -> list[str]:
+    """The register's Used by cells, in row order (the cell before each row's Remove)."""
+    return re.findall(
+        r'<td class="small">(.*?)</td>\s*<td><button[^>]*data-action="rg-remove"', html
+    )
+
+
+def test_the_register_names_the_panels_and_sheets_that_use_a_document(tmp_path: Path) -> None:
+    """M150: Used by names the panels by name, without the substation its group names; a
+    document nothing uses reads Not used, and one whose users are not known reads Not known."""
+    page = _m141_project_page(tmp_path)
+    unused = {**page["register"][0], "index": 3, "key": "gis01-spare", "title": "Spare"}
+    unknown = {**unused, "index": 4, "key": "gis01-later", "title": "Later"}
+    page["register"] += [unused | {"used_by": [], "used_by_names": []}]
+    page["register"] += [unknown | {"used_by": None, "used_by_names": None}]
+
+    html = _m141_project(tmp_path, page, "out(await visit('#/project/documents'));")
+
+    assert _m150_used_by_cells(html) == [
+        "workbook, generated panels, PSA Cabinet - 001, PSA Cabinet - 002, PSA Cabinet - 003,"
+        " WS Console",
+        "power consumption sheet",
+        "heat dissipation sheet, heat calculations sheet",
+        '<span class="muted">Not used</span>',
+        '<span class="muted">Not known</span>',
+    ]
+    assert (
+        'title="Used by GIS Substation: power consumption sheet. Pick another document there'
+        ' first."'
+    ) in html
+    assert "panel psa1" not in html
+
+
 def test_n11_25_l1_4_a_vendor_list_reads_its_name_and_deletes_like_every_row(
     tmp_path: Path,
 ) -> None:
@@ -4241,6 +4319,93 @@ def test_l1_5_spares_remove_is_the_one_row_delete_style(tmp_path: Path) -> None:
         '<button class="btn btn--ghost btn--sm btn--del" aria-label="Remove Fuse kit"'
         ' data-action="sp-extra-remove" data-i="0">' in snaps["open"]["html"]
     )
+
+
+def test_g2_spares_shows_the_failure_block_when_its_list_cannot_be_read(tmp_path: Path) -> None:
+    """Plan G2, M148: a failed ``spares`` call was a toast and "Reading the spares list…" for
+    good. Now it is the block; Retry while still broken keeps it and returns the focus."""
+    snaps = _failed_load(
+        tmp_path, ("screens-spares.js",), "#/spares", {"spares": [INTERNAL]}, ("open", "retry")
+    )
+    block = _shows_the_block(snaps, "spares", "Could not read the spares list")
+    assert "Something went wrong inside the app while reading the spares list." in block
+    assert 'href="#/checks">Open Checks</a>' in block
+    assert 'id="failure-copy"' in block
+    assert "Reading the spares list" not in snaps["open"]["html"]
+    assert "psa9" not in snaps["open"]["html"]
+    assert snaps["open"]["toasts"] == []  # the block says it; no toast beside it
+    assert snaps["open"]["focus"] == ["failure"]
+    assert snaps["retried"]["focus"][-1] == "failure-retry"
+    assert snaps["retried"]["live"] == "Still could not read the spares list."
+    assert snaps["retried"]["toasts"] == []
+
+
+def test_g2_spares_once_recovered_shows_the_page_with_the_focus_on_its_heading(
+    tmp_path: Path,
+) -> None:
+    snaps = _failed_load(
+        tmp_path,
+        ("screens-spares.js",),
+        "#/spares",
+        {"spares": [INTERNAL, _M143_SPARES]},
+        ("open", "retry"),
+    )
+    html = snaps["retried"]["html"]
+    assert 'class="failure"' not in html
+    assert "<h1>Spares</h1>" in html
+    assert "The Spare Parts sheet." in html
+    assert snaps["retried"]["focus"] == ["h1"]
+
+
+def test_g2_a_spares_failure_caused_by_an_input_leads_to_its_field(tmp_path: Path) -> None:
+    snaps = _failed_load(tmp_path, ("screens-spares.js",), "#/spares", {"spares": [LOCATED]})
+    block = _block(snaps["open"]["html"])
+    assert 'id="failure-go" data-action="failure-go"' in block
+    assert "Design basis: the DC supply voltage is 0 V. Enter the battery voltage." in block
+
+
+_M148_STOPPED = "The spares list stopped inside the app. Nothing was changed."
+_M148_DETAIL = "psa1: busbar 'x' is not in the library catalogue"
+
+
+def _m148_spares(reason: str, detail: str | None) -> dict[str, Any]:
+    """The ``spares`` reply of a substation with nothing to show, and why."""
+    data = {**_M143_SPARES["data"], "reason": reason, "detail": detail, "lines": []}
+    return {"ok": True, "data": data}
+
+
+def test_an_engine_stop_on_spares_says_so_in_words_and_keeps_the_engines_text(
+    tmp_path: Path,
+) -> None:
+    """M148: as on Checks (polish-v07 N11.14), the sentence in words, then the engine's own
+    text under it, as it often names what to fix; Copy details copies both."""
+    snaps = _m143_load(
+        tmp_path,
+        ("screens-spares.js",),
+        "#/spares",
+        {"spares": [_m148_spares(_M148_STOPPED, _M148_DETAIL)]},
+        ("open", "call:act=sp-copy"),
+    )
+    html = snaps["open"]["html"]
+
+    assert f"<b>Nothing to show.</b> {_M148_STOPPED}<" in html
+    assert "Nothing was changed.." not in html
+    assert f'<div class="small muted">{_M148_DETAIL}</div>' in html
+    assert "The engine stopped" not in html
+    assert '<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>' in html
+    assert 'data-action="sp-copy">Copy details</button>' in html
+    assert snaps["call"]["copied"] == [f"{_M148_STOPPED}\n{_M148_DETAIL}"]
+    assert any("Copied" in t for t in snaps["call"]["toasts"])
+
+
+def test_spares_with_input_errors_still_says_how_many_and_offers_no_copy(tmp_path: Path) -> None:
+    reply = _m148_spares("2 errors in the input files", None)
+    snaps = _failed_load(tmp_path, ("screens-spares.js",), "#/spares", {"spares": [reply]})
+    html = snaps["open"]["html"]
+
+    assert "<b>Nothing to show.</b> 2 errors in the input files.</div>" in html
+    assert "sp-copy" not in html
+    assert 'href="#/checks">Open checks</a>' in html
 
 
 def test_l1_26_checks_build_preview_and_spares_have_no_inline_style() -> None:
@@ -5843,7 +6008,7 @@ def test_the_library_detail_pane_shows_a_parts_function_tags(tmp_path: Path) -> 
     )
 
     assert shown == [
-        '<dt>Function tags</dt><dd class="row" style="gap:4px"><plain>RTAC<plain>SFP</dd>',
+        '<dt>Function tags</dt><dd class="row lib-gap-4px"><plain>RTAC<plain>SFP</dd>',
         "",
     ]
     js = LIBRARY.read_text(encoding="utf-8")

@@ -101,3 +101,47 @@ def test_an_issue_date_is_written_as_a_date_not_text(app: api.Api, project: Path
     back = ok(app.remove_document(str(project), removed["index"]))
     ok(app.restore_document(str(project), back["row"], removed["index"]))
     assert "'20" not in project.read_text(encoding="utf-8")
+
+
+def _m150_used_by(app: api.Api, project: Path) -> dict[str, Any]:
+    return {row["key"]: row["used_by_names"] for row in register(app, project)}
+
+
+def test_the_register_names_the_panels_that_use_a_document(app: api.Api, project: Path) -> None:
+    """Used by names the substation and the panel as the screens do, not their ids; the
+    workbook, the sheets and the generated panels keep their words."""
+    ok(app.add_document(str(project), "gis01", "Cable schedule"))
+
+    used_by = _m150_used_by(app, project)
+
+    assert used_by["gis01-bom"] == [
+        "GIS Substation: workbook",
+        "GIS Substation: generated panels",
+        "GIS Substation: PSA Cabinet - 001",
+        "GIS Substation: PSA Cabinet - 002",
+        "GIS Substation: PSA Cabinet - 003",
+        "GIS Substation: WS Console",
+    ]
+    assert used_by["gis01-power"] == ["GIS Substation: power consumption sheet"]
+    assert used_by["gis01-heat"] == [
+        "GIS Substation: heat dissipation sheet",
+        "GIS Substation: heat calculations sheet",
+    ]
+    assert used_by["gis01-cable-schedule"] == []  # nothing uses it: Remove is on
+
+
+def test_the_register_names_one_user_for_each_one_it_counts(app: api.Api, project: Path) -> None:
+    """The names stand beside ``used_by`` (the ids Remove's refusal gives), one for one."""
+    for row in register(app, project):
+        assert len(row["used_by_names"]) == len(row["used_by"])
+
+
+def test_the_register_names_no_user_while_the_project_does_not_load(
+    app: api.Api, project: Path
+) -> None:
+    substation = project.parent / "substations" / "gis01" / "substation.yaml"
+    substation.write_text(substation.read_text("utf-8") + "not_a_field: 1\n", "utf-8")
+
+    rows = register(app, project)
+
+    assert [row["used_by_names"] for row in rows] == [None] * len(rows)

@@ -113,17 +113,21 @@ COUNTS = ("errors", "failed", "warnings", "skipped")
 
 
 def substation_readiness(
-    project_file: Path, substation_id: str, store: LibraryStore
+    project_file: Path,
+    substation_id: str,
+    store: LibraryStore,
+    loaded: LoadedProject | None,
+    issues: Sequence[Issue],
 ) -> dict[str, Any]:
-    """The readiness Checks gives the substation (``output.readiness``); Checks could not run
-    when its run fails, as the shell says for a failed ``run_checks``."""
-    from bomgen.app.output import checks_page  # output imports this module
+    """The readiness Checks gives the substation (``output.readiness``), from the project as
+    ``load_with_issues`` gave it (Q149); Checks could not run when its run fails, as the
+    shell says for a failed ``run_checks``."""
+    from bomgen.app.output import loaded_readiness  # output imports this module
 
     try:
-        readiness: dict[str, Any] = checks_page(project_file, substation_id, store)["readiness"]
+        return loaded_readiness(project_file, substation_id, store, loaded, issues)
     except Exception:  # one substation's failed run must not hide the list
         return {"state": "could_not_run", "counts": None}
-    return readiness
 
 
 def worst_readiness(readings: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
@@ -347,20 +351,47 @@ def register(
     project_file: Path, project: Project, loaded: LoadedProject | None
 ) -> list[dict[str, Any]]:
     """The register's documents in file order, each with its fields marked ``ASSUMED`` and
-    what uses it (None while the project does not load, so Remove stays off)."""
+    what uses it, by id and by name (None while the project does not load, so Remove stays
+    off)."""
     assumed: dict[int, list[str]] = {}
     for loc in assumed_fields(project_file):
         if len(loc) == 3 and loc[0] == "documents" and isinstance(loc[1], int):
             assumed.setdefault(loc[1], []).append(str(loc[2]))
-    return [
-        {
-            "index": index,
-            **entry.model_dump(mode="json"),
-            "assumed": assumed.get(index, []),
-            "used_by": document_users(loaded, entry.key) if loaded is not None else None,
-        }
-        for index, entry in enumerate(project.documents)
-    ]
+    rows = []
+    for index, entry in enumerate(project.documents):
+        used_by: list[str] | None = None
+        names: list[str] | None = None
+        if loaded is not None:
+            used_by = document_users(loaded, entry.key)
+            names = _named_users(loaded, used_by)
+        rows.append(
+            {
+                "index": index,
+                **entry.model_dump(mode="json"),
+                "assumed": assumed.get(index, []),
+                "used_by": used_by,
+                "used_by_names": names,
+            }
+        )
+    return rows
+
+
+def _named_users(loaded: LoadedProject, users: list[str]) -> list[str]:
+    """``document_users`` in the screens' words (M150): "gis01: panel psa1" reads "GIS
+    Substation: PSA Cabinet - 001"; the workbook, sheets and generated panels keep theirs."""
+    names = {
+        s.substation.substation.id: (
+            s.substation.substation.name,
+            {f"panel {p.id}": p.cabinet_name for p in s.panels},
+        )
+        for s in loaded.substations
+    }
+    named = []
+    for user in users:
+        substation_id, what = user.split(": ", 1)
+        name, panels = names[substation_id]
+        named.append(f"{name}: {panels.get(what, what)}")
+    return named
 
 
 def layout_assumed(project_file: Path) -> dict[str, str]:
@@ -385,7 +416,7 @@ def summarize(project_file: Path, store: LibraryStore, *, details: bool = False)
     note = library_note(project, store) if project is not None else None
     substations = _substations(project_file, project, loaded, issues)
     for row in substations:
-        row["readiness"] = substation_readiness(project_file, row["id"], store)
+        row["readiness"] = substation_readiness(project_file, row["id"], store, loaded, issues)
     summary: dict[str, Any] = {
         "id": project.project.id if project else project_file.parent.name,
         "name": project.project.name if project else project_file.parent.name,

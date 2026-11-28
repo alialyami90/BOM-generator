@@ -484,6 +484,8 @@ def _devices(
         old = base_by_id.get(pid)
         data = _row_dict(table, cells, TABLES["devices.csv"], old)
         data["part_id"] = pid
+        if "state" not in data:  # plan N13: a blank state keeps the part's, a new part is a draft
+            data["state"] = old["state"] if old is not None else "draft"
         if isinstance(data.get("tags"), str):  # plan M81: one cell, tags split by bars
             data["tags"] = [tag for tag in data["tags"].split(LIST_SEPARATOR) if tag.strip()]
         _temperature(table, data, old)
