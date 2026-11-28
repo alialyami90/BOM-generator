@@ -7,7 +7,9 @@
 # No datasheet states a purdue_level: the switches' levels are a design call (plan M28), L2
 # for those with 10G uplinks and L1 for the 1G bay switches. Ports as delivered, management
 # ports included.
-# The delivery's fiber_patch_panel parts take the library's patch_panel category.
+# The delivery's fiber_patch_panel parts take the library's patch_panel category; their cores
+# are their fibre positions (data/device-db/fibre-feature-parts.yaml HUBBELL-FEUR-SHELVES,
+# plan M103).
 devices:
   - part_id: C9300-24T-A  # Cisco Catalyst 9300 Series Switches Data Sheet C78-738977 C78-738977-46 09/26, p. 65
     category: "network_switch"
@@ -389,6 +391,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 12
   - part_id: HUBBELL-FEUR12LCDOM3  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR12LCDOM3"
@@ -399,6 +402,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 12
   - part_id: HUBBELL-FEUR12LCDSM  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR12LCDSM"
@@ -409,6 +413,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 12
   - part_id: HUBBELL-FEUR12SCM  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR12SCM"
@@ -419,6 +424,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 12
   - part_id: HUBBELL-FEUR12SCOM3  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR12SCOM3"
@@ -429,6 +435,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 12
   - part_id: HUBBELL-FEUR12SCSM  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR12SCSM"
@@ -439,6 +446,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 12
   - part_id: HUBBELL-FEUR12STM  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR12STM"
@@ -449,6 +457,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 12
   - part_id: HUBBELL-FEUR24LCDM  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR24LCDM"
@@ -459,6 +468,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 24
   - part_id: HUBBELL-FEUR24LCDOM3  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR24LCDOM3"
@@ -469,6 +479,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 24
   - part_id: HUBBELL-FEUR24LCDSM  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR24LCDSM"
@@ -479,6 +490,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 24
   - part_id: HUBBELL-FEUR24SCM  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR24SCM"
@@ -489,6 +501,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 24
   - part_id: HUBBELL-FEUR24SCOM3  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR24SCOM3"
@@ -499,6 +512,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 24
   - part_id: HUBBELL-FEUR24SCSM  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR24SCSM"
@@ -509,6 +523,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 24
   - part_id: HUBBELL-FEUR24STM  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR24STM"
@@ -519,6 +534,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 24
   - part_id: HUBBELL-FEUR48LCDM  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR48LCDM"
@@ -529,6 +545,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 48
   - part_id: HUBBELL-FEUR48LCDOM3  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR48LCDOM3"
@@ -539,6 +556,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 48
   - part_id: HUBBELL-FEUR48LCDSM  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR48LCDSM"
@@ -549,6 +567,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 48
   - part_id: HUBBELL-FEUR48SCM  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR48SCM"
@@ -559,6 +578,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 48
   - part_id: HUBBELL-FEUR48SCOM3  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR48SCOM3"
@@ -569,6 +589,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 48
   - part_id: HUBBELL-FEUR48SCSM  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR48SCSM"
@@ -579,6 +600,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 48
   - part_id: HUBBELL-FEURFSPD  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEURFSPD"
@@ -890,6 +912,16 @@ devices:
     power_supplies: 1
     input_v_min: 48
     input_v_max: 320
+    ports:  # plan M103: its tier's port groups (combo ports as SFP cages, as the RedBox's)
+    - count: 4
+      speed: 1G
+      kind: sfp_slot
+      usable_for: any
+    - count: 8
+      speed: 100M
+      media: RJ45
+      kind: fixed
+      usable_for: ied
     alt_group: RBX-PT-G503-PHR-PTP-HV
     tier: low
   - part_id: MC-RMC41-HI-MC.COMNET-LOW
@@ -907,22 +939,338 @@ devices:
     unit_power_w: 5
     load_type: CONTINUOUS
     power_supplies: 1
+    ports:  # plan M103: its tier's port groups (retailer listings; the tier is not verified)
+    - count: 1
+      speed: 100M
+      media: RJ45
+      kind: fixed
+      usable_for: ied
+    - count: 1
+      speed: 100M
+      media: MM
+      kind: fixed
+      usable_for: uplink
     alt_group: MC-RMC41-HI-MC
     tier: low
+  # Plan M103: the parts M102 researched to complete features (data/device-db
+  # fibre-feature-parts.yaml and housekeeping-feature-parts.yaml, finding 35). Originals the
+  # build sources to their record, then their alternatives, appended by library_entries.py.
+  # LC-LC duplex cords at the suggestions' default lengths: 2 m in a cabinet, 5 m between
+  # cabinets (design_basis.cables).
+  - part_id: PATCH-LC-MM-2M  # Panduit Opti-Core specification sheet
+    category: "cable"
+    alt_group: "PATCH-LC-MM-2M"
+    make: "Panduit"
+    model: "FX2ELLNLNSNM002"
+    ordering_code: "FX2ELLNLNSNM002"
+    description_template: "LC-LC duplex patch cord, multimode OM3, 2 m"
+    height_u: 0
+    media: "MM"
+    length_m: 2
+  - part_id: PATCH-LC-MM-5M  # Panduit Opti-Core specification sheet (finding 35 (g))
+    category: "cable"
+    alt_group: "PATCH-LC-MM-5M"
+    make: "Panduit"
+    model: "FX2ELLNLNSNM005"
+    ordering_code: "FX2ELLNLNSNM005"
+    description_template: "LC-LC duplex patch cord, multimode OM3, 5 m"
+    height_u: 0
+    media: "MM"
+    length_m: 5
+  - part_id: PATCH-LC-SM-2M  # Panduit Opti-Core specification sheet
+    category: "cable"
+    alt_group: "PATCH-LC-SM-2M"
+    make: "Panduit"
+    model: "F92ELLNLNSNM002"
+    ordering_code: "F92ELLNLNSNM002"
+    description_template: "LC-LC duplex patch cord, singlemode OS2, 2 m"
+    height_u: 0
+    media: "SM"
+    length_m: 2
+  - part_id: PATCH-LC-SM-5M  # Panduit Opti-Core specification sheet
+    category: "cable"
+    alt_group: "PATCH-LC-SM-5M"
+    make: "Panduit"
+    model: "F92ELLNLNSNM005"
+    ordering_code: "F92ELLNLNSNM005"
+    description_template: "LC-LC duplex patch cord, singlemode OS2, 5 m"
+    height_u: 0
+    media: "SM"
+    length_m: 5
+  # SFPs: RUGGEDCOM 100M and 10G single-mode (make Siemens, ADR 0043; first, so a host of a
+  # make with no such SFP takes them, rated -40 C), SEL's for the SEL switches (SEL gives no
+  # operating temperature per part, finding 35 (e)), 10G SR multimode (no RUGGEDCOM part,
+  # finding 35 (d)) and the FortiGate Rugged's 1G LX.
+  - part_id: SFP-100M-LX-SM  # RUGGEDCOM RST2228 brochure 09/2018, accessories table
+    category: "sfp"
+    alt_group: "SFP-100M-LX-SM"
+    make: "Siemens"
+    model: "RUGGEDCOM SFP1131-1FX20"
+    ordering_code: "6GK6000-8FE52-0AA0"
+    description_template: "100BASE-LX SM SFP"
+    height_u: 0
+    ports:
+      - { count: 1, speed: 100M, media: SM, kind: fixed }
+  - part_id: SFP-10G-LR-SM  # RUGGEDCOM RST2228 brochure 09/2018, accessories table
+    category: "sfp"
+    alt_group: "SFP-10G-LR-SM"
+    make: "Siemens"
+    model: "RUGGEDCOM SFP2133-1LR10"
+    ordering_code: "6GK6000-8FT51-0AA0"
+    description_template: "10GBASE-LR SM SFP+ (1310nm, 10 Km)"
+    height_u: 0
+    ports:
+      - { count: 1, speed: 10G, media: SM, kind: fixed }
+  - part_id: SEL-8131-01  # selinc.com/products/sfp ordering table
+    category: "sfp"
+    alt_group: "SEL-8131-01"
+    make: "SEL"
+    model: "8131-01"
+    ordering_code: "8131-01"
+    description_template: "1000BASE-SX MM SFP (850nm, 550m)"
+    height_u: 0
+    ports:
+      - { count: 1, speed: 1G, media: MM, kind: fixed }
+  - part_id: SEL-8130-01  # selinc.com/products/sfp ordering table
+    category: "sfp"
+    alt_group: "SEL-8130-01"
+    make: "SEL"
+    model: "8130-01"
+    ordering_code: "8130-01"
+    description_template: "1000BASE-LX SM SFP (1310nm, 10 Km)"
+    height_u: 0
+    ports:
+      - { count: 1, speed: 1G, media: SM, kind: fixed }
+  - part_id: SEL-8109-01  # selinc.com/products/sfp ordering table
+    category: "sfp"
+    alt_group: "SEL-8109-01"
+    make: "SEL"
+    model: "8109-01"
+    ordering_code: "8109-01"
+    description_template: "100BASE-FX MM SFP (1310nm, 2km)"
+    height_u: 0
+    ports:
+      - { count: 1, speed: 100M, media: MM, kind: fixed }
+  - part_id: SEL-8104-01  # selinc.com/products/sfp ordering table
+    category: "sfp"
+    alt_group: "SEL-8104-01"
+    make: "SEL"
+    model: "8104-01"
+    ordering_code: "8104-01"
+    description_template: "100BASE-LX SM SFP (1310nm, 20 Km)"
+    height_u: 0
+    ports:
+      - { count: 1, speed: 100M, media: SM, kind: fixed }
+  - part_id: SEL-8145-01  # selinc.com/products/sfp ordering table
+    category: "sfp"
+    alt_group: "SEL-8145-01"
+    make: "SEL"
+    model: "8145-01"
+    ordering_code: "8145-01"
+    description_template: "10GBASE-SR MM SFP+ (850nm, 300m OM3)"
+    height_u: 0
+    ports:
+      - { count: 1, speed: 10G, media: MM, kind: fixed }
+  - part_id: SEL-8145-02  # selinc.com/products/sfp ordering table
+    category: "sfp"
+    alt_group: "SEL-8145-02"
+    make: "SEL"
+    model: "8145-02"
+    ordering_code: "8145-02"
+    description_template: "10GBASE-LR SM SFP+ (1310nm, 10 Km)"
+    height_u: 0
+    ports:
+      - { count: 1, speed: 10G, media: SM, kind: fixed }
+  - part_id: SFP-10G-SR-MM  # Cisco 10GBASE SFP+ Modules Data Sheet c78-455693
+    category: "sfp"
+    alt_group: "SFP-10G-SR-MM"
+    make: "Cisco"
+    model: "SFP-10G-SR-X"
+    ordering_code: "SFP-10G-SR-X"
+    description_template: "10GBASE-SR MM SFP+ (850nm)"
+    height_u: 0
+    ports:
+      - { count: 1, speed: 10G, media: MM, kind: fixed }
+  - part_id: FR-TRAN-LX  # Fortinet Transceivers data sheet (finding 35 (f))
+    category: "sfp"
+    alt_group: "FR-TRAN-LX"
+    make: "Fortinet"
+    model: "FR-TRAN-LX"
+    ordering_code: "FR-TRAN-LX"
+    description_template: "Industrial SFP (1Gig, SM)"
+    height_u: 0
+    ports:
+      - { count: 1, speed: 1G, media: SM, kind: fixed }
+  # Housekeeping roles (ADR 0032). The heater's AC watts size its branch; the hygrostat and
+  # door switch sheets give no consumption (finding 35 (h)).
+  - part_id: SK3105-HEATER  # Rittal SK 3105.360 variant datasheet (rittal.com pdf-creator, ca-en 3105360)
+    category: "component"
+    alt_group: "SK3105-HEATER"
+    make: "Rittal"
+    model: "SK 3105.360"
+    ordering_code: "SK 3105.360"
+    description_template: "Enclosure Heater, 230V AC, 100W"
+    tag_type: "HTR"
+    tag_pattern: "{prefix}-HTR"
+    supply_type: "VAC"
+    voltage_v: 230
+    unit_power_w: 100  # the top of its 86-100 W output at 10 C: a PTC heater's input (record)
+    load_type: "INTERMITTENT"  # switched by its thermostat or hygrostat, as the fans
+    height_u: 0
+  - part_id: SK3118-HYGROSTAT  # Rittal SK 3118.000 variant datasheet (rittal.com pdf-creator, uk-en 3118000)
+    category: "component"
+    alt_group: "SK3118-HYGROSTAT"
+    make: "Rittal"
+    model: "SK 3118.000"
+    ordering_code: "SK 3118.000"
+    description_template: "Hygrostat"
+    tag_type: "HYG"
+    tag_pattern: "{prefix}-HYG"
+    supply_type: "VAC"
+    voltage_v: 230
+    unit_power_w: 0  # a switching contact, as the thermostat (plan Q29)
+    load_type: "INTERMITTENT"
+    height_u: 0
+    sources:
+      unit_power_w: { kind: "assumed", ref: "Rittal's sheet gives no power consumption: a switching contact, so 0 W as the thermostat SK 3110.000 (plan Q29)" }
+  - part_id: SZ4127-DOORSWITCH  # Rittal SZ 4127.010 variant datasheet (rittal.com pdf-creator, us-en 4127010)
+    category: "door_switch"
+    alt_group: "SZ4127-DOORSWITCH"
+    make: "Rittal"
+    model: "SZ 4127.010"
+    ordering_code: "SZ 4127.010"
+    description_template: "Door-operated Switch"
+    height_u: 0
+  - part_id: PATCH-LC-MM-2M.CORNING-LOW
+    category: cable
+    height_u: 0
+    make: Corning
+    model: Fiber Optic Jumper, 2 F, LC Duplex to LC Duplex, zipcord, riser, 2.0 mm, 2 m
+    ordering_code: 050502T5120002M
+    description_template: LC-LC duplex patch cord, multimode OM3, 2 m
+    media: MM
+    length_m: 2
+    alt_group: PATCH-LC-MM-2M
+    tier: low
+  - part_id: PATCH-LC-MM-5M.CORNING-LOW
+    category: cable
+    height_u: 0
+    make: Corning
+    model: Fiber Optic Jumper, 2 F, LC Duplex to LC Duplex, zipcord, riser, 2.0 mm, 5 m
+    ordering_code: 050502T5120005M
+    description_template: LC-LC duplex patch cord, multimode OM3, 5 m
+    media: MM
+    length_m: 5
+    alt_group: PATCH-LC-MM-5M
+    tier: low
+  - part_id: PATCH-LC-SM-2M.CORNING-LOW
+    category: cable
+    height_u: 0
+    make: Corning
+    model: Fiber Optic Jumper, 2 F, LC Duplex to LC Duplex, zipcord, LSZH, 2.0 mm, 2 m
+    ordering_code: 040402G5Z20002M
+    description_template: LC-LC duplex patch cord, singlemode OS2, 2 m
+    media: SM
+    length_m: 2
+    alt_group: PATCH-LC-SM-2M
+    tier: low
+  - part_id: PATCH-LC-SM-5M.CORNING-LOW
+    category: cable
+    height_u: 0
+    make: Corning
+    model: Fiber Optic Jumper, 2 F, LC Duplex to LC Duplex, zipcord, zipcord, 2.0 mm, 5 m
+    ordering_code: 040402G5120005M
+    description_template: LC-LC duplex patch cord, singlemode OS2, 5 m
+    media: SM
+    length_m: 5
+    alt_group: PATCH-LC-SM-5M
+    tier: low
+  - part_id: SFP-100M-LX-SM.CISCO-LOW
+    category: sfp
+    height_u: 0
+    make: Cisco
+    model: GLC-FE-100LX-RGD
+    ordering_code: GLC-FE-100LX-RGD
+    description_template: 100BASE-LX SM SFP
+    alt_group: SFP-100M-LX-SM
+    tier: low
+  - part_id: SFP-100M-LX-SM.MOXA-LOW
+    category: sfp
+    height_u: 0
+    make: Moxa
+    model: SFP-1FESLC-T
+    ordering_code: SFP-1FESLC-T
+    description_template: 100BASE-LX SM SFP
+    alt_group: SFP-100M-LX-SM
+    tier: low
+  - part_id: SFP-10G-LR-SM.CISCO-LOW
+    category: sfp
+    height_u: 0
+    make: Cisco
+    model: SFP-10G-LR-S
+    ordering_code: SFP-10G-LR-S
+    description_template: 10GBASE-LR SM SFP+ (1310nm, 10 Km)
+    alt_group: SFP-10G-LR-SM
+    tier: low
+  - part_id: SFP-10G-LR-SM.CISCO-MID
+    category: sfp
+    height_u: 0
+    make: Cisco
+    model: SFP-10G-LR-X
+    ordering_code: SFP-10G-LR-X
+    description_template: 10GBASE-LR SM SFP+ (1310nm, 10 Km)
+    alt_group: SFP-10G-LR-SM
+    tier: mid
+  - part_id: SFP-10G-LR-SM.FORTINET-LOW
+    category: sfp
+    height_u: 0
+    make: Fortinet
+    model: FN-TRAN-SFP+LR
+    ordering_code: FN-TRAN-SFP+LR
+    description_template: 10GBASE-LR SM SFP+ (1310nm, 10 Km)
+    alt_group: SFP-10G-LR-SM
+    tier: low
+  - part_id: SFP-10G-LR-SM.FORTINET-MID
+    category: sfp
+    height_u: 0
+    make: Fortinet
+    model: FN-TRAN-SFP+LRI
+    ordering_code: FN-TRAN-SFP+LRI
+    description_template: 10GBASE-LR SM SFP+ (1310nm, 10 Km)
+    alt_group: SFP-10G-LR-SM
+    tier: mid
+  - part_id: SFP-10G-SR-MM.FORTINET-LOW
+    category: sfp
+    height_u: 0
+    make: Fortinet
+    model: FN-TRAN-SFP+SR
+    ordering_code: FN-TRAN-SFP+SR
+    description_template: 10GBASE-SR MM SFP+ (850nm)
+    alt_group: SFP-10G-SR-MM
+    tier: low
+  - part_id: SFP-10G-SR-MM.FORTINET-MID
+    category: sfp
+    height_u: 0
+    make: Fortinet
+    model: FN-TRAN-SFP+SRI
+    ordering_code: FN-TRAN-SFP+SRI
+    description_template: 10GBASE-SR MM SFP+ (850nm)
+    alt_group: SFP-10G-SR-MM
+    tier: mid
 catalogue_brands:
   mcb:
     - id: hager-mcn-2p  # AC set: Hager gives no DC rating, so no dc_rating_v
       family: MCN 2P C 6 kA  # VD-EL0009-007 p. 347 (MCN201 to MCN216)
       make: Hager
       poles: 2
-      ratings_a: [1, 2, 6, 10, 16]
+      ratings_a: [1, 2, 6, 10, 16, 20, 25, 32, 40, 63]  # M103: MCN225, MCN232 not seen (finding 35 (b))
       code_pattern: "MCN2{rating:02d}"
       trip_curve: C
     - id: hager-ncn-2p  # also DC rated, poles in series (contractor v2 mcb_ratings.csv)
       family: NCN 2P C 10 kA  # VD-EL0009-007 p. 356 (NCN201A to NCN216A)
       make: Hager
       poles: 2
-      ratings_a: [1, 2, 6, 10, 16]
+      ratings_a: [1, 2, 6, 10, 16, 20, 25, 32, 40, 63]  # M103: NCN232A, NCN240A not seen (finding 35 (b))
       code_pattern: "NCN2{rating:02d}A"
       trip_curve: C
       magnetic_trip_multiple_dc: 7  # C curve on DC: 7 to 15 In (Hager Protection devices catalogue p. 93)
@@ -1065,8 +1413,36 @@ overrides:  # values the shipped library changes in the example's parts and cata
     FR-TRAN-SX.MOXA-HIGH:
       state: obsolete
       successor: SFP-1G-SX-MM.MOXA-HIGH
+    # plan M103 (finding 35 (c)): the single-mode parts M14 put in the 100M multimode group
+    # are retired for the same parts in SFP-100M-LX-SM. They keep no port: an automatic SFP
+    # pick does not pass over a retired part, and the multimode port would be wrong.
+    SFP-100M-FX-MM.CISCO-HIGH:
+      state: obsolete
+      successor: SFP-100M-LX-SM.CISCO-LOW
+      ports: []
+    SFP-100M-FX-MM.MOXA-HIGH:
+      state: obsolete
+      successor: SFP-100M-LX-SM.MOXA-LOW
+      ports: []
+  catalogue_brands:  # plan M103, Q111 (a): the ratings above 16 A (data/device-db/mcb-ratings.yaml)
+    mcb:
+      # the C60H-DC 2P C range has no 32 A: its nearest is 30 A (A9N61534), which Q111 (a)
+      # leaves out, so a 32 A need takes 40 A (finding 35 (a))
+      schneider-c60h-dc:
+        ratings_a: [1, 2, 6, 10, 16, 20, 25, 40, 63]
+        codes: { 20: A9N61532, 25: A9N61533, 40: A9N61537, 63: A9N61539 }
+      abb-s200m-uc:  # 32 A, 2CDS272061R0324, is built from the pattern (finding 35 (b))
+        ratings_a: [1, 2, 6, 10, 16, 20, 25, 32, 40, 63]
+      siemens-5sy5:
+        ratings_a: [1, 2, 6, 10, 16, 20, 25, 32, 40, 63]
   catalogues:
+    mcb:
+      ratings_a: [1, 2, 6, 10, 16, 20, 25, 32, 40, 63]  # plan M103, Q111 (a): A9F74220 to A9F74263
     housekeeping:
+      heater: { part_id: SK3105-HEATER }  # plan M103 (ADR 0032)
+      hygrostat: { part_id: SK3118-HYGROSTAT }
+      # no smoke_detector: M102 found none that can be sourced (finding 35 (h)); no
+      # door_switch: the lamp part includes its door switch (SZ 2500.210, SZ 2500.470)
       fan:  # plan Q29: per fan, with the SK 3243.200 outlet filter at 60 Hz
         airflow_m3h: 460
       # ADR 0029: per fan, 60 Hz, one SK 3243.200 outlet filter (the same cut-out). SK 3245.500

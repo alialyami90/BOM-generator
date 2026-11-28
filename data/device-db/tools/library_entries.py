@@ -19,7 +19,7 @@ from typing import Any
 import yaml
 
 COPY_FROM_ORIGINAL = ("tag_type", "purdue_level", "tag_pattern")
-COPY_AFTER_POWER = ("alarm_on_branch_mcb", "hwio_points", "cores", "terminals")
+COPY_AFTER_POWER = ("alarm_on_branch_mcb", "hwio_points", "cores", "media", "length_m", "terminals")
 MEDIA = {"MM", "SM", "RJ45"}
 TIERS = ("low", "mid", "high")
 POWERED = ("VDC", "VAC")
