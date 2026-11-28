@@ -82,14 +82,14 @@
   const CHECK = { ok: ['ok', 'check'], warning: ['warn', 'warn'], failed: ['bad', 'error'], skipped: ['info', 'info'] };
   function checkList(checks) {
     const failed = checks.some((c) => c.status === 'failed');
-    const item = (cls, ic, label, detail) => `<li class="${cls}">${icon(ic)}<span style="color:var(--color-text)">${esc(label)}${detail ? `<span class="cell-sub">${esc(detail)}</span>` : ''}</span></li>`;
+    const item = (cls, ic, label, detail) => `<li class="${cls}">${icon(ic)}<span class="cl-text">${esc(label)}${detail ? `<span class="cell-sub">${esc(detail)}</span>` : ''}</span></li>`;
     const shown = failed ? checks.filter((c) => c.status !== 'skipped') : checks;
     const skipped = checks.length - shown.length;
     return shown.map((c) => {
-      if (c.id === 'signature' && c.status === 'skipped') return item('info', 'info', 'Not signed (not used)', c.detail);
+      if (c.id === 'signature' && c.status === 'skipped') return item('info', 'info', 'Signature: Skipped. Packages are not signed.', c.detail);
       const [cls, ic] = CHECK[c.status];
       return item(cls, ic, c.label, c.detail);
-    }).join('') + (skipped ? `<li class="info">${icon('info')}<span>${skipped} later ${skipped === 1 ? 'check was' : 'checks were'} not run</span></li>` : '');
+    }).join('') + (skipped ? `<li class="info">${icon('info')}<span>${skipped} later ${skipped === 1 ? 'check' : 'checks'}: Not checked</span></li>` : '');
   }
 
   /* ---------- overlay: dialog, toast ---------- */
@@ -139,14 +139,13 @@
       <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>BOM Generator</div>
       ${hasProject() ? `<span class="bar-divider"></span><div class="bar-project"><b title="${esc(p.name)}">${esc(p.name)}</b><span>${s ? esc(s.name) : 'No substation open'}</span></div>` : ''}
       <div class="bar-spacer"></div>
-      <a class="bar-btn" href="#/library" style="text-decoration:none" aria-label="Device library ${S.backend !== 'yes' ? 'unknown' : S.firstRun ? 'not installed' : noActive() ? 'needs attention' : esc(lib().name + ' ' + lib().version)}">
+      <a class="bar-btn" href="#/library" aria-label="Device library ${S.backend !== 'yes' ? 'unknown' : S.firstRun ? 'not installed' : noActive() ? 'needs attention' : esc(lib().name + ' ' + lib().version)}">
         <span class="dot ${S.backend !== 'yes' || S.firstRun || noActive() ? 'dot--bad' : 'dot--ok'}" aria-hidden="true"></span>${S.backend !== 'yes' ? 'Library unknown' : S.firstRun ? 'No library installed' : noActive() ? 'No active library' : `${esc(lib().name)} ${esc(lib().version)}`}</a>
-      <button class="bar-btn bar-btn--icon" data-action="theme" aria-label="Theme: ${THEMES[S.theme]}. Change theme" title="Theme: ${THEMES[S.theme]}">${icon(shownTheme() === 'dark' ? 'moon' : 'sun')}</button>
-      <button class="bar-btn bar-btn--icon" data-action="help" aria-label="Help" title="Help">${icon('help')}</button>`;
+      <button class="bar-btn bar-btn--icon" data-action="theme" aria-label="Theme: ${THEMES[S.theme]}. Change theme" title="Theme: ${THEMES[S.theme]}">${icon(shownTheme() === 'dark' ? 'moon' : 'sun')}</button>`;
   }
   /* tip: the tail's tooltip; name: what the item's accessible name adds after its label (plan G9) */
-  function navItem(href, ic, label, tail = '', tailCls = '', disabled = false, cur = false, tip = '', name = '') {
-    return `<a href="${disabled ? '#' : href}"${name ? ` aria-label="${esc(label)}: ${esc(name)}"` : ''} ${cur ? 'aria-current="page"' : ''} ${disabled ? `aria-disabled="true" tabindex="-1"${typeof disabled === 'string' ? ` aria-describedby="${disabled}"` : ''}` : ''}>${icon(ic)}<span>${label}</span>${tail ? `<span class="tail ${tailCls}"${tip ? ` title="${esc(tip)}"` : ''}>${tail}</span>` : ''}</a>`;
+  function navItem(href, ic, label, tail = '', tailCls = '', disabled = false, cur = false, tip = '', name = '', full = '') {  // full: the label uncut, for its tooltip
+    return `<a href="${disabled ? '#' : href}"${name ? ` aria-label="${esc(label)}: ${esc(name)}"` : ''} ${cur ? 'aria-current="page"' : ''} ${disabled ? `aria-disabled="true" tabindex="-1"${typeof disabled === 'string' ? ` aria-describedby="${disabled}"` : ''}` : ''}>${icon(ic)}<span${full ? ` title="${esc(full)}"` : ''}>${label}</span>${tail ? `<span class="tail ${tailCls}"${tip ? ` title="${esc(tip)}"` : ''}>${tail}</span>` : ''}</a>`;
   }
   function renderNav() {
     const r = route().a, np = hasProject(), p = curProject();
@@ -168,9 +167,9 @@
     const switcher = np ? `<div class="nav-switch"><label class="sr-only" for="sub-switch">Substation</label><select class="select" id="sub-switch" data-action="sub-switch">${S.sub ? '' : '<option value="">Choose a substation…</option>'}${p.substations.map((x) => `<option value="${x.id}" ${x.id === S.sub ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : '';
     $('#nav').innerHTML = `
       ${navItem('#/home', 'home', 'Home', '', '', false, r === 'home')}
-      ${navItem('#/library', 'library', 'Library', S.firstRun || noActive() ? '' : esc(lib().version), '', false, r === 'library')}
+      ${navItem('#/library', 'library', 'Library', '', '', false, r === 'library')}
       ${np ? `<div class="nav-group">Project</div>
-      ${navItem('#/project', 'project', esc(p.name), projTail, p.status === 'bad' ? 'bad' : p.status === 'warn' ? 'warn' : 'ok', false, r === 'project')}
+      ${navItem('#/project', 'project', esc(p.name), projTail, p.status === 'bad' ? 'bad' : p.status === 'warn' ? 'warn' : 'ok', false, r === 'project', '', '', p.name)}
       <div class="nav-group">Substation</div>${switcher}${off ? '<div class="nav-why" id="nav-why">Choose a substation to open these pages.</div>' : ''}
       ${navItem('#/settings', 'file', 'Settings', '', 'ok', off, r === 'settings')}
       ${navItem('#/parts', 'parts', 'Parts', partsTail, partsTail ? (noParts() ? 'warn' : 'bad') : 'ok', off, r === 'parts')}
@@ -342,7 +341,8 @@
   let fixable = null;
   const fixButtons = (problems) => {
     fixable = (problems || []).find((p) => p.level === 'error') || null;
-    return `${fixable ? `<button class="btn btn--primary btn--sm" data-action="fix-first">${esc(whereToFix(fixable).label)}</button>` : ''}<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>`;
+    const to = fixable ? whereToFix(fixable).label : '', what = fixable ? [fixable.label, fixable.where].filter(Boolean).join(', ') : '';  // polish-v07 C10
+    return `${fixable ? `<button class="btn btn--primary btn--sm" data-action="fix-first"${what ? ` aria-label="${esc(`${to}: ${what}`)}"` : ''}>${esc(to)}</button>` : ''}<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>`;
   };
   ACTIONS['fix-first'] = () => { if (fixable) fix(fixable); };
   /* Opens where a problem is fixed and focuses the control once the page draws it. */
@@ -421,7 +421,6 @@
     S.theme = { light: 'dark', dark: 'system', system: 'light' }[S.theme]; render(); toast(`Theme: ${THEMES[S.theme]}`, 'info');
     Bridge.call('set_theme', S.theme).catch(() => {});  // kept for the next start; without Python it lasts this session
   };
-  ACTIONS.help = () => dialog({ title: 'Help', body: '<p>The user guide is not written yet.</p>', actions: '<button class="btn btn--primary" data-action="close">Close</button>' });
   ACTIONS.close = () => closeDialog();
   ACTIONS['retry-backend'] = () => { S.backend = 'unknown'; render(); Bridge.call('app_info').then(setAppInfo).catch((err) => { if (err.kind === 'no_backend') { S.backend = 'no'; render(); } else toast(`Could not read the app's state: ${err.message}`, 'error'); }); };
   ACTIONS.scrim = () => { if (!$('#overlay').dataset.typed) closeDialog(); };  // a click beside the dialog keeps what was typed (plan G4)
@@ -476,7 +475,7 @@
     }).catch(() => {});
   });
   const diskNames = (names) => (names.length > 2 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(' and '));
-  const diskBanner = () => `<div class="disk-banner" style="margin-bottom:var(--space-4)">${banner('warn', `<b>${esc(diskNames(disk.names))} changed on disk since you opened ${disk.names.length === 1 ? 'it' : 'them'}.</b> Your unsaved changes are still on this page.`,
+  const diskBanner = () => `<div class="disk-banner mb-4">${banner('warn', `<b>${esc(diskNames(disk.names))} changed on disk since you opened ${disk.names.length === 1 ? 'it' : 'them'}.</b> Your unsaved changes are still on this page.`,
     '<button class="btn btn--secondary btn--sm" data-action="disk-reload">Reload (lose my changes)</button><button class="btn btn--secondary btn--sm" data-action="disk-keep">Keep mine (overwrite the file)</button>')}</div>`;
   ACTIONS['disk-reload'] = () => { GUARDS.filter((g) => g.screen === route().a).forEach((g) => g.reset()); disk = null; S.dirty = false; reloadAll().then(() => toast('Reloaded from disk', 'refresh')); };
   ACTIONS['disk-keep'] = () => { disk = null; render(); toast('Your changes stay. Saving writes them over the file.', 'info'); };
@@ -643,7 +642,7 @@
     GUARDS.push({ screen: o.screen, dirty: () => D.dirty() && !D.saving, changes: () => n(D.draft), reset: () => D.reset(), ask: (next) => {
       then = next;
       const c = n(D.draft), bad = n(D.errors), why = bad ? `${bad} ${bad === 1 ? 'field needs' : 'fields need'} fixing before you can save.` : '';
-      dialog({ title: 'Save the changes first?', body: `<p>You have ${c} unsaved change${c === 1 ? '' : 's'} on this page. They are saved to ${esc(o.file)}.</p>${bad ? `<p class="small" id="${o.prefix}leave-why" style="color:var(--color-danger-text);display:flex;gap:6px">${icon('error')}${esc(why)}</p>` : ''}`,
+      dialog({ title: 'Save the changes first?', body: `<p>You have ${c} unsaved change${c === 1 ? '' : 's'} on this page. They are saved to ${esc(o.file)}.</p>${bad ? `<p class="small leave-why" id="${o.prefix}leave-why">${icon('error')}${esc(why)}</p>` : ''}`,
         actions: `<button class="btn btn--secondary" data-action="close">Keep editing</button><button class="btn btn--secondary" data-action="${o.prefix}leave-discard">Discard changes</button><button class="btn btn--primary" data-action="${o.prefix}leave-save" ${bad ? `disabled aria-describedby="${o.prefix}leave-why" title="${esc(why)}"` : ''}>${icon('save')}Save and leave</button>` });
     } });
     const leave = () => { const t = then; then = null; if (t) t(); };
