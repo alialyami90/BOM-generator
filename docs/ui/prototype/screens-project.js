@@ -7,16 +7,44 @@
   const docOptions = () => register().map((d) => [d.key, `${d.label} (${d.key})`]);
 
   /* ---------- Substation settings ---------- */
-  const tabsSettings = [['general', 'General'], ['documents', 'Documents'], ['output', 'Output'], ['constants', 'Design constants'], ['yaml', 'YAML']];
+  const tabsSettings = [['basis', 'Design basis'], ['general', 'General'], ['documents', 'Documents'], ['output', 'Output'], ['constants', 'Design constants'], ['yaml', 'YAML']];
   SCREENS.settings = () => {
     const rb = App.route().b; if (tabsSettings.some(([k]) => k === rb)) S.tab.settings = rb;
     const t = S.tab.settings;
-    const body = { general: settingsGeneral, documents: settingsDocuments, output: settingsOutput, constants: settingsConstants, yaml: settingsYaml }[t]();
+    const body = { basis: settingsBasis, general: settingsGeneral, documents: settingsDocuments, output: settingsOutput, constants: settingsConstants, yaml: settingsYaml }[t]();
     return `<div class="page">${pageHead('Settings', `Settings of ${esc(App.curSub().name)} only. Project-wide values are on the project page.`)}
       ${tabs('settings', tabsSettings, t, 'Substation settings')}
       <div role="tabpanel" aria-labelledby="tab-settings-${t}">${body}</div></div>`;
   };
   ACTIONS.save = () => { S.dirty = false; App.render(); toast('Saved substation.yaml'); };
+
+  /* N8 (M126): the design basis. A value the app filled in at creation is marked Assumed until it is confirmed or changed;
+     both are held until Save changes, like any other edit. */
+  const pend = () => (S.dbPending = S.dbPending || new Set());
+  const isAssumed = (k) => App.assumedLeft().some(([x]) => x === k) && !pend().has(k);
+  const markAssumed = (k) => (isAssumed(k) ? `<span class="ns-mark">${badge('warn', 'Assumed', 'warn')}<button class="btn btn--ghost btn--sm" data-action="db-confirm" data-k="${k}" aria-label="Confirm ${esc(App.BASIS.find((b) => b[0] === k)[1])}">Confirm</button></span>`
+    : pend().has(k) ? '<span class="ns-mark"><span class="chg-dot" aria-hidden="true"></span><span class="sr-only">changed, </span><span class="muted small">Confirmed</span></span>' : '');
+  const SYNC = [['', 'Not stated'], ['gps_clock', 'GPS clock'], ['ptp_from_clock', 'PTP from the clock'], ['none', 'None']];
+  const SCOPES = [['', 'Not stated'], ['L1,L2', 'L1 and L2'], ['L1,L2,EXT', 'L1, L2 and EXT'], ['L2', 'L2 only'], ['L2,EXT', 'L2 and EXT']];
+  function settingsBasis() {
+    const left = App.assumedLeft().filter(([k]) => !pend().has(k)).length, f = (k, label, ctl, help = '') => `<div class="field"><label class="ns-lab" for="db-${k}">${label}${markAssumed(k)}</label>${ctl.replace('<input ', `<input data-basis="${k}" `).replace('<select ', `<select data-basis="${k}" `)}${help ? `<span class="help">${help}</span>` : ''}</div>`;
+    return `${left ? `<div style="margin-bottom:var(--space-4);max-width:860px">${banner('warn', `<b>${left} ${left === 1 ? 'value is' : 'values are'} assumed.</b> They were filled in from ${esc(App.designBasisFrom())} when this substation was created. Confirm each one, or change it. Checks warns until none is left.`, '<button class="btn btn--secondary btn--sm" data-action="db-confirm-all">Confirm all</button>')}</div>` : ''}
+      <p class="lede muted" style="max-width:68ch;margin-bottom:var(--space-4)">What the client asked for. It only sets defaults: a value this substation sets itself wins, and Checks compares the substation with it. Empty a field to leave it unstated.</p>
+      <div class="form form--2">
+        ${f('dc', 'DC supply voltage, V', input('db-dc', '125', { num: true, mono: true }), 'Design constants use it unless this substation sets its own.')}
+        ${f('ac', 'AC supply voltage, V', input('db-ac', '230', { num: true, mono: true }), 'Design constants use it unless this substation sets its own.')}
+        <div class="field"><label class="ns-lab" for="db-lan">LAN redundancy</label>${input('db-lan', 'Duplicated LAN, A and B', { readonly: true }).replace(' data-dirty="1"', '')}<span class="help">PRP and HSR are not supported yet.</span></div>
+        ${f('sync', 'Time synchronisation', select('db-sync', SYNC, 'gps_clock'))}
+        ${f('scope', 'Purdue scope', select('db-scope', SCOPES, 'L1,L2'), 'The levels the client asked for. It changes no quantity.')}
+        ${f('vendor', 'Vendor list', select('db-vendor', [['', 'None'], ['approved', 'Approved vendors']], 'approved'), 'Parts outside it still build; Parts marks them and Checks warns.')}
+      </div>`;
+  }
+  ACTIONS['db-confirm'] = (el) => { pend().add(el.dataset.k); S.dirty = true; S.changed.add('db-' + el.dataset.k); App.render(); const b = document.getElementById('db-' + el.dataset.k); if (b) b.focus(); };
+  ACTIONS['db-confirm-all'] = () => { App.assumedLeft().forEach(([k]) => { pend().add(k); S.changed.add('db-' + k); }); S.dirty = true; App.render(); toast('Confirmed. Save changes to keep it.', 'info'); };
+  document.addEventListener('input', (e) => { const k = e.target.dataset && e.target.dataset.basis; if (k && App.assumedLeft().some(([x]) => x === k) && !pend().has(k)) { pend().add(k); S.changed.add('db-' + k); const m = e.target.closest('.field').querySelector('.ns-mark'); if (m) m.outerHTML = markAssumed(k); } });
+  document.addEventListener('change', (e) => { const k = e.target.dataset && e.target.dataset.basis; if (k && e.target.tagName === 'SELECT' && !pend().has(k) && App.assumedLeft().some(([x]) => x === k)) { pend().add(k); S.changed.add('db-' + k); S.dirty = true; App.render(); } });
+  /* Save keeps the confirmations; Discard drops them */
+  ['save-all', 'discard'].forEach((name) => { const prev = ACTIONS[name]; ACTIONS[name] = (...a) => { if (name === 'save-all') { if (S.invalid.size) return; pend().forEach((k) => S.dbConfirmed.add(k)); } pend().clear(); prev(...a); }; });
 
   const settingsGeneral = () => `<div class="form form--2">
     ${field('Substation name', input('p-name', P.name), 'Shown in the app, used for the folder, and printed as the second line of each BOM title.')}

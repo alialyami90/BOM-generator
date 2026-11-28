@@ -102,18 +102,70 @@
       <div class="table-foot"><span>${p.substations.length} substations</span><span>${illus()}</span></div></div>`;
   ACTIONS['open-sub'] = (el) => { S.sub = el.dataset.id; S.dirty = false; S.layout = { overrides: [], removed: [], history: [], selected: '', openOverrides: false }; go('#/panels'); };
 
-  ACTIONS['new-substation'] = (el) => {
-    const p = curProject(); const from = el.dataset.from || '';
-    dialog({ title: 'New substation', body: `<div class="stack">
-      ${field('Start from', select('ns-from', [['', 'A blank substation'], ...p.substations.map((s) => [s.id, `A copy of ${s.name}`])], from), 'A copy keeps the equipment, network, spares and settings, so you only change what differs.')}
-      <div class="form form--2">
-        ${field('Substation name', input('ns-name', '', { placeholder: 'e.g. GIS Substation 04' }))}${field('Folder name', input('ns-id', '', { mono: true, placeholder: 'gis04' }), 'Inside the project\'s substations folder.')}
-        ${field('First cabinet number', input('ns-cab', '', { mono: true, placeholder: '861-GIS04-PSA-0001' }), 'The next panels count up from this.')}${field('Tag prefix', input('ns-pre', 'PSA', { mono: true }), 'Panel 1 becomes PSA1, panel 2 PSA2, and so on.')}
-      </div>
-      <div class="banner banner--info" id="ns-note">${icon('info')}<div class="grow"><b>What a copy takes.</b><div class="small">Copied: equipment, network, spares, design constants, loose material. Not copied: manual changes to the panel layout, the build outputs. New rows are added to the document register with blank numbers.</div></div></div></div>`,
-      actions: '<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="create-sub">Create substation</button>' });
+  /* N8 (M126): New substation, a two-step dialog (at most five fields a step).
+     Step 1: the name, where it starts from and, for a blank one, its cabinets. Step 2, blank only: the design basis,
+     filled in from the previous substation and marked Assumed until the engineer confirms or changes each value. */
+  const NS = { from: '', name: '', cab: { no: '861-GIS04-PSA-{n:04d}', name: 'PSA Cabinet - {n:03d}', prefix: 'PSA' }, basis: { dc: '125', ac: '230', sync: 'gps_clock', scope: 'L1,L2', vendor: 'approved' }, confirmed: new Set() };
+  const SYNC = [['', 'Not stated'], ['gps_clock', 'GPS clock'], ['ptp_from_clock', 'PTP from the clock'], ['none', 'None']];
+  const SCOPES = [['', 'Not stated'], ['L1,L2', 'L1 and L2'], ['L1,L2,EXT', 'L1, L2 and EXT'], ['L2', 'L2 only'], ['L2,EXT', 'L2 and EXT']];
+  const VENDORS = [['', 'None'], ['approved', 'Approved vendors']];
+  const stepTag = (n) => `<span class="step" id="ns-step">Step ${n} of 2</span>`;
+  function nsStep1() {
+    const p = curProject(), copy = !!NS.from;
+    dialog({ title: `New substation${copy ? '' : stepTag(1)}`, body: `<div class="stack">
+      ${field('Name', input('ns-name', NS.name, { placeholder: 'e.g. GIS Substation 04' }), 'The folder is made from the name and stays the same if you rename it later.')}
+      ${field('Start from', select('ns-from', [['', 'A blank substation'], ...p.substations.map((s) => [s.id, `A copy of ${s.name}`])], NS.from))}
+      <div id="ns-cab" class="stack" ${copy ? 'hidden' : ''}>
+        ${field('Cabinet number', input('ns-cab-no', NS.cab.no, { mono: true }), '{n} is the panel number, for example {n:04d} for 0001.')}
+        <div class="form form--2" style="max-width:none">${field('Cabinet name', input('ns-cab-name', NS.cab.name, { mono: true }))}${field('Tag prefix', input('ns-cab-prefix', NS.cab.prefix, { mono: true }))}</div>
+        <p class="muted small">The enclosure and the three calculation documents are filled in from ${esc(App.designBasisFrom())} and marked Assumed. Change them on the panel's Enclosure tab and on the project's Documents.</p></div>
+      <p class="muted small" id="ns-note" ${copy ? '' : 'hidden'}>A copy keeps the equipment, network, spares, design basis, design constants and loose material. Not copied: manual changes to the panel layout and the build outputs. New rows are added to the document register with blank numbers.</p></div>`,
+      actions: `<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" id="ns-primary" data-action="${copy ? 'ns-create-copy' : 'ns-next'}">${copy ? 'Create substation' : 'Next'}</button>` });
+  }
+  ACTIONS['new-substation'] = (el) => { Object.assign(NS, { from: (el && el.dataset && el.dataset.from) || '', name: '', confirmed: new Set() }); nsStep1(); };
+  document.addEventListener('change', (e) => {
+    if (e.target.id !== 'ns-from') return;
+    NS.from = e.target.value; const copy = !!NS.from, go = $('#ns-primary'), t = $('#dlg-title');
+    $('#ns-cab').hidden = copy; $('#ns-note').hidden = !copy; go.textContent = copy ? 'Create substation' : 'Next'; go.dataset.action = copy ? 'ns-create-copy' : 'ns-next';
+    t.innerHTML = `New substation${copy ? '' : stepTag(1)}`;
+  });
+  const nsName = () => {
+    const n = $('#ns-name'); NS.name = n.value.trim(); if (NS.name) return true;
+    n.setAttribute('aria-invalid', 'true'); n.setAttribute('aria-describedby', 'ns-name-err');
+    if (!$('#ns-name-err')) n.insertAdjacentHTML('afterend', `<span class="err" id="ns-name-err">${icon('error')}<span>Enter a name, for example GIS Substation 04.</span></span>`);
+    n.focus(); return false;
   };
-  ACTIONS['create-sub'] = () => { closeDialog(); const p = curProject(); const name = ($('#ns-name') && $('#ns-name').value) || 'GIS Substation 04'; p.substations.push({ id: 'gis04', name, folder: 'substations\\gis04', panels: 4, changed: 'Just now', status: 'ok', statusText: 'Ready', from: 'GIS Substation 01' }); App.render(); toast(`Created ${name}`); };
+  ACTIONS['ns-next'] = () => { if (!nsName()) return; NS.cab = { no: $('#ns-cab-no').value, name: $('#ns-cab-name').value, prefix: $('#ns-cab-prefix').value }; nsStep2(); };
+  const nsReadBasis = () => Object.fromEntries(App.BASIS.map(([k]) => [k, $('#ns-b-' + k).value]));
+  ACTIONS['ns-back'] = () => { NS.basis = nsReadBasis(); nsStep1(); };
+  const nsSay = () => { const left = App.BASIS.length - NS.confirmed.size; return left ? `Filled in from ${esc(App.designBasisFrom())}. <b>${left} of 5 values are assumed</b> and stay marked until you confirm them here or on Settings.` : '<b>All 5 values are confirmed.</b>'; };
+  function nsStep2() {
+    const mark = (k) => `<span class="ns-mark" id="ns-m-${k}">${NS.confirmed.has(k) ? '' : badge('warn', 'Assumed', 'warn')}</span>`;
+    const f = (k, label, ctl) => `<div class="field"><label class="ns-lab" for="ns-b-${k}">${label}${mark(k)}</label>${ctl}</div>`;
+    const b = NS.basis;
+    dialog({ title: `${esc(NS.name)}: design basis${stepTag(2)}`, body: `<div class="stack">
+      <div class="ns-say"><p class="small" id="ns-say" aria-live="polite">${nsSay()}</p><button class="btn btn--secondary btn--sm" id="ns-all" data-action="ns-confirm-all" ${NS.confirmed.size === 5 ? 'disabled' : ''}>Confirm all</button></div>
+      <div class="form form--2" style="max-width:none">
+        ${f('dc', 'DC supply voltage, V', input('ns-b-dc', b.dc, { num: true, mono: true }))}${f('ac', 'AC supply voltage, V', input('ns-b-ac', b.ac, { num: true, mono: true }))}
+        ${f('sync', 'Time synchronisation', select('ns-b-sync', SYNC, b.sync))}${f('scope', 'Purdue scope', select('ns-b-scope', SCOPES, b.scope))}
+        <div class="span-2">${f('vendor', 'Vendor list', select('ns-b-vendor', VENDORS, b.vendor))}</div></div></div>`,
+      actions: `<button class="btn btn--ghost foot-left" data-action="ns-back">${icon('back')}Back</button><button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="ns-create">Create substation</button>` });
+  }
+  /* an edit is a statement by the engineer, so the mark goes; so does Confirm all */
+  const nsConfirm = (k) => { NS.confirmed.add(k); const m = $('#ns-m-' + k); if (m) m.innerHTML = ''; $('#ns-say').innerHTML = nsSay(); $('#ns-all').disabled = NS.confirmed.size === 5; };
+  document.addEventListener('input', (e) => { const m = /^ns-b-(\w+)$/.exec(e.target.id || ''); if (m && !NS.confirmed.has(m[1])) nsConfirm(m[1]); });
+  document.addEventListener('change', (e) => { const m = /^ns-b-(\w+)$/.exec(e.target.id || ''); if (m && !NS.confirmed.has(m[1])) nsConfirm(m[1]); });
+  ACTIONS['ns-confirm-all'] = () => { App.BASIS.forEach(([k]) => nsConfirm(k)); };
+  ACTIONS['ns-create'] = () => {
+    const p = curProject(), left = App.BASIS.length - NS.confirmed.size; NS.basis = nsReadBasis(); closeDialog();
+    p.substations.push({ id: 'gis04', blank: true, name: NS.name, folder: 'substations\\gis04', panels: 0, changed: 'Just now', status: 'warn', statusText: 'Network not set up', from: '' });
+    S.sub = 'gis04'; S.designBasis = left ? 'assumed' : 'confirmed'; S.dbConfirmed = new Set(NS.confirmed); S.dbPending = new Set(); S.pp = null; App.clearEdits(); go('#/parts');
+    toast(`${NS.name} created.${left ? ` ${left} design values are assumed: confirm them under Settings, Design basis.` : ''}`);
+  };
+  ACTIONS['ns-create-copy'] = () => {
+    if (!nsName()) return; closeDialog(); const p = curProject();
+    p.substations.push({ id: 'gis04', name: NS.name, folder: 'substations\\gis04', panels: 4, changed: 'Just now', status: 'ok', statusText: 'Not checked', from: (p.substations.find((s) => s.id === NS.from) || {}).name || '' }); App.render(); toast(`Created ${NS.name}`);
+  };
 
   const projectDocs = (p) => {
     const groups = p.substations.map((s) => ({ s, rows: p.documents.filter((d) => d.sub === s.id) })).filter((g) => g.rows.length);

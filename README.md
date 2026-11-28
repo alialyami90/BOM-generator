@@ -57,7 +57,7 @@ Done in v0.1:
     records, review and run a `.bomlib` import, and switch versions.
   - A substation's Settings, Network (inputs, result and L1 ranking) and the
     Panels board of the generated panels.
-  - Checks, Preview and Build show the check report and every sheet as the
+  - Checks, Workbook preview and Build show the check report and every sheet as the
     engine computes it, and write the workbook.
 
   Since v0.2 projects, substations, panels and the library are edited in the
@@ -91,7 +91,7 @@ Done in v0.2 (Ali's feedback on v0.1.0, tracked in
   project and substation settings, Network inputs and equipment rows, the
   document register, and the Panels board's drag and drop, pins, deletes,
   undo and keyboard moves (ADR 0021).
-- M18: loose material on its own sheet and Preview tab (ADR 0020), with
+- M18: loose material on its own sheet and Workbook preview tab (ADR 0020), with
   free-text items and the app's Loose material page (ADR 0022).
 
 Done in v0.3 (Ali's request to replace the Network section with part picking;
@@ -106,7 +106,7 @@ preview"):
   waist height.
 - M22 and M23: the Parts page replaces Network, with a cable manager switch
   per network device and the Device picker for long part lists.
-- M24: the Device preview page draws each panel's front view and lists every
+- M24: the Panel layout page draws each panel's front view and lists every
   unit with its U, branch MCBs and strips; units are pinned by dragging.
 - M25: every AC-powered device gets its own AC branch MCB, and CINC carries
   them (ADR 0025).
@@ -251,9 +251,9 @@ on Windows and the XDG data directory elsewhere (override with
 `BOMGEN_LIBRARY_HOME`).
 
 ```bash
-bomgen library pack data/library/psa-devices.yaml --name psa-devices --version 1.23.0
-bomgen library import psa-devices-1.23.0.bomlib --dry-run   # show the part diff only
-bomgen library import psa-devices-1.23.0.bomlib             # verify, install, activate
+bomgen library pack data/library/psa-devices.yaml --name psa-devices --version 1.25.0
+bomgen library import psa-devices-1.25.0.bomlib --dry-run   # show the part diff only
+bomgen library import psa-devices-1.25.0.bomlib             # verify, install, activate
 bomgen library list                                        # installed versions
 bomgen library rollback psa-devices                        # back to the previous version
 bomgen library export psa-devices                          # back up the active version as a .bomlib
@@ -270,7 +270,7 @@ from (for example `1.1.0+local.1`) and activated; the release version stays
 installed.
 
 ```bash
-bomgen library export-csv psa-devices                      # writes psa-devices-1.23.0-csv.zip
+bomgen library export-csv psa-devices                      # writes psa-devices-1.25.0-csv.zip
 bomgen library export-csv psa-devices --out csv/           # or one .csv file per table
 bomgen library import-csv psa-devices csv/ --dry-run       # every check and what would change
 bomgen library import-csv psa-devices csv/ --notes "new SEL alternatives"

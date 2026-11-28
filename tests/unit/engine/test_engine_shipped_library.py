@@ -105,6 +105,62 @@ def test_mains_do_not_change_with_the_shipped_library(shipped: Built, example: B
     assert shipped[0].mains == example[0].mains
 
 
+def _not_above(report: CheckReport) -> dict[str | None, tuple[str | None, str]]:
+    return {
+        i.panel_id: (i.subject, i.message)
+        for i in report.items
+        if i.check in ("dc_main", "ac_main") and i.subject is not None
+    }
+
+
+def test_q110_the_6a_mains_of_psa3_and_ws_warn_they_are_not_above_their_6a_branch(
+    shipped: Built,
+) -> None:
+    warned = _not_above(shipped[1])
+
+    assert set(warned) == {"psa3", "ws"}
+    tag, message = warned["psa3"]
+    assert tag == "PSA3-Q1.2"
+    assert "PSA Cabinet - 003: the main MCBs PSA3-Q1 and PSA3-Q2 (6 A)" in message
+    assert "PSA3-Q1.2 (L2_RTAC_A01 PS1) and PSA3-Q2.2 (L2_RTAC_A01 PS2) (6 A)" in message
+    assert warned["ws"][0] == "WS-Q1.1"
+    assert "WS Console: the main MCBs WS-Q1 and WS-Q2 (6 A)" in warned["ws"][1]
+    assert {m.panel_id: m.rating_a for m in shipped[0].mains} == {
+        "psa1": 16,
+        "psa2": 16,
+        "psa3": 6,
+        "ws": 6,
+    }
+
+
+def test_q110_the_example_library_keeps_its_check_counts(example: Built) -> None:
+    assert _not_above(example[1]) == {}
+
+
+def test_q110_a_fan_branch_rating_at_cinc_warns(tmp_path: Path) -> None:
+    project = tmp_path / "examples"
+    shutil.copytree(REPO / "examples", project)
+    psa1 = project / "substations" / "gis01" / "panels" / "psa1.yaml"
+    text = psa1.read_text(encoding="utf-8")
+    psa1.write_text(
+        text.replace("options:\n", "options:\n  housekeeping: { branch_ratings: { fan: 6 } }\n"),
+        encoding="utf-8",
+    )
+    loaded = load_substation(project / "substations" / "gis01" / "substation.yaml")
+
+    report = check_report(loaded, build(loaded))
+
+    assert _not_above(report) == {
+        "psa1": (
+            "PSA1-C2",
+            "PSA Cabinet - 001: the incoming AC MCB PSA1-CINC (6 A) is not above "
+            "PSA1-C2 (Fan-1 and TH-1) and PSA1-C3 (Fan-2 and TH-2) (6 A), so a fault on that "
+            "branch can trip the whole AC supply. Lower the branch with Fan and thermostat "
+            "breaker under Cabinet housekeeping.",
+        )
+    }
+
+
 def test_float_check_warns_for_the_ic60n_and_the_125v_firewall(shipped: Built) -> None:
     _result, report = shipped
     warned = {

@@ -124,7 +124,7 @@ def test_l1_switch_matches_library_example(loaded: LoadedSubstation) -> None:
     # Inputs the tool needs -> 1. Device library, example column (L1 switch).
     l1 = part(loaded, "RST2228-L1-24MM")
     assert l1.category == "network_switch"
-    assert (l1.make, l1.model) == ("Ruggedcom", "RST-2228")
+    assert (l1.make, l1.model) == ("Siemens", "RST-2228")
     assert l1.ordering_code == "6GK6222-6AB00-5CC0-Z A05+B05+C05+D05+E05+F05+G05"
     assert l1.description_template == (
         "LAN-{lan} Industrial Ethernet switch (Level-1) (24 MM FO Ports)"

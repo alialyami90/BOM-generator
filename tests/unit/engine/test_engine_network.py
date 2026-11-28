@@ -356,7 +356,7 @@ SHIPPED = Path(__file__).resolve().parents[3] / "data" / "library" / "psa-device
             "Moxa",  # the -T parts; Moxa's one 100M MM SFP, SFP-1FEMLC-T, is its low tier
             ["SFP-1G-LX-SM.MOXA-MID", "SFP-1G-SX-MM.MOXA-MID", "SFP-100M-FX-MM.MOXA-LOW"],
         ),
-        ("Ruggedcom", ["SFP-1G-LX-SM", "SFP-1G-SX-MM", "SFP-100M-FX-MM"]),
+        ("Siemens", ["SFP-1G-LX-SM", "SFP-1G-SX-MM", "SFP-100M-FX-MM"]),  # RUGGEDCOM
     ],
 )
 def test_shipped_library_switch_takes_its_make_extended_temperature_sfp(

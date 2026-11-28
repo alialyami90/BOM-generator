@@ -97,6 +97,31 @@ def bridge_calls() -> list[str]:
     return calls
 
 
+def test_the_window_works_below_1280_by_720() -> None:
+    """Gap closure G7 (M112): a 1366 x 768 screen at 125 % is about 1093 x 560, and a
+    1920 x 1080 one at 175 % about 1097 x 560. The page lays out down to a floor below that,
+    its areas scroll inside the window, and below the floor the window itself scrolls, so no
+    control is cut off with no way to reach it."""
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    body = css[css.index("\nbody {") : css.index("}", css.index("\nbody {"))]
+    width = re.search(r"min-width: (\d+)px", body)
+    height = re.search(r"min-height: (\d+)px", body)
+    assert width is not None
+    assert height is not None
+    assert int(width.group(1)) <= 1024
+    assert int(height.group(1)) <= 540
+    html = css[css.index("\nhtml {") : css.index("}", css.index("\nhtml {"))]
+    assert "overflow: auto" in html  # below the floor the window scrolls, nothing is clipped
+    assert "grid-template-columns: minmax(0, 1fr);" in body  # the rows shrink with the window
+    assert ".content { overflow: auto;" in css  # the page area scrolls inside the window
+    path = css[css.index(".status-path {") : css.index("}", css.index(".status-path {"))]
+    assert "text-overflow: ellipsis" in path  # one line, however long the path
+    assert "white-space: nowrap" in path
+    ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    assert ui.count('class="status-path') == 2  # the substation file and the project folder
+    assert "overflow-y: auto" in css[css.index("\n.nav {") : css.index("}", css.index("\n.nav {"))]
+
+
 def test_every_endpoint_the_screens_call_exists() -> None:
     calls = bridge_calls()
     names = {name for call in calls for name in re.findall(r"'([^']*)'", call)}
@@ -333,6 +358,123 @@ def test_the_save_bar_fix_sentence_is_one_control() -> None:
         assert "fixing</b></button> before you can save." not in js, name
 
 
+def _redraw_run(steps: str, tmp_path: Path) -> Any:
+    """Runs ui.js's "focus across a redraw" block in node on a stand-in page: ``holdFocus``,
+    ``giveFocus`` and ``renderSoon`` with the page-wide pointer listeners. ``steps`` is
+    JavaScript; ``renders`` counts the redraws, ``tick()`` runs the timers that are due,
+    ``fire(type)`` sends a pointer event, and it ends with ``out(value)``."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    js = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    start = js.index("  /* ---------- focus across a redraw")
+    source = js[start : js.index("  function renderMain()", start)]
+    script = tmp_path / "redraw.js"
+    script.write_text(
+        "let renders = 0, timers = [], active = null;\n"
+        "const listeners = {}, byId = {};\n"
+        "const render = () => { renders += 1; };\n"
+        "const setTimeout = (f, ms) => { timers.push({ f, ms }); };\n"
+        "const tick = (ms = 0) => { const due = timers.filter((t) => t.ms <= ms);\n"
+        "  timers = timers.filter((t) => t.ms > ms); due.forEach((t) => t.f()); };\n"
+        "const document = {\n"
+        "  get activeElement() { return active; },\n"
+        "  getElementById: (id) => byId[id] || null,\n"
+        "  addEventListener: (type, f) => (listeners[type] ||= []).push(f),\n"
+        "};\n"
+        "const field = (id, more = {}) => ({ id, value: '', defaultValue: '', disabled: false,\n"
+        "  selectionStart: 0, selectionEnd: 0, calls: [],\n"
+        "  focus() { this.calls.push('focus'); active = this; },\n"
+        "  setSelectionRange(a, b) { this.calls.push(`caret ${a}-${b}`); }, ...more });\n"
+        "const main = { contains: (el) => !!el && !el.outside };\n"
+        f"{source}\n"
+        "const fire = (type) => (listeners[type] || []).forEach((f) => f({ type }));\n"
+        "const out = (value) => console.log(JSON.stringify(value));\n"
+        f"{steps}\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, text=True, check=True)
+    return json.loads(run.stdout)
+
+
+def test_a_redraw_keeps_the_focused_field_its_caret_and_text_not_yet_committed(
+    tmp_path: Path,
+) -> None:
+    """Gap closure G5 (M110): a redraw replaces the page's elements; the field the focus is
+    in gets it back, with the caret where it was and the text typed since the field was drawn,
+    so a field check that answers late changes no other field."""
+    steps = (
+        "active = field('st-b', { value: '12', defaultValue: '1', selectionStart: 2,\n"
+        "  selectionEnd: 2 });\n"
+        "const held = holdFocus(main);\n"
+        "byId['st-b'] = field('st-b', { value: '1', defaultValue: '1' }); active = null;\n"
+        "giveFocus(main, held);\n"
+        "out([byId['st-b'].value, byId['st-b'].calls, active === byId['st-b']]);"
+    )
+    assert _redraw_run(steps, tmp_path) == ["12", ["focus", "caret 2-2"], True]
+
+
+def test_a_redraw_does_not_put_stale_text_back_into_an_untouched_field(tmp_path: Path) -> None:
+    """Gap closure G5 (M110): only text typed since the field was drawn is carried over; a
+    field the focus merely sits in takes the value the redraw gives it (a reload from disk)."""
+    steps = (
+        "active = field('st-a', { value: 'old', defaultValue: 'old' });\n"
+        "const held = holdFocus(main);\n"
+        "byId['st-a'] = field('st-a', { value: 'new', defaultValue: 'new' }); active = null;\n"
+        "giveFocus(main, held);\n"
+        "out([byId['st-a'].value, active === byId['st-a']]);"
+    )
+    assert _redraw_run(steps, tmp_path) == ["new", True]
+
+
+def test_a_redraw_leaves_the_focus_alone_when_it_cannot_be_given_back(tmp_path: Path) -> None:
+    """Gap closure G5 (M110): no focus is forced on a field that is gone or disabled, on a
+    control outside the page (the rail, a dialog), or on one with no id."""
+    steps = (
+        "const tries = [];\n"
+        "active = field('gone'); let held = holdFocus(main); active = null;\n"
+        "giveFocus(main, held); tries.push(active === null);\n"
+        "active = field('off'); held = holdFocus(main);\n"
+        "byId.off = field('off', { disabled: true }); active = null;\n"
+        "giveFocus(main, held); tries.push(active === null);\n"
+        "active = field('rail', { outside: true }); tries.push(holdFocus(main) === null);\n"
+        "active = field(''); tries.push(holdFocus(main) === null);\n"
+        "out(tries);"
+    )
+    assert _redraw_run(steps, tmp_path) == [True, True, True, True]
+
+
+def test_a_change_does_not_redraw_in_the_middle_of_the_gesture_that_caused_it(
+    tmp_path: Path,
+) -> None:
+    """Gap closure G5 (M110): the redraw after a change waits until Tab has moved the focus
+    and, when a click caused the change, until the pointer is up, so the button under the
+    pointer is still there for its click. It never waits for a release that does not come."""
+    steps = (
+        "renderSoon(); const atOnce = renders; tick(); const afterTab = renders;\n"
+        "fire('pointerdown'); renderSoon(); tick(); const held = renders;\n"
+        "fire('pointerup'); const onUp = renders; tick(); const afterClick = renders;\n"
+        "fire('pointerdown'); renderSoon(); tick(); tick(400);\n"
+        "out([atOnce, afterTab, held, onUp, afterClick, renders]);"
+    )
+    assert _redraw_run(steps, tmp_path) == [0, 1, 1, 1, 2, 3]
+
+
+def test_the_page_redraw_and_the_draft_form_use_the_focus_keeping_redraw() -> None:
+    """Gap closure G5 (M110): the page's redraw holds the focus around the swap, before a
+    "Go to the field" focus; a drafted field's change and its late check redraw through
+    ``renderSoon``, never straight from the change event."""
+    js = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    main = js[js.index("  function renderMain()") : js.index("  function render() {")]
+    assert main.index("holdFocus(m)") < main.index("m.innerHTML = ") < main.index("giveFocus(m, ")
+    assert main.index("giveFocus(m, ") < main.index("if (fixing)")
+    end = js.index("    ACTIONS[o.prefix + 'first-bad']")
+    form = js[js.index("  function draftForm(o) {") : end]
+    assert form.count("renderSoon();") == 2
+    assert "queueMicrotask(render)" not in form
+    assert "render();" not in form.replace("renderSoon();", "")
+
+
 def test_a_route_change_closes_an_open_dialog() -> None:
     """polish-v02 item 15."""
     ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
@@ -542,7 +684,7 @@ def test_generate_preview_is_disabled_while_parts_has_changes() -> None:
         'PF.dirty() ? `<button class="btn btn--secondary" disabled title="Save your changes first."'
         in js
     )
-    assert "href=\"#/device-preview\">${icon('elevation')}Generate preview</a>" in js
+    assert "href=\"#/device-preview\">${icon('elevation')}Show panel layout</a>" in js
 
 
 def test_an_empty_category_shows_a_line_not_an_empty_dropdown() -> None:
@@ -569,7 +711,7 @@ def test_network_rows_have_a_cable_manager_switch_written_through_its_endpoint()
     assert "${r.cable_manager ? " in js  # network rows only
 
 
-# -- Device preview (plan M24; docs/ui/screens.md "Device preview") ---------------------------
+# -- Panel layout (plan M24; docs/ui/screens.md "Panel layout") -------------------------------
 
 
 def test_board_and_preview_load_the_shared_drag_helper() -> None:
@@ -602,7 +744,7 @@ def test_device_preview_draws_only_what_the_engine_gives() -> None:
 def test_device_preview_rail_item_follows_parts() -> None:
     ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
     parts = ui.index("navItem('#/parts'")
-    preview = ui.index("navItem('#/device-preview', 'elevation', 'Device preview'")
+    preview = ui.index("navItem('#/device-preview', 'elevation', 'Panel layout'")
     assert parts < preview < ui.index("navItem('#/panels'")
     assert "!ns || noParts()" in ui
     index = (UI_DIR / "index.html").read_text(encoding="utf-8")
@@ -635,6 +777,194 @@ def test_device_preview_shows_the_ac_branch_mcb_like_any_other() -> None:
     """ADR 0025: AC units have their own branch MCB, so no AC-only dash."""
     js = (UI_DIR / "screens-device-preview.js").read_text(encoding="utf-8")
     assert "AC devices have no branch MCB" not in js
+
+
+def _layout_page(generated: bool, issues: list[dict[str, object]]) -> dict[str, object]:
+    """A device_preview reply with two empty panels, as the bridge returns it."""
+    panel: dict[str, object] = {"used_u": 20, "overflow_u": 0, "base_frame_mm": None, "units": []}
+    return {
+        "problems": [],
+        "reason": None,
+        "generated": generated,
+        "panel_files": 2,
+        "overrides": [],
+        "removed": [],
+        "waist_u": 15,
+        "waist_height_mm": 1000,
+        "rack_start_mm": 100,
+        "capacity_u": 32,
+        "enclosure_u": 42,
+        "panels": [
+            panel | {"panel_id": "psa1", "name": "PSA Cabinet - 001", "number": 1, "side": "a"},
+            panel | {"panel_id": "psa2", "name": "PSA Cabinet - 002", "number": 2, "side": "b"},
+        ],
+        "issues": issues,
+    }
+
+
+def _layout_screen(page: dict[str, object], tmp_path: Path) -> str:
+    """Draws the Panel layout screen in node for one device_preview reply."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    script = tmp_path / "layout.js"
+    script.write_text(
+        "const document = { addEventListener: () => {} }, SCREENS = {}, ACTIONS = {};\n"
+        'const icon = (n) => `<svg data-icon="${n}"></svg>`;\n'
+        "const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')"
+        ".replace(/\"/g, '&quot;');\n"
+        "const S = { backend: 'yes', project: { file: 'p.yaml', real: true }, sub: 'gis01' };\n"
+        "const App = { esc, S, ACTIONS, SCREENS, toast: () => {}, go: () => {},\n"
+        "  $: () => null, $$: () => [], onDiskChange: () => {}, pointerDrag: () => {},\n"
+        "  fixButtons: () => '', render: () => {}, network: { reload: () => {} },\n"
+        "  route: () => ({ a: 'device-preview' }),\n"
+        "  banner: (k, html, act) =>\n"
+        "    `<div class=\"banner banner--${k}\">${html}${act || ''}</div>`,\n"
+        "  pageHead: (t, lede, act) => `<h1>${t}</h1><p>${lede}</p>${act || ''}` };\n"
+        f"const Bridge = {{ call: () => Promise.resolve({json.dumps(page)}) }};\n"
+        f"{DEVICE_PREVIEW.read_text(encoding='utf-8')}\n"
+        "SCREENS['device-preview']();\n"
+        "setTimeout(() => console.log(JSON.stringify(SCREENS['device-preview']())), 0);\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    return json.loads(run.stdout)  # type: ignore[no-any-return]
+
+
+OVERFLOW: dict[str, object] = {
+    "severity": "error",
+    "kind": "capacity",
+    "message": "panel 1 needs 35 U and has 32 U",
+    "panel": 1,
+}
+WARNING: dict[str, object] = {
+    "severity": "warning",
+    "kind": "check",
+    "message": "L1 switch: SEL SEL-2730M takes 7.05 A",
+    "device": "l1",
+}
+
+
+def test_g17_the_layout_box_is_titled_if_the_panels_were_laid_out_automatically(
+    tmp_path: Path,
+) -> None:
+    """states.md 6.4: a bordered section with an h2, not a banner, not an alert."""
+    html = _layout_screen(_layout_page(False, [OVERFLOW, WARNING]), tmp_path)
+    box = html[html.index('<section class="dp-trial"') : html.index("</section>")]
+    assert 'aria-labelledby="dp-trial-title"' in box
+    assert '<h2 id="dp-trial-title">If the panels were laid out automatically</h2>' in box
+    assert (
+        '<p class="dp-trial-lede">A trial layout built from Parts, not your panels.'
+        " The Checks screen covers the panels as they are saved.</p>"
+    ) in box
+    for absent in ("banner", 'role="alert"', "the checks", "check report", 'error"></svg>'):
+        assert absent not in box, absent
+    for absent in ("banner--bad", "banner--warn", "from the checks"):
+        assert absent not in html, absent
+
+
+def test_g17_the_box_rows_read_would_be_an_error_and_would_be_a_warning(
+    tmp_path: Path,
+) -> None:
+    """states.md 6.4: the info icon, no colour, the engine's sentence, then Go to the row."""
+    html = _layout_screen(_layout_page(False, [OVERFLOW, WARNING]), tmp_path)
+    box = html[html.index('<section class="dp-trial"') : html.index("</section>")]
+    rows = re.findall(r"<li>(.*?)</li>", box)
+    assert len(rows) == 2
+    assert rows[0].startswith('<svg data-icon="info"></svg><span>Would be an error: Panel 1')
+    assert "needs 35 U and has 32 U.</span>" in rows[0]
+    assert rows[1].startswith(
+        '<svg data-icon="info"></svg><span>Would be a warning: L1 switch: SEL SEL-2730M'
+    )
+    assert 'data-action="dp-goto" data-device="l1">Go to the row</button>' in rows[1]
+
+
+def test_g17_with_generated_panels_the_box_says_checks_lists_what_the_layout_writes(
+    tmp_path: Path,
+) -> None:
+    html = _layout_screen(_layout_page(True, [WARNING]), tmp_path)
+    assert (
+        '<p class="dp-trial-lede">A trial layout built from Parts, not your panels.'
+        " The panels are generated from Parts, so Checks lists what the layout would write.</p>"
+    ) in html
+
+
+def test_g17_no_box_when_the_trial_layout_has_no_problems(tmp_path: Path) -> None:
+    html = _layout_screen(_layout_page(False, []), tmp_path)
+    assert "dp-trial" not in html
+    assert "problem" not in html
+
+
+def test_g17_panel_headers_read_n_problems_see_above_or_no_problems(tmp_path: Path) -> None:
+    """states.md 6.4 and 8: the second line keeps the frames aligned."""
+    html = _layout_screen(_layout_page(False, [OVERFLOW, WARNING]), tmp_path)
+    first, second = html.split('data-panel="1"')[1].split('data-panel="2"')
+    assert '<svg data-icon="info"></svg>1 problem, see above' in first
+    assert '<span class="muted">No problems</span>' in second
+    assert "No errors" not in html
+    assert "error, see above" not in html
+
+
+def test_g17_the_box_feeds_nothing_into_the_rail_or_the_status_bar() -> None:
+    """states.md 6.4: no count outside the layout screen comes from the trial layout."""
+    for name in ("ui.js", "app.js", "screens-verify.js", "screens-projects.js"):
+        js = (UI_DIR / name).read_text(encoding="utf-8")
+        assert "App.devicePreview" not in js, name
+        assert "Bridge.call('device_preview'" not in js, name
+
+
+def test_g17_the_trial_box_is_a_hairline_section_on_surface() -> None:
+    """states.md 6.4: surface, hairline border, 4 px radius, no fill colour; text 12 px or more."""
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    box = re.search(r"^\.dp-trial \{([^}]*)\}", css, re.MULTILINE)
+    assert box is not None
+    rule = box.group(1)
+    assert "background: var(--color-surface);" in rule
+    assert "border: var(--border-hairline) solid var(--color-border);" in rule
+    assert "border-radius: var(--radius-md);" in rule
+    assert "danger" not in rule
+    assert "warning" not in rule
+
+
+def test_g17_the_screens_are_named_panel_layout_and_workbook_preview() -> None:
+    """states.md 8: the rail, titles, buttons and links; routes and icons keep their names."""
+    ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    assert "navItem('#/device-preview', 'elevation', 'Panel layout'," in ui
+    assert "navItem('#/preview', 'preview', 'Workbook preview'," in ui
+    layout = DEVICE_PREVIEW.read_text(encoding="utf-8")
+    assert "pageHead('Panel layout'," in layout
+    assert "Laying out the panels…" in layout
+    assert "<b>No panel layout.</b>" in layout
+    preview = (UI_DIR / "screens-preview.js").read_text(encoding="utf-8")
+    assert preview.count("pageHead('Workbook preview'") == 4
+    assert "<b>No workbook preview.</b>" in preview
+    editor = (UI_DIR / "screens-panel-editor.js").read_text(encoding="utf-8")
+    assert "${icon('preview')}Show in Workbook preview</a>" in editor
+    assert "where you place them on Panel layout or the board." in editor
+    assert 'href="#/device-preview">Open Panel layout</a>' in editor
+    assert "Move or pin them on Panel layout or the board." in editor
+    assert "${icon('elevation')}Show on Panel layout</button>" in editor
+    parts = PARTS.read_text(encoding="utf-8")
+    assert parts.count("${icon('elevation')}Show panel layout</") == 2
+    assert '<a href="#/preview">See it in Workbook preview</a>' in LOOSE.read_text(encoding="utf-8")
+    old = ("Device preview", "Generate preview", "Preview BOM", "Nothing to preview", "'Preview'")
+    for path in (UI_DIR / n for n in ("ui.js", "screens-device-preview.js", "screens-preview.js")):
+        text = path.read_text(encoding="utf-8")
+        assert [o for o in old if o in text] == [], path.name
+    for text in (editor, LOOSE.read_text(encoding="utf-8")):
+        assert "Device preview" not in text
+        assert "See it in Preview<" not in text
+    assert "Generate preview" not in parts
+
+
+def test_g17_the_readmes_use_the_new_screen_names() -> None:
+    readme = (REPO / "README.md").read_text(encoding="utf-8")
+    assert "Checks, Workbook preview and Build show" in readme
+    assert "Workbook preview tab" in readme
+    assert "the Panel layout page draws" in readme
+    assert "Device preview" not in readme
+    tests = (REPO / "tests" / "unit" / "README.md").read_text(encoding="utf-8")
+    assert "the panel layout: every generated unit" in tests
 
 
 def test_preview_shows_the_nameplates_sheet_after_loose_material() -> None:
@@ -865,7 +1195,7 @@ def test_the_panel_editor_writes_generated_panels_through_the_save_bar() -> None
     assert "Bridge.call('set_port_plan'" in editor
     assert "Bridge.call('panel_page'" in editor
     assert "Use the shared value" in editor
-    assert "Show on Device preview" in editor
+    assert "Show on Panel layout" in editor
     index = (UI_DIR / "index.html").read_text(encoding="utf-8")
     assert index.index('src="screens-panels.js"') < index.index('src="screens-panel-editor.js"')
 
@@ -992,6 +1322,95 @@ def test_a_link_with_no_library_sfp_is_flagged_on_its_parts_row() -> None:
         in js
     )
     assert "focus: id(`p-l.${m[1]}.${m[2]}`) };  // M46" in ui
+
+
+def _spare_kinds(tmp_path: Path) -> list[tuple[str, str]]:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    js = (UI_DIR / "screens-substation.js").read_text(encoding="utf-8")
+    start = js.index("  const SPARE_KINDS = [")
+    script = tmp_path / "kinds.js"
+    script.write_text(
+        f"{js[start : js.index(chr(10), start)]}\nconsole.log(JSON.stringify(SPARE_KINDS));\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    return [(c, label) for c, label in json.loads(run.stdout)]
+
+
+def test_design_basis_offers_spares_for_every_kind_of_library_part(tmp_path: Path) -> None:
+    """Plan M123 (G18): one row per category the spares policy can name, each labelled in
+    words, so a policy the YAML tab wrote always shows on the tab."""
+    from bomgen.models.library import Category  # local: this module's imports stay as they are
+    from bomgen.models.substation import SparesPolicy
+
+    kinds = _spare_kinds(tmp_path)
+    assert sorted(c for c, _ in kinds) == sorted(c.value for c in Category)
+    labels = [label for _, label in kinds]
+    assert len(set(labels)) == len(labels)
+    assert all("_" not in label for label in labels)
+    assert ("sfp", "SFPs") in kinds
+    assert SparesPolicy.model_validate({"categories": [c for c, _ in kinds]})
+
+
+def test_design_basis_writes_the_spares_policy_and_cord_lengths_under_design_basis() -> None:
+    """Plan M123 (G18): each field's path in substation.yaml, and its label in words."""
+    sub = (UI_DIR / "screens-substation.js").read_text(encoding="utf-8")
+    assert "spares_minimum: [['design_basis', 'spares_policy', 'minimum_per_part'], 'int']" in sub
+    assert "spares_categories: [['design_basis', 'spares_policy', 'categories'], 'list']" in sub
+    assert "[['design_basis', 'spares_policy', 'percent', c], 'num']" in sub
+    assert "[['design_basis', 'cables', k], 'num']" in sub
+    for label in (
+        "Minimum spares per part",
+        "Spares for ${esc(l)}",
+        "Patch cord length inside a cabinet",
+        "Patch cord length between cabinets",
+        "Cord length to the L3 network and external links",
+    ):
+        assert label in sub, label
+    # the values an empty field leaves come from the page, not the screen
+    assert "p.design_basis.defaults.spares_policy.minimum_per_part" in sub
+    assert "p.design_basis.defaults.cables[k]" in sub
+
+
+def test_the_spares_page_opens_the_design_basis_at_the_spare_parts() -> None:
+    """Plan M123 (G18): Edit the policy lands on the policy's fields, not the tab's top."""
+    spares = (UI_DIR / "screens-spares.js").read_text(encoding="utf-8")
+    assert 'href="#/settings/basis/spares">Edit the policy</a>' in spares
+    sub = (UI_DIR / "screens-substation.js").read_text(encoding="utf-8")
+    assert '<h3 id="db-spares" tabindex="-1">Spare parts</h3>' in sub
+    assert "App.route().c === 'spares'" in sub
+    assert "history.replaceState(null, '', '#/settings/basis')" in sub
+
+
+def test_the_spares_and_cord_sections_have_no_inline_style() -> None:
+    """Gap-closure rule 5: the new sections take classes, not style attributes."""
+    sub = (UI_DIR / "screens-substation.js").read_text(encoding="utf-8")
+    start = sub.index('<h3 id="db-spares"')
+    end = sub.index("\n", sub.index("${CORDS.map(", start))
+    table = sub.index("  function sparesTable(p) {")
+    for part in (sub[start:end], sub[table : sub.index("\n  }\n", table)]):
+        assert "style=" not in part
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    assert ".db-section {" in css
+
+
+def test_a_spares_or_cord_problem_leads_to_its_design_basis_field() -> None:
+    """Plan M123 (G18): Checks' Go to the field lands on the new fields, or on the Spare
+    parts section when the problem names the whole list or the percentages."""
+    sub = "C:\\work\\gis01\\substation.yaml"
+    where = {
+        "design_basis.cables.in_cabinet_m": '[id="st-db_cables_in_cabinet_m"]',
+        "design_basis.spares_policy.minimum_per_part": '[id="st-db_spares_minimum"]',
+        "design_basis.spares_policy.percent.sfp": '[id="st-db_spares_percent_sfp"]',
+        "design_basis.spares_policy.percent": "#db-spares",
+        "design_basis.spares_policy.categories[0]": "#db-spares",
+    }
+    found = _where_to_fix([{"file": sub, "location": loc} for loc in where])
+    assert [(f["hash"], f["focus"]) for f in found] == [
+        ("#/settings/basis", focus) for focus in where.values()
+    ]
 
 
 def test_new_substation_starts_from_a_template_and_settings_saves_one() -> None:
@@ -1251,20 +1670,169 @@ def test_g10_a_refused_issue_says_so_in_the_red_banner(tmp_path: Path) -> None:
 def test_g10_a_workbook_with_failed_checks_is_not_opened_by_itself(tmp_path: Path) -> None:
     run = _build_js(_built(1), tmp_path, open_on=True)
     assert run["calls"] == ["build_workbook"]
-    assert run["toasts"] == []  # the alert says it; no "Workbook written" toast
+    assert run["toasts"] == []  # the alert says it; no "Draft written" toast
 
 
 def test_g10_a_build_with_no_failed_check_is_as_before(tmp_path: Path) -> None:
     run = _build_js(_built(0), tmp_path, open_on=True)
     assert run["calls"] == ["build_workbook", "open_file"]
-    assert run["toasts"] == ["Workbook written"]
+    assert run["toasts"] == ["Draft written"]  # plan G11's word for a draft
     html = run["html"]
     assert html.startswith('<div class="banner banner--ok" role="status">')
-    assert "<b>Workbook written.</b>" in html
+    assert "<b>Draft written.</b>" in html
     assert 'btn--primary btn--sm" data-action="build-open">Open workbook' in html
     assert "Do not issue" not in html
     assert "not opened" not in html
     assert _build_js(_built(0), tmp_path, open_on=False)["calls"] == ["build_workbook"]
+
+
+def _verify_js(tmp_path: Path, start: str, end: str, body: str) -> Any:
+    """Runs the part of screens-verify.js from `start` to `end` in node, then `body`, which
+    prints its answer as JSON (plan G11)."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    js = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
+    helpers = [
+        line
+        for line in (*ui.splitlines(), *js.splitlines())
+        if line.startswith(("  const esc = ", "  const plural = "))
+    ]
+    script = tmp_path / "verify-part.js"
+    script.write_text(
+        'const icon = (n) => `<i data-icon="${n}"></i>`;\n'
+        + "\n".join(helpers)
+        + f"\n{js[js.index(start) : js.index(end)]}\n{body}\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    return json.loads(run.stdout)
+
+
+def _issue_line(tmp_path: Path, targets: list[dict[str, Any]]) -> list[str]:
+    body = f"console.log(JSON.stringify({json.dumps(targets)}.map(issueLine)));"
+    return _verify_js(tmp_path, "  const MONTHS = ", "  function buttons(", body)  # type: ignore[no-any-return]
+
+
+def _facts(rev: str | None, issued: Any = None, last: Any = None, edited: Any = None) -> Any:
+    issue = {"refusal": None, "issued": issued, "last": last, "edited": edited}
+    return {"revision": rev, "issue": issue}
+
+
+def test_g11_the_issue_line_is_one_of_the_four_sentences(tmp_path: Path) -> None:
+    """docs/ui/states.md 5.5: the engine gives the facts, the page the exact words."""
+    a, b = {"rev": "A", "date": "2026-11-12"}, {"rev": "B", "date": "2026-11-12"}
+    lines = _issue_line(
+        tmp_path,
+        [
+            _facts("A"),
+            _facts("B", last=a),
+            _facts("B", issued=b, last=b, edited=False),
+            _facts("B", issued=b, last=b, edited=True),
+        ],
+    )
+    assert lines == [
+        "Rev A. Not issued yet.",
+        "Rev B, not issued yet. Last issued: Rev A, 12 Nov 2026.",
+        "Rev B was issued on 12 Nov 2026. Nothing has changed since.",
+        "Rev B was issued on 12 Nov 2026. This substation was edited since.",
+    ]
+
+
+def test_g11_an_issue_that_cannot_tell_claims_no_change_either_way(tmp_path: Path) -> None:
+    """A record from before G11 keeps no fingerprint: `edited` is null and the line says
+    only what is known. With no rev (the files do not load) there is no line."""
+    old = {"rev": "02", "date": "2026-01-05"}
+    lines = _issue_line(tmp_path, [_facts("02", issued=old, last=old), _facts(None)])
+    assert lines == ["Rev 02 was issued on 5 Jan 2026.", ""]
+
+
+def test_g11_the_issue_line_sits_under_the_title_before_the_buttons() -> None:
+    verify = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
+    line = '${line ? `<p class="build-issue-line" aria-live="polite">${line}</p>` : \'\'}'
+    assert line in verify
+    assert verify.index(line) < verify.index("${buttons(t, errors, busy)}")
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    assert re.search(r"\.build-issue-line \{[^}]*font-size: 13px;", css)
+
+
+def _buttons(tmp_path: Path, refusal: str | None, errors: int) -> str:
+    target = {**_facts("02"), "issue": {**_facts("02")["issue"], "refusal": refusal}}
+    body = f"console.log(JSON.stringify(buttons({json.dumps(target)}, {errors}, false)));"
+    return _verify_js(tmp_path, "  function buttons(", "  function done(r) {", body)  # type: ignore[no-any-return]
+
+
+def test_g11_the_buttons_read_build_a_draft_and_build_as_issued(tmp_path: Path) -> None:
+    """D2 (a): the draft is the main button. Each says on the page what it does."""
+    html = _buttons(tmp_path, None, 0)
+    assert 'class="btn btn--primary" data-action="build-run"' in html
+    assert '<i data-icon="build"></i>Build a draft</button>' in html
+    assert 'class="btn btn--secondary" data-action="build-issue"' in html
+    assert ">Build as issued…</button>" in html
+    assert "Writes the workbook to check or share. Nothing is recorded." in html
+    assert "Writes the workbook, then records Rev 02 as issued." in html
+    assert "title=" not in html  # no tooltip
+    assert "disabled" not in html
+    verify = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
+    assert "Build workbook" not in verify
+
+
+def test_g11_a_button_that_cannot_be_used_says_why_beside_it(tmp_path: Path) -> None:
+    issued = _buttons(tmp_path, "Rev 02 is already issued; change it first.", 0)
+    assert issued.count(" disabled") == 1
+    assert "Rev 02 is already issued. Change the revision in the register to issue again." in (
+        issued
+    )
+    assert "then records Rev 02" not in issued
+    blocked = _buttons(tmp_path, None, 2)
+    assert blocked.count(" disabled") == 2
+    assert "Unavailable until the 2 errors are fixed." in blocked
+
+
+def test_g11_an_issue_reads_rev_issued_with_the_recorded_rev(tmp_path: Path) -> None:
+    run = _build_js({**_built(0), "issued": {"rev": "B", "file": "out/B.xlsx"}}, tmp_path)
+    html = run["html"]
+    head = html[: html.index("</div>")]
+    assert "<b>Rev B issued.</b> The next build compares with it." in head
+    assert "banner--ok" in head
+    assert "draft" not in html.lower()
+    assert "Recorded Rev" not in html  # one banner, not two
+    assert run["toasts"] == ["Rev B issued"]
+
+
+def test_g11_a_draft_never_says_issued(tmp_path: Path) -> None:
+    html = _build_js(_built(0), tmp_path)["html"]
+    assert "<b>Draft written.</b>" in html
+    assert "issued" not in html
+
+
+def test_g11_the_last_result_clears_when_the_inputs_change(tmp_path: Path) -> None:
+    """The result stands while the target's inputs are the build's; while they are read
+    again after a save or a change on disk, it is hidden; then it stays or clears."""
+    body = """const B = { state: 'done', result: { inputs: 'a' }, recheck: false };
+const seen = [];
+seen.push(settle({ state: 'loaded', data: { inputs: 'a' } }), B.state);
+B.recheck = true;
+seen.push(settle({ state: 'loading', data: { inputs: 'a' } }), B.state);
+seen.push(settle({ state: 'loaded', data: { inputs: 'a' } }), B.state);
+B.recheck = true;
+seen.push(settle({ state: 'loaded', data: { inputs: 'b' } }), B.state, B.result);
+console.log(JSON.stringify(seen));"""
+    seen = _verify_js(tmp_path, "  function settle(c) {", "  App.onDiskChange(() => { B.", body)
+    assert seen == [True, "done", False, "done", True, "done", True, "ready", None]
+
+
+def test_g11_a_save_anywhere_or_a_change_on_disk_reads_the_inputs_again() -> None:
+    verify = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
+    assert "App.onDiskChange(() => { B.recheck = true; });" in verify
+    assert (
+        "window.addEventListener('hashchange', () => { if (App.route().a === 'build' && "
+        "cache.target) { B.recheck = true; reload('target'); App.render(); } });"
+    ) in verify  # coming back from a screen that saved
+    assert "shown = settle(c)" in verify
+    assert "if (B.state === 'done' && shown) result = done(B.result);" in verify
+    assert ".then(() => { B.recheck = true; reload('target');" in verify  # a sheet switch
 
 
 def _actions_run(tag: str, action: str, event: str, tmp_path: Path) -> list[str]:
@@ -1514,6 +2082,122 @@ def test_the_toasts_come_first_in_the_tab_order() -> None:
     assert html.index('id="toasts"') < html.index('class="skip"') < html.index('id="bar"')
 
 
+def _dialog_run(steps: str, tmp_path: Path) -> Any:
+    """Runs ui.js's ``dialog``, ``closeDialog`` and page-wide handlers in node on a stand-in
+    page. ``steps`` is JavaScript that sets ``parts`` (the dialog's first ``field``, its
+    ``primary`` button and its ``buttons``), calls ``dialog({})``, ``key(event)``, ``typed()``
+    and ``outside()`` and ends with ``out(value)``."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    js = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    overlay = js[js.index("  let lastFocus = null;") : js.index("  function toast(")]
+    events = js[js.index("  /* ---------- events ---------- */") : js.index("  ACTIONS.tab = ")]
+    scrim = next(line for line in js.splitlines() if line.startswith("  ACTIONS.scrim = "))
+    script = tmp_path / "dialog.js"
+    script.write_text(
+        "const listeners = {}, ACTIONS = {}, S = { dirty: false }, renderStatus = () => {};\n"
+        "let focused = 'page';\n"
+        "const item = (name, more = {}) => ({ name, inert: false, disabled: false,\n"
+        "  focus() { focused = name; }, click() { clicked.push(name); }, ...more });\n"
+        "const clicked = [], behind = [item('bar'), item('shell'), item('status')];\n"
+        "const ov = { innerHTML: '', dataset: {} };\n"
+        "let parts = { field: null, primary: null, buttons: [] };\n"
+        "const document = {\n"
+        "  get activeElement() { return item(focused); },\n"
+        "  addEventListener: (type, f) => (listeners[type] ||= []).push(f),\n"
+        "};\n"
+        "const $ = (sel) => {\n"
+        "  if (sel === '#overlay') return ov;\n"
+        "  if (!ov.innerHTML) return null;\n"
+        "  if (sel === '#overlay .dialog') return {};\n"
+        "  if (sel.includes('input')) return parts.field;\n"
+        "  if (sel.includes('.foot .btn--primary')) return parts.primary;\n"
+        "  return sel.includes('.btn') ? parts.buttons[0] || null : null;\n"
+        "};\n"
+        "const $$ = (sel) => (sel.includes('#bar') ? behind : []);\n"
+        f"{overlay}\n{events}\n{scrim}\n"
+        "const inside = (more) => ({ dataset: {}, closest: (sel) =>\n"
+        "  (sel === '#overlay' ? ov : null), ...more });\n"
+        "const fire = (type, event) => (listeners[type] || []).forEach((f) => f(event));\n"
+        "const key = (k, target) => fire('keydown', { key: k, target, preventDefault() {} });\n"
+        "const typed = () => fire('input', { target: inside({ tagName: 'INPUT' }) });\n"
+        "const outside = () => { const el = { tagName: 'DIV', dataset: { action: 'scrim' } };\n"
+        "  el.closest = () => el; fire('click', { target: el }); };\n"
+        "const out = (value) => console.log(JSON.stringify(value));\n"
+        f"{steps}\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, text=True, check=True)
+    return json.loads(run.stdout)
+
+
+FORM_DIALOG = (
+    "parts = { field: item('field'), primary: item('create'),\n"
+    "  buttons: [item('cancel'), item('create')] };\n"
+    "dialog({ title: 'New project', body: '', actions: '' });\n"
+)
+DELETE_DIALOG = (
+    "parts = { field: null, primary: null, buttons: [item('cancel'), item('delete')] };\n"
+    "dialog({ title: 'Delete this project?', body: '', actions: '' });\n"
+)
+
+
+def test_a_dialog_with_a_field_opens_with_the_caret_in_it(tmp_path: Path) -> None:
+    """Gap closure G4 (M109): New project, New substation and Rename start in the name field,
+    not on Cancel."""
+    assert _dialog_run(FORM_DIALOG + "out(focused);", tmp_path) == "field"
+
+
+def test_a_dialog_without_a_field_keeps_its_first_button_as_the_default(tmp_path: Path) -> None:
+    """Gap closure G4 (M109): a delete dialog still opens on Cancel."""
+    assert _dialog_run(DELETE_DIALOG + "out(focused);", tmp_path) == "cancel"
+
+
+def test_enter_in_a_dialog_field_presses_the_main_button(tmp_path: Path) -> None:
+    """Gap closure G4 (M109): Enter in a text field confirms; it does not in a text area, in a
+    field that took the key itself (the part picker's search), on a disabled main button or in
+    a dialog with no main button (a delete)."""
+    steps = (
+        FORM_DIALOG + "const text = inside({ tagName: 'INPUT', type: 'text' });\n"
+        "key('Enter', text); const pressed = clicked.length;\n"
+        "key('Enter', inside({ tagName: 'TEXTAREA' })); const area = clicked.length;\n"
+        "key('Enter', inside({ tagName: 'INPUT', type: 'checkbox' }));\n"
+        "const box = clicked.length;\n"
+        "fire('keydown', { key: 'Enter', target: text, defaultPrevented: true });\n"
+        "const taken = clicked.length;\n"
+        "parts.primary.disabled = true; key('Enter', text); const off = clicked.length;\n"
+        "closeDialog();\n" + DELETE_DIALOG + "key('Enter', text);\n"
+        "out([clicked[0], pressed, area, box, taken, off, clicked.length]);"
+    )
+    assert _dialog_run(steps, tmp_path) == ["create", 1, 1, 1, 1, 1, 1]
+
+
+def test_an_outside_click_closes_only_a_dialog_with_nothing_typed(tmp_path: Path) -> None:
+    """Gap closure G4 (M109): a click beside the dialog no longer throws away what was typed;
+    Escape and Cancel still close it."""
+    steps = (
+        FORM_DIALOG
+        + "outside(); const untouched = ov.innerHTML === '';\n"
+        + FORM_DIALOG
+        + "typed(); outside(); const kept = ov.innerHTML !== '';\n"
+        "key('Escape', inside({})); const escaped = ov.innerHTML === '';\n"
+        + FORM_DIALOG
+        + "outside(); out([untouched, kept, escaped, ov.innerHTML === '']);"
+    )
+    assert _dialog_run(steps, tmp_path) == [True, True, True, True]
+
+
+def test_the_page_behind_a_dialog_is_inert(tmp_path: Path) -> None:
+    """Gap closure G4 (M109): the bar, the page and the status bar cannot be reached while a
+    dialog is open, and are back when it closes with the focus where it was."""
+    steps = (
+        FORM_DIALOG + "const open = behind.map((el) => el.inert);\n"
+        "closeDialog(); out([open, behind.map((el) => el.inert)]);"
+    )
+    assert _dialog_run(steps, tmp_path) == [[True, True, True], [False, False, False]]
+
+
 def test_a_search_that_matches_an_alternative_shows_it(tmp_path: Path) -> None:
     parts = _shipped_library_rows()
 
@@ -1554,8 +2238,8 @@ def test_a_library_row_is_named_by_make_and_model_not_by_its_id(tmp_path: Path) 
 
     assert named == [
         ["SEL-2730M", "EXT switch"],
-        ['Ruggedcom <span class="muted">RST-2228</span>', "L2 switch"],
-        ['Ruggedcom <span class="muted">RST-2228</span>', "L1 switch"],
+        ['Siemens <span class="muted">RST-2228</span>', "L2 switch"],
+        ['Siemens <span class="muted">RST-2228</span>', "L1 switch"],
         ["SEL-3555", "Gateway"],
         ["SEL-3555", "RTAC"],
         # no make: its description leads, so the two 10 m cables differ
@@ -1843,9 +2527,11 @@ def test_the_library_detail_pane_shows_a_parts_function_tags(tmp_path: Path) -> 
     assert "<dd>${esc(catName(d.cat))}</dd>${tagRow(d)}<dt>Tag</dt>" in overview
 
 
-def _kit_section(page: dict[str, Any], own: bool, tmp_path: Path) -> str:
-    """The Cabinet housekeeping section's HTML for ``page``, from screens-panel-editor.js in
-    node, with the form helpers stubbed to bare controls."""
+def _kit_section(
+    page: dict[str, Any], own: bool, tmp_path: Path, call: str = "kitSection(page, 'all.', own)"
+) -> Any:
+    """The Cabinet housekeeping section's HTML for ``page`` (or what ``call`` gives), from
+    screens-panel-editor.js in node, with the form helpers stubbed to bare controls."""
     node = shutil.which("node")
     if node is None:
         pytest.skip("node is not installed")
@@ -1862,11 +2548,11 @@ def _kit_section(page: dict[str, Any], own: bool, tmp_path: Path) -> str:
         '`<option value="${v}">${t}</option>`).join("")}</select>`;\n'
         f"{js[js.index(start) : js.index(end)]}\n"
         f"const page = {json.dumps(page)}, own = {json.dumps(own)};\n"
-        "console.log(JSON.stringify(kitSection(page, 'all.', own)));\n",
+        f"console.log(JSON.stringify({call}));\n",
         encoding="utf-8",
     )
     run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
-    return json.loads(run.stdout)  # type: ignore[no-any-return]
+    return json.loads(run.stdout)
 
 
 def _socket_select(html: str) -> str:
@@ -1885,7 +2571,7 @@ def test_the_socket_is_picked_from_the_librarys_sockets(tmp_path: Path) -> None:
             "defaults": dict.fromkeys(
                 ("lamps", "fans", "thermostats_forced", "thermostats_natural", "filters"), 1
             ),
-            "roles": {"heater": True, "hygrostat": True, "smoke_detector": True},
+            "unavailable": {},
             "ratings": {},
             "sockets": [
                 {"part_id": "SOCKET-730076", "label": "Legrand 730076"},
@@ -1904,6 +2590,82 @@ def test_the_socket_is_picked_from_the_librarys_sockets(tmp_path: Path) -> None:
     page["options"] = [{"key": "housekeeping"} | kit | {"shared": {"socket": "SOCKET-B"}}]
     select = _socket_select(_kit_section(page, True, tmp_path))
     assert '<option value="">Shared: Schneider Lisse</option>' in select
+
+
+ADD_ONE = "Add one under Library \u203a Catalogues \u203a Housekeeping."
+
+
+def _kit_page(unavailable: dict[str, str]) -> dict[str, Any]:
+    return {
+        "panel": {"generated": False},
+        "options": [{"key": "housekeeping", "own": False, "value": {}, "shared": {}}],
+        "housekeeping": {
+            "defaults": dict.fromkeys(
+                ("lamps", "fans", "thermostats_forced", "thermostats_natural", "filters"), 1
+            ),
+            "unavailable": unavailable,
+            "ratings": {},
+            "sockets": [],
+            "socket_default": "SOCKET-730076",
+        },
+    }
+
+
+def _select(html: str, key: str) -> str:
+    select = html[html.index(f'<select id="{key}">') :]
+    return select[: select.index("</select>")]
+
+
+def test_a_housekeeping_part_the_library_lacks_is_offered_greyed_with_the_reason(
+    tmp_path: Path,
+) -> None:
+    """Plan M124: the heater and hygrostat stay on the form, their Yes greyed so it cannot be
+    chosen, and the page's reason is the help; with the parts, Yes is offered as before."""
+    lacking = {
+        "heater": "This library has no heater part",
+        "hygrostat": "This library has no hygrostat part",
+    }
+    html = _kit_section(_kit_page(lacking), False, tmp_path)
+
+    for role in ("heater", "hygrostat"):
+        select = _select(html, f"hk.all.{role}")
+        assert '<option value="true" disabled>Yes</option>' in select
+        assert '<option value="false">No</option>' in select
+        assert f"This library has no {role} part." in html
+    assert ADD_ONE in html
+
+    html = _kit_section(_kit_page({}), False, tmp_path)
+    assert "disabled" not in html
+    assert "This library has no" not in html
+    assert '<option value="true">Yes</option>' in _select(html, "hk.all.heater")
+    assert "Adds its row, its own breaker and its strips." in html
+
+
+def test_a_smoke_detector_the_library_lacks_cannot_be_supplied_with_the_panel(
+    tmp_path: Path,
+) -> None:
+    """Plan M124: Options offers "Supplied with the panel" greyed, with the page's reason, when
+    the library has no smoke detector part; which parts are lacking is the page's, never the
+    screen's."""
+    smoke = (
+        '<select id="o.all.smoke_detector"><option value="terminals">Terminals only</option>'
+        '<option value="supplied">Supplied with the panel</option></select>'
+    )
+    call = f"offer(page, 'smoke_detector', {json.dumps(smoke)}, '')"
+    lacking = {"smoke_detector": "This library has no smoke detector part"}
+
+    ctl, help_ = _kit_section(_kit_page(lacking), False, tmp_path, call)
+    assert '<option value="supplied" disabled>Supplied with the panel</option>' in ctl
+    assert '<option value="terminals">Terminals only</option>' in ctl
+    assert help_ == f"This library has no smoke detector part. {ADD_ONE}"
+    assert _kit_section(_kit_page({}), False, tmp_path, call) == [smoke, ""]
+
+    js = (UI_DIR / "screens-panel-editor.js").read_text(encoding="utf-8")
+    rows = js[js.index("  function options(p) {") : js.index("  /* ADR 0040: what the engine")]
+    assert "offer(p, k, opts ? choice(key, opts)" in rows
+    hand = js[js.index("  function handOptions(p) {") : js.index("  function options(p) {")]
+    assert "offer(p, k, Array.isArray(kind) ? choice(key" in hand
+    assert "This library has no" not in js  # the reason is the page's
 
 
 def test_design_basis_sets_the_nameplate_text_of_a_redbox_and_a_media_converter(
