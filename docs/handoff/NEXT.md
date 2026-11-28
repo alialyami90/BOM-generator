@@ -123,54 +123,53 @@ path exists before relying on it.
    being an IP KVM (Q78, partly answered). Each open question has a recommended answer that its
    milestone assumes until Ali answers.
 
-**Start here (2026-11-28, late night): the must-do list is merged but for G13, which waits for
-Ali.** [`2026-11-28-gap-closure`](../superpowers/plans/2026-11-28-gap-closure.md) is the one list
-to follow; its boxes are ticked with their PRs. Ali said "Start work on NEXT.md points" and "I
-want everything to be closed", so the lead works through it in order on the recommended answers.
-`plan.md` "Gap closure" has the milestone numbers (M106 to M140) and section 6 the questions the
-agents raised (Q114 to Q153), each on its recommended answer until Ali answers.
+**Start here (2026-11-28, after midnight's work): the must-do list is merged but for G13, which
+waits for Ali; the "Next" list is about half done.**
+[`2026-11-28-gap-closure`](../superpowers/plans/2026-11-28-gap-closure.md) is the one list to
+follow; its boxes and rows carry their PRs. Ali said "Start work on NEXT.md points" and "I want
+everything to be closed", so the lead works through it in order on the recommended answers.
+`plan.md` "Gap closure" has the milestone numbers (M106 to M144) and section 6 the questions the
+agents raised (Q114 to Q158), each on its recommended answer until Ali answers.
 
-- **Step 0 is merged** but for the release (#445 to #462).
-- **Must-do: 19 of 20 merged.** G9 is complete (#487 and #492). **G13 is draft #475**: the
-  Skipped check status with ADR 0044 (Proposed) and two golden values of the check report (the
-  count line gains "1 skipped"; 73 items become 74). It waits for Ali.
-- **"Next" list:** N1, N3, N5, N6 and N7 are merged; N16 is merged but for the keys dialog (#493,
-  #496). **N14 is draft #495**: it adds a proposed line to ADR 0017 and asks what a library that
-  names no role should do (Q151); it waits for Ali. N8, N9, N10 (#470) and N19 (#494) are
-  designed with prototype screens and wait for Ali to look (Q135, Q153): no app code before that.
-  Of the polish list (`docs/ui/polish-v07.md`, 104 rows) the rows of `parts-network`,
-  `panel-detailing` and `panel-layout` are merged (#485, #486, #488). psa-devices is 1.28.0.
-- **M133** (a label, a place and a panel name on every problem and check; the Checks table as
-  one table; located problems in the error reply) is built on branch
-  `fix/m133-labels-on-problems` and was in its last test run when this was written. The lead
-  sent it back once: a problem with no field (a mistyped key) had lost its key, file and line on
-  Checks. Seen fixed in Edge. Once it is merged the rest of the polish list can go: its report
-  lists, file by line, where each other screen should print the label.
+- **Must-do: 19 of 20 merged.** **G13 is draft #475** (the Skipped check status, ADR 0044
+  Proposed, two golden values of the check report). It waits for Ali.
+- **"Next" list, merged:** N1, N3, N4, N5, N6, N7; N16 but for the keys dialog. **Draft for Ali:**
+  N14 (#495, a proposed line in ADR 0017 and Q151). **Designed, waiting for Ali's look at the
+  prototype, no app code before that:** N8, N9, N10 (#470, Q135), N19 (#494, Q153), N2, N12 and
+  the keys and words dialog (#502, Q157).
+- **The polish list** (`docs/ui/polish-v07.md`, 104 rows): done for `parts-network`,
+  `panel-detailing`, `panel-layout` and the lead's Loose material; M133 gave every problem and
+  check a label, a place and a panel name (#498). **What is left:** M141 (`setup-design-basis`)
+  and M143 (`issue-outputs`), in work; the lead's shell rows (C14, the *Go to the field* names of
+  C10, L1.13, L1.14, L1.19, N17.10, N17.12, L1.8, the icons of L1.15 to L1.17, the inline styles
+  of `ui.js`) and the loader's messages (N11.11, N11.12); `library-parts`' three rows and C15.
+  **The engine's own check messages (N11.1, N11.3 to N11.8, and the branch message of Q158 (2))
+  are pinned by the golden check report**: they need an ADR and Ali, as a draft like #475.
 - **In work when this was written** (one branch each, from main, not pushed until the lead
-  integrates): M138 `perf/m138-cache-device-records` (`library-parts`, N4); M139
-  `fix/m139-rack-names-and-waist-mark` (`panel-layout`, two rulings of M135); M140
-  `docs/m140-library-list-and-keys-design` (`ui-design`: the Library list's search, filters and
-  sorting, the keys and glossary dialog, the device editor's missing fields). If a session ends
-  before they report, look for these branches in `.claude/worktrees/` and for their commits.
-- **Next to hand out:** `setup-design-basis`: its 19 polish rows, the label and place on its two
-  problem lists, and `app/settings.py` in place of the copy in `app/projects.py`.
-  `panel-detailing`: the Reason dialog's line from M133's label, Q148 (1) and (3).
-  `issue-outputs`: its 24 polish rows, and the cheaper list call of Q149 (1). `library-parts`:
-  M105, N12 and N13, then N2 once M140's design has been seen; the two data lines of N14 once Ali
-  has answered Q151. The lead: its 31 polish rows, the keys dialog once designed, the *Go to the
-  field* names of C10 and C14 in `ui.js`.
+  integrates): M141 `fix/m141-polish-setup-design-basis`; M143 `fix/m143-polish-issue-outputs`
+  (also a readiness call that reuses the loaded project, Q149 (1)); M105
+  `feat/m105-new-device-classes` (`library-parts`, psa-devices 1.29.0). If a session ends before
+  they report, look for these branches in `.claude/worktrees/` and for their commits.
+- **Next to hand out:** `parts-network`: the label tables and the numbering in a module below
+  the app (Q156 (1)), then N17.9's icon. `panel-detailing`: a generated panel's devices by the
+  page's one name (`screens-panel-editor.js` `devName`, with `row_names` and `unit_name`).
+  `setup-design-basis`, after M143: the lists use the cheaper readiness call. `library-parts`,
+  after M105: N13, its polish rows, then N2 and N12 once Ali has seen M140. The lead: the rows
+  above, then the keys and words dialog once Ali has seen it.
 - **Release:** one release, v0.7.0, held for Ali's answer on G13 (the lead said so to Ali). It
   ships whatever `data/library/VERSION` says. Follow section 5.
 - **Waiting for Ali:** ADR 0044 and its golden values (#475); the ADR 0017 line and Q151 (#495);
-  a read of `docs/ui/states.md` (G8's "done when"); a look at the prototype for N8, N9, N10 and
-  N19; the PC checks each merged PR lists (nothing was seen in the WebView2 window; G5, G7, G2,
-  G9, M133's table and M137 were seen in Edge, LESSONS section 1); Q114 to Q153 if he wants
-  another answer than the recommended one; whether to release before G13 is decided.
+  a read of `docs/ui/states.md`; a look at the prototype for N8, N9, N10, N19, N2, N12 and the
+  dialog; the PC checks each merged PR lists (nothing was seen in the WebView2 window; several
+  items were seen in Edge, LESSONS section 1); Q114 to Q158 if he wants another answer than the
+  recommended one; whether to release before G13 is decided; whether the engine's check messages
+  may be reworded (golden).
 
 How the day was run, to keep doing: a feature PR carries no `CHANGELOG.md`, `plan.md` or
-gap-closure edit; the lead records merged PRs in docs batches (five so far). After a batch of
-merges run the whole suite on main: two green PRs turned main red twice (#466, #482). Look at a
-screen in Edge after an agent rewrites it: the tests of M133 passed with the lost key.
+gap-closure edit; the lead records merged PRs in docs batches (six so far). After a batch of
+merges run the whole suite on main. Look at a screen in Edge after an agent rewrites it, with a
+broken input. Run the whole UI test module, not a `-k` pick: #501 failed in CI on a test whose
+name did not say "loose".
 
 **Audit of 2026-11-27.** Ali asked for a deep audit and a task for the library builder. Read
 [`2026-11-27-repo-audit`](../superpowers/specs/2026-11-27-repo-audit.md) (section 5 ranks the

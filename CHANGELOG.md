@@ -9,6 +9,26 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Checks lists every problem and every engine check in one table (State, Item, What it found,
+  Action), each named by its field and the panel's name ("Main MCB covers the feed current ·
+  PSA Cabinet - 001"), never by a key, a file path or a panel id. Passed checks sit behind their
+  chip. A mistyped key keeps its key, file and line ("substation.yaml, line 142"; "not_a_field:
+  unknown key"). Build's lines are named the same way (M133).
+- When the project's files cannot be read, the failure block offers *Go to the field*. An
+  unexpected failure reads in words, and its technical text goes to *Copy details* (M133).
+- A branch MCB's check names its breaker and its load: "Branch MCB PSA1-Q1.1 for power supply 1
+  of Siemens RST-2228 (PSA1-L2-ESW-A01)". The panel editor's Reason dialog uses the words Checks
+  and Build use, and its hand-written banner links to the board. BOM descriptions are unchanged
+  (M142).
+- The Panels board and Panel layout name every unit as Parts names its row ("I/O rack 2"), and a
+  unit of a row with several on a side reads "L1 switch (2 of 3)", not "L1 switch 2": on the
+  tiles, the selection bar, the delete announcement, pins and the layout's messages. On Panel
+  layout the check marks only the selected unit; a KVM or console at waist height has its own
+  dashed-rule mark (M139).
+- Loose material names a part by make and model with its id under it, in the rows, the *Add from
+  library* list, *Suggest cables* and the messages. A row fed from a panel the substation does
+  not have reads "psa9 (no such panel)" and is flagged. Placeholders read "e.g. HMI-01" and
+  "Length in m" (M144).
 - "Ready" means one thing everywhere. Home and Project › Substations show each substation's
   readiness from its checks (Blocked, Do not issue, Checks could not run, Not checked, Partly
   checked or Ready) with its counts, and a project the worst of its substations; before, "Ready"
@@ -193,6 +213,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The Library opens faster: the device records are parsed once and read again only when their
+  files change (an import, another active version, an edit, a change on disk). The Library
+  overview takes about 33 ms where it took 97, a device 50 where it took 127 (N4, M138).
 - Library psa-devices 1.28.0: each shipped part carries function tags from what it already
   states: its total ports, each port kind ("1G SFP", "100M MM", "1G RJ45"; an SFP, the port it
   serves), its supply ("125 V DC"), "dual feed", "-40 °C" and "rack". The Library search and the
