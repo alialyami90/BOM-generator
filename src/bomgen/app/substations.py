@@ -20,6 +20,7 @@ from pydantic import BaseModel, ValidationError
 from bomgen.app.projects import brands, load_with_issues, project_only
 from bomgen.engine.errors import EngineError
 from bomgen.engine.layout import LayoutIssue, with_layout
+from bomgen.engine.names import category_of, label_of, numbered_labels
 from bomgen.io.edit import substation_file
 from bomgen.io.errors import InputError, Issue
 from bomgen.io.fields import check_yaml
@@ -37,7 +38,13 @@ from bomgen.models.project import (
     Spares,
     merge_defaults,
 )
-from bomgen.models.substation import CableDefaults, SparesPolicy, Substation, Tagging
+from bomgen.models.substation import (
+    CableDefaults,
+    EquipmentRole,
+    SparesPolicy,
+    Substation,
+    Tagging,
+)
 
 CALCULATION_SHEETS = ("power_consumption", "heat_dissipation", "heat_calculations")
 
@@ -406,6 +413,23 @@ def _part_name(at: Places, part_id: object) -> str | None:
     return f"{part.make or ''} {part.model or part.part_id}".strip()
 
 
+def _row_names(at: Places) -> list[str]:
+    """The equipment rows as Parts names them (plan M146), from the rows as written, so a
+    file that does not load is named too."""
+    rows = at.data.get("equipment")
+    labels = []
+    for row in rows if isinstance(rows, list) else []:
+        written = row if isinstance(row, dict) else {}
+        role = None
+        with contextlib.suppress(ValueError):
+            role = EquipmentRole(str(written.get("role")))
+        part_id = written.get("part_id")
+        part = at.library.get(str(part_id)) if at.library is not None and part_id else None
+        labels.append({"label": label_of(role, category_of(role, part))})
+    numbered_labels(labels)
+    return [r["label"] for r in labels]
+
+
 def _row(data: dict[str, Any], key: str, index: int) -> dict[str, Any]:
     rows = data.get(key)
     row = rows[index] if isinstance(rows, list) and 0 <= index < len(rows) else None
@@ -433,9 +457,12 @@ def _substation_place(at: Places, tokens: Sequence[str | int]) -> tuple[str | No
     """Where a substation.yaml path is set, and the panel it is on (``where``, ``panel``)."""
     head = tokens[0] if tokens else None
     if head == "equipment" and len(tokens) > 1 and isinstance(tokens[1], int):
-        row = _row(at.data, "equipment", tokens[1])
-        name = _part_name(at, row.get("part_id")) or f"row {tokens[1] + 1}"
-        return f"Parts, {name}", None
+        labels = _row_names(at)
+        if not 0 <= tokens[1] < len(labels):
+            return f"Parts, row {tokens[1] + 1}", None
+        name = _part_name(at, _row(at.data, "equipment", tokens[1]).get("part_id"))
+        label = labels[tokens[1]]  # the part in brackets tells which part (states.md section 7)
+        return (f"Parts, {label} ({name})" if name else f"Parts, {label}"), None
     if tokens[:2] == ["loose_material", "items"] and len(tokens) > 2 and isinstance(tokens[2], int):
         loose = at.data.get("loose_material")
         item = _row(loose if isinstance(loose, dict) else {}, "items", tokens[2])

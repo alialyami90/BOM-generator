@@ -789,18 +789,18 @@ def test_r9_a_loose_item_fed_from_no_panel_at_all_names_the_value_as_typed(
     )
 
 
-def test_r7_a_stale_pin_or_deletion_names_the_device_by_make_and_model(
+def test_r7_a_stale_pin_or_deletion_names_the_device_as_parts_does(
     example: LoadedSubstation,
 ) -> None:
-    """Polish N11.15: no unit key, no ``layout.`` path."""
+    """Polish N11.15: no unit key, no ``layout.`` path; the row's label (plan M146)."""
     inputs = LayoutInputs(
         removed=[UnitRef(device="gps", unit=2)],
         overrides=[DeviceMove(device="gone", panel=1)],
     )
     issues = layout_preview(example, inputs).report.issues
     assert [i.message for i in issues if i.kind.startswith("stale-")] == [
-        "A deletion on the Panels board names SEL SEL-2488 (unit 2), which this substation no "
-        "longer has. Restore it on the Panels board to clear this.",
+        "A deletion on the Panels board names Time server clock (unit 2), which this substation "
+        "no longer has. Restore it on the Panels board to clear this.",
         "A pin on the Panels board names a device this substation no longer has. Unpin it on "
         "the Panels board to clear this.",
     ]
@@ -816,7 +816,7 @@ def test_r7_a_move_that_does_not_fit_names_the_panel_by_its_name(
         for i in layout_preview(tall, LayoutInputs(overrides=[move])).report.issues
         if i.kind == "move-does-not-fit"
     )
-    assert issue.message.startswith("PSA Cabinet - 001 cannot take SEL SEL-3555")
+    assert issue.message.startswith("PSA Cabinet - 001 cannot take RTAC:")  # M146
     assert issue.message.endswith(" U of 32 U. Pick another panel.")
 
 
@@ -1194,6 +1194,23 @@ def test_r7_m135_ruling_4_a_sentence_names_a_unit_of_a_row_with_several_n_of_cou
         "A pin on the Panels board names L1 (unit 4, side A), which this substation no "
         "longer has. Unpin it on the Panels board to clear this.",
         "RTAC cannot go to panel 9: the layout has 2 panels. Pin it in one of them.",
+    ]
+
+
+def test_q156_a_layout_sentence_names_a_row_as_parts_does(example: LoadedSubstation) -> None:
+    """Plan M146 (Q156 (1) option (a)): the row's label, numbered where rows share it, in
+    place of make and model, so Checks and Panel layout read alike."""
+    twin = Equipment(id="rtac2", part_id="SEL-3555-RTAC", role=EquipmentRole.OTHER)
+    loaded = with_changes(example, equipment=[*example.substation.equipment, twin])
+    moves = [
+        DeviceMove(device="l1", unit=2, side="a", panel=9),
+        DeviceMove(device="rtac", panel=9),
+    ]
+    issues = layout_preview(loaded, LayoutInputs(overrides=moves)).report.issues
+    said = [i.message for i in issues if i.kind == "unknown-panel"]
+    assert [s.split(":")[0] for s in said] == [
+        "L1 switch (2 of 3, side A) cannot go to panel 9",
+        "RTAC 1 cannot go to panel 9",
     ]
 
 

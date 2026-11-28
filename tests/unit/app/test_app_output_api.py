@@ -199,7 +199,8 @@ def test_n11_13_an_equipment_problem_names_the_parts_row(app: api.Api, project: 
 
     found = _m133_problem(app, project, "equipment[0].qty")
 
-    assert (found["label"], found["where"]) == ("Qty", "Parts, Hubbell FEUR96LCSM")
+    where = "Parts, Fibre patch panel (Hubbell FEUR96LCSM)"  # the row as Parts names it (M146)
+    assert (found["label"], found["where"]) == ("Qty", where)
 
 
 def _m133_line(file: Path, text: str) -> int:

@@ -18,7 +18,6 @@ from typing import Any
 import openpyxl
 
 from bomgen import pdf
-from bomgen.app.parts import row_label
 from bomgen.app.projects import library_note, project_only
 from bomgen.app.substations import (
     ProjectInvalidError,
@@ -34,6 +33,7 @@ from bomgen.app.substations import (
 from bomgen.build import build_substation, issue_refusal, record_issue, workbook_name
 from bomgen.checks import check_report, unused_acceptances
 from bomgen.engine.errors import EngineError
+from bomgen.engine.names import row_label
 from bomgen.engine.network import unserved_links
 from bomgen.engine.overrides import risky_notes
 from bomgen.engine.pipeline import build as build_bom

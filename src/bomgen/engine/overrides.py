@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from bomgen.engine.errors import EngineError
+from bomgen.engine.names import row_names
 from bomgen.engine.spares import spares
 from bomgen.engine.units import lookup
 from bomgen.io.loader import LoadedSubstation
@@ -211,11 +212,12 @@ def _part_overrides(loaded: LoadedSubstation) -> list[Override]:
     """Part values and SFP counts the Parts rows replace (ADR 0024, plan M49)."""
     found: list[Override] = []
     spare_per_l1 = loaded.spares.sfp_per_l1
+    rows = row_names(loaded.substation.equipment, loaded.library)
     for index, entry in enumerate(loaded.substation.equipment):
         if entry.part_id is None:
             continue
         part = lookup(loaded.library, entry.part_id)
-        name = _part_name(part)
+        name = f"{rows[entry.id]} ({_part_name(part)})"  # the row as Parts names it (M146)
         for field, value in (entry.overrides.values() if entry.overrides else {}).items():
             found.append(
                 Override(

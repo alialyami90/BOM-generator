@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Literal
 import yaml
 
 from bomgen.engine.errors import EngineError
+from bomgen.engine.names import row_names
 from bomgen.engine.sizing import (
     L1Candidate,
     L2Link,
@@ -136,12 +137,12 @@ class LayoutIssue:
 class Names:
     """How the layout's sentences name a device and a panel: as the engineer knows them
     (docs/ui/states.md section 7, polish N11.15), never by a unit key. The substation
-    adapter gives each equipment row's make and model and the panels' name pattern;
-    without them a device is named by its part id. ``units`` is each row's units per side,
-    so a unit is counted, "(2 of 3)", only where a row has more than one (design ruling 4
-    of M135, docs/ui/components.md "Names of rows")."""
+    adapter gives each equipment row's name as Parts gives it (plan M146) and the panels'
+    name pattern; without them a device is named by its part id. ``units`` is each row's
+    units per side, so a unit is counted, "(2 of 3)", only where a row has more than one
+    (design ruling 4 of M135, docs/ui/components.md "Names of rows")."""
 
-    devices: Mapping[str, str] = field(default_factory=dict)  # equipment id -> make and model
+    devices: Mapping[str, str] = field(default_factory=dict)  # equipment id -> row's name
     panel_name: str = "Panel {n}"
     units: Mapping[str, int] = field(default_factory=dict)
 
@@ -719,7 +720,7 @@ def auto_layout(
 
 def _gone(name: str | None) -> str:
     """A device a pin or deletion names that the substation no longer has."""
-    if name is None:  # its equipment row is gone, and with it its make and model
+    if name is None:  # its equipment row is gone, and with it its name
         return "a device this substation no longer has"
     return f"{name}, which this substation no longer has"
 
@@ -895,13 +896,9 @@ def make_model(device: DeviceType) -> str:
     return " ".join(x for x in (device.make, device.model) if x) or device.part_id
 
 
-def _substation_names(loaded: LoadedSubstation, plan: NetworkPlan) -> Names:
-    """Each equipment row by its part's make and model, each panel by its name."""
-    devices = {}
-    for entry in loaded.substation.equipment:
-        found = loaded.library.get(_part_id(entry, plan))
-        if found is not None:
-            devices[entry.id] = make_model(found)
+def _substation_names(loaded: LoadedSubstation) -> Names:
+    """Each equipment row as Parts names it (plan M146), each panel by its name."""
+    devices = row_names(loaded.substation.equipment, loaded.library)
     spec = loaded.substation.generated_panels
     return Names(devices, spec.cabinet_name if spec is not None else Names.panel_name)
 
@@ -1282,7 +1279,7 @@ def layout_preview(loaded: LoadedSubstation, overrides: LayoutInputs | None = No
         units = _units(loaded, kept_plan, [])
         kept = [x for x in units if not _removed(x, inputs.removed)]
     plan = kept_plan
-    names = _substation_names(loaded, plan)
+    names = _substation_names(loaded)
     layout = auto_layout(units, rules, removed=inputs.removed, moves=inputs.overrides, names=names)
     panels = [_panel(f, layout.panels, loaded, plan, net, sides) for f in layout.panels if f.units]
     issues += _capacity_issues(plan, sides, kept, loaded)
