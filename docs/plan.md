@@ -1676,7 +1676,9 @@ Milestone numbers for the must-do items (handed out 2026-11-28; G19 is M102 and 
   (#449):** refused where it is read (`io/references.py` `rating_issues`), in
   hand-written, mirror and generated panels; `engine/mcb.py` raises `EngineError` as the
   backstop; the panel editor opens with the message on the field. Q126.
-- **M107** (G2) a failed load is never a dead end. *Lead, with `ui-design`'s failure block.*
+- **M107** (G2) a failed load is never a dead end. *`issue-outputs`, with `ui-design`'s
+  failure block.* **Done (#477):** `App.failure` in `ui.js` on seven pages. No endpoint
+  sends a located problem yet, so *Go to the field* waits for M133. Q140.
 - **M108** (G3) error toasts stay until dismissed. *Lead.* **Done (#451).**
 - **M109** (G4) dialogs focus the first field and Enter confirms. *Lead.* **Done
   (#456).**
@@ -1687,7 +1689,9 @@ Milestone numbers for the must-do items (handed out 2026-11-28; G19 is M102 and 
   material, Spares) still redraw the old way.
 - **M111** (G6) removing a vendor list asks first or can be undone. *`setup-design-basis`.*
   **Done (#448):** `io/lifecycle.py` `remove_vendor_list` and `restore_vendor_list`. Q120.
-- **M112** (G7) the window works below 1280 × 720. *Lead.*
+- **M112** (G7) the window works below 1280 × 720. *Lead.* **Done (#471):** measured in
+  Edge at 1093 × 560, 960 × 540 and 900 × 470; the page's floor is 960 × 480 and the
+  window's minimum 960 × 540.
 - **M113** (G8) one set of words for a check and for readiness. *`ui-design`.* **Done
   (#447):** [`docs/ui/states.md`](ui/states.md) has the six states, readiness, what each
   screen shows, the wording G10, G11, G13 and G17 use, the names "Panel layout" and
@@ -1705,11 +1709,13 @@ Milestone numbers for the must-do items (handed out 2026-11-28; G19 is M102 and 
   all 51 part ids of the example; the golden check counts did not move. Q124.
 - **M118** (G13) a skipped check is said out loud. *Lead, `issue-outputs`.*
 - **M119** (G14) a part for another supply voltage is flagged. *Lead, `parts-network`,
-  `library-parts`; D3.*
+  `library-parts`; D3.* **Done (#468)** on D3 (a): the check `supply` and the picker's
+  voltage and chip. The Library's *Use this instead* comparison still has to show it. Q136.
 - **M120** (G15) a DC main at or below its largest branch is flagged. *`panel-detailing`;
   D4 (Q110).* **Done (#465):** `dc_main` gains the warning and `ac_main` is new; no
   rating moved. Q131.
 - **M121** (G16) an automatic SFP of another make is flagged. *Lead, `parts-network`.*
+  **Done (#478):** the check `sfp_make`. Q137.
 - **M122** (G17) Checks and the layout screen stop contradicting each other.
   *`panel-layout`, `ui-design`.* **Done (#457):** the box "If the panels were laid out
   automatically"; the screens are named Panel layout and Workbook preview (routes, files
@@ -1724,7 +1730,12 @@ Milestone numbers for the must-do items (handed out 2026-11-28; G19 is M102 and 
 Milestone numbers handed out since, for the "Next" items: **M125** (N10), **M126** (N8)
 and **M127** (N9) are designed in `docs/ui` with a prototype (#470); they are a proposal
 and no app code starts until Ali has seen them (Q135). **M128** (N7) the I/O capacity
-message. N3 (libyaml) and N5 (one library version file) carry no number.
+message, done (#476, Q139). N3 (libyaml, #472) and N5 (one library version file, #473) are
+done and carry no number. **M129** (N6) the library banner on Home. **M130**, **M131** and
+**M132** are the rows of [`docs/ui/polish-v07.md`](ui/polish-v07.md) (#479: 104 findings
+for N11, N17 and L1) owned by `parts-network`, `panel-detailing` and `panel-layout`.
+**M133** is the fix list's enabling rows (N11.9, N11.10, N11.13, N11.16): a label and a
+panel name on every problem and check, and the Checks table in G8's words; it follows G9.
 
 ### M101–M105 — Library expansion (audit of 2026-11-27)
 
@@ -1745,7 +1756,9 @@ beside it; the tasks, with what each one does and how it is checked, are in
   cords with a medium and a length, the heater, hygrostat, smoke detector and door switch, SEL
   SFPs, 10G and 100M single-mode SFPs, MCB ratings above 16 A, the Hubbell shelves' fibre counts
   and two alternatives' ports.
-- **M103 — Those records as library parts.** *`library-parts`; after M102.* With guards in
+- **M103 — Those records as library parts.** *`library-parts`; after M102.* **Done (#480,
+  psa-devices 1.26.0):** the audit's failing builds pass as tests; the smoke detector and
+  the door switch roles stay unset (Q138). With guards in
   `tests/unit/test_shipped_library.py` and five builds that failed in the audit and must pass.
 - **M104 — Records for new device classes.** *`device-research`; Q113.* *First run built
   (#461): 15 records (finding 36); a second run looks for a gateway family, RedBoxes and
@@ -2608,3 +2621,59 @@ quantity at rest (a) stay editable (recommended); (b) are text. (5) N9, Delete o
 (a) offered with the board's rules (recommended); (b) on the board only. (6) N9, a pin writes (a)
 a panel and a U on both screens (recommended); (b) each screen's own. (7) N9, the board's unit
 text: (a) the role name, plus the BOM tag from 2 U up (recommended); (b) the part id.
+
+**Q136 — The supply-voltage check** (M119). *Open; (a) built for each.* (1) The message starts
+with the row's tag, though Checks shows the tag in its own column: (a) keep it, so the message
+stands alone in the CLI and in toasts (recommended); (b) drop it. (2) When every part matches, the
+check (a) writes no pass line, so the counts hold (recommended); (b) writes one summary pass. (3)
+The picker's chip compares an alternative with (a) the row's part (recommended); (b) the station
+supply. (4) A design basis that states the DC voltage (a) keeps the failure of ADR 0031
+(recommended); (b) becomes a warning too.
+
+**Q137 — An SFP of another make** (M121). *Open; (a) built.* A choice that only sets a spare or
+extra quantity (a) still counts as automatic, so the row is flagged (recommended); (b) stops the
+warning.
+
+**Q138 — M103's parts** (M103). *Open; (a) built or assumed for each.* (1) The door switch role:
+(a) left unset, as the example's lamp includes its switch and every panel would order two
+(recommended); (b) set it; (c) set it only in a brand set whose lamp has none. (2) Five MCB codes
+not seen on a maker's page (ABB 32 A, Hager MCN225, MCN232, NCN232A, NCN240A): (a) keep them and
+have `device-research` confirm them (recommended); (b) drop those ratings until confirmed. (3) The
+single-mode cords match only an external link with a length: (a) the engineer states it on the
+Design basis tab (recommended); (b) a default external length.
+
+**Q139 — The I/O capacity message** (M128). *Open; (a) built for each.* (1) With several I/O
+racks the message names (a) the first in BOM order (recommended); (b) every rack; (c) the rack of
+the panel with the most HWIO points. (2) For a panel the layout wrote the remedy is (a) "add an
+I/O rack" only (recommended); (b) that and a part with more inputs; (c) the part only.
+
+**Q140 — The failure block** (M107). *Open; (a) built or assumed for each.* (1) *Go to the
+field* in the real app needs the error envelope to carry located problems: (a) the lead adds it
+with M133 (recommended); (b) leave it. (2) Error kinds other than a file that cannot be read (a)
+keep the fixed "something went wrong" sentence, as their texts carry ids (recommended); (b) show
+the API's message. (3) The sentence for an unreadable file is (a) the builder's (recommended); (b)
+reworded by `ui-design` now. (4) Build asks for its inputs twice on arrival: (a) fixed with G9
+(recommended); (b) left.
+
+**Q141 — The research open ends** (psa-devices 1.27.0). *Open; (a) in work.* (1) The Pfannenberg
+fan's airflow, 505 m3/h unimpeded against the maker's 380 m3/h with its outlet filter: (a) 380,
+the README's definition (recommended); (b) leave it. (2) The SCALANCE XR324's 60 to 250 V DC range
+is confirmed only for a sibling code: (a) keep it until the 2025 sheet can be read (recommended);
+(b) treat the part as AC-only. (3) The SEL SFPs' temperature was looked for again and not found:
+(a) leave it out (recommended, Q119).
+
+**Q142 — The polish list** (M130 to M133, #479). *Open; (a) assumed for each.* (1) File names on
+the save bar and save toasts ("saved to substation.yaml"): (a) keep them, they say where the
+change went (recommended); (b) "this substation". (2) Passed rows on Checks (a) fold behind a
+chip, as `states.md` 5.1 says (recommended); (b) keep the folded header rows. (3) The Settings
+tabs: (a) General, Design basis, Documents, Output, Design constants, YAML, opening on the first
+(recommended); (b) open on Design basis; (c) leave it. (4) The logo and two icons drawn in the
+list: (a) use them once `ui-design` has checked them at 16 px (recommended); (b) leave them. (5)
+The 12 px floor on a 1 U rack block: (a) one line "Cable manager" in the band (recommended); (b) an
+18 px band.
+
+**Q143 — A skipped check** (M118, draft #475, ADR 0044 Proposed). *Open; waits for Ali.* The ADR
+and the two golden values it moves (the count line gains "1 skipped"; 73 items become 74) need
+Ali's acceptance. Built on: (1) one item that names the missing fields by their labels
+(recommended); (2) supply voltage skipped only when neither DC nor AC is stated (recommended); (3)
+"N skipped" on the CLI line only when N is above 0 (recommended).
