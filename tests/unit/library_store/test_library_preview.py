@@ -141,7 +141,7 @@ def test_a_schema_invalid_library_fails_validation(
 
     check = _by_id(preview)["validation"]
     assert (check.status, check.kind) == (CheckStatus.FAILED, RefusalKind.VALIDATION_FAILED)
-    assert "devices[0].bogus: unknown key" in check.detail
+    assert "devices[0].bogus: This setting is not known" in check.detail
     assert _by_id(preview)["library"].status is CheckStatus.OK
     assert _by_id(preview)["version"].status is CheckStatus.SKIPPED
     assert preview.diff is None

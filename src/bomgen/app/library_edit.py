@@ -19,7 +19,7 @@ from typing import Any, get_args
 
 from bomgen.app import catalogue_edit
 from bomgen.app.catalogue_edit import CatalogueEditError
-from bomgen.io.errors import InputError
+from bomgen.io.errors import PATTERN_SENTENCES, InputError
 from bomgen.io.loader import load_library
 from bomgen.library_store.alternatives import compare_alternatives
 from bomgen.library_store.device_db import DeviceRecord, MountingKind, load_device_records
@@ -492,25 +492,18 @@ class LibraryEditor:
 
 
 _PART_LISTS = frozenset({"children", "loose_items"})
-_TYPE_WORDS = (
-    ("Input should be a valid integer", "Enter a whole number, for example 2."),
-    ("Input should be a valid number", "Enter a number, for example 12.5."),
-    ("Input should be a valid boolean", "Choose yes or no."),
-)
 
 
 def in_words(key: str, message: str | None) -> str | None:
-    """The model's message as the page shows it (editing.md "Validation"): a pattern or type
-    error names what to enter; any other message is already in words and is kept."""
+    """The model's message as the page shows it (editing.md "Validation"). The loader already
+    says a pattern or type error in words (`io/errors.py`, polish-v07 N11.12); the editor only
+    adds what its controls know: a list of parts is picked from, and a switch is yes or no."""
     if message is None:
         return None
-    if message.startswith("String should match pattern"):
-        if key in _PART_LISTS:
-            return "Pick a part from the library."
-        return "Use letters, digits, dots, dashes, plus signs or underscores."
-    for start, words in _TYPE_WORDS:
-        if message.startswith(start):
-            return words
+    if key in _PART_LISTS and message in PATTERN_SENTENCES.values():
+        return "Pick a part from the library."
+    if message == "Enter true or false.":
+        return "Choose yes or no."
     return message
 
 

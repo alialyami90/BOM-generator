@@ -287,12 +287,11 @@
     ${edit(`${e}.ip_rating`, 'IP rating', text(`${e}.ip_rating`, { mono: true, placeholder: 'e.g. IP54' }), 'Printed on the PANEL row when given.')}${edit(`${e}.colour`, 'Colour', text(`${e}.colour`, { placeholder: 'e.g. RAL 7035' }), 'Printed on the PANEL row when given.')}</div>`;
 
   /* ---------- Devices: what the layout placed, read-only ---------- */
-  const ROLES = { fopp: 'Fibre patch panel', l2_switch: 'L2 switch', l1_switch: 'L1 switch', ext_switch: 'External switch', firewall: 'Firewall' };
-  const devName = (d) => ROLES[d.role] || d.label;
+  /* d.name: the unit as Panel layout and Parts name it (plan M147); d.label its make, model and purpose */
   function devices(p) {
     return `<div class="toolbar"><span class="muted small">Add or remove devices on Parts. Move or pin them on Panel layout or the board.</span><span class="sp"></span><a class="btn btn--secondary btn--sm" href="#/parts">${icon('parts')}Open Parts</a></div>
       <div class="table-wrap"><table class="table"><thead><tr><th>Device</th><th>Part</th><th class="num pe-w-80">Height</th><th class="pe-w-90">Side</th><th class="pe-w-110">Origin</th><th class="pe-w-190"><span class="sr-only">Action</span></th></tr></thead>
-      <tbody>${p.devices.map((d, i) => `<tr><td>${esc(devName(d))}${d.label !== devName(d) ? `<span class="cell-sub">${esc(d.label)}</span>` : ''}</td><td>${esc(d.part_label)}<span class="cell-sub"><span class="mono">${esc(d.part_id)}</span></span></td><td class="num">${d.height_u ? d.height_u + ' U' : 'DIN rail'}</td><td>${d.side ? 'Side ' + esc(d.side) : 'Common'}</td>
+      <tbody>${p.devices.map((d, i) => `<tr><td>${esc(d.name)}<span class="cell-sub">${esc(d.label)}</span></td><td>${esc(d.part_label)}<span class="cell-sub"><span class="mono">${esc(d.part_id)}</span></span></td><td class="num">${d.height_u ? d.height_u + ' U' : 'DIN rail'}</td><td>${d.side ? 'Side ' + esc(d.side) : 'Common'}</td>
         <td>${d.origin === 'pinned' ? badge('info', 'Pinned', 'pin') : '<span class="muted small">Layout</span>'}</td>
         <td><button class="btn btn--ghost btn--sm" data-action="pe-show" data-i="${i}">${icon('elevation')}Show on Panel layout</button></td></tr>`).join('')}</tbody></table>
       <div class="table-foot"><span>${plural(p.devices.length, 'unit')} in this panel</span></div></div>`;
@@ -422,9 +421,9 @@
   const l2Line = (r) => `<p class="small pe-l2-line">${r.l2 && r.l2.ports ? `Linked to the L2 switch: ${r.l2.ports} × ${esc(r.l2.speed)} ${esc(r.l2.media)}.` : 'Not linked to the L2 switch.'}${r.l2 ? ` <a href="#/parts" data-action="pe-parts" data-i="${r.equipment}">Change on Parts</a>` : ''}</p>`;
   /* one section per generated row, headed by its BOM tag (plan M96, Q97) */
   function portSection(r, p) {
-    const d = p.devices.find((x) => x.device === r.device) || { role: r.role, label: r.label }, tag = r.tag ? ` <span class="mono pe-head-sub">${esc(r.tag)}</span>` : '';
-    /* a device named by its role also shows its make and model; a label already says them (polish-v07 N11.43) */
-    const head = `<h3>${esc(devName(d))}${tag}${devName(d) !== d.label ? ` <span class="muted pe-head-sub">${esc(r.label)}</span>` : ''}</h3>`;
+    const d = p.devices.find((x) => x.device === r.device) || r, tag = r.tag ? ` <span class="mono pe-head-sub">${esc(r.tag)}</span>` : '';
+    /* the row's name, its tag, then its make, model and purpose as the Devices tab gives them (polish-v07 N11.43, plan M147) */
+    const head = `<h3>${esc(r.name)}${tag} <span class="muted pe-head-sub">${esc(d.label)}</span></h3>`;
     if (!r.editable) {
       const rows = allocs(r.used);
       return `<section class="section">${head}<p class="muted small pe-port-note">Worked out by the switch sizing from Parts. Read-only.</p>
