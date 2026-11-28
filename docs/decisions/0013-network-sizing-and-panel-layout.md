@@ -121,6 +121,11 @@ R1–R10 are in the design document named in ADR 0012.
   by the rule above (most free U) and the layout warns (`panel-hint`), naming the panel
   it went to. A redundant or one-side entry with `panel_hint` is refused: its units
   follow their LAN's panels.
+
+  *Amended (Ali, 2026-11-27, M94, Q81 (a) and Q102 (a)):* a monitor or keyboard
+  (`monitor`, `peripheral`) sits on the workstation desk: the layout puts it in no
+  generated panel. It belongs in the console panel; when no manual panel lists its
+  part the layout warns (`desk-part`).
 - **Pipeline**: a step 0 (`engine/sizing.py`, `engine/layout.py`,
   `bomgen layout`) runs before the existing steps 1–15; `bomgen build
   --no-layout` keeps hand-written panels working.
