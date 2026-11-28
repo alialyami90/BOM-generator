@@ -18,8 +18,12 @@ import yaml
 from bomgen.app.parts import parts_page
 from bomgen.build import build_substation
 from bomgen.engine.layout import layout_preview, with_layout
+from bomgen.engine.network import automatic_sfp
 from bomgen.engine.pipeline import build as build_bom
 from bomgen.io.loader import load_library, load_substation
+from bomgen.library_store.csv_export import export_csv
+from bomgen.library_store.csv_import import preview_csv_import
+from bomgen.library_store.package import pack
 from bomgen.library_store.store import LibraryStore
 from bomgen.models.library import SOURCED_FIELDS, DeviceType, Library, McbBrand
 from bomgen.models.substation import Equipment
@@ -70,8 +74,13 @@ def test_the_shipped_library_is_the_example_plus_the_originals_datasheet_figures
     originals = shipped.devices[: len(example.devices)]
 
     assert [d.part_id for d in originals] == [d.part_id for d in example.devices]
-    fan = {"housekeeping": {"fan", "larger_fans"}}  # plan Q29, ADR 0029: the next tests
-    assert shipped.catalogues.model_dump(exclude=fan) == example.catalogues.model_dump(exclude=fan)
+    changed_catalogues = {
+        "housekeeping": {"fan", "larger_fans", "heater", "hygrostat"},  # Q29, ADR 0029, M103
+        "mcb": {"ratings_a"},  # plan M103, Q111: the ratings above 16 A
+    }
+    assert shipped.catalogues.model_dump(exclude=changed_catalogues) == (
+        example.catalogues.model_dump(exclude=changed_catalogues)
+    )
     brands = shipped.catalogue_brands.model_dump(exclude={"mcb"})  # mcb: the next tests
     assert brands == example.catalogue_brands.model_dump(exclude={"mcb"})
     for ours, theirs in zip(originals, example.devices, strict=True):
@@ -92,8 +101,10 @@ def test_the_shipped_library_ends_with_the_additions(shipped: Library) -> None:
     assert [d.part_id for d in added] == [a["part_id"] for a in additions]
     built = {"sources", "tags", "operating_temp_c"}  # operating_temp_c: ADR 0042, at the end
     for device, entry in zip(added, additions, strict=True):
-        expected = DeviceType.model_validate(entry).model_dump(exclude=built)
-        assert device.model_dump(exclude=built) == expected, device.part_id
+        # an SFP alternative's port: the M85 tests below (plan M103)
+        derived = built | ({"ports"} if entry["category"] == "sfp" and entry.get("tier") else set())
+        expected = DeviceType.model_validate(entry).model_dump(exclude=derived)
+        assert device.model_dump(exclude=derived) == expected, device.part_id
 
 
 def test_each_addition_is_a_valid_part_new_to_the_example() -> None:
@@ -170,7 +181,9 @@ def test_the_shipped_mcb_brand_sets_are_the_examples_then_the_additions(shipped:
     example = load_library(EXAMPLE).catalogue_brands.mcb
     additions = yaml.safe_load(ADDITIONS.read_text(encoding="utf-8"))["catalogue_brands"]["mcb"]
 
-    assert shipped.catalogue_brands.mcb[: len(example)] == example
+    ratings = {"ratings_a", "codes"}  # plan M103, Q111: the ratings above 16 A
+    ours = [b.model_dump(exclude=ratings) for b in shipped.catalogue_brands.mcb[: len(example)]]
+    assert ours == [b.model_dump(exclude=ratings) for b in example]
     added = shipped.catalogue_brands.mcb[len(example) :]
     assert added == [McbBrand.model_validate(entry) for entry in additions]
 
@@ -292,6 +305,27 @@ def test_an_override_of_a_part_the_example_lacks_is_refused() -> None:
     )
 
     with pytest.raises(ValueError, match="NOPE"):
+        build.build(EXAMPLE.read_text(encoding="utf-8"), {}, additions, build.Evidence({}, {}))
+
+
+def test_m103_a_key_an_override_adds_at_a_mappings_end_stays_above_the_next_heading() -> None:
+    # the heater and hygrostat roles follow the nameplate, before the comment that heads
+    # catalogue_brands
+    lines = SHIPPED.read_text(encoding="utf-8").splitlines()
+    heading = lines.index("catalogue_brands:")
+
+    assert lines[heading - 2].startswith("# Brand sets a project can pick")
+    assert lines[heading - 4].startswith("    hygrostat: { part_id: SK3118-HYGROSTAT }")
+
+
+def test_m103_an_override_of_an_mcb_set_the_example_lacks_is_refused() -> None:
+    build = _build_module()
+    additions = (
+        "devices: []\ncatalogue_brands: {mcb: []}\n"
+        "overrides:\n  catalogue_brands:\n    mcb:\n      nope-set: {ratings_a: [1]}\n"
+    )
+
+    with pytest.raises(ValueError, match="nope-set"):
         build.build(EXAMPLE.read_text(encoding="utf-8"), {}, additions, build.Evidence({}, {}))
 
 
@@ -485,7 +519,7 @@ def test_every_shipped_part_has_a_source_or_assumed(shipped: Library) -> None:
 def test_the_shipped_library_is_released_but_for_the_retired_duplicates(shipped: Library) -> None:
     retired = {part.part_id for part in shipped.devices if part.state != "released"}
 
-    assert retired == set(RETIRED)  # plan M93
+    assert retired == set(RETIRED) | set(MOVED_TO_100M_SM)  # plans M93 and M103
 
 
 # plan M93 (Q80 (a), finding 33): the FR-TRAN-SX alternatives are the SFP-1G-SX-MM ones
@@ -716,9 +750,13 @@ def test_m93_an_acronym_in_a_category_tag_is_in_capitals(shipped: Library) -> No
 
 # plan M85: an SFP is matched to a link by its port's speed and media
 
-# Single-mode parts in the 100M multimode group (data/device-db/network.yaml): no port until
-# the device database settles them
-SINGLE_MODE_IN_A_MULTIMODE_GROUP = ["SFP-100M-FX-MM.CISCO-HIGH", "SFP-100M-FX-MM.MOXA-HIGH"]
+# Plan M103 (finding 35 (c)): the single-mode parts M14 put in the 100M multimode group are
+# retired for the same parts in SFP-100M-LX-SM, their own group. They keep no port: an
+# automatic SFP pick does not pass over a retired part.
+MOVED_TO_100M_SM = {
+    "SFP-100M-FX-MM.CISCO-HIGH": "SFP-100M-LX-SM.CISCO-LOW",
+    "SFP-100M-FX-MM.MOXA-HIGH": "SFP-100M-LX-SM.MOXA-LOW",
+}
 
 
 def test_every_sfp_part_declares_its_speed_and_media(shipped: Library) -> None:
@@ -728,7 +766,22 @@ def test_every_sfp_part_declares_its_speed_and_media(shipped: Library) -> None:
         if part.category == "sfp" and not any(p.media is not None for p in part.ports)
     ]
 
-    assert without == SINGLE_MODE_IN_A_MULTIMODE_GROUP
+    assert without == list(MOVED_TO_100M_SM)
+
+
+def test_m103_the_100m_single_mode_tiers_are_retired_for_their_own_groups_parts(
+    shipped: Library,
+) -> None:
+    for part_id, successor_id in MOVED_TO_100M_SM.items():
+        part, successor = shipped.get(part_id), shipped.get(successor_id)
+        assert part is not None
+        assert successor is not None
+
+        assert (part.state, part.successor, part.ports) == ("obsolete", successor_id, [])
+        assert (successor.state, successor.alt_group) == ("released", "SFP-100M-LX-SM")
+        same = (part.make, part.model, part.ordering_code)
+        assert same == (successor.make, successor.model, successor.ordering_code)
+        assert [(p.speed, p.media) for p in successor.ports] == [("100M", "SM")]
 
 
 def test_m85_an_sfp_alternative_takes_the_port_of_the_part_it_replaces(
@@ -737,12 +790,10 @@ def test_m85_an_sfp_alternative_takes_the_port_of_the_part_it_replaces(
     alternatives = [
         part
         for part in shipped.devices
-        if part.category == "sfp"
-        and part.tier is not None
-        and part.part_id not in SINGLE_MODE_IN_A_MULTIMODE_GROUP
+        if part.category == "sfp" and part.tier is not None and part.part_id not in MOVED_TO_100M_SM
     ]
 
-    assert len(alternatives) == 21
+    assert len(alternatives) == 29  # M103: 2 for 100M SM, 4 for 10G LR and 2 for 10G SR
     for part in alternatives:
         original = shipped.get(str(part.alt_group))
         assert original is not None
@@ -766,9 +817,10 @@ def test_m85_the_parts_page_offers_the_alternative_sfps_for_a_link(tmp_path: Pat
     lx = "SFP-1G-LX-SM"
     assert offered[("1G", "SM")] == [lx] + [
         f"{lx}.{make}-{tier}" for make in ("CISCO", "MOXA") for tier in ("LOW", "MID", "HIGH")
-    ]
+    ] + ["SEL-8130-01", "FR-TRAN-LX"]  # plan M103: every 1G single-mode SFP, in library order
     fx = "SFP-100M-FX-MM"  # its single-mode high tiers serve no multimode link
-    assert offered[("100M", "MM")] == [fx, f"{fx}.CISCO-LOW", f"{fx}.CISCO-MID", f"{fx}.MOXA-LOW"]
+    group = [fx, f"{fx}.CISCO-LOW", f"{fx}.CISCO-MID", f"{fx}.MOXA-LOW"]
+    assert offered[("100M", "MM")] == [*group, "SEL-8109-01"]  # plan M103
 
 
 # M98, ADR 0042: each part's operating temperature comes from its device-database record
@@ -802,10 +854,22 @@ def test_adr_0042_each_part_carries_the_temperature_its_record_gives(shipped: Li
     assert carried == {pid: rated for pid, rated in recorded.items() if shipped.get(pid)}
 
 
+# Finding 35 (e): SEL publishes no operating temperature per SFP; ADR 0042 (ii) (a): a part
+# with no figure does not count as rated down to -40 C
+SEL_SFPS = [
+    "SEL-8131-01",
+    "SEL-8130-01",
+    "SEL-8109-01",
+    "SEL-8104-01",
+    "SEL-8145-01",
+    "SEL-8145-02",
+]
+
+
 def test_m98_every_shipped_sfp_gives_its_operating_temperature(shipped: Library) -> None:
     without = [p.part_id for p in shipped.devices if p.category == "sfp" and not p.operating_temp_c]
 
-    assert without == []
+    assert without == SEL_SFPS  # but the SEL SFPs, whose record gives none (M103)
 
 
 def test_m98_the_cisco_sx_tiers_are_extended_mid_and_industrial_high(shipped: Library) -> None:
@@ -963,3 +1027,241 @@ def test_q98_the_fgr_60f_moxa_high_tier_orders_the_mxsecurity_licence(shipped: L
     by_id = {device.part_id: device for device in shipped.devices}
     mid, high = by_id["FGR-60F.MOXA-MID"], by_id["FGR-60F.MOXA-HIGH"]
     assert high.ordering_code == f"{mid.ordering_code} + LIC-MXsecurity-NEW-XN-SR"
+
+
+# plan M103: the records of M102 (finding 35) as shipped parts and catalogue entries
+
+
+def _records() -> dict[str, dict[str, Any]]:
+    return {
+        r["part_id"]: r
+        for p in (REPO / "data" / "device-db").glob("*.yaml")
+        for r in yaml.safe_load(p.read_text(encoding="utf-8"))["records"]
+    }
+
+
+PORTED = ("sfp", "network_switch", "firewall", "redbox", "media_converter")
+
+
+def test_m103_every_sfp_switch_firewall_redbox_and_media_converter_lists_its_ports(
+    shipped: Library,
+) -> None:
+    without = [p.part_id for p in shipped.devices if p.category in PORTED and not p.ports]
+
+    assert without == list(MOVED_TO_100M_SM)  # retired: see MOVED_TO_100M_SM
+
+
+def test_m103_every_cable_with_a_length_has_a_media(shipped: Library) -> None:
+    cables = [p for p in shipped.devices if p.category == "cable" and p.length_m is not None]
+
+    assert cables
+    assert [p.part_id for p in cables if p.media is None] == []
+
+
+# the roles a panel option asks for (ADR 0032): heater, hygrostat, smoke_detector supplied,
+# a socket. M102 found no smoke detector that can be sourced (finding 35 (h)).
+ASKED_FOR = ("heater", "hygrostat", "smoke_detector", "socket")
+UNSOURCED_ROLES = ("smoke_detector",)
+
+
+def test_m103_the_housekeeping_catalogue_names_a_part_for_every_role_a_panel_asks_for(
+    shipped: Library,
+) -> None:
+    kit = shipped.catalogues.housekeeping
+
+    unset = [role for role in ASKED_FOR if getattr(kit, role) is None]
+
+    assert unset == list(UNSOURCED_ROLES)
+    for role in ASKED_FOR:
+        if (ref := getattr(kit, role)) is not None:
+            assert shipped.get(ref.part_id) is not None, role
+
+
+def test_m103_the_patch_cords_carry_their_media_and_length(shipped: Library) -> None:
+    cords = {
+        "PATCH-LC-MM-2M": ("MM", 2, "FX2ELLNLNSNM002"),
+        "PATCH-LC-MM-5M": ("MM", 5, "FX2ELLNLNSNM005"),
+        "PATCH-LC-SM-2M": ("SM", 2, "F92ELLNLNSNM002"),
+        "PATCH-LC-SM-5M": ("SM", 5, "F92ELLNLNSNM005"),
+    }
+    for part_id, (media, length, code) in cords.items():
+        cord = shipped.get(part_id)
+        assert cord is not None
+        assert (cord.category, cord.make, cord.ordering_code) == ("cable", "Panduit", code)
+        assert (cord.media, cord.length_m) == (media, length)
+        corning = shipped.get(f"{part_id}.CORNING-LOW")  # the record's one other brand
+        assert corning is not None
+        assert (corning.alt_group, corning.media, corning.length_m) == (part_id, media, length)
+
+
+def test_m103_the_heater_states_its_ac_watts_from_its_datasheet(shipped: Library) -> None:
+    heater = shipped.get("SK3105-HEATER")
+    assert heater is not None
+    assert shipped.catalogues.housekeeping.heater is not None
+
+    assert shipped.catalogues.housekeeping.heater.part_id == "SK3105-HEATER"
+    assert (heater.make, heater.model, heater.supply_type, heater.voltage_v) == (
+        "Rittal",
+        "SK 3105.360",
+        "VAC",
+        230,
+    )
+    assert (heater.unit_power_w, heater.sources["unit_power_w"].kind) == (100, "datasheet")
+
+
+def test_m103_the_hygrostat_draws_nothing_and_says_why(shipped: Library) -> None:
+    # as the thermostat (plan Q29): a switching contact whose sheet gives no consumption
+    hygrostat = shipped.get("SK3118-HYGROSTAT")
+    assert hygrostat is not None
+    assert shipped.catalogues.housekeeping.hygrostat is not None
+
+    assert shipped.catalogues.housekeeping.hygrostat.part_id == "SK3118-HYGROSTAT"
+    assert (hygrostat.supply_type, hygrostat.unit_power_w) == ("VAC", 0)
+    source = hygrostat.sources["unit_power_w"]
+    assert source.kind == "assumed"
+    assert "no power consumption" in source.ref
+
+
+def test_m103_the_door_switch_is_a_passive_part_no_kit_role_adds(shipped: Library) -> None:
+    # the example's lamp part includes its door switch (SZ 2500.210, SZ 2500.470)
+    switch = shipped.get("SZ4127-DOORSWITCH")
+    assert switch is not None
+
+    assert (switch.category, switch.ordering_code, switch.excluded_from_power) == (
+        "door_switch",
+        "SZ 4127.010",
+        True,
+    )
+    assert shipped.catalogues.housekeeping.door_switch is None
+
+
+def test_m103_each_new_sfp_is_the_automatic_pick_of_its_library_hosts(shipped: Library) -> None:
+    records = _records()
+    new = [p for p in shipped.devices if p.category == "sfp" and p.tier is None]
+    picked = {}
+    for sfp in new:
+        hosts = (records.get(sfp.part_id) or {}).get("datasheet", {}).get("ratings", {})
+        for host_id in hosts.get("library_hosts", []):
+            host = shipped.get(host_id)
+            assert host is not None, host_id
+            (port,) = sfp.ports
+            assert port.media is not None
+            pick = automatic_sfp(host, port.speed, port.media, shipped)
+            assert pick is not None
+            picked[(sfp.part_id, host_id)] = pick.alt_group
+
+    assert len(picked) == 24  # the hosts M102 named for its 10 SFPs
+    assert [key for key, group in picked.items() if group != key[0]] == []
+
+
+def test_m103_the_new_sfps_are_rated_as_their_records_say(shipped: Library) -> None:
+    expected = {
+        "SEL-8131-01": ("SEL", "1G", "MM"),
+        "SEL-8130-01": ("SEL", "1G", "SM"),
+        "SEL-8109-01": ("SEL", "100M", "MM"),
+        "SEL-8104-01": ("SEL", "100M", "SM"),
+        "SEL-8145-01": ("SEL", "10G", "MM"),
+        "SEL-8145-02": ("SEL", "10G", "SM"),
+        "SFP-100M-LX-SM": ("Siemens", "100M", "SM"),
+        "SFP-10G-LR-SM": ("Siemens", "10G", "SM"),
+        "SFP-10G-SR-MM": ("Cisco", "10G", "MM"),
+        "FR-TRAN-LX": ("Fortinet", "1G", "SM"),
+    }
+    for part_id, (make, speed, media) in expected.items():
+        sfp = shipped.get(part_id)
+        assert sfp is not None, part_id
+        assert sfp.make == make, part_id
+        assert [(p.count, p.speed, p.media, p.kind) for p in sfp.ports] == [
+            (1, speed, media, "fixed")
+        ], part_id
+        assert sfp.sources["ports"].kind == "datasheet", part_id
+    for part_id in SEL_SFPS:
+        sfp = shipped.get(part_id)
+        assert sfp is not None
+        assert sfp.operating_temp_c is None  # finding 35 (e)
+
+
+# Q111 (a): ratings above 16 A only. The C60H-DC 2P C range has no 32 A (30 A is its
+# nearest, finding 35 (a)), so that set skips it.
+ABOVE_16 = [20, 25, 32, 40, 63]
+
+
+def test_m103_every_shipped_mcb_set_has_its_ratings_above_16a(shipped: Library) -> None:
+    sets = {"default": shipped.catalogues.mcb, **{b.id: b for b in shipped.catalogue_brands.mcb}}
+
+    above = {brand: [a for a in s.ratings_a if a > 16] for brand, s in sets.items()}
+
+    assert above == {
+        "default": ABOVE_16,
+        "schneider-c60h-dc": [20, 25, 40, 63],
+        "abb-s200m-uc": ABOVE_16,
+        "siemens-5sy5": ABOVE_16,
+        "hager-mcn-2p": ABOVE_16,
+        "hager-ncn-2p": ABOVE_16,
+    }
+    assert [a for a in load_library(EXAMPLE).catalogues.mcb.ratings_a if a > 16] == []
+
+
+def test_m103_each_new_mcb_rating_orders_its_recorded_code(shipped: Library) -> None:
+    sets = {"default": shipped.catalogues.mcb, **{b.id: b for b in shipped.catalogue_brands.mcb}}
+    checked = []
+    for record in _records().values():
+        ratings = record["datasheet"].get("ratings") or {}
+        rating = ratings.get("rated_current_a")
+        if not record["part_id"].startswith("MCB-A9F742") or rating is None or rating <= 16:
+            continue
+        checked.append(rating)
+        tiers = {a["make"]: a["tiers"]["low"]["ordering_code"] for a in record["alternatives"]}
+        expected = {
+            "default": record["part_id"].removeprefix("MCB-"),
+            "abb-s200m-uc": tiers["ABB"],
+            "siemens-5sy5": tiers["Siemens"],
+            "hager-mcn-2p": ratings["hager_mcn"]["ordering_code"],
+            "hager-ncn-2p": ratings["hager_ncn"]["ordering_code"],
+        }
+        if dc_code := (ratings.get("same_brand_dc_range") or {}).get("ordering_code"):
+            expected["schneider-c60h-dc"] = dc_code
+        assert {brand: sets[brand].code_for(rating) for brand in expected} == expected, rating
+
+    assert sorted(checked) == ABOVE_16
+
+
+def test_m103_the_hubbell_shelves_carry_their_fibre_count(shipped: Library) -> None:
+    counts = _records()["HUBBELL-FEUR-SHELVES"]["datasheet"]["ratings"]["cores_by_part_id"]
+    shelves = {d.part_id: d.cores for d in shipped.devices if d.part_id.startswith("HUBBELL-FEUR")}
+
+    assert shelves == {**counts, "HUBBELL-FEURFSPD": None}  # the unloaded frame has none
+
+
+def test_m103_the_redbox_and_converter_alternatives_list_their_tiers_ports(
+    shipped: Library,
+) -> None:
+    hirschmann, comnet = shipped.get(f"{RBX}.HIRSCHMANN-LOW"), shipped.get(f"{MC}.COMNET-LOW")
+    assert hirschmann is not None
+    assert comnet is not None
+
+    assert [(g.count, g.speed, g.media, g.kind) for g in hirschmann.ports] == [
+        (4, "1G", None, "sfp_slot"),
+        (8, "100M", "RJ45", "fixed"),
+    ]
+    assert [(g.count, g.speed, g.media, g.kind) for g in comnet.ports] == [
+        (1, "100M", "RJ45", "fixed"),
+        (1, "100M", "MM", "fixed"),
+    ]
+    assert hirschmann.sources["ports"].kind == "datasheet"
+    assert comnet.sources["ports"].kind == "assumed"  # its tier is not verified
+
+
+def test_m103_the_shipped_library_survives_the_csv_round_trip(tmp_path: Path) -> None:
+    store = LibraryStore(tmp_path / "libraries")
+    package = tmp_path / "psa-devices-1.0.0.bomlib"
+    pack(SHIPPED, package, name="psa-devices", version="1.0.0")
+    store.import_package(package)
+    base = load_library(store.library_file("psa-devices"))
+    out = tmp_path / "csv"
+    export_csv(base, out, name="psa-devices", based_on="1.0.0")
+
+    preview = preview_csv_import(out, store, "psa-devices")
+
+    assert preview.problems == []
+    assert preview.library == base
