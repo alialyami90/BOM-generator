@@ -9,6 +9,7 @@ import pytest
 from bomgen.io import fields, parts_edit
 from bomgen.io.edit import EditError
 from bomgen.io.loader import load_project
+from bomgen.io.parts_edit import SfpBasis
 from bomgen.io.yaml_source import read_yaml
 from bomgen.models.substation import Equipment
 
@@ -468,10 +469,14 @@ def test_m49_a_file_with_spare_and_extra_reads_and_writes_unchanged(project: Pat
     assert (choice.spare, choice.extra) == (5, 2)
 
     # the total the row already carries (6 links + 5 spare + 2 extra) writes the same file
-    assert parts_edit.set_sfp_total(project, "gis01", L1, "1G", "MM", 13, links=6).written
+    assert parts_edit.set_sfp_total(
+        project, "gis01", L1, "1G", "MM", 13, basis=SfpBasis(links=6)
+    ).written
     assert file.read_text(encoding="utf-8") == before
     # and a new one moves the spare only
-    assert parts_edit.set_sfp_total(project, "gis01", L1, "1G", "MM", 20, links=6).written
+    assert parts_edit.set_sfp_total(
+        project, "gis01", L1, "1G", "MM", 20, basis=SfpBasis(links=6)
+    ).written
     (choice,) = equipment(project)[L1].sfp
     assert (choice.spare, choice.extra) == (12, 2)
 
@@ -482,5 +487,73 @@ def test_m49_a_total_below_the_links_and_the_extra_is_refused(project: Path) -> 
     before = file.read_text(encoding="utf-8")
 
     with pytest.raises(EditError, match=r"^Enter at least 8: the switch has 6 1G MM links"):
-        parts_edit.set_sfp_total(project, "gis01", L1, "1G", "MM", 7, links=6)
+        parts_edit.set_sfp_total(project, "gis01", L1, "1G", "MM", 7, basis=SfpBasis(links=6))
     assert file.read_text(encoding="utf-8") == before
+
+
+# --- The SFP quantity off a sized switch (plan M88, ADR 0041 (ii) (a)) -----------------
+
+FW = 5  # the example's firewall row: 2 1G MM ports per unit, in its own port plan
+FW_PLAN = "downlinks: [{ count: 2, speed: 1G, media: MM }]"
+
+
+def fw_plan(project: Path) -> Any:
+    return read_yaml(substation_yaml(project)).data["equipment"][FW]["port_plan"]
+
+
+def with_fw_plan(project: Path, plan: str) -> None:
+    file = substation_yaml(project)
+    file.write_text(file.read_text(encoding="utf-8").replace(FW_PLAN, plan), encoding="utf-8")
+
+
+def test_m88_a_spare_on_a_bom_row_of_several_units_is_shared_out_per_unit(
+    project: Path,
+) -> None:
+    """The port plan is per unit, so two units on one BOM row each take half the spare."""
+    two = SfpBasis(links=4, units=2, host="PSA1-EXT-FW-A01 to A02")
+
+    assert parts_edit.set_sfp_total(project, "gis01", FW, "1G", "MM", 8, basis=two).written
+    assert fw_plan(project)["downlinks"] == [{"count": 2, "speed": "1G", "media": "MM", "spare": 2}]
+    with pytest.raises(EditError) as refused:
+        parts_edit.set_sfp_total(project, "gis01", FW, "1G", "MM", 7, basis=two)
+    assert str(refused.value) == (
+        "Enter 6 or 8: PSA1-EXT-FW-A01 to A02 has 2 units, and each takes the same spare SFPs."
+    )
+
+
+def test_m88_the_spare_goes_on_the_first_allocation_of_its_speed_and_media(
+    project: Path,
+) -> None:
+    with_fw_plan(
+        project,
+        "uplinks: [{ count: 1, speed: 1G, media: MM, spare: 4 }]\n      "
+        "downlinks: [{ count: 2, speed: 1G, media: MM, spare: 1 }, "
+        "{ count: 1, speed: 1G, media: SM, spare: 1 }]",
+    )
+
+    parts_edit.set_sfp_total(project, "gis01", FW, "1G", "MM", 5, basis=SfpBasis(links=3))
+
+    plan = fw_plan(project)
+    assert plan["uplinks"] == [{"count": 1, "speed": "1G", "media": "MM", "spare": 2}]
+    assert plan["downlinks"] == [
+        {"count": 2, "speed": "1G", "media": "MM"},
+        {"count": 1, "speed": "1G", "media": "SM", "spare": 1},  # another media: untouched
+    ]
+
+
+def test_m88_a_port_plan_spare_takes_the_place_of_the_rows_sfp_spare(project: Path) -> None:
+    """The engine lets an SFP choice's spare replace the port plan's; the total typed on a
+    row with a port plan of its own is the port plan's, so the choice keeps only its part."""
+    file = substation_yaml(project)
+    text = file.read_text(encoding="utf-8").replace(
+        "    l2_ports: 1\n    port_plan:  # per unit",
+        "    l2_ports: 1\n    sfp: [{ speed: 1G, media: MM, part_id: SFP-1G-SX-MM, spare: 7 }]\n"
+        "    port_plan:  # per unit",
+    )
+    file.write_text(text, encoding="utf-8")
+
+    parts_edit.set_sfp_total(project, "gis01", FW, "1G", "MM", 3, basis=SfpBasis(links=2))
+
+    (choice,) = equipment(project)[FW].sfp
+    assert (choice.part_id, choice.spare) == ("SFP-1G-SX-MM", None)
+    assert fw_plan(project)["downlinks"][0]["spare"] == 1

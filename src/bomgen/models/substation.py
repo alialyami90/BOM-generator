@@ -139,8 +139,6 @@ class Equipment(InputModel):
         if self.part_id is None and changed:
             raise ValueError("pick the switch to override its data (set part_id)")
         sized = (EquipmentRole.L1_SWITCH, EquipmentRole.L2_SWITCH)
-        if self.sfp and self.role not in sized:
-            raise ValueError("sfp is for L1 and L2 switches; leave it out")
         if self.role in sized and self.port_plan is not None:
             raise ValueError(
                 f"the {self.role.value} port plan is computed by the switch sizing; "

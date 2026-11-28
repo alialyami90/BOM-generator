@@ -1679,3 +1679,18 @@ def test_design_basis_sets_the_nameplate_text_of_a_redbox_and_a_media_converter(
         ("media_converter", "Media converters"),
     ]
     assert Tagging.model_validate({"nameplate_pattern": dict.fromkeys(keys, "{tag}")})
+
+
+def test_m88_an_sfp_rows_links_say_where_they_come_from() -> None:
+    """plan M88, ADR 0041: SFP rows show on any row with fibre, edited and read-only as on
+    a switch; the Links value names its source, which the API words: the switch sizing, or
+    the row's own ports and external links."""
+    js = PARTS.read_text(encoding="utf-8")
+    sized = js[js.index("function sizedSfpRows(r)") : js.index("function sfpRows(r)")]
+    counts = js[js.index("function sfpCounts(") : js.index("function linkRow(r)")]
+    for part in (sized, counts):
+        assert '<span class="dv" title="${esc(f.links_from)}"><span class="dv-label">Links' in part
+        assert 'title="From the switch sizing"' not in part
+    # read-only (hand-written panels): a spare the row's port plan writes is the one shown
+    spare = "${f.spare.override == null ? f.spare.value : f.spare.override}"
+    assert f'<span class="dv-label">Spare</span><span class="dv-val">{spare}</span>' in sized
