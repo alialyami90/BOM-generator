@@ -1073,6 +1073,129 @@ def test_time_accessories_on_parts_write_loose_material_items() -> None:
     assert "To add accessories, set the loose material's host panel first." in js
 
 
+def _parts_accessories_html(row: dict[str, Any], page: dict[str, Any], tmp_path: Path) -> str:
+    """Draws a Parts row's accessory lines in node: `accessories(p, r)` of screens-parts.js."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    js = PARTS.read_text(encoding="utf-8")
+    names = js[js.index("  const TIER = ") : js.index("  /* The row offers its own choices")]
+    draw = js[js.index("  const accName = ") : js.index("  /* M59: purpose")]
+    script = tmp_path / "parts-accessories.js"
+    script.write_text(
+        'const icon = (n) => `<i data-icon="${n}"></i>`, PF = { dirty: () => false };\n'
+        "const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')"
+        ".replace(/\"/g, '&quot;');\n"
+        f"{names}\n{draw}\n"
+        f"console.log(JSON.stringify(accessories({json.dumps(page)}, {json.dumps(row)})));\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    return json.loads(run.stdout)  # type: ignore[no-any-return]
+
+
+def test_time_accessories_on_parts_are_named_by_make_and_model_and_the_id_is_the_value(
+    tmp_path: Path,
+) -> None:
+    """polish-v07 N11.34: "Comes with", "Accessory", the add list and Remove name the part."""
+    named = {
+        "ACC-1": {"part_id": "ACC-1", "make": "Acme", "model": "Antenna 5"},
+        "ACC-2": {"part_id": "ACC-2", "make": "Acme", "model": "Cable 25 m"},
+    }
+    clock = {"part_id": "CLK-1", "make": "Acme", "model": "Clock 9"}
+    row = {
+        "part_id": "CLK-1",
+        "category": "gps_clock",
+        "accessories": {
+            "library": [{"part_id": "ACC-1", "qty": 1}],
+            "added": [{"index": 0, "part_id": "ACC-2", "item": {"part_id": "ACC-2", "qty": 2}}],
+            "parts": ["ACC-1", "ACC-2"],
+            "host_panel": "ws",
+            "names": named,
+        },
+    }
+    page = {"parts": {"options": {"gps_clock": [clock]}}}
+
+    html = _parts_accessories_html(row, page, tmp_path)
+
+    assert "Comes with Acme Clock 9: Acme Antenna 5 \u00d7 1." in html
+    assert "Accessory Acme Cable 25 m" in html
+    assert 'aria-label="Quantity of Acme Cable 25 m"' in html
+    assert 'aria-label="Remove Acme Cable 25 m"' in html
+    assert '<option value="ACC-1">Acme Antenna 5</option>' in html
+    assert re.findall(r"ACC-\d", html) == ["ACC-1", "ACC-2"]  # the add list's values only
+    js = PARTS.read_text(encoding="utf-8")
+    assert "toast(`Added ${accName(gps.accessories, part)} to loose material`, 'check')" in js
+    assert "toast(`Removed ${accName(gps.accessories, item.part_id)}`, 'trash'," in js
+
+
+def test_a_parts_row_is_titled_by_its_label_without_its_row_id() -> None:
+    """polish-v07 N11.32: the API numbers rows that share a label (test_app_parts_api)."""
+    js = PARTS.read_text(encoding="utf-8")
+    row = js[js.index("  function partRow(p, r, last) {") : js.index("  /* ---------- the Device")]
+    assert "r.id" not in row
+    assert "<span class=\"sr-only\">changed, </span>' : ''}${esc(r.label)}</span>" in row
+
+
+def test_a_part_change_and_a_proposal_name_the_part_by_make_and_model() -> None:
+    """polish-v07 N11.33 and N11.35: the toasts, the propose dialog and Add a device."""
+    js = PARTS.read_text(encoding="utf-8")
+    assert (
+        "cleared = `Changed to ${rowPart(sub().page(), { ...rowAt(path[1]), part_id: value })}."
+        in js
+    )
+    assert "title: `Propose ${esc(name)}'s value for the library`" in js
+    assert "`Every project on the library uses ${esc(name)}; once the library change" in js
+    assert "toast(`Proposed for ${rowPart(sub().page(), r)}, pending in the library`" in js
+    assert (
+        "toast(`Added ${nameOf(c.choices.find((o) => o.part_id === part) || { part_id: part })}`"
+        in js
+    )
+    for raw in ("Changed to ${value}", "Proposed for ${r.part_id}", "toast(`Added ${row.id}`"):
+        assert raw not in js
+
+
+def test_parts_placeholders_say_automatic_e_g_and_length_in_m() -> None:
+    """polish-v07 N17.4: a placeholder is an example or a hint; "Required" is help text."""
+    js = PARTS.read_text(encoding="utf-8")
+    assert "(r) => (r.tags.length ? `Automatic: ${r.tags.join(', ')}` : 'Automatic')" in js
+    assert "cell(i, 'ports', { placeholder: 'e.g. 1x100M MM' })" in js
+    assert "placeholder: f === 'cable_length_m' ? 'Length in m' : ''" in js
+    assert "placeholder: unset ? 'Required' : ''" not in js
+    assert "'Required. Never listed in the BOM. Only used to size the L1 switches." in js
+
+
+def test_ied_and_external_link_rows_are_removed_with_the_muted_row_delete_button() -> None:
+    """polish-v07 L1.2: style A of the row delete, as Loose material and Documents have."""
+    js = PARTS.read_text(encoding="utf-8")
+    for action, name in (
+        ("pp-ied-rm", "${esc(r.bay)} ${esc(r.name)}"),
+        ("pp-xl-rm", "${esc(r.name)}"),
+    ):
+        assert (
+            f'<button class="btn btn--ghost btn--icon btn--sm btn--del" data-action="{action}"'
+            f' data-i="${{i}}" aria-label="Remove {name}"'
+        ) in js
+
+
+def test_the_parts_screen_has_no_inline_style() -> None:
+    """polish-v07 L1.29: its 21 inline styles are classes at the end of the Parts styles."""
+    js = PARTS.read_text(encoding="utf-8")
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    parts_css = css[
+        css.index("/* ---------- Parts (M22") : css.index("/* ---------- Device preview")
+    ]
+    assert 'style="' not in js
+    for rule in (
+        ".prow-menu { right: 0; top: 34px; }",
+        ".prow-add-menu { left: 0; top: 34px; }",
+        ".pp-lede { margin: var(--space-1) 0 var(--space-3); }",
+        ".pp-spaced { margin-top: var(--space-3); }",
+        ".stack.pp-sections { gap: var(--space-6); }",
+    ):
+        assert rule in parts_css, rule
+
+
 def test_network_rows_have_a_cable_manager_switch_written_through_its_endpoint() -> None:
     """Ali's change to the M22 design (2026-10-31); components.md "Part row"."""
     js = PARTS.read_text(encoding="utf-8")
