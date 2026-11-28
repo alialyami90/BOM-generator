@@ -338,3 +338,31 @@ height, ports) and the MCB brand sets. Ali chose to keep the iC60N as the defaul
     another make because Phoenix Contact's QUINT4-INV takes 24 V DC only; Siemens, Schneider and ABB
     inverters for 125 V DC were not searched for in depth). Their `max_w` is the input power at the rated
     output, computed; the inverter's 625 W assumes power factor 1.
+38. **New device classes, open ends of M105 (researched 2026-11-28).** Read again for the records the
+    shipped parts left out. (a) *Austin Hughes F1417 and F1417-801K:* the datasheet PS-CV-751-F1417-Q326V3,
+    the product page (austin-hughes.com/?p=3513) and the datasheets of the maker's other console drawers
+    give the DC option only as "DC power : 12V / 24V / 48V / 125V / 250V": no ordering suffix, no DC input
+    range, no DC power. Not published, so the records stay `partial`. The AC standard models are fully
+    sourced: F1417 (screen on max. 14 W) and F1417-801K (max. 45 W), both "Auto-sensing 100 to 240VAC,
+    50 / 60Hz" (datasheet p. 1, power table). Austin Hughes must be asked for the DC code, range and power.
+    (b) *SICAM A8000 CP-8031:* the Siemens data sheet of 6MF2803-1AA00 gives "consumed active power" 4 200 mW
+    for the CP-8031 and 2 Ethernet ports, no speed. No document read gives the PS-8622's input power or
+    efficiency (the manual DC8-027 is not reachable; Siemens' Mall and support site refuse the fetch). The 12 W
+    in the record is the supply's output rating, kept as `max_w`; the CP-8031's own consumption is 4.2 W
+    (`cp8031_consumed_power_w`). The library's 15 W (12 W / 0.8) for the unit as the SEL-3555 alternative is
+    neither confirmed nor refuted: it is a ceiling for a fully loaded supply, not the CP-8031's draw. (c) *Cisco
+    IR8340:* the data sheet's Table 3 orders PWR-RGD-AC-DC (no -H); Table 10 groups the -H names with their base
+    SKU without explaining the suffix. Inrush per 150 W module: DC less than 30 A at cold start, maximum
+    load, 25 C and 125 V (less than 60 A at 250 V), no duration. `new-class-parts.yaml` (IR8340-K9) and the
+    Cisco high tier of FGR-60F in `network.yaml` now agree on the inrush and the power (67.5 base watts, no
+    maximum). The supply to order is PWR-RGD-AC-DC; the `ordering_code` of the FGR-60F tier (and of
+    `FGR-60F.CISCO-HIGH` in `examples/library.yaml`, which a test pins to it) still reads -H until both are
+    changed together; the IE9320 tiers keep -H (IE9300 data sheet). (d) *Ordering codes:*
+    Siemens' RUGGEDCOM Compact Switches Ordering Overview (07/2022) and the RMC40 order code table give the
+    structure of the codes; none prints the HI unit itself, so the codes are built from the structure and
+    stay unverified: RMC30 6GK6003-0AC23-0AA0; RMC8388 6GK6083-8AC23-0BA0-Z A00 (variant A, TTL out; B is AM
+    out); RMC40 6GK6004-0AC03-0BA0-Z A22 (RMC40-HI-MLML-XX seen only as a reseller listing title); RSG907R
+    6GK6490-7RB00-1CN0-Z (the newer ordering overview gives HI as 100-240 VAC / 100-300 VDC, the brochure
+    and manual 88 V: a 125 V DC bus is inside both). SEL-3610: the ordering sheet WI-8673 has four option cells
+    in the order mounting, power, Ethernet, coating, so a rack unit with the 125/250 V supply and two copper
+    ports reads 3610HA00, not printed by SEL.
