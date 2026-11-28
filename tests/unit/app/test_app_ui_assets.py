@@ -1743,6 +1743,43 @@ def test_home_restores_deleted_projects_and_overview_records_the_library() -> No
     assert "['library', 'version']" in js
 
 
+def _home_update_banner_line() -> str:
+    js = (UI_DIR / "screens-projects.js").read_text(encoding="utf-8")
+    return next(line for line in js.splitlines() if "const updateBanner = " in line)
+
+
+def test_home_offers_the_shipped_library_only_when_python_says_it_is_newer() -> None:
+    """M129: the banner says both versions, imports through the usual review and can be
+    dismissed for that version; the comparison is Python's (``library_update``)."""
+    js = (UI_DIR / "screens-projects.js").read_text(encoding="utf-8")
+    lib = (UI_DIR / "screens-library.js").read_text(encoding="utf-8")
+    line = _home_update_banner_line()
+
+    assert "Got a device library update?" not in js  # the fixed banner is gone
+    assert "Bridge.call('library_update')" in js
+    assert "u ? " in line
+    assert "This app comes with ${esc(u.name)} ${esc(u.version)}." in line
+    assert "Installed: ${esc(u.installed)}." in line
+    assert 'data-action="lib-review-package" data-path="${esc(u.file)}">Import…</button>' in line
+    assert 'data-action="lib-update-dismiss"' in line
+    assert "style=" not in line
+    assert "Bridge.call('dismiss_library_update', u.name, u.version)" in js
+    assert "ACTIONS['lib-review-package'] = (el) => { IMP.path = el.dataset.path;" in lib
+    assert "go('#/library/import'); review(false); };" in lib
+
+
+def test_home_and_project_say_which_library_a_project_uses_in_words() -> None:
+    """M129: Python words the difference (``library.uses``); the screens only show it."""
+    js = (UI_DIR / "screens-projects.js").read_text(encoding="utf-8")
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+
+    assert "uses: row.library.uses" in js
+    assert "<td>${esc(r.library.uses || `${r.library.name} ${r.library.builtWith}`)}</td>" in js
+    assert '<p class="small lib-uses">${esc(p.library.uses || p.library.note)}</p>' in js
+    assert ".lib-uses {" in css
+    assert ".home-banner {" in css
+
+
 def test_a_link_with_no_library_sfp_is_flagged_on_its_parts_row() -> None:
     """M46: the Parts row warns, and Where to fix lands on the link field."""
     js = PARTS.read_text(encoding="utf-8")
