@@ -274,10 +274,14 @@ Modal, 520 px wide, 4 px radius, scrim over the window. Used only when the task
 needs protected focus: creating a project or substation, importing or exporting
 a project file, adding a hand-written panel, choosing a move destination,
 confirming a reset, a rollback or an overwrite. Anatomy: title, body, footer with
-a secondary "Cancel" and a primary action named for what it does. Focus moves
-to the first button on open, is trapped inside, Esc cancels, focus returns to
-the trigger. A dialog never holds a form longer than five fields; use a screen
-for more.
+a secondary "Cancel" and a primary action named for what it does. On open the
+focus moves to the dialog's first text field, so a name can be typed at once; a
+dialog with no field (a delete, a confirmation) opens on its first button, which
+is Cancel. Enter in a text field presses the primary action; a delete has no
+primary action, so Enter never deletes. Focus is trapped inside, the page behind
+is inert, Esc cancels, and focus returns to the trigger. A click beside the
+dialog closes it only while nothing has been typed in it (plan G4). A dialog
+never holds a form longer than five fields; use a screen for more.
 
 ### Save bar
 Fixed to the foot of the content area while a form page has unsaved changes; it has a

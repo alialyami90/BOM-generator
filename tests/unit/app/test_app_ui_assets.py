@@ -1773,3 +1773,119 @@ def test_the_toasts_come_first_in_the_tab_order() -> None:
     so the toasts must be the first stop for Undo to be the next Tab."""
     html = (UI_DIR / "index.html").read_text(encoding="utf-8")
     assert html.index('id="toasts"') < html.index('class="skip"') < html.index('id="bar"')
+
+
+def _dialog_run(steps: str, tmp_path: Path) -> Any:
+    """Runs ui.js's ``dialog``, ``closeDialog`` and page-wide handlers in node on a stand-in
+    page. ``steps`` is JavaScript that sets ``parts`` (the dialog's first ``field``, its
+    ``primary`` button and its ``buttons``), calls ``dialog({})``, ``key(event)``, ``typed()``
+    and ``outside()`` and ends with ``out(value)``."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    js = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    overlay = js[js.index("  let lastFocus = null;") : js.index("  function toast(")]
+    events = js[js.index("  /* ---------- events ---------- */") : js.index("  ACTIONS.tab = ")]
+    scrim = next(line for line in js.splitlines() if line.startswith("  ACTIONS.scrim = "))
+    script = tmp_path / "dialog.js"
+    script.write_text(
+        "const listeners = {}, ACTIONS = {}, S = { dirty: false }, renderStatus = () => {};\n"
+        "let focused = 'page';\n"
+        "const item = (name, more = {}) => ({ name, inert: false, disabled: false,\n"
+        "  focus() { focused = name; }, click() { clicked.push(name); }, ...more });\n"
+        "const clicked = [], behind = [item('bar'), item('shell'), item('status')];\n"
+        "const ov = { innerHTML: '', dataset: {} };\n"
+        "let parts = { field: null, primary: null, buttons: [] };\n"
+        "const document = {\n"
+        "  get activeElement() { return item(focused); },\n"
+        "  addEventListener: (type, f) => (listeners[type] ||= []).push(f),\n"
+        "};\n"
+        "const $ = (sel) => {\n"
+        "  if (sel === '#overlay') return ov;\n"
+        "  if (!ov.innerHTML) return null;\n"
+        "  if (sel === '#overlay .dialog') return {};\n"
+        "  if (sel.includes('input')) return parts.field;\n"
+        "  if (sel.includes('.foot .btn--primary')) return parts.primary;\n"
+        "  return sel.includes('.btn') ? parts.buttons[0] || null : null;\n"
+        "};\n"
+        "const $$ = (sel) => (sel.includes('#bar') ? behind : []);\n"
+        f"{overlay}\n{events}\n{scrim}\n"
+        "const inside = (more) => ({ dataset: {}, closest: (sel) =>\n"
+        "  (sel === '#overlay' ? ov : null), ...more });\n"
+        "const fire = (type, event) => (listeners[type] || []).forEach((f) => f(event));\n"
+        "const key = (k, target) => fire('keydown', { key: k, target, preventDefault() {} });\n"
+        "const typed = () => fire('input', { target: inside({ tagName: 'INPUT' }) });\n"
+        "const outside = () => { const el = { tagName: 'DIV', dataset: { action: 'scrim' } };\n"
+        "  el.closest = () => el; fire('click', { target: el }); };\n"
+        "const out = (value) => console.log(JSON.stringify(value));\n"
+        f"{steps}\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, text=True, check=True)
+    return json.loads(run.stdout)
+
+
+FORM_DIALOG = (
+    "parts = { field: item('field'), primary: item('create'),\n"
+    "  buttons: [item('cancel'), item('create')] };\n"
+    "dialog({ title: 'New project', body: '', actions: '' });\n"
+)
+DELETE_DIALOG = (
+    "parts = { field: null, primary: null, buttons: [item('cancel'), item('delete')] };\n"
+    "dialog({ title: 'Delete this project?', body: '', actions: '' });\n"
+)
+
+
+def test_a_dialog_with_a_field_opens_with_the_caret_in_it(tmp_path: Path) -> None:
+    """Gap closure G4 (M109): New project, New substation and Rename start in the name field,
+    not on Cancel."""
+    assert _dialog_run(FORM_DIALOG + "out(focused);", tmp_path) == "field"
+
+
+def test_a_dialog_without_a_field_keeps_its_first_button_as_the_default(tmp_path: Path) -> None:
+    """Gap closure G4 (M109): a delete dialog still opens on Cancel."""
+    assert _dialog_run(DELETE_DIALOG + "out(focused);", tmp_path) == "cancel"
+
+
+def test_enter_in_a_dialog_field_presses_the_main_button(tmp_path: Path) -> None:
+    """Gap closure G4 (M109): Enter in a text field confirms; it does not in a text area, in a
+    field that took the key itself (the part picker's search), on a disabled main button or in
+    a dialog with no main button (a delete)."""
+    steps = (
+        FORM_DIALOG + "const text = inside({ tagName: 'INPUT', type: 'text' });\n"
+        "key('Enter', text); const pressed = clicked.length;\n"
+        "key('Enter', inside({ tagName: 'TEXTAREA' })); const area = clicked.length;\n"
+        "key('Enter', inside({ tagName: 'INPUT', type: 'checkbox' }));\n"
+        "const box = clicked.length;\n"
+        "fire('keydown', { key: 'Enter', target: text, defaultPrevented: true });\n"
+        "const taken = clicked.length;\n"
+        "parts.primary.disabled = true; key('Enter', text); const off = clicked.length;\n"
+        "closeDialog();\n" + DELETE_DIALOG + "key('Enter', text);\n"
+        "out([clicked[0], pressed, area, box, taken, off, clicked.length]);"
+    )
+    assert _dialog_run(steps, tmp_path) == ["create", 1, 1, 1, 1, 1, 1]
+
+
+def test_an_outside_click_closes_only_a_dialog_with_nothing_typed(tmp_path: Path) -> None:
+    """Gap closure G4 (M109): a click beside the dialog no longer throws away what was typed;
+    Escape and Cancel still close it."""
+    steps = (
+        FORM_DIALOG
+        + "outside(); const untouched = ov.innerHTML === '';\n"
+        + FORM_DIALOG
+        + "typed(); outside(); const kept = ov.innerHTML !== '';\n"
+        "key('Escape', inside({})); const escaped = ov.innerHTML === '';\n"
+        + FORM_DIALOG
+        + "outside(); out([untouched, kept, escaped, ov.innerHTML === '']);"
+    )
+    assert _dialog_run(steps, tmp_path) == [True, True, True, True]
+
+
+def test_the_page_behind_a_dialog_is_inert(tmp_path: Path) -> None:
+    """Gap closure G4 (M109): the bar, the page and the status bar cannot be reached while a
+    dialog is open, and are back when it closes with the focus where it was."""
+    steps = (
+        FORM_DIALOG + "const open = behind.map((el) => el.inert);\n"
+        "closeDialog(); out([open, behind.map((el) => el.inert)]);"
+    )
+    assert _dialog_run(steps, tmp_path) == [[True, True, True], [False, False, False]]
