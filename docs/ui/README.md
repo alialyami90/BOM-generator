@@ -8,7 +8,7 @@ from the substations and auto-layout design
 (`docs/superpowers/specs/2026-10-28-substations-and-auto-layout-design.md`), and extended for
 v0.2 editing (`editing.md`). The app (M10, M16–M18, v0.2.1) implements it; where the built app
 differs, `screens.md` "Departures in the built app" says so, and the prototype is not changed
-to match. M22 adds the **Parts** page (replacing Network) and **Device preview** from the part picking
+to match. M22 adds the **Parts** page (replacing Network) and **Panel layout** (was Device preview) from the part picking
 design (`docs/superpowers/specs/2026-10-31-part-picking-design.md`) to the specs and the prototype;
 the app builds them in M23 and M24.
 
@@ -21,6 +21,7 @@ the app builds them in M23 and M24.
 | `tokens.json` | Design tokens (W3C format): colour light/dark, type, space, size, radius, motion |
 | `components.md` | Every component with sizes, states and accessibility notes |
 | `editing.md` | v0.2 editing model: save bar, validation, create and delete rules, every editable field, library editing, loose material, back-end needs |
+| `states.md` | The six words for a check, readiness and what each screen shows for them, the words other items use, the screen renames (Panel layout, Workbook preview) |
 | `screens.md` | Screen map, flows, per-screen layout and states, what the app needs from the engine |
 | `prototype/` | Clickable prototype (vanilla HTML/CSS/JS) |
 | `fonts/` | Hanken Grotesk and JetBrains Mono (variable, SIL OFL 1.1, licences included) |

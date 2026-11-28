@@ -25,9 +25,20 @@ def rating_above(mcb: McbCatalogue, amps: float) -> int:
     raise EngineError(f"no catalogue MCB above {amps:g} A (largest {ratings[-1]} A)")
 
 
+def amps_list(mcb: McbCatalogue) -> str:
+    """The set's ratings as a sentence says them: ``1, 2, 6, 10 and 16 A``."""
+    ratings = [str(rating) for rating in mcb.ratings_a]
+    head = ", ".join(ratings[:-1])
+    return f"{head} and {ratings[-1]} A" if head else f"{ratings[-1]} A"
+
+
 def mcb_line(mcb: McbCatalogue, group: Group, tag: str, rating: int, load: str) -> BomLine:
     """``<rating>A, <poles>P MCB For <load>`` with the set's code in F and G. The AC
     branches take ``catalogues.mcb``, the DC ones ``catalogues.dc_mcb`` (ADR 0023)."""
+    if rating not in mcb.ratings_a:  # the loader refuses a typed one first (plan M106)
+        raise EngineError(
+            f"{tag}: {rating} A is not in the {mcb.family} MCB set; it has {amps_list(mcb)}"
+        )
     code = mcb.code_for(rating)
     return BomLine(
         group=group,

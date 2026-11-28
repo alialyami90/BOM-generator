@@ -93,7 +93,7 @@ compares the modified time of the open project and substation files.
 | Hand-written panel | Panels › **Add hand-written panel…** | Name, cabinet number, kind | Tag prefix, empty devices |
 
 A new substation opens on **Parts** with a **setup card** that lists what is left, in order: the number of
-field IEDs, a part for each device row, then "Generate preview". Each step is done when its data exists.
+field IEDs, a part for each device row, then "Show panel layout" (was "Generate preview"). Each step is done when its data exists.
 Creating never needs a path, a file name or YAML. The folder name of a substation is fixed once it
 exists; its **name** can change at any time (Rename), so file paths in a `.bomproj` do not move.
 
@@ -168,7 +168,7 @@ yet. To move one, add it to layout.overrides in substation.yaml." and the blocks
   goes to an odd panel, a B unit only to an even one.
 - The position is the gap the pointer is in. Dropping into the same panel only changes the position.
 - Moves never re-flow other devices silently. If a move does not fit, it is refused.
-- **Device preview (M22)** uses the same contract on its front views, with pointer events as on the board
+- **Panel layout (M22; was Device preview)** uses the same contract on its front views, with pointer events as on the board
   (M19). A drop at a U writes a pin with that position. A KVM or console may be dropped away from waist
   height: the pin wins, and the unit is marked "Pinned away from waist height". Its keyboard path is the
   selected unit bar: Up 1 U, Down 1 U and Unpin, or Arrow Up and Down on the selected unit; a move
@@ -329,7 +329,7 @@ the library value back removes the override on save, and *Reset* or *Reset all* 
 override on a sized switch row with no part is not offered (the M20 loader refuses it with "pick the
 switch to override its data"). Overrides never change the library.
 
-**Generate preview** needs saved parts: with unsaved changes it is disabled with the reason.
+**Show panel layout** (was *Generate preview*) needs saved parts: with unsaved changes it is disabled with the reason.
 
 ### Panel (hand-written; generated panels keep their read-only tabs)
 

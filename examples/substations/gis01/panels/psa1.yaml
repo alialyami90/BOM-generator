@@ -33,6 +33,7 @@ devices:  # group B in row order ('Panel 1' rows 4-12)
   - part_id: SEL-3555-GW  # PSA1-DHPCC-GW-1
     purpose: "for Dhahran PCC connection"
   - part_id: FGR-60F  # PSA1-EXT-FW-A
+    cable_manager: false  # 'Panel 1' has 9 cable managers, none for the firewall (plan Q101)
 
 port_plans:  # SFP rows 'Panel 1' rows 13-17 (the issued sheet '1' shows 18 and 6 for rows 14-15)
   RST2228-L2:

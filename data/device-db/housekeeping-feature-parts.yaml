@@ -1,0 +1,149 @@
+# Device database: enclosure heater, hygrostat and door switch (plan M102, library expansion).
+# Parts for the housekeeping roles heater, hygrostat and door_switch (ADR 0032). Not in examples/library.yaml;
+# library-parts turns them into library parts (M103). No smoke detector is recorded: see docs/device-db-findings.md.
+# Q112 (a): a new record has no, one or two alternative brands.
+# Format and field meanings: data/device-db/README.md
+schema_version: 1
+area: housekeeping
+title: 'Feature parts: enclosure heater, hygrostat, door switch'
+records:
+- part_id: SK3105-HEATER
+  kind: device
+  description: Enclosure heater, anti-condensation, without fan, 86-100 W, 110-240 V
+  make: Rittal
+  verified: confirmed
+  datasheet:
+    full_name: Rittal SK 3105.360 enclosure heater without fan, 86-100 W, 110-240 V, 1~, 50/60 Hz
+    manufacturer: Rittal GmbH & Co. KG
+    summary: PTC enclosure heater, anodised aluminium, quick-connection terminal, to keep the inside above
+      the dew point. Runs on 230 V AC (110-240 V). Pair it with a thermostat (SK 3110.000) and a hygrostat
+      (SK 3118.000).
+    power:
+      input: 110-240 V, 1~, 50/60 Hz (the family's assembly instructions give 110-240 V AC/DC, 2-pole);
+        nominal 230 V AC
+      redundant_psu: false
+      max_w: 100
+    ratings:
+      continuous_thermal_output_at_10c_w: 86-100
+      rated_operating_voltage: 110-240 V, 1~, 50/60 Hz
+      pre_fuse: miniature circuit-breaker or fuse 4 A
+      ip_protection: IP 20
+      protection_class: II (all-insulated)
+      article_number_family: SK 3105.310 is 8-10 W, SK 3105.350 is 63-75 W, SK 3105.360 is 86-100 W (all
+        110-240 V, without fan)
+    dimensions_mm:
+      h: 165
+      w: 90
+      d: 75
+    weight_kg: 0.8
+    mounting: snap fastening onto a 35 mm DIN rail (EN 50 022) or screw fastening onto the mounting plate;
+      fitted vertically with the terminal downwards, at least 100 mm clear above and below
+    operating_temp_c:
+      min: -33
+      max: 65
+    certifications:
+    - CSA
+    - UR + C-UR (recognized)
+    datasheet_url: https://www.rittal.com/pdf-creator/variant/ca-en/3105360
+    product_url: https://www.rittal.com/pdf-creator/variant/ca-en/3105360
+    notes: max_w 100 is the upper end of Rittal's 'continuous thermal output at 10 C' (86-100 W); the
+      data sheet gives no separate electrical input figure, and for a PTC resistance heater the electrical
+      power is taken equal to the heat output (not stated by Rittal). Rittal also states operation at
+      -40 C is possible with a manufacturer's declaration on request. Mounting method, 100 mm clearance
+      and the 'inrush up to 6 A for a short time' (PTC characteristic; a slow-blow gL pre-fuse is required)
+      come from the assembly instructions SK 3105 / 3106 / 3115 / 3116 / 3107 / 3102, which cover the
+      whole non-fan family; they do not name the 3105.360 individually.
+    mounting_kind: din_rail
+    height_u: 0
+    inrush_a: 6
+    inrush_basis: datasheet
+    inrush_note: 'Assembly instructions: because of the PTC element the switch-on current is briefly up
+      to 6 A; no duration is given. A slow-blow (gL) pre-fuse is required.'
+  alternatives: []
+  sources:
+  - https://www.rittal.com/pdf-creator/variant/ca-en/3105360
+  - https://www.rittal.com/imf/none/3_37
+- part_id: SK3118-HYGROSTAT
+  kind: device
+  description: Hygrostat, 50-100 % RH, change-over contact, DIN rail
+  make: Rittal
+  verified: partial
+  datasheet:
+    full_name: Rittal SK 3118.000 hygrostat
+    manufacturer: Rittal GmbH & Co. KG
+    summary: Switches a heater and/or fan when a preset relative humidity in the enclosure is exceeded.
+      Single-pole change-over quick-break contact, 24-250 V AC, DIN rail.
+    power:
+      input: 'none stated: a switching device with a contact rating only; the data sheet gives no supply
+        and no power consumption'
+      redundant_psu: false
+    ratings:
+      setting_range: 50-100 % relative humidity
+      switching_difference: approx. 4 %
+      contact: single-pole change-over, quick-break
+      contact_load_ac: 5 (0.2) A, inductive load at cos phi 0.6
+      contact_load_dc: max. 20 W
+      rated_operating_voltage: 24-250 V, 1~; 24-48 V DC
+      colour: RAL 7035
+    dimensions_mm:
+      h: 71
+      w: 71
+      d: 33.5
+    weight_kg: 0.095
+    mounting: 35 mm support rail EN 50 022, vertical or horizontal; snap fastening in the enclosure section
+      or on the mounting plate with the supplied adaptor
+    certifications:
+    - UL + C-UL (listed)
+    datasheet_url: https://www.rittal.com/pdf-creator/variant/uk-en/3118000
+    product_url: https://www.rittal.com/pdf-creator/variant/uk-en/3118000
+    notes: 'Rittal''s 2026 sheet gives DC as 24-48 V; the 2021 sheet read in a search summary gave 24-75
+      V DC. No operating temperature range and no power consumption are on the sheet: unit_power_w is
+      NOT recorded (the thermostat SK 3110.000 is passive and the library carries 0 W for it with ''assumed'';
+      the same would be an assumption here).'
+    mounting_kind: din_rail
+    height_u: 0
+    inrush_basis: not_given
+    inrush_note: No supply and no inrush on the data sheet.
+  alternatives: []
+  sources:
+  - https://www.rittal.com/pdf-creator/variant/uk-en/3118000
+- part_id: SZ4127-DOORSWITCH
+  kind: device
+  description: Door-operated switch with mounting accessories, 240 V AC / 6 A, 125 V DC / 8 A
+  make: Rittal
+  verified: partial
+  datasheet:
+    full_name: Rittal SZ 4127.010 door-operated switch, with accessory for interior installation, without
+      connection cable
+    manufacturer: Rittal GmbH & Co. KG
+    summary: Door limit switch for the enclosure door. Contact rated 240 V AC / 6 A, 125 V DC / 8 A, 24
+      V AC / 6 A, 24 V DC / 6 A, so it switches on a 125 V DC or a 230 V AC circuit.
+    power:
+      input: 'none stated: a contact only (rated insulation voltage 400 V AC)'
+      redundant_psu: false
+    ratings:
+      contact_ratings: 240 V AC/6 A; 125 V DC/8 A; 24 V AC/6 A; 24 V DC/6 A
+      rated_insulation_voltage: 400 V AC
+      rated_impulse_withstand_voltage: 6000 V AC phase to phase
+      ip_protection: IP 40
+      version: without connection cable (SZ 4127.210 is the toggle version for a swing frame)
+    weight_kg: 0.068
+    mounting: interior installation with the supplied accessory; for the VX IT only with the VX mounting
+      bracket for door-operated switch
+    certifications:
+    - CQC / CQC-CCC
+    - CSA
+    - UL + C-UL (listed)
+    datasheet_url: https://www.rittal.com/pdf-creator/variant/us-en/4127010
+    product_url: https://www.rittal.com/pdf-creator/variant/us-en/4127010
+    notes: 'The data sheet gives no operating temperature and no power consumption: neither is recorded.
+      Rittal lists the switch for LED system light, LED compact system light, cooling units and air-water
+      heat exchangers. A distributor listing (RS 471-7370) gives IP54 and 6 A for the same article; Rittal''s
+      own sheet says IP 40.'
+    mounting_kind: enclosure
+    height_u: 0
+    inrush_basis: not_given
+    inrush_note: Passive contact; no inrush.
+  alternatives: []
+  sources:
+  - https://www.rittal.com/pdf-creator/variant/us-en/4127010
