@@ -56,7 +56,7 @@ from bomgen.app.output import (
     pdf_options,
 )
 from bomgen.app.panel_page import PanelNotFoundError, panel_page, part_list
-from bomgen.app.parts import parts_page, sfp_links
+from bomgen.app.parts import parts_page, sfp_basis
 from bomgen.app.preview import preview_page
 from bomgen.app.projects import (
     RecentProjects,
@@ -1376,7 +1376,7 @@ class Api:
         save writes, else the row's (plan M87)."""
         store = self._library_store()
         with self._substation(substation_id), _edit_refusals():
-            links = sfp_links(Path(project_file), substation_id, store, index, speed, media)
+            basis = sfp_basis(Path(project_file), substation_id, store, index, speed, media)
         return self._parts_write(
             project_file,
             substation_id,
@@ -1386,7 +1386,7 @@ class Api:
                 speed=speed,
                 media=media,
                 total=total,
-                links=links,
+                basis=basis,
                 extra=extra,
             ),
         )
@@ -1406,9 +1406,9 @@ class Api:
         project, store = Path(project_file), self._library_store()
         with self._substation(substation_id), _edit_refusals():
             try:
-                links = sfp_links(project, substation_id, store, index, speed, media)
+                basis = sfp_basis(project, substation_id, store, index, speed, media)
                 parts_edit.sfp_spare_for_total(
-                    project, substation_id, index, speed, media, total, links=links, extra=extra
+                    project, substation_id, index, speed, media, total, basis=basis, extra=extra
                 )
             except EditError as exc:
                 return str(exc)

@@ -1619,6 +1619,21 @@ def test_m87_hand_written_panels_show_their_sfp_rows_read_only_with_why() -> Non
     assert hand < sized.index("Pin this switch to change its SFPs")
 
 
+def test_m88_an_sfp_rows_links_say_where_they_come_from() -> None:
+    """plan M88, ADR 0041: SFP rows show on any row with fibre, edited and read-only as on
+    a switch; the Links value names its source, which the API words: the switch sizing, or
+    the row's own ports and external links."""
+    js = PARTS.read_text(encoding="utf-8")
+    sized = js[js.index("function sizedSfpRows(r)") : js.index("function sfpRows(r)")]
+    counts = js[js.index("function sfpCounts(") : js.index("function linkRow(r)")]
+    for part in (sized, counts):
+        assert '<span class="dv" title="${esc(f.links_from)}"><span class="dv-label">Links' in part
+        assert 'title="From the switch sizing"' not in part
+    # read-only (hand-written panels): a spare the row's port plan writes is the one shown
+    spare = "${f.spare.override == null ? f.spare.value : f.spare.override}"
+    assert f'<span class="dv-label">Spare</span><span class="dv-val">{spare}</span>' in sized
+
+
 def test_m87_sfp_rows_that_differ_by_cabinet_show_each_cabinets_row() -> None:
     """plan M87: when one switch entry's BOM rows differ (an L1 entry spread over two
     cabinets of a side), each cabinet's row is shown with what it prints, read-only, and the
