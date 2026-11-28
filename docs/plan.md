@@ -1753,11 +1753,18 @@ M135 on the rack screens (the waist mark; one numbering of rows that share a lab
 "(2 of 3)"), done (#500, Q156). **M140** the designs of the Library list's search, filters
 and sorting (N2), the keys and words dialog (D7) and the device editor's missing fields
 (N12), proposals that wait for Ali (#502, Q157). **M141** the polish rows of
-`setup-design-basis`, with the label and place on its two problem lists, in work.
+`setup-design-basis`, with the label and place on its two problem lists, done (#505, Q160).
 **M142** the panel editor's follow-ups (the Reason dialog, a branch MCB's label, the
 hand-written banner), done (#503, Q158). **M143** the polish rows of `issue-outputs` and
-the cheaper readiness call for the lists (Q149 (1)), in work. **M144** the lead's Loose
-material rows, done (#501). **M105** is in work by `library-parts` (psa-devices 1.29.0).
+the cheaper readiness call for the lists (Q149 (1)), done (#507, Q161). **M144** the lead's
+Loose material rows, done (#501). **M105**, done (#504, psa-devices 1.29.0, Q159).
+**M145** the lead's shell rows (the fix button's name, the import checklist, no Help stub,
+the shared spacing classes and a test that keeps each screen's style attributes from
+going up), done (#508). **M146** one module for a row's name below the app
+(`engine/names.py`), done (#509, Q162). **M148** Spares' failure block, done (#512).
+**M149** (N13) new parts start as drafts, with the library's polish rows, done (#511,
+Q163). **M150** the lists load a project once and the register names panels, done (#513,
+Q164). **M147** (a generated panel's devices by the page's one name) is not started.
 
 ### M101–M105 — Library expansion (audit of 2026-11-27)
 
@@ -1791,7 +1798,9 @@ beside it; the tasks, with what each one does and how it is checked, are in
   servers, a second gateway family, clocks and time distribution, servers, monitors and
   printers, more RedBoxes and media converters, copper patching, station routers; converters as
   records only.
-- **M105 — Those records as library parts.** *`library-parts`; after M104.*
+- **M105 — Those records as library parts.** *`library-parts`; after M104.* **Done (#504,
+  psa-devices 1.29.0):** 14 of the 22 records are parts; 8 are left out, each with its
+  reason in a test (Q159). The research on their open ends is finding 38 (#510).
 
 The audit's other findings (its section 5, rows 1 to 6 and 10 to 12) have no number yet: an MCB
 rating the set lacks crashing the build and the panel editor, the supply check without a design
@@ -2753,7 +2762,7 @@ it.
 list call now runs each substation's checks: about 30 ms for the example workspace, about 165 to
 205 ms with 5 projects and about 680 ms with 20. (a) A `checks_page` variant that takes the
 project the list has already loaded, which removes about two thirds of the added time
-(recommended, planned for `issue-outputs`); (b) the lists send "Not checked" first and fill in
+(recommended, built in #507 and #513: the list takes about half the time); (b) the lists send "Not checked" first and fill in
 afterwards; (c) as built. (2) A project row's count line is (a) the sum over its substations,
 with the project's own errors and its library note counted once (recommended); (b) the worst
 substation's counts; (c) a plain sum. (3) A project whose `project.yaml` does not validate lists
@@ -2838,3 +2847,62 @@ gone from Checks); (c) the shorter "Siemens RST-2228, supply 1", which repeats s
 (2) The branch check's message ("2 A for L2_ESW_A01 PS1: running 0.80 A, floor 2 A; set by
 floor") is pinned by the golden check report: (a) decide it with the engine's other check
 messages (recommended, the polish list's N11.1 to N11.8); (b) reword it now.
+
+**Q159 — The new device classes** (M105, #504; finding 38, #510). *Open; (a) built or planned for
+each.* (1) The cable suggestions name the Panduit cord for an RJ45 link of 2 m or 5 m, as they do
+for fibre: (a) keep it (recommended, built); (b) drop the two cords. (2) The copper patch panel:
+(a) ship it as a patch panel with a tag type of its own, and keep the fibre panel's tag for fibre
+(recommended); (b) with the fibre panel's tag; (c) a new category. (3) The Austin Hughes console
+drawer and KVM, whose 125 V DC option the maker does not document: (a) ship the AC standard
+models, which are fully sourced, and ask the maker for the DC code (recommended); (b) wait for
+the maker; (c) leave them out. (4) The SICAM A8000 CP-8031 as a gateway of its own (it draws 4.2
+W itself; its supply's input power was not found): (a) once that figure is found (recommended);
+(b) now, at the 15 W its existing alternative assumes; (c) keep it only as the SEL-3555's
+alternative. (5) The Cisco IR8340 as a station router: (a) ship it as a switch at EXT with type
+RTR, now that its inrush is settled at 30 A (recommended); (b) at L3, which no row offers; (c)
+keep it only as the FGR-60F's alternative. (6) A serial server's type code: (a) GW, its
+category's (recommended, built); (b) a code of its own. (7) Ordering codes built from Siemens'
+and SEL's ordering structures but not seen on a page: (a) the parts ship with a model name and no
+code (recommended, as now); (b) ship the built codes, flagged unverified; (c) check them against
+the makers' configurators first. (8) The FGR-60F's Cisco alternative carries the supply code
+PWR-RGD-AC-DC-H, which Cisco's data sheet does not list for it: (a) correct it in the example and
+the library, with a rebuild (recommended; no golden value reads it); (b) keep it.
+
+**Q160 — Settings, Home and Project** (M141, #505). *Open; (a) built for each.* (1) A substation
+row's sub-line: (a) none, as Panels and Last changed are columns already (recommended); (b) "3
+panels · changed 12 Nov" under the name in place of the two columns; (c) also record which
+substation a copy came from. (2) The Project page's problems: (a) a list in words, as no single
+substation's Checks holds them all (recommended); (b) one line, as on Settings. (3) The row
+menu's order: (a) Rename…, Create from this…, Delete…, as `components.md` has it (recommended);
+(b) Create from this… first. (4) A main document the register lacks: (a) *The main document is
+"gis01-old", which is not in the register. Pick another.* (recommended); (b) without its name.
+
+**Q161 — An engine stop** (M143 #507, M148 #512). *Open; built as stated.* (1) On Checks and
+Spares a stop reads (a) "The checks stopped inside the app. Nothing was changed." with the
+engine's own sentence under it and *Copy details* (built, on the lead's review: the sentence
+often names what to fix, such as a busbar the library lacks); (b) the sentence in words only,
+with the engine's text behind *Copy details*. (2) Workbook preview, *Suggest cables*, the board
+and Build's refusal still say "The engine stopped: <text>": (a) the same two lines, in a
+follow-up (recommended); (b) leave them. (3) The engine's stops are worded for a developer: (a)
+give them sentences in the engineer's words when the check messages are reworded (recommended,
+with N11.1 to N11.8); (b) leave them.
+
+**Q162 — A row's name in the engine** (M146, #509). *Open; (a) built or planned.* (1) A pin or a
+deletion on Checks is still labelled by make and model, so two rows with one part read alike: (a)
+label it by its row, "Pin on the Panels board, RTAC 2 (SEL SEL-3555)", in a follow-up
+(recommended); (b) leave it. (2) A layout sentence names the row (a) by its label alone, the part
+being on the unit's second line (recommended); (b) with the part in brackets. (3) The waist
+warning for a unit with no tag yet: (a) the label alone (recommended); (b) with its count.
+
+**Q163 — New parts as drafts** (M149, #511). *Open; (a) built for each.* (1) A copy leaves its
+source's note and last change behind: (a) yes, a new part's Review row should not show another
+part's history (recommended); (b) keep the note. (2) A new CSV row whose state cell says
+`released` (a row copied in a spreadsheet): (a) keeps that state, as the person wrote it
+(recommended); (b) is a draft whatever the cell says; (c) keeps it, and the import review says
+"added as released".
+
+**Q164 — The register's "Used by"** (M150, #513). *Open; (a) built for each.* (1) A panel reads
+(a) by its name alone, "PSA Cabinet - 001" (recommended); (b) "panel PSA Cabinet - 001". (2) The
+Remove tooltip (a) names the substation, as it is read on its own (recommended); (b) drops it, as
+the cell does. (3) While the project has errors the cell reads (a) "Not known" (recommended);
+(b) "Not used", as before.
