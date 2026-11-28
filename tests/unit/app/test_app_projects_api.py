@@ -362,6 +362,21 @@ def test_a_dismissed_banner_stays_away_until_another_version_ships(
     assert ok(restarted.library_update())["version"] == "1.27.0"
 
 
+def test_m141_a_dismissal_keeps_the_theme_the_app_saved(
+    app: api.Api, ships: Any, tmp_path: Path
+) -> None:
+    """M141: the banner and the theme (M137) share the app's one settings file."""
+    ships("1.26.0")
+    install_version(app, tmp_path, "1.15.0")
+    assert ok(app.set_theme("dark")) is None
+
+    ok(app.dismiss_library_update(SHIPPED_NAME, "1.26.0"))
+
+    settings = json.loads((tmp_path / "app" / "settings.json").read_text("utf-8"))
+    assert settings == {"theme": "dark", "dismissed_library_updates": {SHIPPED_NAME: "1.26.0"}}
+    assert ok(app.app_info())["theme"] == "dark"
+
+
 def test_a_damaged_settings_file_does_not_hide_the_banner(
     app: api.Api, ships: Any, tmp_path: Path
 ) -> None:
@@ -452,8 +467,46 @@ def test_open_project_with_errors_returns_located_problems(app: api.Api, example
     assert page["project"]["name"] == EXAMPLE_NAME
     assert page["problems"]
     problem = page["problems"][0]
-    assert set(problem) == {"file", "line", "location", "message"}
+    assert set(problem) == {
+        *("file", "line", "location", "message"),
+        *("level", "label", "where", "panel_name"),  # polish-v07 N11.22, as Checks names it
+    }
     assert problem["file"] == str(substation)
+
+
+def test_n11_22_the_project_page_names_a_problem_by_its_field_its_substation_and_its_place(
+    app: api.Api, example: Path
+) -> None:
+    file = example.parent / "substations" / "gis01" / "substation.yaml"
+    file.write_text(file.read_text("utf-8").replace("ied_count: 40", "ied_count: lots"), "utf-8")
+
+    page = ok(app.open_project(str(example)))
+
+    (found,) = [p for p in page["problems"] if p["location"] == "network.ied_count"]
+    assert (found["level"], found["label"], found["where"]) == (
+        "error",
+        "Field IEDs",
+        "GIS Substation, Parts",
+    )
+
+
+def test_n11_22_the_project_page_names_an_unknown_key_by_its_file_and_line(
+    app: api.Api, example: Path
+) -> None:
+    """A key no screen names keeps its key (``location``), its file and its line; a
+    substation's file follows that substation's name."""
+    file = example.parent / "substations" / "gis01" / "substation.yaml"
+    file.write_text(file.read_text("utf-8") + "not_a_field: 1\n", "utf-8")
+    line = len(file.read_text("utf-8").splitlines())
+
+    in_substation = ok(app.open_project(str(example)))["problems"]
+    example.write_text(example.read_text("utf-8") + "libary: 1\n", "utf-8")
+    own = len(example.read_text("utf-8").splitlines())
+    in_project = ok(app.open_project(str(example)))["problems"]
+
+    named = {p["location"]: (p["label"], p["where"]) for p in in_substation + in_project}
+    assert named["not_a_field"] == (None, f"GIS Substation, substation.yaml, line {line}")
+    assert named["libary"] == (None, f"project.yaml, line {own}")
 
 
 def test_a_substation_that_does_not_load_keeps_its_name(app: api.Api, example: Path) -> None:
