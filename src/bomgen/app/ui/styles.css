@@ -489,7 +489,7 @@ body.is-dragging-dev { user-select: none; }
 .dev-flag { display: inline-flex; color: var(--color-action-text); }
 .dev-flag svg.i { width: 12px; height: 12px; }
 .dev-flag--warn { color: var(--color-warning); }  /* M152: a KVM or console pinned away from waist height */
-.dev.is-sel { background: var(--color-action-soft); border-color: var(--color-action); outline: var(--size-focus-ring) solid var(--color-action); outline-offset: -1px; }
+.dev.is-sel { background: var(--color-action-soft); border-color: var(--color-action); }  /* L1.8: never an outline, which is the focus ring; the check marks it */
 .dev.is-partner { border-style: dashed; border-color: var(--color-action-text); background: var(--color-action-faint); }
 .dev.is-pinned { border-color: var(--color-action-text); }
 .dev.is-dragging { opacity: .45; }
@@ -708,7 +708,7 @@ body.is-dragging-dev { user-select: none; }
 .eu { all: unset; box-sizing: border-box; position: absolute; left: 2px; right: 2px; display: flex; align-items: center; gap: 4px; padding: 0 6px; background: var(--color-surface); border: 1px solid var(--color-border-control); border-radius: 3px; font-size: 11.5px; cursor: grab; touch-action: none; overflow: hidden; z-index: 1; }
 .eu:hover { border-color: var(--color-action-text); }
 .eu:focus-visible { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 1px; }
-.eu.is-sel { background: var(--color-action-soft); border-color: var(--color-action); box-shadow: 0 0 0 1px var(--color-action); }
+.eu.is-sel { background: var(--color-action-soft); border-color: var(--color-action); }  /* L1.8: never a ring, which is the focus ring; the check marks it */
 .eu.is-pinned { border-color: var(--color-action-text); }
 .eu.is-off { border-color: var(--color-warning); }
 .eu.is-dragging { opacity: .45; }
@@ -761,6 +761,11 @@ body.is-dragging-dev { user-select: none; }
 /* L1.7: a refused ghost says why, on a hatched fill */
 .elev-ghost.is-bad { display: block; padding: 0 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font-family: var(--font-sans); border-color: var(--color-danger); color: var(--color-danger-text); background: repeating-linear-gradient(-45deg, var(--color-danger-soft) 0 6px, var(--color-surface) 6px 9px); }
 .dp-empty-lede { margin: 4px 0 12px; }  /* L1.28 */
+/* L1.8 (M159): focus is the ring, 2 px outside a unit, so a selected, focused unit shows the ring and the selection */
+.dev:focus-visible, .eu:focus-visible { outline-offset: 2px; }
+/* units touch, so the ring lies on the neighbours: lift the focused one (under the waist line, which comes later) */
+.dev:focus-visible { position: relative; z-index: 1; }
+.eu:focus-visible { z-index: 2; }
 
 /* ---------- Panel editor (polish-v07 L1.27): the screen's former inline styles, each as it looked ---------- */
 .pe-mt-3 { margin-top: var(--space-3); }
