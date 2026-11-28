@@ -30,6 +30,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Library psa-devices 1.23.0: the six Cisco and Moxa `FR-TRAN-SX` alternatives, which are the
+  same orderable items as the `SFP-1G-SX-MM` ones, are obsolete and name their successor. No
+  automatic SFP pick changes (M93, Q80 (a), ADR 0037 item 1 amended).
 - Settings › Design basis › Nameplate text: set the plate text for RedBoxes and media
   converters (ADR 0038).
 - Library psa-devices 1.22.0: a RedBox (Moxa PT-G503-PHR-PTP-HV) and a media converter

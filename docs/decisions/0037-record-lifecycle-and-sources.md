@@ -20,6 +20,10 @@ part states) need one agreed shape for both.
    `released`, so every existing library loads and means what it does today. A shipped library is
    all `released`. `successor` (a `part_id`) is allowed only on an `obsolete` part, must name
    another part of the same library, and is optional there.
+
+   *Amended (Ali, 2026-11-27, Q80 (a), M93):* a shipped library is all `released`, but for a
+   retired duplicate: a part that is the same orderable item as another shipped part may
+   ship as `obsolete` with that part as its `successor`.
 2. **State never changes a BOM.** The generator builds from a part in any state. A picked `draft`
    or `obsolete` part is a warning in Checks (M53), the obsolete one naming its successor. Golden
    values do not move.

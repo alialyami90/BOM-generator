@@ -139,7 +139,7 @@ recommended option on all seven items in another session.
       Decision 2 amendment (logo shrinks to fit, never enlarges); Q98 (a); Q99 (a), which needs a
       new ADR and changes a make name in the golden values; Q101 (a); Q95 to Q97, Q100, Q103 to
       Q105 and Q108 confirmed; Q106, Q107 and Q109 to be built.
-- [ ] Merge drafts #427, #434 and #430, the last as psa-devices 1.23.0.
+- [x] Merge drafts #427, #434 and #430, the last as psa-devices 1.23.0.
 - [ ] Build M88 (`parts-network`), Q98 and Q99 (`device-research`, `library-parts`), Q101, Q106,
       Q107 and Q109.
 - [ ] Release v0.7.0 after all of it (Ali's answer). G1 is small and needs no decision, so it
