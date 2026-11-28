@@ -10,7 +10,7 @@ import contextlib
 import json
 import os
 import sys
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -93,6 +93,8 @@ def project_files(workspace: Path, recent: RecentProjects) -> list[Path]:
 
 
 def _status(errors: int, library_note: str | None) -> dict[str, Any]:
+    """The project's own files, as the rail's Project tail says it (``docs/ui/states.md``
+    5.2): never "Ready", which is a substation's readiness."""
     if errors:
         return {
             "level": "bad",
@@ -100,8 +102,51 @@ def _status(errors: int, library_note: str | None) -> dict[str, Any]:
             "errors": errors,
         }
     if library_note:
-        return {"level": "warn", "text": "Library out of date", "errors": 0}
-    return {"level": "ok", "text": "Ready", "errors": 0}
+        return {"level": "warn", "text": "1 warning", "errors": 0}
+    return {"level": "ok", "text": "No errors", "errors": 0}
+
+
+# The most serious first (docs/ui/states.md 4, "Aggregating for a list"; plan G9).
+WORST_FIRST = ("blocked", "do_not_issue", "could_not_run", "not_checked", "partly_checked", "ready")
+COUNTS = ("errors", "failed", "warnings", "skipped")
+
+
+def substation_readiness(
+    project_file: Path, substation_id: str, store: LibraryStore
+) -> dict[str, Any]:
+    """The readiness Checks gives the substation (``output.readiness``); Checks could not run
+    when its run fails, as the shell says for a failed ``run_checks``."""
+    from bomgen.app.output import checks_page  # output imports this module
+
+    try:
+        readiness: dict[str, Any] = checks_page(project_file, substation_id, store)["readiness"]
+    except Exception:  # one substation's failed run must not hide the list
+        return {"state": "could_not_run", "counts": None}
+    return readiness
+
+
+def worst_readiness(readings: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """A project's readiness: the most serious of its substations', and their counts added up."""
+    if not readings:
+        return {"state": "no_substations", "counts": None}
+    state = min((r["state"] for r in readings), key=WORST_FIRST.index)
+    counted = [r["counts"] for r in readings if r.get("counts")]
+    return {"state": state, "counts": {k: sum(c[k] for c in counted) for k in COUNTS}}
+
+
+def _project_readiness(
+    substations: list[dict[str, Any]], issues: list[Issue], note: str | None
+) -> dict[str, Any]:
+    """The project row: each problem of its files and its library note counted once, though
+    every substation's Checks lists them (states.md 4, "Project files")."""
+    if issues:  # the project does not load, so every substation is blocked
+        counts = dict.fromkeys(COUNTS, 0) | {"errors": len(issues), "warnings": int(bool(note))}
+        return {"state": "blocked", "counts": counts}
+    combined = worst_readiness([s["readiness"] for s in substations])
+    if note and combined["counts"]:
+        counted = sum(1 for s in substations if s["readiness"].get("counts"))
+        combined["counts"]["warnings"] -= max(counted - 1, 0)
+    return combined
 
 
 def project_only(project_file: Path) -> Project | None:
@@ -352,6 +397,9 @@ def summarize(project_file: Path, store: LibraryStore, *, details: bool = False)
     loaded, issues = load_with_issues(project_file, store)
     project = loaded.project if loaded is not None else project_only(project_file)
     note = library_note(project, store) if project is not None else None
+    substations = _substations(project_file, project, loaded, issues)
+    for row in substations:
+        row["readiness"] = substation_readiness(project_file, row["id"], store)
     summary: dict[str, Any] = {
         "id": project.project.id if project else project_file.parent.name,
         "name": project.project.name if project else project_file.parent.name,
@@ -370,8 +418,9 @@ def summarize(project_file: Path, store: LibraryStore, *, details: bool = False)
             if project
             else None
         ),
-        "substations": _substations(project_file, project, loaded, issues),
+        "substations": substations,
         "status": _status(len(issues), note),
+        "readiness": _project_readiness(substations, issues, note),
     }
     if details:
         summary |= {

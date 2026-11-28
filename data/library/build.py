@@ -215,14 +215,30 @@ def _temperatures(records: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any
 
 
 def _tags(device: Any) -> CommentedSeq:
-    """Function tags to find the part by (plan M81): its category, a switch's level and
-    the size of its largest port group."""
+    """Function tags to find the part by (plan M81): its category and a switch's level, then
+    what its fields state (plan M101): its total port count (none on an SFP), each kind of
+    port once (an SFP cage by its speed, "1G SFP"; a fixed port, and the port an SFP
+    serves, by speed and media, "100M MM"), its supply as the part picker writes it, "dual
+    feed" for two supplies, "-40 °C" when rated down to -40 °C, and "rack" at 1 U or more."""
     first, *rest = str(device["category"]).split("_")
     tags = [" ".join([ACRONYMS.get(first, first.capitalize()), *rest])]
     if device["category"] == "network_switch" and device.get("purdue_level"):
         tags.append(f"{device['purdue_level']} switch")
-    if ports := max((group["count"] for group in device.get("ports") or []), default=0):
+    groups = device.get("ports") or []
+    if (ports := sum(group["count"] for group in groups)) and device["category"] != "sfp":
         tags.append(f"{ports}-port")
+    for group in groups:
+        kind = "SFP" if group["kind"] == "sfp_slot" else group["media"]
+        if (port := f"{group['speed']} {kind}") not in tags:
+            tags.append(port)
+    if device.get("supply_type") and device.get("voltage_v"):
+        tags.append(f"{device['voltage_v']} V {'DC' if device['supply_type'] == 'VDC' else 'AC'}")
+    if device.get("power_supplies") == 2:
+        tags.append("dual feed")  # the spec's name for power_supplies 2
+    if (rated := device.get("operating_temp_c")) and rated["min"] <= -40:
+        tags.append("-40 °C")
+    if (device.get("height_u") or 0) >= 1:
+        tags.append("rack")
     node = CommentedSeq(DoubleQuotedScalarString(tag) for tag in tags)
     node.fa.set_flow_style()
     return node
