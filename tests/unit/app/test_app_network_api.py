@@ -306,7 +306,16 @@ def test_a_switch_count_below_the_sizing_gives_the_reason(
     edit(substation, "  l3_uplinks_per_l2: 2\n", "  l3_uplinks_per_l2: 2\n  l1_per_side: 2\n")
     data = page(app, project)
     assert data["plan"] is None
-    assert "fewer than the 3" in data["reason"]
+    # M151 (Q161): the engine's own sentence, which names the count to fix, is the detail
+    assert data["reason"] == "The panel layout stopped inside the app. Nothing was changed."
+    assert data["detail"] == (
+        "L1 switches per side is set to 2, fewer than the 3 the sizing needs: "
+        "40 IED ports per side, 19 usable on each switch"
+    )
+
+
+def test_a_layout_with_no_stop_has_no_detail(app: api.Api, project: Path) -> None:
+    assert page(app, project)["detail"] is None
 
 
 def test_r5_a_desk_part_row_offers_no_panel_or_rack_priority(

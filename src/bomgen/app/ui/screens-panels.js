@@ -35,7 +35,7 @@
     const l = layout();
     if (!l || !l.data) return `<div class="card"><h3>Result</h3><p class="row pv-mt-3"><span class="spinner"></span>Calculating…</p></div>`;
     const d = l.data, p = d.plan;
-    if (!p) return `<div class="card"><h3>Result</h3><p class="muted small pv-mt-2">${esc(d.reason || 'Appears when the IED count and the equipment are set.')}</p>${o.held ? o.held() : ''}</div>`;
+    if (!p) return `<div class="card"><h3>Result</h3><p class="muted small pv-mt-2">${esc(d.reason || 'Appears when the IED count and the equipment are set.')}</p>${d.detail ? `<p class="muted small pv-mt-2">${esc(d.detail)}</p>` : ''}${o.held ? o.held() : ''}</div>`;  // M151: an engine stop's own text under the sentence
     const ring = p.topology === 'ring';
     const count = (key, label, dv, n) => (o.count ? o.count(key, label, dv) : `<span class="dv"><span class="dv-label">${label}</span><span class="dv-val">${n}</span></span>`);
     const [b1, b2] = p.budget, brow = (label, f) => `<tr><td>${label}</td><td class="num">${b1[f]}</td><td class="num">${b2[f]}</td></tr>`;
@@ -82,6 +82,11 @@
       + (warnings.length ? `<div class="pv-mb-3">${banner('warn', `<b>${plural(warnings.length, 'layout warning')}.</b>${issueList(warnings)}`)}</div>` : '');
   };
   ACTIONS['pv-issues'] = () => { showIssues = !showIssues; App.render(); };
+  ACTIONS['pv-layout-copy'] = () => {  // M151
+    const text = `${LAY.data.reason}\n${LAY.data.detail}`;
+    const fallback = () => { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); };
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(fallback).then(() => toast('Copied'));
+  };
 
   SCREENS.panels = () => {
     if (!real()) return `<div class="page">${pageHead('Panels')}<div class="empty"><b>Open a substation first.</b></div></div>`;
@@ -90,7 +95,9 @@
     const l = layout();
     if (!l || !l.data) return `<div class="page">${LAY.error ? pageHead('Panels') + App.failure({ title: 'Could not lay out the panels', doing: 'laying out the panels', error: LAY.error, cache: LAY }) : pageHead('Panels', 'Laying out the panels…')}</div>`;
     const d = l.data;
-    if (d.reason) return `<div class="page">${pageHead('Panels', 'Laid out from the equipment and network.')}${banner('bad', `<b>No layout.</b> ${esc(d.reason)}.`, App.fixButtons(d.problems))}</div>`;
+    /* M151: an engine stop reads as on Checks, the sentence in words with the engine's own text under it */
+    if (d.reason) return `<div class="page">${pageHead('Panels', 'Laid out from the equipment and network.')}${banner('bad', `<b>No layout.</b> ${esc(d.reason)}${d.detail ? `<div class="small muted">${esc(d.detail)}</div>` : '.'}`,
+      `${App.fixButtons(d.problems)}${d.detail ? '<button class="btn btn--ghost btn--sm" data-action="pv-layout-copy">Copy details</button>' : ''}`)}</div>`;
     const t = ['board', 'list'].includes(S.tab.panels) ? S.tab.panels : 'board';
     return `<div class="page page--wide">${pageHead('Panels', d.generated ? 'Placed by the engine from the equipment and network. Drag a device to another panel or position, or pin it where it is. A pair moves together; hold Alt to move one unit.' : 'Laid out by the engine from the equipment and network.', headActions(d))}
       ${tabs('panels', [['board', 'Board'], ['list', 'List']], t, 'Panels view')}

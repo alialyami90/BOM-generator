@@ -2398,6 +2398,60 @@ def test_n11_37_board_problems_print_the_layouts_sentence_without_its_key(
     assert "loose_material" not in html
 
 
+def _m151_layout(reason: str, detail: str | None) -> dict[str, Any]:
+    """A ``substation_layout`` reply with no layout, and why."""
+    data: dict[str, Any] = {"problems": [], "reason": reason, "detail": detail, "generated": False,
+            "reserved_u": None, "plan": None, "panels": [], "issues": [], "overrides": [],
+            "removed": [], "list": []}  # fmt: skip
+    return {"ok": True, "data": data}
+
+
+def test_an_engine_stop_on_the_board_says_so_in_words_and_keeps_the_engines_text(
+    tmp_path: Path,
+) -> None:
+    """M151 (Q161): Panels and the Parts page's Result card say the layout stopped, in words,
+    with the engine's own text under it (here the count to fix); Panels has Copy details."""
+    stopped = _m151_stopped("panel layout")
+    detail = "L1 switches per side is set to 2, fewer than the 3 the sizing needs: 40 IED ports"
+    snaps = _m151_load(
+        tmp_path,
+        ("drag.js", "screens-panels.js"),
+        "#/panels",
+        {"substation_layout": [_m151_layout(stopped, detail)]},
+        ("open", "call:act=m151-card", "call:act=pv-layout-copy"),
+    )
+    html = snaps["open"]["html"]
+    card = next(t for t in snaps["call"]["toasts"] if t.startswith("card:"))
+
+    assert f'<b>No layout.</b> {stopped}<div class="small muted">{detail}</div></div>' in html
+    assert "The engine stopped" not in html
+    assert 'href="#/checks">Open checks</a>' + _M151_COPY.format("pv-layout-copy") in html
+    assert (
+        f'<p class="muted small pv-mt-2">{stopped}</p><p class="muted small pv-mt-2">{detail}</p>'
+        in card
+    )
+    assert snaps["call-last"]["copied"] == [f"{stopped}\n{detail}"]
+    assert any("Copied" in t for t in snaps["call-last"]["toasts"])
+
+
+def test_the_board_with_input_errors_still_says_how_many_and_offers_no_copy(
+    tmp_path: Path,
+) -> None:
+    reply = _m151_layout("2 errors in the input files", None)
+    snaps = _m151_load(
+        tmp_path,
+        ("drag.js", "screens-panels.js"),
+        "#/panels",
+        {"substation_layout": [reply]},
+        ("open", "call:act=m151-card"),
+    )
+    card = next(t for t in snaps["call"]["toasts"] if t.startswith("card:"))
+
+    assert "<b>No layout.</b> 2 errors in the input files.</div>" in snaps["open"]["html"]
+    assert "pv-layout-copy" not in snaps["open"]["html"]
+    assert '<p class="muted small pv-mt-2">2 errors in the input files</p><' in card
+
+
 def test_n11_37_l1_12_the_board_explains_hand_written_panels_once(tmp_path: Path) -> None:
     html = _board_run(_example_layout_replies(tmp_path), "out(board());", tmp_path)
     assert (
@@ -2795,6 +2849,81 @@ def test_g2_workbook_preview_shows_the_failure_block_when_the_preview_cannot_be_
     )
     block = _shows_the_block(snaps, "preview_substation", "Could not build the workbook preview")
     assert 'href="#/checks">Open Checks</a>' in block
+
+
+# M151 (Q161): an engine stop reads as on Checks and Spares on every page
+_M151_DETAIL = "psa1: busbar 'x' is not in the library catalogue"
+_M151_MUTED = f'<div class="small muted">{_M151_DETAIL}</div>'
+_M151_COPY = '<button class="btn btn--ghost btn--sm" data-action="{}">Copy details</button>'
+
+
+def _m151_stopped(what: str) -> str:
+    return f"The {what} stopped inside the app. Nothing was changed."
+
+
+def _m151_load(
+    tmp_path: Path,
+    scripts: tuple[str, ...],
+    route: str,
+    replies: dict[str, list[dict[str, Any]]],
+    steps: tuple[str, ...],
+) -> dict[str, dict[str, Any]]:
+    """``_m143_load`` with two more actions: ``m151-card`` records the Result card among the
+    step's toasts as ``card:<html>``, and ``m151-dialog`` the dialog body that came after
+    the dialog opened, as ``body:<html>`` (the stand-in DOM answers ``.dialog``)."""
+    shim = tmp_path / "m151-act.js"
+    shim.write_text(
+        "const m151Nodes = {}, m151Find = document.querySelector;\n"
+        "document.querySelector = (s) => (/^[.]dialog( [.]body| [.]foot)?$/.test(s)"
+        " ? (m151Nodes[s] ||= fakeNode(s)) : m151Find(s));\n"
+        "App.ACTIONS['m151-card'] = () => { T.toasts.push('card:' + App.network.resultCard()); };\n"
+        "App.ACTIONS['m151-dialog'] = () => {"
+        " T.toasts.push('body:' + m151Nodes['.dialog .body'].innerHTML); };\n",
+        encoding="utf-8",
+    )
+    return _m143_load(tmp_path, (*scripts, str(shim)), route, replies, steps)
+
+
+def test_an_engine_stop_on_workbook_preview_says_so_in_words_and_keeps_the_engines_text(
+    tmp_path: Path,
+) -> None:
+    """M151 (Q161): the sentence in words, then the engine's own text under it, as it often
+    names what to fix; Copy details copies both."""
+    stopped = _m151_stopped("workbook preview")
+    reply = {"ok": True, "data": {"problems": [], "reason": stopped, "detail": _M151_DETAIL}}
+    snaps = _m151_load(
+        tmp_path,
+        ("screens-preview.js",),
+        "#/preview",
+        {"preview_substation": [reply]},
+        ("open", "call:act=wp-copy"),
+    )
+    html = snaps["open"]["html"]
+
+    assert f"<b>No workbook preview.</b> {stopped}{_M151_MUTED}</div>" in html
+    assert "The engine stopped" not in html
+    assert "must be fixed first" not in html
+    assert '<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>' in html
+    assert _M151_COPY.format("wp-copy") in html
+    assert snaps["call"]["copied"] == [f"{stopped}\n{_M151_DETAIL}"]
+    assert any("Copied" in t for t in snaps["call"]["toasts"])
+
+
+def test_workbook_preview_with_input_errors_still_says_they_must_be_fixed_first(
+    tmp_path: Path,
+) -> None:
+    problem = {"level": "error", "file": "s.yaml", "location": "x", "message": "m"}
+    reply = {"ok": True, "data": {"problems": [problem], "reason": "1 error in the input files",
+                                  "detail": None}}  # fmt: skip
+    snaps = _failed_load(
+        tmp_path, ("screens-preview.js",), "#/preview", {"preview_substation": [reply]}
+    )
+    html = snaps["open"]["html"]
+
+    assert (
+        "<b>No workbook preview.</b> 1 error in the input files must be fixed first.</div>" in html
+    )
+    assert "wp-copy" not in html
 
 
 def _m143_row(tag: str, sr: int) -> dict[str, Any]:
@@ -4445,6 +4574,55 @@ def test_suggest_cables_dialog_cable_columns_and_preview_tab() -> None:
     assert ".dialog--wide" in (UI_DIR / "styles.css").read_text(encoding="utf-8")
 
 
+def _m151_suggest(tmp_path: Path, reply: dict[str, Any], *more: str) -> dict[str, dict[str, Any]]:
+    """Opens Suggest cables on ``reply`` and records its body, then runs the ``more`` steps."""
+    return _m151_load(
+        tmp_path,
+        ("screens-loose.js",),
+        "#/home",
+        {"suggest_cables": [reply]},
+        ("open", "call:act=lm-suggest", "call:act=m151-dialog", *more),
+    )
+
+
+def test_an_engine_stop_on_suggest_cables_says_so_in_words_and_keeps_the_engines_text(
+    tmp_path: Path,
+) -> None:
+    """M151 (Q161): the dialog says the suggestions stopped, in words, with the engine's own
+    text under it; Copy details copies both."""
+    stopped = _m151_stopped("cable suggestions")
+    reply = {"ok": True, "data": {"reason": stopped, "detail": _M151_DETAIL, "rows": [],
+                                  "warnings": []}}  # fmt: skip
+    snaps = _m151_suggest(tmp_path, reply)
+    body = next(t for t in snaps["call-last"]["toasts"] if t.startswith("body:"))
+
+    assert f"<b>No suggestions.</b> {stopped}{_M151_MUTED}</div>" in body
+    assert "Nothing was changed.." not in body
+    assert "The engine stopped" not in body
+    assert _M151_COPY.format("lm-suggest-copy") in body
+
+
+def test_suggest_cables_copy_details_copies_the_sentence_and_the_engines_text(
+    tmp_path: Path,
+) -> None:
+    stopped = _m151_stopped("cable suggestions")
+    reply = {"ok": True, "data": {"reason": stopped, "detail": _M151_DETAIL, "rows": [],
+                                  "warnings": []}}  # fmt: skip
+    snaps = _m151_suggest(tmp_path, reply, "call:act=lm-suggest-copy")
+
+    assert snaps["call-last"]["copied"] == [f"{stopped}\n{_M151_DETAIL}"]
+    assert any("Copied" in t for t in snaps["call-last"]["toasts"])
+
+
+def test_suggest_cables_that_cannot_be_read_still_says_why_with_no_copy(tmp_path: Path) -> None:
+    refused = {"ok": False, "error": {"kind": "project_invalid", "message": "Fix the files."}}
+    snaps = _m151_suggest(tmp_path, refused)
+    body = next(t for t in snaps["call-last"]["toasts"] if t.startswith("body:"))
+
+    assert "<b>No suggestions.</b> Fix the files.</div>" in body
+    assert "lm-suggest-copy" not in body
+
+
 def test_project_has_a_vendor_lists_tab() -> None:
     """Plan M53b: the tab, its dialog and the two endpoints."""
     proj = (UI_DIR / "screens-projects.js").read_text(encoding="utf-8")
@@ -4988,6 +5166,41 @@ def test_l1_11_a_blocked_build_points_its_buttons_at_the_banner(tmp_path: Path) 
     assert '<div id="b-readiness"><div class="banner banner--bad" role="alert">' in html
     assert 'data-action="build-run" aria-describedby="b-draft-does b-readiness" disabled' in html
     assert 'data-action="build-issue" aria-describedby="b-issue-does b-readiness" disabled' in html
+
+
+def _m151_build(tmp_path: Path, error: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Build a draft, refused with ``error``, then its Copy details."""
+    return _m143_load(
+        tmp_path,
+        ("screens-verify.js",),
+        "#/build",
+        {"build_target": [BUILD_TARGET], "run_checks": [CHECKS_PAGE],
+         "build_workbook": [{"ok": False, "error": error}]},
+        ("open", "call:act=build-run", "call:act=build-copy"),
+    )  # fmt: skip
+
+
+def test_an_engine_stop_on_build_says_so_in_words_and_keeps_the_engines_text(
+    tmp_path: Path,
+) -> None:
+    """M151 (Q161): the refusal's first line is the sentence, its second the engine's own
+    text, shown under it as on Checks; Copy details copies both."""
+    stopped = _m151_stopped("build")
+    snaps = _m151_build(tmp_path, {"kind": "engine", "message": f"{stopped}\n{_M151_DETAIL}"})
+    html = snaps["call"]["html"]
+
+    assert f"<b>The workbook was not written.</b> {stopped}{_M151_MUTED}</div>" in html
+    assert _M151_COPY.format("build-copy") in html
+    assert "The engine stopped" not in html
+    assert snaps["call-last"]["copied"] == [f"{stopped}\n{_M151_DETAIL}"]
+
+
+def test_a_build_refused_for_another_reason_still_says_it_on_one_line(tmp_path: Path) -> None:
+    message = "The workbook was not written: disk full"
+    html = _m151_build(tmp_path, {"kind": "write", "message": message})["call"]["html"]
+
+    assert f"<b>The workbook was not written.</b> {message}</div></div>" in html
+    assert "build-copy" not in html
     assert "Unavailable until" not in html
 
 

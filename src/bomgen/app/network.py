@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from bomgen.app.device_preview import row_names, unit_name
-from bomgen.app.output import problems_of
+from bomgen.app.output import problems_of, stopped
 from bomgen.app.substations import layout_message, resolve
 from bomgen.engine.errors import EngineError
 from bomgen.engine.layout import (
@@ -215,11 +215,13 @@ def _network(loaded: LoadedSubstation, page: dict[str, Any]) -> None:
 
 
 def layout_page(project_file: Path, substation_id: str, store: LibraryStore) -> dict[str, Any]:
-    """The engine's sizing and layout for one substation, or why there is none."""
+    """The engine's sizing and layout for one substation, or why there is none; for an
+    engine stop ``detail`` holds the engine's own text."""
     found = resolve(project_file, substation_id, store)
     page: dict[str, Any] = {
         "problems": problems_of(project_file, found, store),
         "reason": None,
+        "detail": None,
         "generated": False,
         "reserved_u": None,
         "plan": None,
@@ -259,5 +261,6 @@ def layout_page(project_file: Path, substation_id: str, store: LibraryStore) -> 
     try:
         _network(loaded, page)
     except EngineError as exc:
-        page["reason"] = f"The engine stopped: {exc}"
+        page["reason"] = stopped("panel layout")  # M151: as on Checks
+        page["detail"] = str(exc)
     return page

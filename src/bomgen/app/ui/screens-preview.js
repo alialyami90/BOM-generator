@@ -40,9 +40,10 @@
     const d = p.data;
     if (viewKey !== p.key) { grp = 'all'; q = ''; viewKey = p.key; }  // each substation opens unfiltered
     const errors = d.problems.filter((x) => x.level === 'error').length;
-    if (d.reason) {
+    if (d.reason) {  // M151: an engine stop reads as on Checks, the sentence in words with the engine's own text under it
       return `<div class="page">${pageHead('Workbook preview', 'What the workbook will contain.')}
-        ${banner('bad', `<b>No workbook preview.</b> ${esc(d.reason)}${errors ? ' must be fixed first' : ''}.`, '<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>')}</div>`;
+        ${banner('bad', `<b>No workbook preview.</b> ${esc(d.reason)}${d.detail ? `<div class="small muted">${esc(d.detail)}</div>` : `${errors ? ' must be fixed first' : ''}.`}`,
+          `<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>${d.detail ? '<button class="btn btn--ghost btn--sm" data-action="wp-copy">Copy details</button>' : ''}`)}</div>`;
     }
     // polish-v07 N17.13: a cabinet sheet's tab is its sheet number, muted, and the panel's name, cut at
     // 24 characters with the full name as its title; the strip scrolls
@@ -113,6 +114,11 @@
       <div class="row wp-foot"><span class="muted small">${plural(p.rows.length, 'row')} · Groups (A to H) and the HWIO column are for review. The issued sheet shows neither, and the HWIO column is hidden in the workbook.</span><span class="muted small">${loose ? 'HWIO total' : 'Panel HWIO total'}: <b>${p.hwio_total}</b></span></div>`;
   }
   ACTIONS['pv-grp'] = (el) => { grp = el.value; App.render(); };
+  ACTIONS['wp-copy'] = () => {
+    const text = `${P.data.reason}\n${P.data.detail}`;
+    const fallback = () => { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); };
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(fallback).then(() => toast('Copied'));
+  };
   /* plan M79: marks are stored on the substation until Build as issued records them */
   const same = (m, tag) => (m.panel_id || null) === markPanel && m.tag === tag;
   function saveMarks(marks, done) {
