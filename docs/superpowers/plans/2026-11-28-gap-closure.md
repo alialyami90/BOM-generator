@@ -12,9 +12,10 @@ This is the one list to follow. It folds four documents together:
 | **M101–M105** | [Library expansion plan](2026-11-27-library-expansion.md) | 5 milestones |
 | **UI** + item | UI critique of 2026-11-27, made with the impeccable skill. It is a [Claude Doc](https://claude.ai/artifact/1L2BJcDufh9zQxz3eKbJ5i), not a file in this repo, so section 7 lists its 46 items by title | 10 Major, 24 Medium, 12 Minor |
 
-**Nothing here is started.** Ali said of the UI work "do not change anything until I say so" and
-"I will delegate work later". The same holds for this list: no agent is dispatched and no code is
-changed until Ali picks items.
+**Started on 2026-11-28.** Ali had said of the UI work "do not change anything until I say so"
+and "I will delegate work later". On 2026-11-28 he said "Start work on NEXT.md points" and "I
+want everything to be closed": the lead works through this list in order, from step 0, with
+the decisions of section 3 on their recommended answers until he answers otherwise.
 
 **How to use it.** Section 4 is the must-do list, in the order to do it. The PR that closes an
 item ticks its box and adds its number. An item gets its milestone number (M106 on) when Ali
@@ -130,9 +131,10 @@ Device preview is renamed "Panel layout" (Ali, 2026-11-27, UI items 2, 14 and 15
 ### Step 0. Decided on 2026-11-27, still open
 
 Not from the audit or the critique, but everything below is sequenced after it. Ali chose the
-recommended option on all seven items in another session. Nothing is recorded or merged yet.
+recommended option on all seven items in another session.
 
-- [ ] Record the answers in `docs/plan.md` and the ADRs: ADR 0041 accepted with (i)(a) and
+- [x] Record the answers in `docs/plan.md` and the ADRs (#445; the amendments to ADRs 0013,
+      0037 and 0039 land with their drafts, and ADR 0043 is the new one): ADR 0041 accepted with (i)(a) and
       (ii)(a); M94's R5 amendment and Q102 (a); Q80 (a) and the ADR 0037 amendment; the ADR 0039
       Decision 2 amendment (logo shrinks to fit, never enlarges); Q98 (a); Q99 (a), which needs a
       new ADR and changes a make name in the golden values; Q101 (a); Q95 to Q97, Q100, Q103 to
@@ -312,7 +314,8 @@ This step uses other agents than steps 1 and 2, so it can run beside them from t
 ### Actions only Ali can take
 
 - [ ] Answer D1 to D6 (section 3), or leave them on the recommendation.
-- [ ] Say which items to start, and in what batches.
+- [x] Say which items to start, and in what batches. *All of them, in this list's order
+      (2026-11-28).*
 - [ ] Confirm G5's symptom in the installed app: type in a field on Settings, press Tab, and say
       where the focus goes.
 - [ ] Check G7 at 125 %, 150 % and 175 % Windows scaling once it is built.

@@ -1479,6 +1479,8 @@ One PR each, test first, golden values unchanged. Each entry names the agent tha
   choice from any derived part. ADR 0041 amends that rule: `sfp` on any row whose generated port
   plan has fibre. Size M. Starts after Ali accepts the ADR. *ADR 0041 drafted 2026-11-21*
   (Proposed), with two questions: an unused choice, and the quantity on such a row.
+  *ADR 0041 accepted (Ali, 2026-11-27):* (i) (a) a choice nothing uses is kept and Checks
+  warns; (ii) (a) the quantity is typed as on a switch (M87). To build.
 - **M89 — The L2 link only on networked rows.** *`parts-network`, with `panel-detailing` for the
   Ports tab; Q75, Q78, Q79.* **Done (#402, #404).** On Parts: `io/parts_edit.has_l2_link` is the rule: a written
   link always; never a sized switch or the patch panel; else the part's category (the seeded
@@ -1527,6 +1529,8 @@ One PR each, test first, golden values unchanged. Each entry names the agent tha
   set (all three held the same six categories). The two cable-manager sets were checked: adding
   the firewall to `engine/network.py`'s, which hand-written panels use, moves three golden tests
   (psa1 and psa2 would get 10 cable managers, not the workbook's 9), so it waits for Q101.
+  *Q101 answered (a) on 2026-11-27:* one rule, the layout's, everywhere; the example's
+  firewall rows set `cable_manager: false`, so the golden values hold. To build.
 - **M93 — Duplicate parts retired, data defects fixed.** *`device-research`, then `library-parts`;
   Q80.* Point 4. Found in psa-devices 1.17.0: 7 groups of true duplicates (six `FR-TRAN-SX.*` and
   `SFP-1G-SX-MM.*` pairs, and `FGR-60F.MOXA-MID` with `-HIGH`); 12 groups where one orderable item
@@ -1541,6 +1545,8 @@ One PR each, test first, golden values unchanged. Each entry names the agent tha
   1.20.0. Retiring the six `FR-TRAN-SX.*` duplicates is a draft PR (psa-devices 1.21.0): it
   contradicts ADR 0037 item 1 ("a shipped library is all released") and Q80 is open, so it
   waits for Ali. Q98 (FGR-60F Moxa high) and Q99 (the RUGGEDCOM make) are open.
+  *Answered 2026-11-27:* Q80 (a) with the ADR 0037 amendment, so the draft merges as
+  psa-devices 1.23.0; Q98 (a) and Q99 (a), with ADR 0043, to build.
 - **M96 — One port plan per row.** *`panel-layout`, then `parts-network`.* Found under M83 and
   confirmed on a copy of `examples/`: the generated port plans are keyed by part id
   (`engine/layout.py` `_port_plans`), and `engine/network.py` `port_plan()` reads them by tag,
@@ -1646,9 +1652,10 @@ running the tests, so the suite had never run on the one system the app ships fo
 
 [`2026-11-28-gap-closure`](superpowers/plans/2026-11-28-gap-closure.md) orders all the open work
 from the audit, the workflow review, the library expansion below and the UI critique of
-2026-11-27: 20 must-do items (G1 to G20), then "Next" and "Later". *Proposed; nothing is
-dispatched until Ali picks items.* An item gets its milestone number (M106 on) when he does, and
-each of its decisions (D1 to D15) becomes a section 6 question when he answers.
+2026-11-27: 20 must-do items (G1 to G20), then "Next" and "Later". *Started 2026-11-28:* Ali
+asked for all of it to be closed ("I want everything to be closed"), from step 0 on. An item
+gets its milestone number (M106 on) when it is dispatched. Its decisions (D1 to D15) stay on the
+recommended answer, and each becomes a section 6 question when Ali answers it.
 
 ### M101–M105 — Library expansion (audit of 2026-11-27)
 
@@ -1656,8 +1663,8 @@ Ali asked on 2026-11-27 for a deep audit and a task for the library builder. The
 [`2026-11-27-repo-audit`](superpowers/specs/2026-11-27-repo-audit.md), with the workflow review
 [`2026-11-27-workflow-review-after-v0.6`](superpowers/specs/2026-11-27-workflow-review-after-v0.6.md)
 beside it; the tasks, with what each one does and how it is checked, are in
-[`2026-11-27-library-expansion`](superpowers/plans/2026-11-27-library-expansion.md). **Proposed;
-nothing is dispatched until Ali says go.** Golden values unchanged; new parts go in
+[`2026-11-27-library-expansion`](superpowers/plans/2026-11-27-library-expansion.md). **Started
+2026-11-28 with the gap closure (Ali: "I want everything to be closed").** Golden values unchanged; new parts go in
 `data/library/additions.yaml`. Q110–Q113 are on their recommended answers until Ali answers.
 
 - **M101 — Function tags from what a part already states.** *`library-parts`.* Ports by speed and
@@ -2185,7 +2192,8 @@ engineering workstation or DA server row is seeded 1 x 1G MM, so each adds a fib
 switch; the M31 design left this for Ali to confirm. (a) RJ45, no SFP (recommended: the library's
 workstations list no fibre port). (b) Keep MM.
 
-**Q80 — Parts that are the same orderable item** (M93). *Open.* (a) Keep the parts that are one
+**Q80 — Parts that are the same orderable item** (M93). *Answered (Ali, 2026-11-27): (a),
+with ADR 0037 item 1 amended so a retired duplicate with a successor may ship (#430).* (a) Keep the parts that are one
 item copied per role, show each once (M83, M84), and retire the 7 true duplicates with a
 successor once research confirms them (recommended). (b) Merge the role copies into one part
 and move the role's values to the equipment row (a large change with its own ADR; it touches
@@ -2283,7 +2291,7 @@ pick silently. (a) Not now; the tier holds for today's data (recommended). (b) A
 `operating_temp_c` to `DeviceType` (ADR, `library-parts` and the data) and key the pick on it
 (chosen).
 
-**Q95 — Port-plan keys in a generated panel file** (M96). *Open; (a) built.* The layout keys a
+**Q95 — Port-plan keys in a generated panel file** (M96). *Answered (Ali, 2026-11-27): (a), as built.* The layout keys a
 row that shares its part with another row of the panel by the row's BOM tag, which the file does
 not write, so the loader's key check refused the file. (a) Skip the key check for
 `generated: true` files, which the layout rewrites on every build (recommended, built). (b) Also
@@ -2291,37 +2299,37 @@ accept the panel's expanded row tags (the check then needs the substation's tagg
 the plan on each row, a `port_plan` field on `DeviceInstance` (a model and schema change; the
 golden plans would move).
 
-**Q96 — Rows of one part with no tag or the same tag** (M96). *Open; (a) built.* Two rows of one
+**Q96 — Rows of one part with no tag or the same tag** (M96). *Answered (Ali, 2026-11-27): (a), as built.* Two rows of one
 part in a panel that have no tag of their own, or the same written tag, cannot be told apart, so
 they still share the merged plan. (a) Keep them merged, a rare case (recommended, built). (b)
 Report it as a layout issue.
 
-**Q97 — One device with two rows in a panel on the Ports tab** (M96). *Open; (a) built.* After a
+**Q97 — One device with two rows in a panel on the Ports tab** (M96). *Answered (Ali, 2026-11-27): (a), as built.* After a
 move override one device can have two rows in a panel, each with its own plan. (a) Each section's
 heading shows the row's BOM tag; the edit table shows only in the device's first section, the
 second reads "Edited above" with its own engine lines (recommended, built). (b) Two sections
 with the same heading and the edit table twice. (c) Merge the rows into one section showing the
 combined plan.
 
-**Q98 — The FGR-60F Moxa high tier** (M93). *Open; nothing changed.* `FGR-60F.MOXA-MID` and
+**Q98 — The FGR-60F Moxa high tier** (M93). *Answered (Ali, 2026-11-27): (a); to build.* `FGR-60F.MOXA-MID` and
 `-HIGH` are the same hardware (EDR-G9010-VPN-2MGSFP-HV-T); HIGH adds only the MXsecurity licence,
 which its ordering code leaves out (finding 33). (a) Keep it and add the licence,
 `+ LIC-MXsecurity-NEW-XN-SR`, to its code (recommended by the research; the IPS licence SKU is
 not confirmed). (b) Retire it with successor `FGR-60F.MOXA-MID`, as Q80 (a) reads.
 
-**Q99 — The make name of the RUGGEDCOM family** (M93). *Open; nothing changed.* Five originals
+**Q99 — The make name of the RUGGEDCOM family** (M93). *Answered (Ali, 2026-11-27): (a), ADR 0043; to build.* Five originals
 say `Ruggedcom` (RST2228-L2, RST2228-L1-24MM and the three SFPs), thirty other parts `Siemens`;
 the data sheets name Siemens as maker (finding 33). (a) `Siemens` everywhere, RUGGEDCOM kept in
 the model (recommended by the research; the example library, the golden values in
 `tests/golden/expected_groups_a_d.py` and a UI test change together, so it needs an ADR).
 (b) `Ruggedcom` for the whole family. (c) Leave it.
 
-**Q100 — The equipment role on a generated panel row** (M96). *Open; (a) built.* The panel row
+**Q100 — The equipment role on a generated panel row** (M96). *Answered (Ali, 2026-11-27): (a), as built.* The panel row
 has no role, so the cable suggestions take an L2 plan to be an L2 part's or any plan with L3
 uplinks; only `l3_uplinks_per_l2: 0` with an L1 part on the L2 row misreads it. (a) Not now
 (recommended, built). (b) The layout writes a role on each `DeviceInstance` (a model change).
 
-**Q101 — A firewall's cable manager in a hand-written panel** (M92). *Open; nothing changed.* A
+**Q101 — A firewall's cable manager in a hand-written panel** (M92). *Answered (Ali, 2026-11-27): (a); to build.* A
 generated panel gives a firewall a 1U cable manager (`engine/layout.py` `CABLE_MANAGED`, spec
 "Automatic panel layout"); a hand-written panel does not (`engine/network.py` `CABLE_MANAGED`,
 spec "Cable managers: 9 per network cabinet"). The example's psa1 and psa2 are hand-written and
@@ -2332,35 +2340,32 @@ hand-written panel with a firewall gains a cable manager). (b) Keep the two rule
 the spec. (c) The layout's rule drops the firewall too (generated panels lose one cable manager
 per firewall).
 
-**Q103 — An external link through the firewall in the cable suggestions** (M100). *Open; (a)
-built.* (a) No change: the suggestion stays switch to outside, the firewall's own cords come
+**Q103 — An external link through the firewall in the cable suggestions** (M100). *Answered (Ali, 2026-11-27): (a), as built.* (a) No change: the suggestion stays switch to outside, the firewall's own cords come
 from its port plan (recommended). (b) Two cords: switch to firewall in the cabinet, firewall to
 outside at the link's length. (c) The cord starts from the firewall.
 
-**Q104 — A rule and an override for the socket's breaker** (socket pick list). *Open; (a)
-built.* The Aux PS breaker is `aux_socket_a` unless a chosen socket part with AC watts needs
+**Q104 — A rule and an override for the socket's breaker** (socket pick list). *Answered (Ali, 2026-11-27): (a), as built.* The Aux PS breaker is `aux_socket_a` unless a chosen socket part with AC watts needs
 more. (a) Not now: no shipped socket gives watts (recommended). (b) A `socket` entry in the
 breaker ratings with its rule, registered in `engine/overrides.py`.
 
-**Q105 — Does choosing a socket fit one?** (socket pick list). *Open; (a) built.* (a) No:
+**Q105 — Does choosing a socket fit one?** (socket pick list). *Answered (Ali, 2026-11-27): (a), as built.* (a) No:
 `aux_socket_a` still decides whether a panel has a socket, so a choice shared by all generated
 panels adds none (recommended). (b) Yes: a chosen socket implies one, its rating from a
 catalogue entry naming the part.
 
-**Q106 — The source an alternative's power cites** (finding 30). *Open; nothing changed.* An
+**Q106 — The source an alternative's power cites** (finding 30). *Answered (Ali, 2026-11-27): (a); to build.* An
 alternative's power cites its tier's `url`, usually a shop or product page, not the document its
 `power_note` names. (a) Later, a small PR: cite the `sources` entry the note names, or a
 `power_source` key on the tier (recommended). (b) Leave it.
 
 **Q107 — An alternative's inrush with `inrush_basis: datasheet` but `verified: false`** (finding
-30). *Open; nothing changed.* It is shown as assumed. (a) Cite inrush by `inrush_basis`, as
+30). *Answered (Ali, 2026-11-27): (a); to build.* It is shown as assumed. (a) Cite inrush by `inrush_basis`, as
 power is by `power_basis` (recommended). (b) Keep `verified` as the gate.
 
-**Q108 — The Purdue level of the RedBox and media converter parts** (finding 34). *Open; (a)
-built.* It sets the tag (`PSA1-L2-MC-A01`). (a) L2: they link to the L2 switches, like the
+**Q108 — The Purdue level of the RedBox and media converter parts** (finding 34). *Answered (Ali, 2026-11-27): (a), as built.* It sets the tag (`PSA1-L2-MC-A01`). (a) L2: they link to the L2 switches, like the
 gateway (recommended, built). (b) No level (`PSA1-RBX`). (c) L1 for the media converter.
 
-**Q109 — The default L2 speed of a media converter row** (finding 34). *Open; nothing changed.*
+**Q109 — The default L2 speed of a media converter row** (finding 34). *Answered (Ali, 2026-11-27): (a); to build.*
 ADR 0038 starts the row at 1G MM; the shipped RMC41 is 100M. (a) Take it from the part's fibre
 port (`io/parts_edit.py`; recommended). (b) Keep 1G, set by hand.
 
