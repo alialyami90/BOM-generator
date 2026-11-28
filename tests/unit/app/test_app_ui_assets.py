@@ -1682,9 +1682,12 @@ def test_design_basis_sets_the_nameplate_text_of_a_redbox_and_a_media_converter(
 
 
 def test_a_refused_mcb_rating_is_shown_on_its_field_when_the_panel_opens() -> None:
-    """Plan M106: the page's refused ratings become the hand-written form's field messages,
-    keyed as the form keys the option and the housekeeping branch rating."""
+    """Plan M106: the page's refused ratings become the field messages of the panel's form,
+    the hand-written one's or the generated panels' (scoped all or by number), keyed as the
+    form keys the option and the housekeeping branch rating."""
     editor = (UI_DIR / "screens-panel-editor.js").read_text(encoding="utf-8")
     assert "PE.page = p; seedRefused(p);" in editor
-    assert "`hk.${r.path.slice(2).join('.')}` : `o.${r.path[1]}`" in editor
-    assert "HD.errors[k] = r.message" in editor
+    assert "D = gen ? PD : HD" in editor
+    assert "`${all ? 'all' : r.path[2]}.`" in editor
+    assert "`hk.${scope}${f.slice(1).join('.')}` : `o.${scope}${f[0]}`" in editor
+    assert "D.errors[k] = r.message" in editor

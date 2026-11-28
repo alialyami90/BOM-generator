@@ -24,7 +24,14 @@ from bomgen.models.library import (
 )
 from bomgen.models.panel import Panel, PanelMirror
 from bomgen.models.project import Project, RegisterEntry
-from bomgen.models.substation import Equipment, EquipmentRole, PairMove, Substation, UnitRef
+from bomgen.models.substation import (
+    Equipment,
+    EquipmentRole,
+    GeneratedPanels,
+    PairMove,
+    Substation,
+    UnitRef,
+)
 
 # The parts a cable_manager choice may switch on or off (ADR 0013, amended)
 NETWORK_DEVICES = frozenset(
@@ -187,21 +194,33 @@ BRANCH_LABELS: dict[str, str] = {
 }
 
 
+ALL_GENERATED = "All generated panels"  # the name of the options they share
+
+
+def generated_name(generated: GeneratedPanels, loc: Loc) -> str:
+    """Who ``generated_panels.options`` (every panel) or ``options_by_panel.<n>`` speaks for."""
+    return generated.cabinet_name.format(n=loc[-1]) if len(loc) == 3 else ALL_GENERATED
+
+
 def rating_issues(
-    source: YamlSource, name: str, options: Mapping[str, object], library: Library
+    source: YamlSource,
+    name: str,
+    options: Mapping[str, object],
+    library: Library,
+    prefix: Loc = ("options",),
 ) -> list[Issue]:
-    """Each MCB rating in ``options`` that its catalogue set lacks (plan M106), in the
-    engineer's words: the panel's name, the field's label and the set's ratings."""
+    """Each MCB rating in ``options`` (found at ``prefix`` in ``source``) that its catalogue
+    set lacks (plan M106), in the engineer's words: the panel's name, the field's label and
+    the set's ratings."""
     catalogues = library.catalogues
     found: list[tuple[Loc, str, bool, object]] = [
-        (("options", key), label, dc, options.get(key))
-        for key, (label, dc) in RATING_FIELDS.items()
+        ((*prefix, key), label, dc, options.get(key)) for key, (label, dc) in RATING_FIELDS.items()
     ]
     housekeeping = options.get("housekeeping")
     branches = housekeeping.get("branch_ratings") if isinstance(housekeeping, Mapping) else None
     if isinstance(branches, Mapping):
         for load, label in BRANCH_LABELS.items():
-            loc: Loc = ("options", "housekeeping", "branch_ratings", load)
+            loc: Loc = (*prefix, "housekeeping", "branch_ratings", load)
             found.append((loc, label, False, branches.get(load)))
     issues: list[Issue] = []
     for loc, label, dc, rating in found:

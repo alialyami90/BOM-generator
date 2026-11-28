@@ -8,6 +8,7 @@ their port plans are the equipment rows' with the BOM lines the engine made of t
 from __future__ import annotations
 
 import dataclasses
+import re
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -167,16 +168,27 @@ def part_list(loaded: LoadedSubstation) -> list[dict[str, str]]:
     ]
 
 
+RATING_AT = re.compile(r"(options|generated_panels\.options(?:_by_panel\[(\d+)\])?)\.(.+)")
+
+
 def _rating_path(location: str) -> Loc | None:
-    """The path of a panel file's MCB rating field at ``location``, else None."""
-    path = tuple(location.split("."))
-    if path[:1] != ("options",):
+    """The path of an MCB rating field at ``location``: a panel file's ``options``, or the
+    generated panels' shared ``options`` or ``options_by_panel[n]`` in substation.yaml."""
+    match = RATING_AT.fullmatch(location)
+    if match is None:
         return None
-    if len(path) == 2 and path[1] in RATING_FIELDS:
-        return path
-    if len(path) == 4 and path[1:3] == ("housekeeping", "branch_ratings"):
-        return path
-    return None
+    head, number, rest = match.groups()
+    field = tuple(rest.split("."))
+    if not (
+        (len(field) == 1 and field[0] in RATING_FIELDS)
+        or (len(field) == 3 and field[:2] == ("housekeeping", "branch_ratings"))
+    ):
+        return None
+    if head == "options":
+        return ("options", *field)
+    if number is None:
+        return ("generated_panels", "options", *field)
+    return ("generated_panels", "options_by_panel", int(number), *field)
 
 
 def _without_refused_ratings(
@@ -203,27 +215,38 @@ def _without_refused_ratings(
 
 
 def _written_ratings(
-    options: list[dict[str, Any]], refused: list[tuple[Issue, Loc]], file: Path
+    options: list[dict[str, Any]],
+    refused: list[tuple[Issue, Loc]],
+    file: Path,
+    number: int | None,
 ) -> list[dict[str, Any]]:
-    """This panel's refused ratings with their messages; ``options`` show them as written."""
+    """This panel's refused ratings with their messages; ``options`` show them as written.
+    ``file`` holds the panel's options: its own file, or substation.yaml for generated panel
+    ``number``, whose shared options and its own count, not another panel's."""
     data = read_yaml(file).data
     rows = {o["key"]: o for o in options}
     found = []
     for issue, path in refused:
-        if issue.file.resolve() != file.resolve():
+        shared = path[:2] == ("generated_panels", "options")
+        if issue.file.resolve() != file.resolve() or (
+            number is not None and not shared and path[2] != number
+        ):
             continue
         value: Any = data
         for key in path:
             value = value[key]
         found.append({"path": list(path), "value": value, "message": issue.message})
-        row = rows.get(path[1])
+        field = path[1:] if number is None else path[2:] if shared else path[3:]
+        row = rows.get(str(field[0]))
         if row is None:
             continue
-        row["own"] = True
-        if len(path) == 2:
-            row["value"] = value
-        else:
-            row["value"].setdefault(path[2], {})[path[3]] = value
+        columns = ["shared", *([] if row["own"] else ["value"])] if shared else ["value"]
+        row["own"] = row["own"] or not shared
+        for column in columns:
+            if len(field) == 1:
+                row[column] = value
+            else:
+                row[column].setdefault(field[1], {})[field[2]] = value
     return found
 
 
@@ -427,8 +450,10 @@ def panel_page(
         "parts": [] if board else part_list(loaded),
         "yaml": file.read_text(encoding="utf-8"),
     }
-    if refused:  # a generated panel's options are the substation's, so only the message
-        page["refused"] = _written_ratings([] if board else page["options"], refused, file)
+    if refused:  # a generated panel's options are substation.yaml's (plan M50)
+        held = loaded.file if board else file
+        number = board["number"] if board else None
+        page["refused"] = _written_ratings(page["options"], refused, held, number)
     return page
 
 

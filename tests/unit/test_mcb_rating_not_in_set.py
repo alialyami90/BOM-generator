@@ -3,7 +3,8 @@
 The example's MCB sets have 1, 2, 6, 10 and 16 A. A rating of 7 A typed into one of the four
 rating fields of a panel is refused by ``bomgen validate`` and by the panel editor's field
 check, ``bomgen build`` says so in one located line, and a file that already holds the value
-still opens in the panel editor with the message on the field.
+still opens in the panel editor with the message on the field. The same holds for the
+generated panels' shared options and one panel's own (``options_by_panel``) in substation.yaml.
 """
 
 import json
@@ -126,3 +127,83 @@ def test_a_housekeeping_branch_rating_the_ac_set_lacks_is_refused(
         f"(Acti9 2P); {RATINGS}"
     )
     assert_refused(app, project, ("options", "housekeeping", "branch_ratings", "fan"), message)
+
+
+# --- the generated panels' options in substation.yaml: shared, or one panel's own ---
+
+FIELDS = [
+    (("main_mcb_override_a",), "Main MCB rating", "DC"),
+    (("dc_spare_rating_a",), "DC spare rating", "DC"),
+    (("ac_spare_rating_a",), "AC spare rating", "AC"),
+    (("housekeeping", "branch_ratings", "fan"), "Fan and thermostat breaker rating", "AC"),
+]
+
+
+@pytest.fixture
+def generated(app: api.Api, project: Path) -> Path:
+    """The example laid out: psa1 and psa2 generated, ws hand-written (manual)."""
+    file = project.parent / "substations" / "gis01" / "substation.yaml"
+    text = file.read_text("utf-8")
+    file.write_text(text[: text.index("\nloose_material:") + 1], "utf-8")  # fed from psa3
+    ok(app.generate_panels(str(project), "gis01"))
+    return project
+
+
+def assert_generated_refused(
+    app: api.Api, project: Path, path: tuple[str | int, ...], message: str
+) -> None:
+    file = project.parent / "substations" / "gis01" / "substation.yaml"
+    location = ".".join(str(k) for k in path).replace(".options_by_panel.1", ".options_by_panel[1]")
+
+    # the field check the panel editor uses answers before anything is written
+    assert ok(app.check_substation_field(str(project), "gis01", list(path), 7)) == message
+    before = file.read_text(encoding="utf-8")
+
+    data = load_text(before)
+    node = data
+    for key in path[:-1]:
+        node = child_map(node, key)
+    set_entry(node, path[-1], 7)
+    file.write_text(dump_text(data), encoding="utf-8")
+
+    # bomgen validate refuses it in one located line naming the file and the key
+    result = CliRunner().invoke(cli, ["validate", str(project)])
+    assert result.exit_code == 1
+    problems = [line for line in result.stderr.splitlines() if "problem(s) found" not in line]
+    assert len(problems) == 1
+    assert problems[0].startswith(f"{file.as_posix()}:")
+    assert problems[0].endswith(f": {location}: {message}")
+
+    # the generated panel's editor opens, with the message on the field and no engine stop
+    page = ok(app.panel_page(str(project), "gis01", "psa1"))
+    assert page["panel"]["generated"] is True
+    assert page["engine_error"] is None
+    assert page["refused"] == [{"path": list(path), "value": 7, "message": message}]
+    options = {o["key"]: o for o in page["options"]}
+    shared = path[1] == "options"
+    field = path[2:] if shared else path[3:]
+    written = options[str(field[0])]
+    value = written["shared" if shared else "value"]
+    for key in field[1:]:
+        value = value[key]
+    assert value == 7
+    assert written["own"] is not shared
+
+
+@pytest.mark.parametrize(("field", "label", "side"), FIELDS)
+def test_a_shared_generated_panel_rating_the_set_lacks_is_refused(
+    app: api.Api, generated: Path, field: tuple[str, ...], label: str, side: str
+) -> None:
+    message = (
+        f"All generated panels, {label}: 7 A is not in the {side} MCB set (Acti9 2P); {RATINGS}"
+    )
+    assert_generated_refused(app, generated, ("generated_panels", "options", *field), message)
+
+
+@pytest.mark.parametrize(("field", "label", "side"), FIELDS)
+def test_a_generated_panel_own_rating_the_set_lacks_is_refused(
+    app: api.Api, generated: Path, field: tuple[str, ...], label: str, side: str
+) -> None:
+    message = f"PSA Cabinet - 001, {label}: 7 A is not in the {side} MCB set (Acti9 2P); {RATINGS}"
+    path: tuple[str | int, ...] = ("generated_panels", "options_by_panel", 1, *field)
+    assert_generated_refused(app, generated, path, message)
