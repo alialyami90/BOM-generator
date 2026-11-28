@@ -782,7 +782,8 @@ const change = async (id, value) => {
 };
 const key = (k, target) => (T.docL.keydown || []).forEach((f) => f({ key: k, target,
   preventDefault() {} }));
-const out = (v) => { console.log(JSON.stringify(v)); process.exit(0); };
+// leave once the answer is written: a pipe takes 64 KB at a time on Linux
+const out = (v) => { process.stdout.write(JSON.stringify(v) + '\n', () => process.exit(0)); };
 """
 
 
@@ -1139,8 +1140,8 @@ const STEPS = {
 };
 (async () => {
   for (const s of STEP_LIST) { const [k, arg] = s.split(':'); await STEPS[k](arg); }
-  console.log(JSON.stringify(snaps));
-  process.exit(0);
+  // leave once the answer is written: a pipe takes 64 KB at a time on Linux
+  process.stdout.write(JSON.stringify(snaps) + '\n', () => process.exit(0));
 })();
 """
 
@@ -3717,11 +3718,12 @@ def test_n11_23_n17_11_a_substation_row_has_open_and_a_row_menu(tmp_path: Path) 
     steps = """
     const closed = await visit('#/project/substations');
     T.focused.splice(0);  // the page's heading, given the focus on arrival
-    await act('sm-menu', { id: 'gis01' });
+    App.ACTIONS['row-menu']({ id: 'sm-more-gis01', dataset: {} }); await tick();
     const open = main(), opened = T.focused.splice(0);
-    key('ArrowDown', { id: 'sm-item-0' }); key('ArrowUp', { id: 'sm-item-0' });
+    key('ArrowDown', { id: 'sm-more-gis01-item-0' });
+    key('ArrowUp', { id: 'sm-more-gis01-item-0' });
     const moved = T.focused.splice(0);
-    key('Escape', { id: 'sm-item-1' }); await tick();
+    key('Escape', { id: 'sm-more-gis01-item-1' }); await tick();
     out([closed, open, opened, moved, main(), T.focused.splice(0)]);
     """
     closed, opened_html, opened, moved, after, back = _m141_project(
@@ -3732,22 +3734,23 @@ def test_n11_23_n17_11_a_substation_row_has_open_and_a_row_menu(tmp_path: Path) 
     assert "Rename…" not in closed
     assert '<th class="pr-w-150"><span class="sr-only">Actions</span></th>' in closed
     assert (
-        '<button class="btn btn--ghost btn--icon btn--sm" id="sm-more-gis01" data-action="sm-menu"'
-        ' data-id="gis01" aria-haspopup="menu" aria-expanded="false"'
-        ' aria-label="More for GIS Substation">'
+        '<button class="btn btn--ghost btn--icon btn--sm" id="sm-more-gis01" data-action="row-menu"'
+        ' aria-haspopup="menu" aria-expanded="false" aria-label="More for GIS Substation">'
     ) in closed
     assert 'aria-expanded="true"' in opened_html
     menu = opened_html[opened_html.index('role="menu"') :]
-    items = re.findall(r'<button role="menuitem" id="sm-item-(\d)"([^>]*)>(.*?)</button>', menu)
+    items = re.findall(
+        r'<button role="menuitem" id="sm-more-gis01-item-(\d)"([^>]*)>(.*?)</button>', menu
+    )
     assert [(n, re.sub(r"<[^>]+>", "", label)) for n, _, label in items] == [
         ("0", "Rename…"),
         ("1", "Create from this…"),
         ("2", "Delete…"),
     ]
     assert 'class="danger"' in items[2][1]
-    assert menu.index("<hr>") < menu.index('id="sm-item-2"')
-    assert opened == ["sm-item-0"]
-    assert moved == ["sm-item-1", "sm-item-2"]
+    assert menu.index("<hr>") < menu.index('id="sm-more-gis01-item-2"')
+    assert opened == ["sm-more-gis01-item-0"]
+    assert moved == ["sm-more-gis01-item-1", "sm-more-gis01-item-2"]
     assert 'role="menu"' not in after
     assert back == ["sm-more-gis01"]
 
@@ -3762,6 +3765,252 @@ def test_n17_11_enter_on_a_button_in_a_row_is_the_button_s_not_the_row_s(tmp_pat
     out(clicks);
     """
     assert _m141_project(tmp_path, {}, steps) == ["row"]
+
+
+# -- M157: polish-v07 N17.12, one row menu for the app (components.md "Row menu") ---------------
+
+# Steps' helpers: `open(id)` runs a "⋯" button's action, `click(t)` sends a click to the page,
+# `target(action)` is a button with that action, `button(id)` a "⋯" button and `elsewhere` any
+# other spot. An element
+# drawn with `disabled` is disabled, as the browser has it.
+_M157_STEPS = r"""
+const byId = document.getElementById;
+document.getElementById = (id) => {
+  const el = byId(id);
+  if (el && new RegExp(`id="${id}"[^>]*? disabled`).test(main())) el.disabled = true;
+  return el;
+};
+const open = async (id) => { App.ACTIONS['row-menu']({ id, dataset: {} }); await tick(); };
+const click = async (target) => {
+  (T.docL.click || []).forEach((f) => f({ target })); await tick();
+};
+const target = (action, id = '') => ({ id, tagName: 'BUTTON', dataset: { action },
+  closest(sel) {
+    return sel === '[data-action]' || sel === `[data-action="${action}"]` ? this : null;
+  } });
+const button = (id) => target('row-menu', id);
+const elsewhere = { tagName: 'DIV', dataset: {}, closest: () => null };
+const menus = () => (main().match(/role="menu"/g) || []).length;
+"""
+
+
+def _m157_parts(tmp_path: Path, steps: str) -> Any:
+    """The Parts page of the example drawn in node, with `_M157_STEPS`' helpers."""
+    page = _m141_parts_page(tmp_path)
+    scripts = ("screens-substation.js", "screens-parts.js", "drag.js", "screens-panels.js")
+    return _m141_run(tmp_path, scripts, {"parts_page": page}, _M157_STEPS + steps)
+
+
+def _m157_menu(html: str, button: str) -> str:
+    """The open menu of the "⋯" button `button`."""
+    start = html.index(f'id="{button}-menu"')
+    return html[html.rindex("<div", 0, start) : html.index("</div>", start)]
+
+
+def test_n17_12_parts_and_the_substation_rows_use_one_row_menu() -> None:
+    """One helper in the shell draws the "⋯" button and its menu and takes its keys; neither
+    screen keeps its own menu state, keys or listeners."""
+    ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    assert "function rowMenu(id, label, items, off) {" in ui
+    assert ", rowMenu, " in ui[ui.index("window.App = {") :]
+    parts = PARTS.read_text(encoding="utf-8")
+    projects = (UI_DIR / "screens-projects.js").read_text(encoding="utf-8")
+    assert "App.rowMenu(`pp-more-${r.index}`, `More for ${r.label}`, [" in parts
+    assert "App.rowMenu(`sm-more-${s.id}`, `More for ${s.name}`, [" in projects
+    for gone in ("UI.menu", "pp-menu", 'role="menu"><button role="menuitem" data-action="pp-move'):
+        assert gone not in parts, gone
+    for gone in ("const SM = ", "smClose", "SM_ITEMS", "sm-menu", "sm-item-"):
+        assert gone not in projects, gone
+
+
+def test_n17_12_a_parts_row_menu_keeps_its_items_order_and_words(tmp_path: Path) -> None:
+    """Move up (off on the first row), Move down (off on the last), a rule and Remove in danger
+    colour; a row the sizing makes has no Remove. Opening puts the focus on the first item that
+    is on; the "⋯" button is off, with its reason and no menu, while the page has unsaved
+    changes."""
+    steps = """
+    const closed = await visit('#/parts');
+    T.focused.splice(0);
+    await open('pp-more-0');
+    const first = main(), focused = T.focused.splice(0);
+    await open('pp-more-1');
+    const sized = main();
+    await open('pp-more-8');
+    const last = main();
+    await change('p-e.0.qty', '3');
+    out([closed, first, focused, sized, last, main(), App.rowMenu('pp-more-8', 'x', [])]);
+    """
+    closed, first, focused, sized, last, dirty, saved = _m157_parts(tmp_path, steps)
+
+    assert (
+        '<button class="btn btn--ghost btn--icon btn--sm" id="pp-more-0" data-action="row-menu"'
+        ' aria-haspopup="menu" aria-expanded="false" aria-label="More for Fibre patch panel">'
+    ) in closed
+    assert 'role="menu"' not in closed
+    assert 'id="pp-more-0" data-action="row-menu" aria-haspopup="menu" aria-expanded="true"' in (
+        first
+    )
+    menu = _m157_menu(first, "pp-more-0")
+    assert 'aria-label="More for Fibre patch panel"' in menu
+    assert re.sub(r"<svg.*?</svg>", "", menu[menu.index("<button") :]) == (
+        '<button role="menuitem" id="pp-more-0-item-0" data-action="pp-move" data-i="0"'
+        ' data-d="-1" disabled>Move up</button>'
+        '<button role="menuitem" id="pp-more-0-item-1" data-action="pp-move" data-i="0"'
+        ' data-d="1">Move down</button><hr>'
+        '<button role="menuitem" id="pp-more-0-item-2" class="danger" data-action="pp-remove"'
+        ' data-i="0">Remove</button>'
+    )
+    assert focused == ["pp-more-0-item-1"]  # Move up is off on the first row
+    menu = _m157_menu(sized, "pp-more-1")
+    assert "Remove" not in menu
+    assert "<hr>" not in menu
+    assert 'data-d="1" disabled>Move down</button>' in _m157_menu(last, "pp-more-8")
+    assert (  # the open menu shuts once its button is off
+        'id="pp-more-8" data-action="row-menu" aria-haspopup="menu" aria-expanded="false"'
+        ' aria-label="More for I/O rack" disabled title="Save or discard the changes first">'
+    ) in dirty
+    assert 'role="menu"' not in dirty
+    assert 'role="menu"' not in saved  # nor opens again once the button is back on
+
+
+def test_n17_12_arrows_wrap_home_and_end_jump_and_an_off_item_is_skipped(tmp_path: Path) -> None:
+    steps = """
+    await visit('#/parts');
+    await open('pp-more-0');
+    T.focused.splice(0);
+    const moves = [['ArrowDown', 1], ['ArrowDown', 2], ['ArrowUp', 1], ['End', 1], ['Home', 2],
+      ['Tab', 1]];
+    for (const [k, at] of moves) key(k, { id: `pp-more-0-item-${at}` });
+    out(T.focused.splice(0));
+    """
+    assert _m157_parts(tmp_path, steps) == [
+        "pp-more-0-item-2",
+        "pp-more-0-item-1",
+        "pp-more-0-item-2",
+        "pp-more-0-item-2",
+        "pp-more-0-item-1",
+    ]
+
+
+def test_n17_12_esc_closes_the_menu_and_gives_the_focus_back(tmp_path: Path) -> None:
+    """From an item or from the "⋯" button; Esc anywhere else leaves the menu as it is."""
+    steps = """
+    await visit('#/parts');
+    await open('pp-more-0');
+    key('Escape', { id: 'p-e.0.qty' }); await tick();
+    const kept = menus();
+    T.focused.splice(0);
+    key('Escape', { id: 'pp-more-0-item-1' }); await tick();
+    const fromItem = [menus(), T.focused.splice(0)];
+    await open('pp-more-0');
+    T.focused.splice(0);
+    key('Escape', { id: 'pp-more-0' }); await tick();
+    out([kept, fromItem, [menus(), T.focused.splice(0)], main().includes('aria-expanded="true"')]);
+    """
+    kept, from_item, from_button, expanded = _m157_parts(tmp_path, steps)
+
+    assert kept == 1
+    assert from_item == [0, ["pp-more-0"]]
+    assert from_button == [0, ["pp-more-0"]]
+    assert expanded is False
+
+
+def test_n17_12_only_one_menu_is_open(tmp_path: Path) -> None:
+    """Another row's "⋯" closes the first; on Parts it also closes Add a device, and Add a device
+    closes a row menu. Pressing the open menu's "⋯" again closes it."""
+    steps = """
+    await visit('#/parts');
+    await open('pp-more-0');
+    await click(button('pp-more-3'));
+    const other = [menus(), main().includes('id="pp-more-3-menu"')];
+    await click(button('pp-more-3'));
+    const again = menus();
+    await click(target('pp-add'));
+    const add = [menus(), main().includes('prow-add-menu')];
+    await click(button('pp-more-2'));
+    const fromAdd = [menus(), main().includes('id="pp-more-2-menu"')];
+    await click(target('pp-add'));
+    out([other, again, add, fromAdd, [menus(), main().includes('prow-add-menu')]]);
+    """
+    other, again, add, from_add, add_again = _m157_parts(tmp_path, steps)
+
+    assert other == [1, True]
+    assert again == 0
+    assert add == [1, True]
+    assert from_add == [1, True]
+    assert add_again == [1, True]
+
+
+def test_n17_12_a_click_elsewhere_a_scroll_or_leaving_the_screen_closes_it(tmp_path: Path) -> None:
+    steps = """
+    await visit('#/parts');
+    await open('pp-more-0');
+    (T.docL.scroll || []).forEach((f) => f({ target: T.els.main })); await tick();
+    const still = menus();
+    T.els.main.scrollTop = 120;
+    (T.docL.scroll || []).forEach((f) => f({ target: T.els.main })); await tick();
+    const scrolled = menus();
+    await open('pp-more-0');
+    await click(elsewhere);
+    const clicked = menus();
+    await open('pp-more-0');
+    await visit('#/settings');
+    await visit('#/parts');
+    out([still, scrolled, clicked, menus()]);
+    """
+    assert _m157_parts(tmp_path, steps) == [1, 0, 0, 0]
+
+
+def test_n17_12_the_menu_still_works_after_the_page_redraws(tmp_path: Path) -> None:
+    """A save redraws the page (G5 keeps the focus by its element's id): the menu stays open,
+    its item keeps the focus, and the keys still move it."""
+    steps = """
+    await visit('#/parts');
+    await open('pp-more-0');
+    T.focused.splice(0);
+    App.render(); await tick();
+    const kept = [menus(), T.focused.splice(0)];
+    key('ArrowDown', { id: 'pp-more-0-item-1' });
+    out([kept, T.focused.splice(0)]);
+    """
+    assert _m157_parts(tmp_path, steps) == [[1, ["pp-more-0-item-1"]], ["pp-more-0-item-2"]]
+
+
+def test_n17_12_the_menu_listeners_do_nothing_while_no_menu_is_open(tmp_path: Path) -> None:
+    """A key, a click or a scroll on any screen while no menu is open: nothing is drawn, focused
+    or held back (a board key once deleted a unit from other screens for want of this check)."""
+    steps = """
+    await visit('#/parts');
+    T.els.main.innerHTML = 'not drawn again';
+    T.focused.splice(0);
+    let held = 0;
+    for (const k of ['Escape', 'ArrowDown', 'Home', 'End']) {
+      (T.docL.keydown || []).forEach((f) => f({ key: k, target: { id: 'pp-more-0-item-0' },
+        preventDefault() { held += 1; } }));
+    }
+    await click(elsewhere);
+    T.els.main.scrollTop = 300;
+    (T.docL.scroll || []).forEach((f) => f({ target: T.els.main })); await tick();
+    out([main(), T.focused.splice(0), held]);
+    """
+    assert _m157_parts(tmp_path, steps) == ["not drawn again", [], 0]
+
+
+def test_n17_12_an_item_can_be_off_with_its_reason(tmp_path: Path) -> None:
+    """The reason is the item's title and a muted line in it, as Add a device has it."""
+    steps = """
+    await visit('#/parts');
+    await open('t-more');
+    out(App.rowMenu('t-more', 'More for <X>', [{ text: 'Merge', action: 't-merge',
+      disabled: 'Only one panel.' }]));
+    """
+    html = _m157_parts(tmp_path, steps)
+
+    assert 'aria-label="More for &lt;X&gt;"' in html
+    assert (
+        '<button role="menuitem" id="t-more-item-0" data-action="t-merge" disabled'
+        ' title="Only one panel.">Merge<span class="muted small">Only one panel.</span></button>'
+    ) in html
 
 
 def test_n11_24_the_register_names_a_document_by_its_title_else_its_number(
@@ -5812,7 +6061,8 @@ def _m137_shell(steps: str, tmp_path: Path) -> Any:
         + _M137_PRELUDE
         + "\n".join(sources)
         + _M137_DRIVER
-        + f"(async () => {{ {steps}\n console.log(JSON.stringify(out)); process.exit(0); }})();\n",
+        + f"(async () => {{ {steps}\n"
+        + "process.stdout.write(JSON.stringify(out) + '\\n', () => process.exit(0)); })();\n",
         encoding="utf-8",
     )
     run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)

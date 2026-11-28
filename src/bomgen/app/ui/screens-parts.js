@@ -99,8 +99,8 @@
       if (cleared) { toast(cleared, 'info'); cleared = ''; }
     }
   });
-  const UI = { tuning: null, editing: '', menu: -1, addOpen: false, fresh: null, expanded: new Set(), bomText: new Set(), iedMode: null };  // fresh: a new substation's rows before the first save
-  sub().resets.push(() => { PF.reset(); Object.assign(UI, { tuning: null, editing: '', menu: -1, addOpen: false, fresh: null, expanded: new Set(), bomText: new Set(), iedMode: null }); });
+  const UI = { tuning: null, editing: '', addOpen: false, fresh: null, expanded: new Set(), bomText: new Set(), iedMode: null };  // fresh: a new substation's rows before the first save
+  sub().resets.push(() => { PF.reset(); Object.assign(UI, { tuning: null, editing: '', addOpen: false, fresh: null, expanded: new Set(), bomText: new Set(), iedMode: null }); });
   const shown = (key) => { const v = PF.shown(key); return v == null ? '' : String(v); };
   const mark = (key, html) => PF.mark(key, html);
   const err = (key) => (PF.errors[key] ? `<span class="err small" id="p-${key}-err">${icon('error')}<span>${PF.err(key)}</span></span>` : '');
@@ -296,8 +296,11 @@
         ${r.cable_manager ? `<label class="switch prow-cm" title="${r.cable_manager.zero_u ? 'This part is 0 U, so the BOM has no cable manager for it.' : r.cable_manager.default ? 'On by default for this part' : 'Off by default for this part'}"><input type="checkbox" id="p-${cm}" ${shown(cm) === 'true' ? 'checked' : ''} data-dirty="1">Cable manager</label>${r.cable_manager.zero_u ? '<span class="muted small">0 U: none in the BOM</span>' : ''}` : ''}
         ${r.alarm ? `<label class="switch prow-cm" title="The library says ${r.alarm.default ? 'on' : 'off'}. An alarm adds an auxiliary contact on the device's branch MCBs; on an AC branch it is also one HWIO point."><input type="checkbox" id="p-${al}" ${shown(al) === 'true' ? 'checked' : ''} data-dirty="1">Alarm on branch MCB trip</label>` : ''}
         ${empty || !r.ab ? '' : `<label class="check prow-ab"><input type="checkbox" id="p-${ab}" ${shown(ab) === 'true' ? 'checked' : ''} data-dirty="1"> A and B</label>`}
-        <div class="prow-menu-wrap"><button class="btn btn--ghost btn--icon btn--sm" data-action="pp-menu" data-i="${r.index}" aria-haspopup="menu" aria-expanded="${UI.menu === r.index}" aria-label="More for ${esc(r.label)}" ${dirty ? 'disabled title="Save or discard the changes first"' : ''}>${icon('dots')}</button>
-          ${UI.menu === r.index ? `<div class="menu prow-menu" role="menu"><button role="menuitem" data-action="pp-move" data-i="${r.index}" data-d="-1" ${r.index === 0 ? 'disabled' : ''}>Move up</button><button role="menuitem" data-action="pp-move" data-i="${r.index}" data-d="1" ${last ? 'disabled' : ''}>Move down</button>${fixed ? '' : `<hr><button role="menuitem" class="danger" data-action="pp-remove" data-i="${r.index}">${icon('trash')}Remove</button>`}</div>` : ''}</div>
+        ${App.rowMenu(`pp-more-${r.index}`, `More for ${r.label}`, [
+          { text: 'Move up', action: 'pp-move', data: { i: r.index, d: -1 }, disabled: r.index === 0 },
+          { text: 'Move down', action: 'pp-move', data: { i: r.index, d: 1 }, disabled: last },
+          ...(fixed ? [] : ['-', { text: 'Remove', icon: 'trash', danger: true, action: 'pp-remove', data: { i: r.index } }])
+        ], dirty ? 'Save or discard the changes first' : '')}
       </div>
       <div class="prow-fields">
         ${partSelect(p, r)}
@@ -584,9 +587,11 @@
       .catch((e) => say(e.message.replace(/^The library cannot take this change: /, '')));
   };
   ACTIONS['pp-reset-all'] = (el) => keep(() => VALUES.forEach(([f]) => { const key = `o.${el.dataset.i}.${f}`, r = rowAt(Number(el.dataset.i)); if (r.library && shown(key) !== libValue(r, f)) resetTo(key); }));
-  ACTIONS['pp-menu'] = (el) => keep(() => { UI.menu = UI.menu === +el.dataset.i ? -1 : +el.dataset.i; UI.addOpen = false; });
+  /* The row menus are the shell's (App.rowMenu); opening one closes Add a device, so one menu is open at a time. */
+  const rowMenuAction = ACTIONS['row-menu'];
+  ACTIONS['row-menu'] = (el) => { UI.addOpen = false; rowMenuAction(el); };
   ACTIONS['pp-move'] = (el) => {
-    const i = +el.dataset.i, to = i + +el.dataset.d; UI.menu = -1;
+    const i = +el.dataset.i, to = i + +el.dataset.d;
     Bridge.call('move_equipment', S.project.file, S.sub, i, to).then((page) => {
       reloaded(page);
       toast(`Moved ${page.parts.rows[to].label} ${to < i ? 'up' : 'down'}`, 'check', () => Bridge.call('move_equipment', S.project.file, S.sub, to, i).then(reloaded).catch(fail));
@@ -601,7 +606,7 @@
       .catch((e) => { el.disabled = false; fail(e); });
   };
   ACTIONS['pp-remove'] = (el) => {
-    const i = +el.dataset.i, file = S.project.file, sid = S.sub, label = rowAt(i).label; UI.menu = -1;
+    const i = +el.dataset.i, file = S.project.file, sid = S.sub, label = rowAt(i).label;
     Bridge.call('remove_equipment', file, sid, i).then((r) => {
       sub().reload(); App.network.reload(); App.devicePreview.reload(); App.render();
       toast(`Removed ${label}`, 'trash', () => Bridge.call('add_equipment', file, sid, r.row, i).then(() => { sub().reload(); App.render(); }).catch(fail));
@@ -651,7 +656,7 @@
       App.closeDialog(); UI.iedMode = 'schedule'; reloaded(page); toast(`Imported ${plural(page.parts.ieds.length, 'IED row')}`, 'check');
     }).catch((e) => { el.disabled = false; fail(e); });
   };
-  ACTIONS['pp-add'] = () => keep(() => { UI.addOpen = !UI.addOpen; UI.menu = -1; });
+  ACTIONS['pp-add'] = () => keep(() => { UI.addOpen = !UI.addOpen; });
   /* Add a device: the model takes no row without a part, so the part is picked first. The API gives each
      entry the role of the row it makes and the parts that row offers (a Switch makes an EXT switch); an entry
      by role (M91) also gives the set-up card's row id, and A and B only where the row offers it. */
@@ -720,7 +725,7 @@
       UI.editing = ''; c.blur(); App.render();
       const b = document.querySelector(`[data-action="pp-edit"][data-key="${key}"]`); if (b) b.focus();
     }
-    if (e.key === 'Escape' && (UI.menu >= 0 || UI.addOpen)) { UI.menu = -1; UI.addOpen = false; App.render(); }
+    if (e.key === 'Escape' && UI.addOpen) { UI.addOpen = false; App.render(); }
   }, true);
   document.addEventListener('change', (e) => { if (e.target.closest && e.target.closest('[data-dv]')) UI.editing = ''; }, true);  // before the form's render
   document.addEventListener('focusout', (e) => {
