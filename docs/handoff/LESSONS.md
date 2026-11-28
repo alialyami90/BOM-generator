@@ -254,6 +254,18 @@ replaced entry "superseded by …".
   every text you changed what it showed before, and whether each of those facts is still there",
   and the lead reads each before-and-after text in a report as a list of facts, not as prose.
 
+- **Gate the push in the same script as the checks.** Chaining by hand (`ruff …; git push`) sent
+  a branch out with a lint error twice in two days, although the rule was written down after the
+  first. A small script that merges main, runs ruff, the format check, mypy and the named tests,
+  and pushes only when every line says pass, ended it (`integrate.sh <worktree> <tests…>` in the
+  session scratchpad; rewrite it from this description if the scratchpad is gone).
+- **A hung CI job on a PR is cleared by `gh pr update-branch`**, not by cancel and re-run: the
+  release workflow's concurrency group cancels the PR's older run when a new one starts, while a
+  run that hangs "in progress" refuses both a cancel and a re-run for a long time.
+- **Tell an agent to stop only what it started, by exact port or process id.** One agent's
+  cleanup matched `serve.py` with "876" in the command line and stopped the lead's harness
+  servers too. The session scratchpad and the PC are shared by every agent.
+
 ### Reviewing a PR
 
 1. `git fetch -q origin main refs/pull/N/head:refs/remotes/pr/N` (wrap in `timeout 90` with retries;

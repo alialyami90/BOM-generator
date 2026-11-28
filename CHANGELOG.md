@@ -9,6 +9,21 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A mistake in a file reads in the engineer's words on every page and in the command line:
+  "Enter a whole number, for example 2.", "This setting is not known. Check the spelling.", "A
+  value is needed here.", "Enter 2 or more.", "Use one of: A or B.", "Use letters, digits, dots
+  and dashes." Before, the app showed the data library's own text ("Input should be a valid
+  integer, unable to parse string as an integer") or a regular expression (N11.12, M156).
+- An engine stop reads the same on every page: Workbook preview, the Panels board, the Result
+  card on Parts, *Suggest cables* and Build say it in words with the engine's own sentence under
+  it and *Copy details*, as Checks and Spares do (M151).
+- The panel editor names a generated panel's devices as Parts, the board and Panel layout do:
+  "L1 switch (2 of 3)", "Gateway", "I/O rack", with make, model and purpose under the name
+  (M147).
+- A pin or a deletion on Checks is named by its row and its part ("Pin on the Panels board, RTAC
+  2 (SEL SEL-3555)"). The Panels board marks a KVM or console at waist height and flags one
+  pinned away from it, as Panel layout does. Panel layout's trial rows for a branch MCB name the
+  breaker and its load (M152).
 - Settings and Parts name the first problem in words (where, the field, the message) with its fix
   and *Open checks*; the Project page lists its problems the same way. A mistyped key still shows
   its file, line and key. Settings opens on General with Design basis second. The register,
@@ -230,6 +245,13 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Library psa-devices 1.30.0: the KVM role offers a part, the Austin Hughes F1417-801K drawer
+  with an 8-port HDMI KVM switch, and the Console role a third, the F1417 drawer, both as their
+  230 V AC standard models (45 W and 14 W); the FGR-60F's Cisco IR8340 alternative orders the
+  supply its data sheet lists, PWR-RGD-AC-DC. The example builds as before (M153).
+- Home, Project and Settings carry no inline styles (79 attributes became classes; measured in
+  Edge, nothing looks different). Every screen is now free of them but for the sizes the rack
+  screens compute (L1.25, M155).
 - Library psa-devices 1.29.0: new device classes from the device database: an Advantech console
   drawer and 8 U rack monitor for the console role, the SEL-3610, Moxa NPort 6650-16-HV-T and
   RUGGEDCOM RMC30 serial servers, a Meinberg LANTIME IMS-M1000S time server, a RUGGEDCOM RMC8388

@@ -1764,7 +1764,13 @@ going up), done (#508). **M146** one module for a row's name below the app
 (`engine/names.py`), done (#509, Q162). **M148** Spares' failure block, done (#512).
 **M149** (N13) new parts start as drafts, with the library's polish rows, done (#511,
 Q163). **M150** the lists load a project once and the register names panels, done (#513,
-Q164). **M147** (a generated panel's devices by the page's one name) is not started.
+Q164). **M147** a generated panel's devices by the page's one name, done (#516, Q166).
+**M151** one wording for an engine stop on every page, done (#518, Q167). **M152** a pin
+named by its row, the waist mark on the board, a breaker named on Panel layout, done
+(#519, Q168). **M153** a KVM part, a third console and the Cisco supply code, done (#521,
+psa-devices 1.30.0, Q169). **M154** the design pages follow the build, done (#517, Q165).
+**M155** no inline styles on Home, Project and Settings (L1.25), done (#520). **M156** a
+model error in the engineer's words (N11.12), done (#515).
 
 ### M101–M105 — Library expansion (audit of 2026-11-27)
 
@@ -2906,3 +2912,41 @@ part's history (recommended); (b) keep the note. (2) A new CSV row whose state c
 Remove tooltip (a) names the substation, as it is read on its own (recommended); (b) drops it, as
 the cell does. (3) While the project has errors the cell reads (a) "Not known" (recommended);
 (b) "Not used", as before.
+
+**Q165 — The design pages and the built app** (M154, #517). *Open; waits for Ali.* (1) A stopped
+engine counts as one error on the rail and the banner, while its row on Checks reads "Not
+checked": (a) show it as an Error row, so the count, the banner and the row agree (recommended);
+(b) keep the row and change the banner for this case. (2) A mistyped key keeps its key, its file
+and its line, though `states.md` section 7 says a screen shows no key: (a) make it the one
+exception there, as nothing else finds a key in a hand-edited file (recommended; it is what the
+lead's review of M133 built); (b) say it without the key.
+
+**Q166 — The panel editor's names** (M147, #516). *Open; (a) built or planned.* (1) A port
+section that covers some of a row's units is headed (a) by the row's name, its tag saying which
+units (recommended); (b) by the unit's count when it is one unit; (c) by a range. (2) The
+Devices tab's *Show on Panel layout* button names its unit for a screen reader: (a) yes, in a
+follow-up (recommended); (b) the row is context enough.
+
+**Q167 — An engine stop on the other pages** (M151, #518). *Open; (a) built or planned.* (1) On
+the Result card "Nothing was changed" stands above a switch count the engineer did save: (a) keep
+the two lines, the engine's sentence being right under it (recommended); (b) show only the
+engine's sentence there. (2) Build's engine text travels in the refusal's message after a line
+break: (a) keep it (recommended); (b) a `details` field on the refusal. (3) The panel editor's
+banner "The engine stopped on this substation.": (a) the same two lines, in a follow-up
+(recommended); (b) leave it. (4) Eight copy buttons each carry the same few lines: (a) one
+`App.copyText` in the shell, then a follow-up (recommended); (b) leave them.
+
+**Q168 — The rack screens' leftovers** (M152, #519). *Open; (a) built for each.* (1) A pin of one
+unit reads (a) "L1 switch (2 of 3, side A) (Siemens RST-2228)", the layout's name and then the
+part (recommended); (b) with one bracket; (c) without the part. (2) The waist glyph on a KVM
+whose bottom edge is not exactly at waist height (a second stacked one, a panel too short): (a)
+as today on both screens (recommended); (b) only on the waist U. (3) A tile pinned away from
+waist height on the board: (a) the flag only (recommended); (b) an amber border as well.
+
+**Q169 — The Austin Hughes drawers** (M153, #521). *Open; (a) built for each.* Q159 (3) and (8)
+are built as (a). (1) The KVM drawer has its own screen and keyboard: (a) the Console row stays,
+and the designer removes it where it is not needed (recommended); (b) say so in the part's
+description. (2) Its KVM cables are sold separately: (a) left out until a cable record exists
+(recommended); (b) research one and add it as an accessory. (3) The description says "keyboard
+and touchpad", the data sheet's first option: (a) keep it (recommended); (b) "touchpad or
+trackball".
