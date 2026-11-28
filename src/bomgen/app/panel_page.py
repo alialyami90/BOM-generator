@@ -18,7 +18,7 @@ from ruamel.yaml.comments import CommentedMap
 from bomgen.app.network import _board
 from bomgen.app.output import problems_of
 from bomgen.app.substations import Resolved, resolve
-from bomgen.checks import duplicate_tag_checks
+from bomgen.checks import check_report, duplicate_tag_checks
 from bomgen.engine.errors import EngineError
 from bomgen.engine.housekeeping import (
     FORCED_FANS,
@@ -303,6 +303,7 @@ def panel_page(
     kit: list[HousekeepingBranch] = []
     fan: FanChoice | None = None
     managers: Derived[int] | None = None
+    named: dict[str, dict[str, str | None]] = {}
     try:
         result = build(loaded)
         lines = next(b.lines for b in result.panels if b.panel_id == panel.id)
@@ -313,6 +314,11 @@ def panel_page(
         fan = next((f for f in result.fans if f.panel_id == panel.id), None)
         count = cable_managers(expand_devices(panel, loaded.library, tagging=loaded.tagging))
         managers = Derived[int](value=count, rule=cable_manager_rule(count))
+        named = {  # each override in the words Checks and Build print (polish-v07 N11.41)
+            i.subject: {"label": i.label, "panel_name": i.panel_name}
+            for i in check_report(loaded, result).items
+            if i.check == "override" and i.panel_id == panel.id and i.subject
+        }
     except EngineError as exc:
         page["engine_error"] = str(exc)
     busbars = loaded.library.catalogues.busbars
@@ -422,6 +428,8 @@ def panel_page(
         },
         # why an override weakens a check, by the Overrides check's subject (ADR 0040)
         "override_reasons": dict(panel.options.override_reasons),
+        # the Overrides check's label and panel name by subject, for the reason dialog
+        "overrides": named,
         # the busbar catalogue, for the grounding choice (plan M58)
         "busbars": [
             {"key": k, "tag": b.tag, "description": b.description}

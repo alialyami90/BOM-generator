@@ -214,6 +214,24 @@ def test_branch_sizings_name_each_branch_mcb() -> None:
     ]
 
 
+def test_n11_2_a_branch_mcb_names_its_load_by_make_and_model_and_the_bom_description_stays() -> (
+    None
+):
+    """polish-v07 N11.2, Q148 (1) (a): a display field beside ``load``, which stays the BOM
+    description byte for byte."""
+    circuits = build([{"part_id": "L2"}, {"part_id": "MON"}], change_over=True)
+
+    assert [(b.tag, b.load, b.make_model) for b in circuits.branch_mcbs] == [
+        ("PSA1-Q1.1", "L2_ESW_A01 PS1", "Ruggedcom L2"),
+        ("PSA1-Q2.1", "L2_ESW_A01 PS2", "Ruggedcom L2"),
+        ("PSA1-QCOD-1", "Monitor", "Acme MON"),
+    ]
+    assert [r[1] for r in table(circuits) if r[0] in ("PSA1-Q1.1", "PSA1-QCOD-1")] == [
+        "2A, 2P MCB For L2_ESW_A01 PS1",
+        "2A, 2P MCB For Monitor",
+    ]
+
+
 def test_main_mcb_is_next_size_above_design_current_minimum_6a() -> None:
     # 7 x 77 W x 1.3 / 125 V = 5.6 A -> 6 A; 9 x 77 W -> 7.2 A -> 10 A.
     assert build([{"part_id": "L1", "qty": 7}]).main_a == 6

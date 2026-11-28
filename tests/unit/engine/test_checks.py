@@ -462,6 +462,29 @@ def test_inrush_the_catalogue_cannot_check_is_a_warning() -> None:
     assert "inrush 12 A, but the MCB catalogue has no trip curve" in item.message
 
 
+def test_n11_2_a_branch_mcbs_label_names_its_load_by_make_and_model_and_the_message_stays() -> None:
+    """polish-v07 N11.2, Q148 (1) (a): the label says which breaker, and which supply of which
+    unit it feeds (a screen that prints a label does not print the subject as well); the
+    message, which the golden check report pins, is the one it was."""
+    unit = {"make_model": "Siemens RST-2228", "unit_tag": "PSA1-L2-ESW-A01"}
+    fed, qcod, loose, unnamed = branch_mcb_checks(
+        [
+            branch(2, ("floor",), feed=1, **unit),
+            branch(2, ("floor",), tag="WS-QCOD-1", load="Monitor", **unit),
+            branch(2, ("floor",), tag="PSA3-QCOD-1", load="Annunciator", make_model="SEL SEL-2523"),
+            branch(2, ("floor",)),
+        ]
+    )
+
+    assert fed.label == (
+        "Branch MCB PSA1-Q1.1 for power supply 1 of Siemens RST-2228 (PSA1-L2-ESW-A01)"
+    )
+    assert fed.message == "2 A for L2_ESW_A01 PS1: running 0.80 A, floor 2 A; set by floor"
+    assert qcod.label == "Branch MCB WS-QCOD-1 for Siemens RST-2228 (PSA1-L2-ESW-A01)"
+    assert loose.label == "Branch MCB PSA3-QCOD-1 for SEL SEL-2523"
+    assert unnamed.label is None  # the screens print the check's name and the subject
+
+
 def float_items(
     mcb: dict[str, object] | None = None, *parts: dict[str, object], dc: bool = True
 ) -> list[CheckItem]:

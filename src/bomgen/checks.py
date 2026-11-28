@@ -485,9 +485,21 @@ def branch_mcb_checks(branches: Iterable[BranchMcb]) -> list[CheckItem]:
                 subject=branch.tag,
                 message=message,
                 values=values,
+                label=_branch_label(branch),
             )
         )
     return items
+
+
+def _branch_label(branch: BranchMcb) -> str | None:
+    """The breaker's own tag, then its load by make and model, the supply and the unit's tag
+    (polish-v07 N11.2); None when the engine gave no make and model. The breaker's tag is in
+    it because a screen that prints a label does not print the subject as well."""
+    if branch.make_model is None:
+        return None
+    supply = f"power supply {branch.feed} of " if branch.feed else ""
+    unit = f" ({branch.unit_tag})" if branch.unit_tag else ""
+    return f"Branch MCB {branch.tag} for {supply}{branch.make_model}{unit}"
 
 
 def dc_float_checks(

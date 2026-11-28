@@ -1,17 +1,24 @@
 """Device-database records inside a `.bomlib` and the loader that reads them (ADR 0008)."""
 
+import os
+from collections import OrderedDict
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
+from pydantic import ValidationError
 
+from bomgen.library_store import device_db
 from bomgen.library_store.device_db import (
     DEVICE_DB_DIR,
     DeviceRecord,
     load_device_records,
     parse_device_records,
 )
+from bomgen.library_store.edit import SetValue
 from bomgen.library_store.errors import LibraryPackageError, RefusalKind
+from bomgen.library_store.local import save_edits
 from bomgen.library_store.package import pack, read_package
 from bomgen.library_store.store import LibraryStore
 
@@ -389,3 +396,133 @@ def test_a_tier_may_give_its_operating_temperature() -> None:
 
 def test_a_tier_operating_temperature_is_a_number() -> None:
     _refused(_tier("operating_temp_c: {min: '-40', max: 85}"), "low.operating_temp_c.min")
+
+
+# -- the cache of parsed records (gap-closure N4, audit 3.3) ----------------------------------
+
+
+@pytest.fixture
+def n4_parses(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """An empty cache, and one entry per parse of a device database."""
+    monkeypatch.setattr(device_db, "_RECORDS", OrderedDict())
+    parses: list[int] = []
+    real = device_db.parse_device_records
+
+    def counted(*args: Any, **kwargs: Any) -> dict[str, DeviceRecord]:
+        parses.append(1)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(device_db, "parse_device_records", counted)
+    return parses
+
+
+def _n4_installed(tmp_path: Path, store: LibraryStore, version: str, description: str) -> None:
+    """Install (forced) `psa` `version` with one record, SW-1, of `description`."""
+    tag = f"{version}-{len(list(tmp_path.glob('n4-*')))}"
+    folder = tmp_path / f"n4-{tag}" / DEVICE_DB_DIR
+    folder.mkdir(parents=True)
+    (folder / "ok.yaml").write_text(MINIMAL.replace("A switch", description))
+    package = tmp_path / f"n4-{tag}.bomlib"
+    pack(EXAMPLE_LIBRARY, package, name="psa", version=version, extra_dirs=[folder])
+    store.import_package(package, force=True)
+
+
+def test_n4_the_records_are_read_once_for_two_calls(
+    tmp_path: Path, store: LibraryStore, n4_parses: list[int]
+) -> None:
+    _n4_installed(tmp_path, store, "1.0.0", "A switch")
+
+    first = load_device_records(store, "psa", "1.0.0")
+    second = load_device_records(store, "psa", "1.0.0")
+
+    assert len(n4_parses) == 1
+    assert second == first
+
+
+def test_n4_importing_a_library_replaces_the_cached_records(
+    tmp_path: Path, store: LibraryStore, n4_parses: list[int]
+) -> None:
+    _n4_installed(tmp_path, store, "1.0.0", "A switch")
+    load_device_records(store, "psa", "1.0.0")
+
+    _n4_installed(tmp_path, store, "1.0.0", "A reinstalled switch")  # the same version, forced
+
+    assert load_device_records(store, "psa", "1.0.0")["SW-1"].description == "A reinstalled switch"
+
+
+def test_n4_activating_another_version_gives_its_records(
+    tmp_path: Path, store: LibraryStore, n4_parses: list[int]
+) -> None:
+    _n4_installed(tmp_path, store, "1.0.0", "The old switch")
+    _n4_installed(tmp_path, store, "1.1.0", "The new switch")
+    assert load_device_records(store, "psa", "1.1.0")["SW-1"].description == "The new switch"
+
+    active = store.rollback("psa", to="1.0.0")
+
+    assert load_device_records(store, "psa", active)["SW-1"].description == "The old switch"
+
+
+def test_n4_an_edit_that_writes_a_local_version_is_seen_at_once(
+    tmp_path: Path, store: LibraryStore, n4_parses: list[int]
+) -> None:
+    _n4_installed(tmp_path, store, "1.0.0", "A switch")
+    load_device_records(store, "psa", "1.0.0")
+
+    saved = save_edits(
+        store, "psa", [], record_edits=[SetValue(path=["SW-1", "description"], value="Edited")]
+    )
+
+    assert load_device_records(store, "psa", saved.manifest.version)["SW-1"].description == (
+        "Edited"
+    )
+    assert load_device_records(store, "psa", "1.0.0")["SW-1"].description == "A switch"
+
+
+def test_n4_a_file_changed_on_disk_is_read_again(
+    tmp_path: Path, store: LibraryStore, n4_parses: list[int]
+) -> None:
+    _n4_installed(tmp_path, store, "1.0.0", "A switch")
+    file = store.root / "psa" / "1.0.0" / DEVICE_DB_DIR / "ok.yaml"
+    stamp = file.stat()
+    load_device_records(store, "psa", "1.0.0")
+
+    # the same size and, put back, the same modification time: only the bytes differ
+    file.write_text(file.read_text().replace("A switch", "B switch"))
+    os.utime(file, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+
+    assert load_device_records(store, "psa", "1.0.0")["SW-1"].description == "B switch"
+    assert len(n4_parses) == 2
+
+
+def test_n4_a_damaged_file_is_not_kept(
+    tmp_path: Path, store: LibraryStore, n4_parses: list[int]
+) -> None:
+    _n4_installed(tmp_path, store, "1.0.0", "A switch")
+    file = store.root / "psa" / "1.0.0" / DEVICE_DB_DIR / "ok.yaml"
+    good = file.read_bytes()
+    file.write_text("kind: gadget\n")
+    with pytest.raises(LibraryPackageError):
+        load_device_records(store, "psa", "1.0.0")
+
+    file.write_bytes(good)
+
+    assert load_device_records(store, "psa", "1.0.0")["SW-1"].description == "A switch"
+
+
+def test_n4_a_caller_cannot_change_the_cached_records(
+    tmp_path: Path, store: LibraryStore, n4_parses: list[int]
+) -> None:
+    _n4_installed(tmp_path, store, "1.0.0", "A switch")
+    records: Any = load_device_records(store, "psa", "1.0.0")
+    record = records["SW-1"]
+
+    with pytest.raises(TypeError):
+        records["SW-2"] = record
+    with pytest.raises(TypeError):
+        del records["SW-1"]
+    with pytest.raises(ValidationError):
+        record.description = "Changed"
+
+    again = load_device_records(store, "psa", "1.0.0")
+    assert list(again) == ["SW-1"]
+    assert again["SW-1"].description == "A switch"
