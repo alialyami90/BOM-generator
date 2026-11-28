@@ -1527,7 +1527,7 @@ SKIPPED_ITEM = {
 }
 
 
-def _verify_js(call: str) -> Any:
+def _checks_js(call: str) -> Any:
     """Runs Checks' helpers, ``engineTable`` and ``summarize`` from screens-verify.js in node
     and prints ``call``."""
     node = shutil.which("node")
@@ -1552,7 +1552,7 @@ def _verify_js(call: str) -> Any:
 
 def test_g13_a_skipped_only_group_is_listed_as_skipped_with_go_to_design_basis() -> None:
     """docs/ui/states.md 5.1 and 6.3: not folded under a Pass band."""
-    html = _verify_js(f"engineTable([{json.dumps(SKIPPED_ITEM)}])")
+    html = _checks_js(f"engineTable([{json.dumps(SKIPPED_ITEM)}])")
     assert "Pass" not in html
     assert html.count('<span class="badge badge--plain">[info]Skipped</span>') == 2  # band, row
     assert 'data-loc="design_basis.dc_voltage_v">Go to Design basis</button>' in html
@@ -1561,7 +1561,7 @@ def test_g13_a_skipped_only_group_is_listed_as_skipped_with_go_to_design_basis()
 def test_g13_the_rail_counts_the_skipped_checks() -> None:
     passed = {**SKIPPED_ITEM, "status": "pass", "check": "dc_main"}
     data = {"problems": [], "engine": {"failed": False, "items": [SKIPPED_ITEM, passed]}}
-    verify = _verify_js(
+    verify = _checks_js(
         f"(cache = {{ checks: {{ data: {json.dumps(data)} }} }}, "
         "S = { project: { file: 'p' }, sub: 's' }, summarize(), S.verify)"
     )
