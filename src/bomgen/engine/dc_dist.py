@@ -7,6 +7,7 @@ from typing import Literal
 
 from bomgen.engine.errors import EngineError
 from bomgen.engine.items import BomItem
+from bomgen.engine.layout import make_model
 from bomgen.engine.mcb import (
     alarms_wired,
     aux_contact_line,
@@ -53,6 +54,7 @@ class _Branch:
     alarmed: bool
     sizing: BranchSizing | None  # None for a spare
     unit_tag: str | None = None
+    make_model: str | None = None  # the screens' name of the load (polish-v07 N11.2)
 
 
 def single_fed_loads(
@@ -153,7 +155,8 @@ def dc_distribution(
         for unit_tag in row.unit_tags:
             name = short_tag(unit_tag, row.device, panel.tag_prefix)
             alarm = row.alarmed
-            branches.append(_Branch(name, sizing.rating_a, alarm, sizing, unit_tag))
+            named = make_model(row.device)
+            branches.append(_Branch(name, sizing.rating_a, alarm, sizing, unit_tag, named))
     if not branches and not fed:
         return DcCircuits([], 0, 0, 0.0, 0, 0, [])
 
@@ -177,7 +180,15 @@ def dc_distribution(
             fields = branch.sizing.model_dump()
             unit = branch.unit_tag
             sized.append(
-                BranchMcb(panel_id=panel.id, tag=tag, load=load, unit_tag=unit, feed=feed, **fields)
+                BranchMcb(
+                    panel_id=panel.id,
+                    tag=tag,
+                    load=load,
+                    unit_tag=unit,
+                    feed=feed,
+                    make_model=branch.make_model,
+                    **fields,
+                )
             )
 
     for feed in FEEDS:
@@ -189,7 +200,8 @@ def dc_distribution(
     qcod: list[_Branch] = []
     for single in fed:
         sizing = branch_sizing(single.device, library, constants)
-        qcod.append(_Branch(single.name, sizing.rating_a, False, sizing, single.unit_tag))
+        named = make_model(single.device)
+        qcod.append(_Branch(single.name, sizing.rating_a, False, sizing, single.unit_tag, named))
     if qcod:
         qcod += [_Branch("SPARE", max(b.rating for b in qcod), False, None)] * QCOD_SPARES
     for n, branch in enumerate(qcod, start=1):

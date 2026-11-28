@@ -22,6 +22,7 @@ class PreviewUnit(OutputModel):
     library_part_id: str
     part_name: str  # make and model, as the engineer knows the part (polish N11.39)
     n: int
+    of: int  # the row's units on each side, the deleted ones included (design ruling M135)
     side: Literal["a", "b"] | None
     bom_code: str | None
     has_part_number: bool

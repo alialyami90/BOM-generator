@@ -129,7 +129,6 @@ class LibraryEditor:
 
     def __init__(self, store: LibraryStore, pending: PendingEdits, name: str) -> None:
         self.store, self.pending, self.name = store, pending, name
-        self._records_read: dict[str, dict[str, DeviceRecord]] = {}
 
     def _active(self) -> str | None:
         try:
@@ -160,11 +159,9 @@ class LibraryEditor:
             raise EditRefusedError(listed)
         return result.library
 
-    def _saved_records(self, version: str) -> dict[str, DeviceRecord]:
-        """The installed version's device records, read once per editor (one bridge call)."""
-        if version not in self._records_read:
-            self._records_read[version] = load_device_records(self.store, self.name, version)
-        return self._records_read[version]
+    def _saved_records(self, version: str) -> Mapping[str, DeviceRecord]:
+        """The installed version's device records (read-only; `load_device_records` caches)."""
+        return load_device_records(self.store, self.name, version)
 
     def _records(self, pending: Pending, more: Sequence[dict[str, Any]] | None = None) -> Any:
         """The base version's device records with the pending record edits (or `more`
