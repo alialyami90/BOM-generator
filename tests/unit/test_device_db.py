@@ -474,6 +474,7 @@ NEW_CLASS_RECORDS = yaml.safe_load((DB_DIR / "new-class-parts.yaml").read_text(e
 NEW_CLASS_CATEGORIES = {
     "kvm", "console", "gateway", "rtac", "gps_clock", "component", "workstation", "monitor",
     "peripheral", "redbox", "media_converter", "patch_panel", "cable", "network_switch",
+    "dc_dc_converter", "dc_ac_inverter",
 }  # fmt: skip
 
 
@@ -542,3 +543,103 @@ def test_m104_every_new_network_part_lists_port_groups_the_sizing_can_read() -> 
 def test_m104_a_kvm_or_console_record_exists_for_the_layout_rule() -> None:
     categories = {r["datasheet"]["ratings"]["library_category"] for r in NEW_CLASS_RECORDS}
     assert {"kvm", "console"} <= categories
+
+
+# --- Plan M104, second run: a second gateway family, DC-input RedBoxes, converters -------------
+
+
+def _new_class(part_id: str) -> dict[str, Any]:
+    return next(r for r in NEW_CLASS_RECORDS if r["part_id"] == part_id)
+
+
+def test_m104b_class_3_the_sicam_a8000_gateway_gives_supply_range_power_and_mounting() -> None:
+    record = _new_class("SICAM-A8000-CP-8031")
+    data = record["datasheet"]
+    assert record["make"] == "Siemens"
+    assert data["ratings"]["library_category"] == "gateway"
+    assert data["ratings"]["supply_type"] == "VDC"
+    assert (data["input_v_min"], data["input_v_max"]) == (82.5, 286)
+    assert data["power"]["max_w"] == 12
+    assert data["mounting_kind"] == "din_rail"
+    assert data["height_u"] == 0
+    assert data["port_groups"]
+
+
+def test_m104b_class_7_each_new_redbox_and_converter_takes_125_v_dc_directly() -> None:
+    expected = {
+        "RBX-RSG907R-HI": ("Siemens", "redbox", 15.3, "datasheet_max"),
+        "MC-RMC40-HI": ("Siemens", "media_converter", 5, "datasheet_max"),
+        "MC-PTC-101-M-SC-HV": ("Moxa", "media_converter", 4.1, "computed"),
+    }
+    for part_id, (make, category, watts, basis) in expected.items():
+        record = _new_class(part_id)
+        data = record["datasheet"]
+        assert record["make"] == make
+        assert data["ratings"]["library_category"] == category
+        assert data["ratings"]["supply_type"] == "VDC"
+        assert data["ratings"]["supply_ok_125vdc"] is True
+        assert data["input_v_min"] <= 125 <= data["input_v_max"]
+        assert (data["input_v_min"], data["input_v_max"]) == (88, 300)
+        assert data["power"]["max_w"] == watts
+        assert data["ratings"]["power_basis"] == basis
+        assert data["mounting_kind"] == "din_rail"
+        assert data["operating_temp_c"]["min"] == -40
+        assert data["port_groups"]
+
+
+CONVERTER_CATEGORIES = {"dc_dc_converter", "dc_ac_inverter"}
+
+
+def _converters() -> list[dict[str, Any]]:
+    return [
+        r
+        for r in NEW_CLASS_RECORDS
+        if r["datasheet"]["ratings"]["library_category"] in CONVERTER_CATEGORIES
+    ]
+
+
+def test_m104b_class_10_both_a_dc_dc_converter_and_a_dc_ac_inverter_are_recorded() -> None:
+    categories = {r["datasheet"]["ratings"]["library_category"] for r in _converters()}
+    assert categories == CONVERTER_CATEGORIES
+    assert {r["part_id"] for r in _converters()} >= {
+        "DCDC-QUINT4-PS-48-110DC-24DC-2-5",
+        "DCDC-CP-E-24-2-5",
+        "INV-CSI500-5E-FX",
+    }
+
+
+def test_m104b_class_10_a_converter_gives_input_output_efficiency_and_mounting() -> None:
+    for record in _converters():
+        data = record["datasheet"]
+        ratings = data["ratings"]
+        assert data["input_v_min"] <= 125 <= data["input_v_max"], record["part_id"]
+        assert ratings["output_voltage_v"] in {24, 230}
+        assert ratings["rated_output_w"] > 0
+        assert 0 < ratings["efficiency_pct"] <= 100
+        assert ratings["power_basis"] == "computed"  # input power = rated output / efficiency
+        assert data["mounting"]
+        assert data["mounting_kind"] in {"din_rail", "enclosure"}
+        assert data["power"]["max_w"] >= ratings["rated_output_w"]
+        assert record["part_id"].startswith(("DCDC-", "INV-"))
+
+
+def test_m104b_class_10_the_input_power_is_the_rated_output_over_the_efficiency() -> None:
+    for record in _converters():
+        ratings = record["datasheet"]["ratings"]
+        expected = ratings["rated_output_w"] / (ratings["efficiency_pct"] / 100)
+        assert abs(record["datasheet"]["power"]["max_w"] - expected) < 0.06, record["part_id"]
+
+
+def test_m104b_class_10_an_inverter_is_the_dc_ac_one_and_a_converter_gives_24_v() -> None:
+    for record in _converters():
+        ratings = record["datasheet"]["ratings"]
+        if ratings["library_category"] == "dc_dc_converter":
+            assert ratings["output_voltage_v"] == 24
+        else:
+            assert ratings["output_voltage_v"] == 230
+
+
+def test_m104b_class_7_a_converter_input_range_is_never_the_12_to_48_v_of_the_imc_21ga() -> None:
+    for record in NEW_CLASS_RECORDS:
+        if record["datasheet"]["ratings"]["library_category"] in {"redbox", "media_converter"}:
+            assert record["datasheet"]["input_v_max"] >= 250, record["part_id"]
