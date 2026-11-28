@@ -198,9 +198,13 @@ def test_m121_a_firewall_with_fibre_is_checked_as_a_switch_is() -> None:
 
 
 def test_m121_check_report_flags_the_siemens_sfps_of_a_sel_l1_switch(tmp_path: Any) -> None:
-    """The audit's 2.4: SEL-2743 as the L1 switch, laid out with the shipped library."""
+    """The audit's 2.4: SEL-2743 as the L1 switch, laid out with the shipped library as it was
+    before M103 gave it SEL SFPs (they are left out here, so the case stays a library with no
+    SFP of the switch's make)."""
     import shutil
     from pathlib import Path
+
+    import yaml
 
     from bomgen.checks import check_report
     from bomgen.engine.layout import write_generated_panels
@@ -209,8 +213,12 @@ def test_m121_check_report_flags_the_siemens_sfps_of_a_sel_l1_switch(tmp_path: A
 
     repo = Path(__file__).resolve().parents[3]
     shutil.copytree(repo / "examples", tmp_path / "ex")
-    shutil.copyfile(
-        repo / "data" / "library" / "psa-devices.yaml", tmp_path / "ex" / "library.yaml"
+    shipped = yaml.safe_load((repo / "data" / "library" / "psa-devices.yaml").read_text("utf-8"))
+    shipped["devices"] = [
+        d for d in shipped["devices"] if not (d.get("make") == "SEL" and d["category"] == "sfp")
+    ]
+    (tmp_path / "ex" / "library.yaml").write_text(
+        yaml.safe_dump(shipped, sort_keys=False, allow_unicode=True), encoding="utf-8"
     )
     file = tmp_path / "ex" / "substations" / "gis01" / "substation.yaml"
     loaded = load_substation(file)
