@@ -74,7 +74,7 @@ path exists before relying on it.
   either. Don't move golden values without an ADR. Only Ali marks ADRs Accepted. Don't commit `.xlsx`.
   Don't force-push (LESSONS "Branch restart"). Don't bump the version outside a release PR (on main it
   publishes at once). Don't push tags.
-- Next free numbers: ADR 0043, Q114, milestone M106. Handed out on 2026-11-27 for the library
+- Next free numbers: ADR 0044, Q114, milestone M106 (ADR 0043 is Q99's, the one make name). Handed out on 2026-11-27 for the library
   expansion: M101–M105 and Q110–Q113 (`plan.md` "M101–M105"). Handed out for M82–M94 (2026-11-11): ADR 0041
   to `parts-network` for M88, Q74–Q81 as `plan.md` section 6 lists them. Handed out for M70–M81
   (2026-11-04): ADR 0038 to
@@ -124,15 +124,17 @@ path exists before relying on it.
 follow. It folds the audit, the workflow review, the library expansion plan and the UI critique
 of 2026-11-27 (a [Claude Doc](https://claude.ai/artifact/1L2BJcDufh9zQxz3eKbJ5i), 46 items) into
 20 must-do items (G1 to G20), 20 next and 12 later, with the conflicts between them and 15
-decisions for Ali. Nothing in it is started: Ali said he will delegate the work later. The PR
-that closes an item ticks its box in that file.
+decisions for Ali. **Started 2026-11-28:** Ali said "I want everything to be closed", so the
+lead works through it in order, from step 0, on the recommended answers. The PR that closes an
+item ticks its box in that file.
 
-**Answered on 2026-11-27, not recorded yet.** Ali answered items 1 to 7 below in another session
+**Answered on 2026-11-27, recorded in #445.** Ali answered items 1 to 7 below in a session
 on his PC, all on the recommended option: ADR 0041 accepted with (i)(a) and (ii)(a); M94's R5
 amendment and Q102 (a); Q80 (a) and the ADR 0037 amendment; the ADR 0039 Decision 2 amendment;
 Q98 (a), Q99 (a), Q101 (a); Q95–Q97, Q100, Q103–Q105 and Q108 confirmed, Q106, Q107 and Q109 to
-be built; v0.7.0 after all the decided work. None of it is in `plan.md`, the ADRs or the three
-drafts yet (gap closure, section 4 step 0). Confirm with Ali if in doubt, then record them.
+be built; v0.7.0 after all the decided work. The answers are in `plan.md` section 6 and ADRs
+0041 and 0043; the amendments to ADRs 0013, 0037 and 0039 land with drafts #427, #430 and #434
+(gap closure, section 4 step 0, has the boxes).
 
 **Next work: Ali's decisions (2026-11-21 night).** Everything that needed no decision is merged
 (STATE.md §1). Ask Ali, one card each, recommendation first:
