@@ -235,6 +235,9 @@ def test_r7_move_that_does_not_fit_is_reported_not_reflowed() -> None:
     assert after["rtac#1/b"] == 2
     assert kinds(layout) == ["move-does-not-fit"]  # panel 4 is left empty and dropped
     assert layout.issues[0].subject == "panel 2"
+    assert layout.issues[0].message == (
+        "Panel 2 cannot take RTAC (side B): that makes 34 U of 32 U. Pick another panel."
+    )
     assert {k: v for k, v in after.items() if not k.startswith("rtac")} == {
         k: v for k, v in before.items() if not k.startswith("rtac")
     }
@@ -249,6 +252,12 @@ def test_r7_stale_override_is_reported_and_ignored() -> None:
         removed=[UnitRef(device="gw")],
     )
     assert kinds(layout) == ["stale-removal", "stale-override"]
+    assert [i.message for i in layout.issues] == [
+        "A deletion on the Panels board names a device this substation no longer has. "
+        "Restore it on the Panels board to clear this.",
+        "A pin on the Panels board names L1 (unit 3, side A), which this substation no "
+        "longer has. Unpin it on the Panels board to clear this.",
+    ]
     assert all(not issue.is_error for issue in layout.issues)
     assert where(layout) == where(fill(units, RULES))
 
@@ -257,12 +266,19 @@ def test_r7_pair_move_of_a_single_entry_is_stale() -> None:
     units = [*pair("fw", 1), u("gps", 1, NONE, rank=1)]
     layout = auto_layout(units, RULES, moves=[PairMove(pair="gps", panel=(1, 2))])
     assert kinds(layout) == ["stale-override"]
+    assert layout.issues[0].message == (
+        "A pin on the Panels board names GPS as an A and B pair, but this substation has no "
+        "A and B units of it. Unpin it on the Panels board to clear this."
+    )
     assert where(layout) == where(fill(units, RULES))
 
 
 def test_r7_move_to_unknown_panel_is_reported() -> None:
     layout = auto_layout(pair("fw", 1), RULES, moves=[DeviceMove(device="fw", side="a", panel=9)])
     assert kinds(layout) == ["unknown-panel"]
+    assert layout.issues[0].message == (
+        "FW (side A) cannot go to panel 9: the layout has 2 panels. Pin it in one of them."
+    )
     assert where(layout)["fw#1/a"] == 1
 
 
@@ -274,6 +290,10 @@ def test_r7_move_that_empties_a_panel_is_reported() -> None:
         moves=[PairMove(pair="fw", panel=(5, 6)), PairMove(pair="gw", panel=(5, 6))],
     )
     assert kinds(middle) == ["panel-empty", "panel-empty"]
+    assert middle.issues[0].message == (
+        "Panel 3 has no devices left. Move a device into it, or move the devices of the later "
+        "panels down."
+    )
     last = auto_layout(units, RULES, moves=[PairMove(pair="fw", panel=(1, 2))])
     assert [p.number for p in last.panels] == [1, 2]
     assert kinds(last) == ["move-does-not-fit", "move-does-not-fit"]
@@ -589,6 +609,11 @@ def test_r7_removed_l1_switch_is_a_port_capacity_error(example: LoadedSubstation
     assert [(i.kind, i.subject) for i in result.report.issues if i.is_error][:1] == [
         ("port-capacity", "side A L1")
     ]
+    ports = 2 * result.plan.l1_usable_ports
+    assert result.report.issues[0].message == (
+        f"Side A has 2 L1 switches with {ports} IED ports, too few for the IEDs. "
+        "Restore a deleted L1 switch on the Panels board."
+    )
     assert _l2_downlinks(result, 1)[0].count == 6  # side A: 2 L1 links + 4
     assert _l2_downlinks(result, 2)[0].count == 7  # side B keeps its 3 L1 switches
 
@@ -599,6 +624,10 @@ def test_r7_removed_l2_switch_is_a_port_capacity_error(example: LoadedSubstation
     issue = next(i for i in result.report.issues if i.kind == "port-capacity")
     assert issue.subject == "side B L2"
     assert issue.is_error
+    assert issue.message.startswith("Side B needs ")
+    assert issue.message.endswith(
+        " L2 ports and its L2 switches have 0. Restore a deleted L2 switch on the Panels board."
+    )
 
 
 def test_r1_tool_picks_the_l1_model_unless_pinned(example: LoadedSubstation) -> None:
@@ -626,7 +655,10 @@ def test_r5_missing_height_is_reported(example: LoadedSubstation) -> None:
     library = example.library.model_copy(update={"devices": devices})
     result = layout_substation(replace(example, library=library))
     issue = next(i for i in result.report.issues if i.kind == "missing-height")
-    assert "SEL-2488" in issue.message
+    assert issue.message == (
+        "SEL SEL-2488 has no height in the library, so the layout gives it no rack space. "
+        "Set its Height in the Library."
+    )
     assert result.report.has_errors
 
 
@@ -658,8 +690,12 @@ def test_r5_a_desk_part_no_manual_panel_lists_is_a_warning(example: LoadedSubsta
     issues = [i for i in layout_preview(loaded).report.issues if i.kind == "desk-part"]
 
     assert [(i.subject, i.is_error) for i in issues] == [("mon", False), ("kbd", False)]
-    assert "NAP-F23.ADVANTECH-LOW" in issues[0].message
-    assert "console panel" in issues[0].message
+    monitor = loaded.library.get("NAP-F23.ADVANTECH-LOW")
+    assert monitor is not None
+    assert issues[0].message == (
+        f"{monitor.make} {monitor.model} sits on the workstation desk, so no generated panel "
+        "takes it. Add it to the console panel's devices to have it in the BOM."
+    )
 
 
 def test_r9_build_keeps_hand_written_panels(example: LoadedSubstation) -> None:
@@ -681,6 +717,10 @@ def test_r9_build_lays_out_generated_panels_again(example: LoadedSubstation) -> 
     # psa2 and psa3 are hand-written but listed in panels: the layout says it replaced them
     replaced = [(i.subject, i.is_error) for i in report.issues if i.kind == "replaced-panel"]
     assert replaced == [("psa2", False), ("psa3", False)]
+    assert next(i for i in report.issues if i.kind == "replaced-panel").message == (
+        "PSA Cabinet - 002 is hand-written and also listed to be laid out. Keep it "
+        "hand-written, or let the layout write it."
+    )
 
 
 SUBSTATION_YAML = """\
@@ -721,8 +761,77 @@ def test_r9_loose_material_on_a_panel_the_layout_drops_is_reported(
     result = layout_substation(example)  # the example feeds the annunciator from psa3
     issue = next(i for i in result.report.issues if i.kind == "missing-panel")
     assert issue.subject == "loose_material.items[0].fed_from"
-    assert "'psa3'" in issue.message
     assert issue.is_error
+
+
+def test_r9_a_loose_item_on_a_dropped_panel_is_named_with_its_field_and_the_panels(
+    example: LoadedSubstation,
+) -> None:
+    """Polish N11.15: the item by its place and make and model, the field by its label, the
+    panels by their names; no list path and no panel id."""
+    issue = next(i for i in layout_substation(example).report.issues if i.kind == "missing-panel")
+    assert issue.message == (
+        'Loose material, item 1 (Ultraview NAP-K55): Fed from is "PSA Cabinet - 003", which '
+        "the layout does not write. Pick one of PSA Cabinet - 001, PSA Cabinet - 002, WS Console."
+    )
+
+
+def test_r9_a_loose_item_fed_from_no_panel_at_all_names_the_value_as_typed(
+    example: LoadedSubstation,
+) -> None:
+    loose = example.substation.loose_material
+    assert loose is not None
+    items = [loose.items[0].model_copy(update={"fed_from": "psa9"}), *loose.items[1:]]
+    loaded = with_changes(example, loose_material=loose.model_copy(update={"items": items}))
+    issue = next(i for i in layout_substation(loaded).report.issues if i.kind == "missing-panel")
+    assert issue.message.startswith(
+        'Loose material, item 1 (Ultraview NAP-K55): Fed from is "psa9", which the layout'
+    )
+
+
+def test_r7_a_stale_pin_or_deletion_names_the_device_by_make_and_model(
+    example: LoadedSubstation,
+) -> None:
+    """Polish N11.15: no unit key, no ``layout.`` path."""
+    inputs = LayoutInputs(
+        removed=[UnitRef(device="gps", unit=2)],
+        overrides=[DeviceMove(device="gone", panel=1)],
+    )
+    issues = layout_preview(example, inputs).report.issues
+    assert [i.message for i in issues if i.kind.startswith("stale-")] == [
+        "A deletion on the Panels board names SEL SEL-2488 (unit 2), which this substation no "
+        "longer has. Restore it on the Panels board to clear this.",
+        "A pin on the Panels board names a device this substation no longer has. Unpin it on "
+        "the Panels board to clear this.",
+    ]
+
+
+def test_r7_a_move_that_does_not_fit_names_the_panel_by_its_name(
+    example: LoadedSubstation,
+) -> None:
+    tall = with_entry(example, "rtac", overrides={"height_u": 20})
+    move = DeviceMove(device="rtac", panel=1)
+    issue = next(
+        i
+        for i in layout_preview(tall, LayoutInputs(overrides=[move])).report.issues
+        if i.kind == "move-does-not-fit"
+    )
+    assert issue.message.startswith("PSA Cabinet - 001 cannot take SEL SEL-3555")
+    assert issue.message.endswith(" U of 32 U. Pick another panel.")
+
+
+def test_r5_to_r9_layout_sentences_print_no_keys(example: LoadedSubstation) -> None:
+    """Polish N11.15: the sentences the screens show carry no unit key, YAML key or path."""
+    inputs = LayoutInputs(
+        removed=[UnitRef(device="gone"), UnitRef(device="l2", side="b")],
+        overrides=[DeviceMove(device="l1", unit=9, side="a", panel=1)],
+        max_panels=1,
+    )
+    issues = layout_preview(example, inputs).report.issues
+    assert len({i.kind for i in issues}) >= 4
+    for issue in issues:
+        for key in ("#", "layout.", "manual_panels", "loose_material", "panel_hint", "psa"):
+            assert key not in issue.message, (key, issue.message)
 
 
 def with_entry(loaded: LoadedSubstation, device: str, **fields: Any) -> LoadedSubstation:
@@ -872,7 +981,8 @@ def test_a_top_u_pin_overlapping_another_is_an_error() -> None:
         (
             "pin-overlaps",
             "panel 1",
-            "gps#1/a at U30 overlaps rtac#1 at U30 to U28 in panel 1",
+            "GPS (side A) at U30 overlaps RTAC at U30 to U28 in Panel 1. "
+            "Pin one of them elsewhere.",
             True,
         )
     ]
@@ -886,7 +996,8 @@ def test_a_top_u_pin_outside_the_rack_is_an_error() -> None:
         (
             "pin-outside-rack",
             "panel 1",
-            "l2#1/a at U33 leaves the rack of panel 1 (U1 to U32)",
+            "L2 (side A) pinned at U33 leaves the rack of Panel 1 (U1 to U32). "
+            "Pin it inside the rack.",
             True,
         )
     ]
@@ -915,7 +1026,8 @@ def test_a_panel_too_short_for_waist_height_is_an_error() -> None:
         (
             "waist-height",
             "panel 1",
-            "panel 1 has 16 U; a KVM or console at waist height needs U18",
+            "Panel 1 has 16 U, but a KVM or console at waist height needs U18. "
+            "Pin it inside the rack, or lower the Waist height on Project.",
             True,
         )
     ]
@@ -925,7 +1037,9 @@ def test_a_panel_too_short_for_waist_height_is_an_error() -> None:
 def test_a_taller_anchor_names_its_top_u() -> None:
     rules = LayoutRules(capacity_u=19, blank_plate_u=1, waist_u=18)
     (issue,) = fill([kvm(rank=0, h=3)], rules).issues
-    assert issue.message == "panel 1 has 19 U; a KVM or console at waist height needs U18 to U20"
+    assert issue.message.startswith(
+        "Panel 1 has 19 U, but a KVM or console at waist height needs U18 to U20."
+    )
 
 
 def test_waist_height_error_reaches_the_layout_report(example: LoadedSubstation) -> None:
@@ -942,6 +1056,8 @@ def test_waist_height_error_reaches_the_layout_report(example: LoadedSubstation)
     short = replace(example, library=library, substation=substation, spares=spares)
     kinds = [i.kind for i in layout_preview(short).report.issues]
     assert "waist-height" in kinds
+    issue = next(i for i in layout_preview(short).report.issues if i.kind == "waist-height")
+    assert issue.message.startswith("PSA Cabinet - 00")
 
 
 def test_a_switch_without_a_cable_manager_takes_no_manager_u(example: LoadedSubstation) -> None:
@@ -1053,7 +1169,10 @@ def test_max_panels_caps_fill() -> None:
     assert [p.number for p in layout.panels] == [1, 2]
     assert kinds(layout) == ["panel-limit"]
     assert layout.issues[0].subject == "sw#17"
-    assert layout.issues[0].message == "sw#17 does not fit in 2 panels: 1 U short"
+    assert layout.issues[0].message == (
+        "SW (unit 17) does not fit in 2 panels: it is 1 U short. "
+        "Raise Most panels on Parts, or remove a device."
+    )
 
 
 def test_max_panels_takes_a_common_device_in_the_last_panel() -> None:
@@ -1072,7 +1191,11 @@ def test_max_panels_of_one_refuses_a_redundant_pair() -> None:
     layout = fill([*pair("sw", 1), u("gps", 1, NONE, rank=1)], replace(RULES, max_panels=1))
     assert where(layout) == {"gps#1/none": 1}
     assert [(i.kind, i.message) for i in layout.issues] == [
-        ("panel-limit", "sw#1 does not fit in 1 panel: it needs a panel for each side")
+        (
+            "panel-limit",
+            "SW does not fit in 1 panel: an A and B pair needs a panel for each side. "
+            "Set Most panels on Parts to 2 or more.",
+        )
     ]
 
 
@@ -1268,14 +1391,18 @@ def test_a_hint_that_does_not_fit_places_the_unit_as_usual_and_says_so() -> None
     assert where(layout)["rtac#1/none"] == 3
     (issue,) = layout.issues
     assert (issue.kind, issue.is_error) == ("panel-hint", False)
-    assert issue.message == "rtac#1 does not fit in panel 1, its panel_hint: placed in panel 3"
+    assert issue.message == (
+        "RTAC does not fit in Panel 1, the panel set for it on Parts, so it goes in Panel 3."
+    )
 
 
 def test_a_hint_past_the_last_panel_places_the_unit_as_usual_and_says_so() -> None:
     layout = fill([*_thirteen_u_pair(), hinted("io", 5)], RULES)
     assert where(layout)["io#1/none"] == 1
     (issue,) = layout.issues
-    assert issue.message == "io#1 has panel_hint 5, but there are 2 panels: placed in panel 1"
+    assert issue.message == (
+        "IO is set on Parts to go in panel 5, but the layout has 2 panels, so it goes in Panel 1."
+    )
 
 
 def test_panel_hint_reaches_the_units_of_a_common_row(example: LoadedSubstation) -> None:
