@@ -10,8 +10,8 @@ rather than copy it.
 ## 1. Overview (2026-11-04)
 
 - **2026-11-28: main is ahead of v0.6.0 by the unreleased M96 to M100 and the gap closure's
-  work** (#445 to #488, CHECKPOINT.md has the list; `CHANGELOG.md` `[Unreleased]` has every
-  entry). psa-devices is 1.27.0, written once in `data/library/VERSION` with its notes in
+  work** (#445 to #496, CHECKPOINT.md has the list; `CHANGELOG.md` `[Unreleased]` has every
+  entry). psa-devices is 1.28.0, written once in `data/library/VERSION` with its notes in
   `data/library/NOTES.md` (N5). New since v0.6.0, in short: the checks `supply`, `sfp_make`,
   `sfp_choice` and `ac_main`, and `dc_main`'s branch warning; `App.failure` (the failure block),
   focus kept across a redraw and the 960 x 480 page floor in `ui.js` and `styles.css`; an issue
@@ -20,7 +20,10 @@ rather than copy it.
   `docs/ui/polish-v07.md`; `bomgen.app.output.readiness` and the shell's one checks answer
   (`App.checks`, `App.readiness`, G9); `engine.layout.Names` and `make_model`, with
   `part_name` on board and preview units (M132); `settings.json` in the app home for a
-  dismissed library banner (M129). The sections below are not rewritten for these yet.
+  dismissed library banner (M129) and the theme (`app/settings.py`, M137); `readiness` on
+  each row of the Home and Project lists (`app/projects.py`, G9); function tags written by
+  `data/library/build.py` `_tags` (M101). The sections below are not rewritten for these
+  yet.
 - Repo `alialyami90/BOM-generator`, default branch `main`, at `6bc9721` (#392, the v0.5.0
   release). Check open PRs with `list_pull_requests` before starting.
 - **Where work runs (2026-11-10):** Claude cloud sessions and GitHub Actions, with Ali's Windows
