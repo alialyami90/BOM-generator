@@ -666,7 +666,54 @@ def test_q106_finding_30_an_alternatives_power_cites_the_document_its_note_names
     assert scalance is not None
 
     assert ipc.sources["unit_power_w"].ref == IPC647E_INSTRUCTIONS
-    assert scalance.sources["unit_power_w"].ref.endswith("6GK53244GG104JR2_datasheet_en.pdf")
+    assert scalance.sources["unit_power_w"].ref.endswith("6GK53244GG104JR2_datasheet_de.pdf?v=75")
+
+
+def test_finding_30_the_scalance_42_w_and_rst2228_77_w_cite_siemens_own_documents(
+    shipped: Library,
+) -> None:
+    # 2026-11-28: the figures are confirmed; the mouser and manualslib copies refused download
+    scalance = shipped.get("SEL-2730M-EXT.SIEMENS-LOW")
+    rst2228 = shipped.get("SEL-2730M-EXT.SIEMENS-HIGH")
+    assert scalance is not None
+    assert rst2228 is not None
+
+    assert scalance.unit_power_w == 42
+    assert scalance.sources["unit_power_w"].ref.startswith("https://static.mercateo.com/")
+    assert (scalance.input_v_min, scalance.input_v_max) == (60, 250)  # until the 2025 sheet
+    assert rst2228.unit_power_w == 77
+    assert rst2228.sources["unit_power_w"].ref == (
+        "https://cache.industry.siemens.com/dl/files/856/109752856/att_1092860/v1/"
+        "C79000-G8976-1359_RST2228_InstallationManual.pdf"
+    )
+
+
+PFANNENBERG_PF65000 = "https://www.pfannenberg.com/en/PF-65000-230V-T12-7035/11665104055"
+
+
+def test_finding_2_the_pfannenberg_pf_65000_draws_100_w_at_60_hz(shipped: Library) -> None:
+    # The maker's page for 11665104055: 80 W at 50 Hz, 100 W at 60 Hz (65 W was an older sheet's)
+    fan = shipped.get("SK3243-FAN.PFANNENBERG-LOW")
+    assert fan is not None
+
+    assert fan.unit_power_w == 100
+    assert fan.sources["unit_power_w"].ref == PFANNENBERG_PF65000
+    assert fan.description_template.endswith(", 100W")
+
+
+def test_finding_2_the_pfannenberg_pf_65000_moves_380_m3h_with_its_outlet_filter(
+    shipped: Library,
+) -> None:
+    # The maker's page: 380 m3/h with the PFA 60.000 outlet filter; 505 m3/h is unimpeded at 60 Hz
+    tier = _records()["SK3243-FAN"]["alternatives"][0]["tiers"]["low"]
+    fan = shipped.get("SK3243-FAN.PFANNENBERG-LOW")
+    assert fan is not None
+
+    assert (tier["model"], tier["airflow_m3h"]) == ("PF 65.000 230 V", 380)
+    assert PFANNENBERG_PF65000 in tier["sources"]
+    assert "Throughput: 380 m3/h with filter" in fan.description_template
+    fans = [shipped.catalogues.housekeeping.fan, *shipped.catalogues.housekeeping.larger_fans]
+    assert fan.part_id not in {f.part_id for f in fans}  # no fan choice reads this alternative
 
 
 def test_q106_a_power_note_that_names_a_site_cites_that_sites_source(shipped: Library) -> None:
@@ -966,7 +1013,7 @@ def test_finding_34_the_alternatives_with_a_power_figure_are_parts(shipped: Libr
     assert (hirschmann.category, hirschmann.model, hirschmann.unit_power_w) == (
         "redbox",
         "RSPE35",
-        18,
+        36,
     )
     assert (comnet.category, comnet.model, comnet.unit_power_w) == (
         "media_converter",
@@ -978,6 +1025,25 @@ def test_finding_34_the_alternatives_with_a_power_figure_are_parts(shipped: Libr
     assert groups == {RBX, MC, hirschmann.part_id, comnet.part_id}
     assert hirschmann.sources["unit_power_w"].kind == "datasheet"
     assert comnet.sources["unit_power_w"].kind == "datasheet"
+
+
+def test_finding_34_the_rspe35_draws_the_36_w_maximum_of_its_makers_brochure(
+    shipped: Library,
+) -> None:
+    # 2026-11-28: the RSPE brochure gives "Maximum 36 W plus PoE"; 18 W was a distributor's figure
+    hirschmann = shipped.get(f"{RBX}.HIRSCHMANN-LOW")
+    alternatives = _records()[RBX]["alternatives"]
+    tiers = next(a["tiers"] for a in alternatives if a["make"] == "Hirschmann")
+    assert hirschmann is not None
+
+    assert hirschmann.unit_power_w == 36
+    assert hirschmann.sources["unit_power_w"].ref == (
+        "https://assets.belden.com/m/3fda572a24156070/original/"
+        "RSPE-Modular-Managed-Industrial-DIN-Rail-Switches-Hirschmann-2020-07.pdf"
+    )
+    assert {name: (t["unit_power_w"], t["power_basis"]) for name, t in tiers.items()} == {
+        name: (36, "datasheet_max") for name in ("low", "mid", "high")
+    }
 
 
 def test_adr_0038_a_redbox_and_a_media_converter_build_with_their_l2_link_and_mcb(

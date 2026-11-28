@@ -907,7 +907,7 @@ devices:
     purdue_level: L2
     supply_type: VDC
     voltage_v: 125
-    unit_power_w: 18
+    unit_power_w: 36
     load_type: CONTINUOUS
     power_supplies: 1
     input_v_min: 48
@@ -1342,7 +1342,7 @@ overrides:  # values the shipped library changes in the example's parts and cata
     SZ2500-LAMP.NVENT-HOFFMAN-HIGH:
       description_template: "Illumination Lamp with motion sensor, 12W"
     SK3243-FAN.PFANNENBERG-LOW:
-      description_template: "230V AC Inlet and Exhaust Fan, Throughput: 505 m3/h with filter, 65W"
+      description_template: "230V AC Inlet and Exhaust Fan, Throughput: 380 m3/h with filter, 100W"
     SK3243-FAN.PFANNENBERG-MID:
       description_template: "230V AC Inlet and Exhaust Fan, Throughput: 445 m3/h with filter, 160W"
     SK3243-FAN.PFANNENBERG-HIGH:

@@ -2359,7 +2359,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://www.manualslib.com/manual/1618609/Siemens-Ruggedcom-Rst2228.html?page=37"
+        ref: "https://cache.industry.siemens.com/dl/files/856/109752856/att_1092860/v1/C79000-G8976-1359_RST2228_InstallationManual.pdf"
       height_u:
         kind: datasheet
         ref: "https://assets.new.siemens.com/siemens/assets/api/uuid:7c5d5b6f-4c7a-4917-b9d4-4781694f0bb6/di-pa-ci-rst2228-brochure-en.pdf"
@@ -4981,11 +4981,11 @@ devices:
     make: Pfannenberg
     model: PF 65.000 230 V
     ordering_code: '11665104055'
-    description_template: "230V AC Inlet and Exhaust Fan, Throughput: 505 m3/h with filter, 65W"  # override (data/library/additions.yaml)
+    description_template: "230V AC Inlet and Exhaust Fan, Throughput: 380 m3/h with filter, 100W"  # override (data/library/additions.yaml)
     tag_type: FAN
     supply_type: VAC
     voltage_v: 230
-    unit_power_w: 65
+    unit_power_w: 100
     load_type: INTERMITTENT
     alt_group: SK3243-FAN
     tier: low
@@ -4994,7 +4994,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://www.motorsandcontrol.com/11665104055-pfannenberg.html"
+        ref: "https://www.pfannenberg.com/en/PF-65000-230V-T12-7035/11665104055"
       height_u:
         kind: datasheet
         ref: "https://www.motorsandcontrol.com/11665104055-pfannenberg.html"
@@ -8656,7 +8656,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://www.mouser.com/datasheet/3/5917/1/6GK53244GG104JR2_datasheet_en.pdf"
+        ref: "https://static.mercateo.com/80/585b11f7aee245c3bdbc3ecc0f108384/pdf/6GK53244GG104JR2_datasheet_de.pdf?v=75"
       height_u:
         kind: datasheet
         ref: "https://mall.industry.siemens.com/mall/en/EN/Catalog/Product/6GK5324-4GG10-4JR2"
@@ -8974,7 +8974,7 @@ devices:
     purdue_level: L2
     supply_type: VDC
     voltage_v: 125
-    unit_power_w: 18
+    unit_power_w: 36
     load_type: CONTINUOUS
     power_supplies: 1
     input_v_min: 48
@@ -9000,7 +9000,7 @@ devices:
     sources:
       unit_power_w:
         kind: datasheet
-        ref: "https://ipd.com.au/managed-din-rail-switch-rspe35-24044o7t99sk9v999hhpe2s-942-084-999-005"
+        ref: "https://assets.belden.com/m/3fda572a24156070/original/RSPE-Modular-Managed-Industrial-DIN-Rail-Switches-Hirschmann-2020-07.pdf"
       height_u:
         kind: datasheet
         ref: "https://ipd.com.au/managed-din-rail-switch-rspe35-24044o7t99sk9v999hhpe2s-942-084-999-005"
