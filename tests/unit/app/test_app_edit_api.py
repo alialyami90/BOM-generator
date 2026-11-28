@@ -148,6 +148,7 @@ def test_a_move_the_layout_cannot_take_is_refused_and_not_written(
     assert reply["page"] is None
     assert reply["issues"]
     assert all(i["location"].startswith("layout: ") for i in reply["issues"])
+    assert {i["label"] for i in reply["issues"]} == {"Panel layout"}  # polish-v07 N11.13
     assert substation.read_text("utf-8") == before
 
 

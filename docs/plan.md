@@ -1701,7 +1701,8 @@ Milestone numbers for the must-do items (handed out 2026-11-28; G19 is M102 and 
   `setup-design-basis`; D1.* **The shell, Checks and Build are done (#487)** on D1 (a):
   `bomgen.app.output.readiness` is the one meaning, and the shell runs the checks on
   open, after every save and after a change on disk (seen in Edge). The Home and
-  Project lists follow, by `setup-design-basis`. Q147.
+  Project lists are done too (#492): a row shows the engine's readiness and a project the
+  worst of its substations. Q147, Q149.
 - **M115** (G10) a build with a failed check is not shown as a success. *`issue-outputs`.*
   **Done (#453):** `build_workbook`'s reply carries `checks.failed_count`. Q122.
 - **M116** (G11) a draft and an issue cannot be confused. *`issue-outputs`; D2.* **Done
@@ -1740,10 +1741,18 @@ done and carry no number. **M129** (N6) the library banner on Home, done (#484, 
 by `parts-network`, `panel-detailing` and `panel-layout`, done (#485, #486, #488; Q146,
 Q148). **M133** is the fix list's enabling rows (N11.9, N11.10, N11.13, N11.16): a label
 and a panel name on every problem and check, the error envelope's located problems and
-the Checks table in G8's words; in work by `issue-outputs`. **M134** (N14) the cable
-manager and the serial cable as catalogue roles, in work by `parts-network`. **M135** the
-design of N19 (the Library detail pane, where used, one part picker) and four design
-rulings, in work by `ui-design`.
+the Checks table in G8's words; built by `issue-outputs`, in review. **M134** (N14) the
+cable manager and the serial cable as catalogue roles: draft #495, waits for Ali (Q151, a
+proposed line in ADR 0017). **M135** the design of N19 (the Library detail pane, where
+used, one part picker), a proposal that waits for Ali (#494, Q153), and four design
+rulings. **M136** (N16) the board shows its keys and announces a delete, done (#493,
+Q152). **M137** (N16) the shell: the theme follows Windows and is remembered, greyed rail
+items say why, a screen change sets the title and the focus, two contrasts, done (#496).
+**M138** (N4) the device records are cached, in work by `library-parts`. **M139** the
+rulings of M135 on the rack screens (the waist mark; one numbering of rows that share a
+label; "(1 of 2)"), in work by `panel-layout`. **M140** the designs of the Library list's
+search, filters and sorting (N2), the keys and glossary dialog (D7) and the device
+editor's missing fields (N12), in work by `ui-design`.
 
 ### M101–M105 — Library expansion (audit of 2026-11-27)
 
@@ -1758,6 +1767,9 @@ beside it; the tasks, with what each one does and how it is checked, are in
 - **M101 — Function tags from what a part already states.** *`library-parts`.* Ports by speed and
   medium, the total port count, the supply voltage, dual supply, the -40 °C class and rack
   mounting, written by `data/library/build.py`. No research, no model change.
+  **Done (#490, psa-devices 1.28.0):** the tags `N-port`, `<speed> SFP`,
+  `<speed> <medium>`, the supply as the picker spells it, `dual feed`, `-40 °C` and
+  `rack`. Q150.
 - **M102 — Records for the parts that complete features.** *`device-research`; Q111, Q112.*
   **Done (#450):** 23 records (finding 35); no smoke detector, no SEL SFP temperature, no
   Siemens 10G multimode SFP and no Hubbell cord could be sourced (Q119). Patch
@@ -2642,7 +2654,8 @@ supply. (4) A design basis that states the DC voltage (a) keeps the failure of A
 extra quantity (a) still counts as automatic, so the row is flagged (recommended); (b) stops the
 warning.
 
-**Q138 — M103's parts** (M103). *Open; (a) built or assumed for each.* (1) The door switch role:
+**Q138 — M103's parts** (M103). *Open; (a) built or assumed for each; (2) is closed: the
+five codes are confirmed on the makers' documents (#491).* (1) The door switch role:
 (a) left unset, as the example's lamp includes its switch and every panel would order two
 (recommended); (b) set it; (c) set it only in a brand set whose lamp has none. (2) Five MCB codes
 not seen on a maker's page (ABB 32 A, Hager MCN225, MCN232, NCN232A, NCN240A): (a) keep them and
@@ -2696,8 +2709,8 @@ the banner with the local version as installed; the import keeps the local versi
 
 **Q145 — The fan alternative's leftovers** (psa-devices 1.27.0, #483). *Open; (a) in work or
 assumed.* (1) The Pfannenberg tier's free airflow is 831 m3/h from a distributor's title against
-the maker's 480 and 505 m3/h: (a) `device-research` sets the maker's 60 Hz figure (recommended, in
-work); (b) keep 831 with a note. (2) A fan alternative's description is typed by hand in
+the maker's 480 and 505 m3/h: (a) `device-research` sets the maker's 60 Hz figure (recommended, done in
+#491); (b) keep 831 with a note. (2) A fan alternative's description is typed by hand in
 `additions.yaml` from its record: (a) keep it, and add a test when a second fan record changes
 (recommended); (b) `build.py` writes the throughput and watts from the record.
 
@@ -2730,3 +2743,51 @@ on the switch counts: (a) an `icon` option on `App.derived` that Parts passes (r
 leave the counts as they are. (3) L1.12, the panel editor's own hand-written banner: (a)
 "Hand-written panels" as a link to the board, where it is explained once (recommended); (b) leave
 it.
+
+**Q149 — Readiness in the lists** (M114, #492). *Open; (a) built or planned for each.* (1) The
+list call now runs each substation's checks: about 30 ms for the example workspace, about 165 to
+205 ms with 5 projects and about 680 ms with 20. (a) A `checks_page` variant that takes the
+project the list has already loaded, which removes about two thirds of the added time
+(recommended, planned for `issue-outputs`); (b) the lists send "Not checked" first and fill in
+afterwards; (c) as built. (2) A project row's count line is (a) the sum over its substations,
+with the project's own errors and its library note counted once (recommended); (b) the worst
+substation's counts; (c) a plain sum. (3) A project whose `project.yaml` does not validate lists
+no substation: (a) it reads Blocked with its error count (recommended); (b) its substation
+folders are listed too.
+
+**Q150 — The function tags** (M101, #490). *Open; (a) built for each.* (1) The port-count tag
+counts (a) every port, so the RST2228-L2 reads 24-port and the RST2228-L1-24MM 28-port
+(recommended); (b) every port but the uplink groups; (c) both the total and the largest group.
+(2) The tag for two supplies reads (a) "dual feed", the spec's and the app's word (recommended);
+(b) "dual supply", as the plan line said. (3) A tag written by hand in the library's source is
+overwritten by the build: (a) leave it, none exists (recommended); (b) the build adds its tags
+after the hand-written ones.
+
+**Q151 — The cable manager and serial cable roles** (M134, draft #495, a proposed line in ADR
+0017). *Open; waits for Ali.* (1) A library that names no role: (a) takes its first part of the
+category, as before, and Checks warns with the role and the part taken; it lands once the shipped
+library and the example name the two roles, so the example's count line stays at 4 warnings
+(recommended; the warning is saved as a patch); (b) takes its first part with no warning (the
+draft as it stands); (c) stops the build with a located error, which stops every older or pinned
+library. (2) The roles live (a) in the housekeeping catalogue, like the heater (recommended,
+built); (b) as new top-level catalogues. (3) A role's part (a) may be of any category, as the
+other roles' may (recommended); (b) must be of the role's category.
+
+**Q152 — The board's keys and its delete** (M136, #493). *Open; (a) built for each.* (1) The
+delete reads (a) "Deleted L1 switch 2 (Siemens RST-2228, both units) from the BOM. Press Ctrl+Z
+to undo." (recommended); (b) it also names the panels. (2) The line of keys is (a) always shown on
+a generated board or layout (recommended); (b) shown only while a unit has the focus or is
+selected. (3) Delete acts on the selected unit, not the focused one: (a) keep it until the
+designed key map is built (recommended, Q135); (b) change it now.
+
+**Q153 — The Library detail design** (M135, #494, proposed). *Open; waits for Ali's look at the
+prototype.* (1) Where used is (a) a section of the Overview, as four tabs do not fit the pane
+(recommended); (b) a fourth tab in a wider pane. (2) The part picker shows (a) problems and
+caveats only, nothing for a confirmed record (recommended); (b) the data-quality badge on every
+row. (3) "Show N parts not offered for this row", each with its reason, (a) replaces *Search all
+parts* (recommended); (b) is added to it. (4) A short list (a) uses the picker too, so there is
+one behaviour (recommended); (b) keeps a plain select for 12 parts or fewer. (5) A unit of a
+multi-unit row reads (a) "(1 of 2)", so it cannot be taken for a numbered row (recommended, in
+work as M139); (b) its unit number, with the row number in another form. (6) A source for the
+temperature class and the lowest input voltage needs a model change and an ADR (the "Later" list,
+L9); the design shows none until then.
