@@ -12,6 +12,7 @@ import pytest
 from typer.testing import CliRunner
 
 from bomgen.app import api
+from bomgen.app.device_preview import device_preview_page
 from bomgen.app.parts import parts_page
 from bomgen.cli import app as cli
 from bomgen.engine.layout import l1_candidates
@@ -381,3 +382,50 @@ def test_m135_ruling_4_a_deleted_unit_does_not_renumber_the_others(
         (1, 3, "L1 switch (1 of 3)"),
         (3, 3, "L1 switch (3 of 3)"),
     ]
+
+
+# Plan M152, Q156 (3) option (a): the board marks a KVM or console at waist height as Panel
+# layout does (docs/ui/components.md "Rack", "Two marks, two meanings")
+
+
+def _m152_gps_as_kvm(project: Path) -> None:
+    """The example's GPS clock, 1 U in panel 1, made a KVM outside its clocks' alt group."""
+    head = "  - part_id: SEL-2488  # 'Panel 3' row 4: PSA3-GPS\n"
+    clock = f"{head}    category: gps_clock\n    alt_group: SEL-2488  # M14 (ADR 0017)\n"
+    edit(project.parent / "library.yaml", clock, f"{head}    category: kvm\n")
+
+
+def _m152_marks(found: Any) -> dict[tuple[str, int, str | None], tuple[bool, bool]]:
+    return {
+        (u["device"], u["n"], u["side"] and u["side"].lower()): (u["waist"], u["away_from_waist"])
+        for u in _m139_units(found)
+    }
+
+
+def test_q156_the_board_marks_a_kvm_at_waist_height(app: api.Api, project: Path) -> None:
+    _m152_gps_as_kvm(project)
+    marks = _m152_marks(page(app, project))
+    assert marks.pop(("gps", 1, None)) == (True, False)
+    assert set(marks.values()) == {(False, False)}  # no other unit is a KVM or console
+
+
+def test_q156_the_board_flags_a_kvm_pinned_away_from_waist_height(
+    app: api.Api, project: Path, substation: Path
+) -> None:
+    _m152_gps_as_kvm(project)
+    edit(substation, "  overrides: []", "  overrides: [{ device: gps, panel: 1, top_u: 30 }]")
+    assert _m152_marks(page(app, project))[("gps", 1, None)] == (True, True)
+
+
+def test_q156_the_board_and_panel_layout_mark_waist_height_by_one_rule(
+    tmp_path: Path, app: api.Api, project: Path, substation: Path
+) -> None:
+    _m152_gps_as_kvm(project)
+    edit(substation, "  overrides: []", "  overrides: [{ device: gps, panel: 1, top_u: 30 }]")
+    preview = device_preview_page(project, "gis01", LibraryStore(tmp_path / "libraries"))
+    layout = {
+        (u["device"], u["n"], u["side"]): (u["waist"], u["away_from_waist"])
+        for p in preview["panels"]
+        for u in p["units"]
+    }
+    assert _m152_marks(page(app, project)) == layout

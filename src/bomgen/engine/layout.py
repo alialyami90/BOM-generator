@@ -334,6 +334,18 @@ class PanelFill:
         """A layout override placed this unit here, even where the fill would have."""
         return unit in self.pins
 
+    def away_from_waist(self, unit: Unit, top: int | None, rules: LayoutRules) -> bool:
+        """A KVM or console pinned to a place, ``top`` its top U, whose bottom edge misses
+        waist height: Panel layout and the Panels board flag it (plan M152)."""
+        pinned = self.pins.get(unit) is not None or unit in self.fixed
+        return (
+            unit.waist
+            and pinned
+            and top is not None
+            and rules.waist_u is not None
+            and top - unit.block_u + 1 != rules.waist_u
+        )
+
     def position(self, unit: Unit) -> int | None:
         """The unit's place among the panel's rack devices, 1 = top; None on DIN rail."""
         rack = [x for x in self.stack() if x.block_u > 0]
@@ -901,6 +913,14 @@ def _substation_names(loaded: LoadedSubstation) -> Names:
     devices = row_names(loaded.substation.equipment, loaded.library)
     spec = loaded.substation.generated_panels
     return Names(devices, spec.cabinet_name if spec is not None else Names.panel_name)
+
+
+def unit_names(loaded: LoadedSubstation) -> Names:
+    """Each unit as the layout's sentences name it: its row as Parts names it, counted by
+    the row's units per side, the deleted ones included (plan M152, for Checks' pins and
+    deletions)."""
+    plan = layout_preview(loaded).plan
+    return _names(_substation_names(loaded), _units(loaded, plan, []))
 
 
 def _part_id(entry: Equipment, plan: NetworkPlan) -> str:

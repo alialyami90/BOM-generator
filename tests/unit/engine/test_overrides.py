@@ -9,6 +9,7 @@ from bomgen.checks import check_report
 from bomgen.engine.overrides import Override, override_checks, overrides, risky_notes
 from bomgen.engine.pipeline import build
 from bomgen.engine.spares import spares
+from bomgen.io.derived import derive_parts
 from bomgen.io.loader import LoadedSubstation, load_substation
 from bomgen.models.bom import BuildResult
 from bomgen.models.library import Category, SfpChoice
@@ -20,9 +21,11 @@ from bomgen.models.substation import (
     Equipment,
     EquipmentRole,
     Layout,
+    PairMove,
     PartOverrides,
     SparesList,
     SparesPolicy,
+    UnitRef,
 )
 
 EXAMPLE = Path(__file__).parents[3] / "examples" / "substations" / "gis01" / "substation.yaml"
@@ -224,7 +227,8 @@ def test_n11_9_each_override_carries_its_label_in_words(example: LoadedSubstatio
         layout=Layout(overrides=[DeviceMove(device="clock", panel=2)]),
         spares_list=SparesList(items={SX: 2}),
     )
-    found = by_subject(loaded)
+    loaded = replace(loaded, library=derive_parts(loaded.library, loaded.substation)[0])
+    found = by_subject(loaded)  # the pin's label runs the layout, which needs the derived part
     part = f"{clock.make} {clock.model}"
     line = next(s for s in spares(*built(loaded)).lines if s.ordering_code == SX)
     assert found[("psa1", "main_mcb")].label == "Main MCB rating"
@@ -232,7 +236,8 @@ def test_n11_9_each_override_carries_its_label_in_words(example: LoadedSubstatio
     assert found[("psa3", "ventilation")].label == "Ventilation"
     unit_power = f"Unit power, Time server clock 2 ({part})"  # gps is clock 1 (M146)
     assert found[(None, "parts.clock.unit_power_w")].label == unit_power
-    assert found[(None, "layout.clock")].label == f"Pin on the Panels board, {part}"
+    pin = f"Pin on the Panels board, Time server clock 2 ({part})"  # by its row (M152)
+    assert found[(None, "layout.clock")].label == pin
     assert found[(None, f"spares.{SX}")].label == f"Spare quantity, {line.make} {line.model}"
     assert all(o.label for o in found.values())
 
@@ -265,6 +270,43 @@ def test_q154_a_parts_override_is_labelled_by_its_row_and_its_part(
     assert found[(None, "parts.l1.sfp.1G MM.extra")].label == (
         f"Extra 1G MM SFPs, L1 switch ({switch.make} {switch.model})"
     )
+
+
+def _m152_labels(loaded: LoadedSubstation) -> dict[str, str | None]:
+    """The layout overrides' labels by where they are written."""
+    return {o.field or "": o.label for o in overrides(*built(loaded)) if o.subject[:7] == "layout."}
+
+
+def test_q162_a_pin_is_labelled_by_its_row_and_its_part(example: LoadedSubstation) -> None:
+    """Plan M152, Q162 (1) option (a): a pin or a deletion names the row as Parts does, then
+    the part by make and model in brackets, so two rows with one part no longer read alike;
+    a unit of a row with several keeps its "(n of N)" and its side, as the layout's
+    sentences name it."""
+    rtac = next(e for e in example.substation.equipment if e.id == "rtac")
+    second = rtac.model_copy(update={"id": "rtac-2"})
+    layout = Layout(
+        overrides=[
+            DeviceMove(device="rtac-2", panel=2),
+            DeviceMove(device="l1", unit=2, side="a", panel=1, position=1),
+            PairMove(pair="l1", unit=3, panel=(1, 2)),
+        ],
+        removed=[UnitRef(device="rtac"), UnitRef(device="gone")],
+    )
+    loaded = with_substation(
+        example, equipment=[*example.substation.equipment, second], layout=layout
+    )
+    part = example.library.get("SEL-3555-RTAC")
+    switch = example.library.get("RST2228-L1-24MM")
+    assert part is not None
+    assert switch is not None
+    rtac_part, l1_part = f"{part.make} {part.model}", f"{switch.make} {switch.model}"
+    assert _m152_labels(loaded) == {
+        "layout.overrides[0]": f"Pin on the Panels board, RTAC 2 ({rtac_part})",
+        "layout.overrides[1]": f"Pin on the Panels board, L1 switch (2 of 3, side A) ({l1_part})",
+        "layout.overrides[2]": f"Pin on the Panels board, L1 switch (3 of 3) ({l1_part})",
+        "layout.removed[0]": f"Deletion on the Panels board, RTAC 1 ({rtac_part})",
+        "layout.removed[1]": "Deletion on the Panels board",  # its row is gone, as before
+    }
 
 
 def test_n11_9_the_override_check_items_carry_the_label(example: LoadedSubstation) -> None:

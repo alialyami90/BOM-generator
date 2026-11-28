@@ -60,6 +60,7 @@ class PreviewIssue(OutputModel):
     subject: str | None = None
     device: str | None = None
     panel: int | None = None
+    label: str | None = None  # a check's label, what it checks in words (M152)
 
 
 class DevicePreview(OutputModel):

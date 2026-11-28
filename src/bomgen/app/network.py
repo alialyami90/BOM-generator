@@ -52,6 +52,7 @@ def _board(loaded: LoadedSubstation, result: LayoutResult) -> list[Any]:
     counts = {e.id: units_per_side(e, result.plan) for e in loaded.substation.equipment}
     stacks = [fill.stack() for fill in result.fills]
     plates = {k: v for s in stacks for k, v in _plates_below(s, rules.blank_plate_u).items()}
+    tops = [fill.placement(rules).tops for fill in result.fills]  # for the waist mark (M152)
     return [
         {
             "number": fill.number,
@@ -84,11 +85,13 @@ def _board(loaded: LoadedSubstation, result: LayoutResult) -> list[Any]:
                     "plate_below_u": plates.get(id(unit), 0),
                     "pinned": fill.is_pinned(unit),
                     "position": fill.position(unit),
+                    "waist": unit.waist,  # a KVM or console, as on Panel layout
+                    "away_from_waist": fill.away_from_waist(unit, top.get(unit), rules),
                 }
                 for unit in stack
             ],
         }
-        for panel, fill, stack in zip(result.panels, result.fills, stacks, strict=True)
+        for panel, fill, stack, top in zip(result.panels, result.fills, stacks, tops, strict=True)
     ]
 
 

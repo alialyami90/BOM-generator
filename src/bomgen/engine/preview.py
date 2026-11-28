@@ -116,6 +116,7 @@ def _preview(
                 message=item.message,
                 subject=item.subject,
                 panel=numbers.get(item.panel_id or ""),
+                label=item.label,
             )
         )
     return panels, issues
@@ -164,14 +165,6 @@ def _unit(
     device = row.device
     tag = row.unit_tags[index]
     top = tops.get(unit)
-    pinned_place = fill.pins.get(unit) is not None or unit in fill.fixed
-    away = (
-        unit.waist
-        and pinned_place
-        and top is not None
-        and rules.waist_u is not None
-        and top - unit.block_u + 1 != rules.waist_u
-    )
     set_fields = entry.overrides.model_fields_set if entry.overrides is not None else set()
     return PreviewUnit(
         device=unit.device,
@@ -190,7 +183,7 @@ def _unit(
         din_rail=unit.block_u == 0,
         pinned=fill.is_pinned(unit),
         waist=unit.waist,
-        away_from_waist=away,
+        away_from_waist=fill.away_from_waist(unit, top, rules),
         top_u=top,
         height_u=unit.height_u,
         cable_manager_u=unit.cable_manager_u,

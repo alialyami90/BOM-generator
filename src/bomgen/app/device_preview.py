@@ -56,10 +56,13 @@ def device_preview_page(
             unit["label"] = labels.get(unit["device"], unit["device"])
             unit["name"] = unit_name(unit["label"], unit["n"], unit["of"])
     for issue in preview["issues"]:  # a check about an equipment row names it as its subject
+        named = issue["label"]  # what the check is about, in words, as Checks prints it (M152)
         if issue["device"] is None and issue["subject"] in labels:
             issue["device"] = issue["subject"]
             if issue["kind"] not in LAYOUT_KINDS:  # the layout's own sentence names the device
-                issue["message"] = f"{labels[issue['subject']]}: {issue['message']}"
+                named = named or labels[issue["subject"]]
+        if named:
+            issue["message"] = f"{named}: {issue['message']}"
     layout = loaded.substation.layout.model_dump(mode="json", exclude_none=True)
     generated = any(p.generated for p in loaded.panels)  # pins reach only generated panels
     extra = {

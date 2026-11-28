@@ -19,7 +19,7 @@ from bomgen.models.bom import BuildResult
 from bomgen.models.library import DeviceType
 from bomgen.models.panel import Panel, Ventilation
 from bomgen.models.report import CheckItem, CheckStatus
-from bomgen.models.substation import DeviceMove, OverrideNote, PairMove
+from bomgen.models.substation import DeviceMove, OverrideNote, PairMove, UnitRef
 
 
 @dataclass(frozen=True)
@@ -280,19 +280,34 @@ def _text(value: object) -> str:
 def _layout_overrides(loaded: LoadedSubstation) -> list[Override]:
     """Units moved or left out on the Panels board (ADR 0013, R7)."""
     layout = loaded.substation.layout
-    rows = {e.id: e.part_id for e in loaded.substation.equipment}
+    if not layout.overrides and not layout.removed:
+        return []
+    from bomgen.engine.layout import Names, unit_names  # the counts come from the sizing
 
-    def named(what: str, device: str) -> str:
-        part = loaded.library.get(rows.get(device) or "")
-        return f"{what}, {_part_name(part)}" if part is not None else what
+    equipment = loaded.substation.equipment
+    rows = {e.id: e.part_id for e in equipment}
+    try:
+        names = unit_names(loaded)
+    except EngineError:  # not sized yet: each row's quantity is its count
+        names = Names(row_names(equipment, loaded.library), units={e.id: e.qty for e in equipment})
+
+    def named(what: str, ref: UnitRef) -> str:
+        """The unit as the layout's sentences name it, then its part (M152, Q162 (1) (a))."""
+        row = names.ref(ref)
+        part = loaded.library.get(rows.get(ref.device) or "")
+        if row is None:  # its row is gone
+            return what
+        return f"{what}, {row} ({_part_name(part)})" if part is not None else f"{what}, {row}"
 
     found = []
     for index, move in enumerate(layout.overrides):
         if isinstance(move, DeviceMove):
+            ref: UnitRef = move
             name, place = move.device, f"panel {move.panel}"
         else:
             assert isinstance(move, PairMove)
             name, place = move.pair, f"panels {move.panel[0]} and {move.panel[1]}"
+            ref = UnitRef(device=move.pair, unit=move.unit)
         if move.position is not None:
             place += f", position {move.position}"
         elif move.top_u is not None:
@@ -303,7 +318,7 @@ def _layout_overrides(loaded: LoadedSubstation) -> list[Override]:
                 automatic="the layout's place",
                 override=place,
                 field=f"layout.overrides[{index}]",
-                label=named("Pin on the Panels board", name),
+                label=named("Pin on the Panels board", ref),
             )
         )
     for index, unit in enumerate(layout.removed):
@@ -313,7 +328,7 @@ def _layout_overrides(loaded: LoadedSubstation) -> list[Override]:
                 automatic="in the layout",
                 override="left out",
                 field=f"layout.removed[{index}]",
-                label=named("Deletion on the Panels board", unit.device),
+                label=named("Deletion on the Panels board", unit),
             )
         )
     return found

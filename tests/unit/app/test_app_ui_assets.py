@@ -6515,3 +6515,67 @@ def test_m135_ruling_4_the_boards_changes_name_a_unit_n_of_count(tmp_path: Path)
     html = _board_run(replies | {"substation_layout": page}, steps, tmp_path)
     assert "Pinned L1 switch (3 of 3, pair) to panels 1 and 2</span>" in html
     assert "Deleted L1 switch (2 of 3)</span>" in html
+
+
+# Plan M152, Q156 (3) option (a): the board draws the waist mark and the warning flag as
+# Panel layout does (docs/ui/components.md "Rack", "Two marks, two meanings")
+
+
+def _m152_board_kvm(tmp_path: Path, **marks: bool) -> tuple[dict[str, Any], str]:
+    """The example's board with its GPS clock drawn as a KVM, and that unit's uid."""
+    replies = _n16_board(tmp_path, ("l1", 2))
+    found = ""
+    for p in replies["substation_layout"]["panels"]:
+        for u in p["units"]:
+            if u["device"] == "gps":
+                u.update({"name": "KVM", "row": "KVM", "waist": True} | marks)
+                found = f"{p['number']}:{u['key']}:"
+    return replies, found
+
+
+def _m152_tile(html: str, uid: str) -> str:
+    start = html.rindex("<div", 0, html.index(f'data-uid="{uid}"'))
+    return html[start : html.index("</div>", start)]
+
+
+def test_q156_the_board_marks_a_kvm_at_waist_height(tmp_path: Path) -> None:
+    replies, uid = _m152_board_kvm(tmp_path, away_from_waist=False)
+    tile = _m152_tile(_board_run(replies, "out(board());", tmp_path), uid)
+    waist = (
+        '<span class="dev-flag" title="Bottom edge at waist height">'
+        '<svg data-icon="waist"></svg></span><span class="dev-u">1 U</span>'
+    )
+    assert waist in tile  # the mark, then the height, at the right
+    assert 'data-icon="warn"' not in tile
+    assert 'data-icon="check"' not in tile  # the check means selected, and only that
+    assert 'aria-label="KVM, SEL SEL-2488, common, 1 U, at waist height"' in tile
+
+    steps = f"ACTIONS['pv-select-dev']({{ dataset: {{ uid: '{uid}' }} }}); out(board());"
+    chosen = _m152_tile(_board_run(replies, steps, tmp_path), uid)
+    assert chosen.index('data-icon="check"') < chosen.index("<b>KVM</b>")
+    assert chosen.index("<b>KVM</b>") < chosen.index('data-icon="waist"')
+    assert 'aria-label="KVM, SEL SEL-2488, common, 1 U, at waist height, selected"' in chosen
+
+
+def test_q156_the_board_flags_a_kvm_away_from_waist_height(tmp_path: Path) -> None:
+    replies, uid = _m152_board_kvm(tmp_path, away_from_waist=True, pinned=True)
+    tile = _m152_tile(_board_run(replies, "out(board());", tmp_path), uid)
+    assert (
+        '<span class="dev-flag dev-flag--warn" title="Pinned away from waist height">'
+        '<svg data-icon="warn"></svg></span>'
+    ) in tile
+    assert 'data-icon="waist"' not in tile
+    assert tile.index('data-icon="pin"') < tile.index('data-icon="warn"')
+    assert ", pinned by an override, away from waist height" in tile
+
+
+def test_q156_a_board_unit_that_is_no_kvm_has_no_waist_mark(tmp_path: Path) -> None:
+    replies, _uid = _m152_board_kvm(tmp_path, away_from_waist=False)
+    html = _board_run(replies, "out(board());", tmp_path)
+    assert html.count('data-icon="waist"') == 1
+    assert html.count("waist height") == 2  # the KVM's tooltip and its accessible name
+
+
+def test_q156_the_boards_warning_flag_is_in_the_warning_colour() -> None:
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    assert re.search(r"^\.dev-flag--warn \{ color: var\(--color-warning\); \}", css, re.M)
