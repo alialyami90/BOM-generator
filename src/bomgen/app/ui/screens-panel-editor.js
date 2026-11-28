@@ -342,9 +342,9 @@
     return `<p class="muted" style="max-width:68ch;margin-bottom:var(--space-4)">Empty a value to use the default.</p><div class="form form--2">${OPTIONS.map(([k, label, kind, help]) => {
       const o = p.options.find((x) => x.key === k), key = `o.${k}`;
       if (DV[k] && p.derived[DV[k][0]]) return edit(key, DV[k][1], mainMcb(p, key, '', DV[k][0]), 'Click the rating to type your own.');
-      const ctl = Array.isArray(kind) ? choice(key, [['', `Default: ${shownValue(o.shared, kind)}`], ...kind]) : num(key, kind, { placeholder: `Default: ${str(o.shared) || 'none'}` });
+      const [ctl, why] = offer(p, k, Array.isArray(kind) ? choice(key, [['', `Default: ${shownValue(o.shared, kind)}`], ...kind]) : num(key, kind, { placeholder: `Default: ${str(o.shared) || 'none'}` }), help || '');  // plan M124
       const note = o.own ? `${badge('info', `Own value · default ${shownValue(o.shared, kind)}`)} <button class="btn btn--ghost btn--sm" data-action="ph-use-default" data-key="${key}">Use the default</button>` : '';
-      return edit(key, esc(label), ctl, [help || '', note].filter(Boolean).join(' '));
+      return edit(key, esc(label), ctl, [why, note].filter(Boolean).join(' '));
     }).join('')}</div>${busbars(p, false)}${kitSection(p, '', false)}${miscSection(p, 'mi', false)}`;
   }
   ACTIONS['ph-use-default'] = (el) => { HD.set(el.dataset.key, ''); S.dirty = true; App.render(); };
@@ -459,10 +459,10 @@
       const o = p.options.find((x) => x.key === k), key = `o.${scope}.${k}`;
       if (DV[k] && p.derived[DV[k][0]]) return edit(key, DV[k][1], mainMcb(p, key, own ? o.shared : '', DV[k][0]), `Click the rating to type your own${own ? ' for this panel' : ' for every generated panel'}.`);
       const opts = Array.isArray(kind) ? (own ? [['', `Shared: ${shownValue(o.shared, kind)}`], ...kind] : kind) : null;
-      const ctl = opts ? choice(key, opts) : num(key, kind, own ? { placeholder: `Shared: ${str(o.shared) || 'none'}` } : {});
+      const [ctl, why] = offer(p, k, opts ? choice(key, opts) : num(key, kind, own ? { placeholder: `Shared: ${str(o.shared) || 'none'}` } : {}), help || '');  // plan M124
       const note = own && o.own ? `${badge('info', `Own value · shared ${shownValue(o.shared, kind)}`)} <button class="btn btn--ghost btn--sm" data-action="pe-use-shared" data-key="${key}">Use the shared value</button>`
         : !own && o.own ? `<span class="muted small">This panel has its own value, ${esc(shownValue(o.value, kind))}.</span>` : '';
-      return edit(key, esc(label), ctl, [help || '', note].filter(Boolean).join(' '));
+      return edit(key, esc(label), ctl, [why, note].filter(Boolean).join(' '));
     }).join('');
     return `${scopeField(own, `${own ? `Values you set are kept for ${esc(p.panel.cabinet_name)} only and marked Own value.` : 'Values you set apply to every generated panel that has no value of its own.'}${owned.length ? ` This panel has ${plural(owned.length, 'own value')}.` : ''}`)}
       <div class="form form--2">${rows}</div>${derivedRules(p)}${busbars(p, own)}${kitSection(p, `${own ? p.panel.number : 'all'}.`, own)}${miscSection(p, `mi.${own ? p.panel.number : 'all'}`, own)}`;
@@ -527,14 +527,23 @@
   /* ---------- Cabinet housekeeping (ADR 0032): the kit's counts, heater and hygrostat, each load's breaker ---------- */
   const KIT = [['lamps', 'Lamps'], ['fans', 'Fans', 'With fans'], ['thermostats_forced', 'Thermostats with fans'], ['thermostats_natural', 'Thermostats with filters'], ['filters', 'Vent filters', 'With filters']];
   const LOADS = { lamp: 'Lamp breaker', fan: 'Fan and thermostat breaker', thermostat: 'Thermostat breaker', heater: 'Heater breaker' };
+  /* A housekeeping part this library lacks (plan M124): the choice that asks for it stays listed but greyed,
+     so it cannot be chosen, and the page's reason replaces the help. A file that already asks shows the
+     refusal on the field (seedRefused). */
+  const ASKS = { heater: 'true', hygrostat: 'true', smoke_detector: 'supplied' };
+  function offer(p, f, ctl, help) {
+    const reason = p.housekeeping.unavailable[f];
+    if (!reason) return [ctl, help];
+    return [ctl.replace(`<option value="${ASKS[f]}"`, '$& disabled'), `${esc(reason)}. Add one under Library › Catalogues › Housekeeping.`];
+  }
   function kitSection(p, pre, own) {
     const hk = p.housekeeping, o = p.options.find((x) => x.key === 'housekeeping'), inh = (path) => (own && !o.own ? str(dig(o.shared, path)) : '');
     const shownBool = (v) => (v === true || v === 'true' ? 'Yes' : 'No');
     const counts = KIT.map(([f, label]) => { const key = `hk.${pre}${f}`, i = inh([f]);
       return edit(key, esc(label), num(key, '', { placeholder: i ? `Shared: ${i}` : `Spec: ${hk.defaults[f]}` })); }).join('');
     const extras = [['heater', 'Heater'], ['hygrostat', 'Hygrostat']].map(([f, label]) => { const key = `hk.${pre}${f}`;
-      if (!hk.roles[f]) return field(esc(label), `<span class="muted small">The library has no ${f} part. Add one under Library › Catalogues › Housekeeping.</span>`);
-      return edit(key, esc(label), choice(key, [['', `${own && !o.own ? 'Shared' : 'Default'}: ${shownBool(inh([f]) || false)}`], ['true', 'Yes'], ['false', 'No']]), f === 'heater' ? 'Adds its row, its own breaker and its strips.' : ''); }).join('');
+      const [ctl, help] = offer(p, f, choice(key, [['', `${own && !o.own ? 'Shared' : 'Default'}: ${shownBool(inh([f]) || false)}`], ['true', 'Yes'], ['false', 'No']]), f === 'heater' ? 'Adds its row, its own breaker and its strips.' : '');
+      return edit(key, esc(label), ctl, help); }).join('');
     /* the socket from the library's sockets (the page's list); empty is the catalogue's */
     const sk = `hk.${pre}socket`, sockLabel = (id) => (hk.sockets.find((s) => s.part_id === id) || { label: id }).label;
     const socket = edit(sk, 'Socket', choice(sk, [['', `${own && !o.own ? 'Shared' : 'Default'}: ${sockLabel(inh(['socket']) || hk.socket_default)}`], ...hk.sockets.map((s) => [s.part_id, s.label])]), 'Fitted when the panel has an auxiliary socket (Options above).');
