@@ -405,6 +405,124 @@ def test_g2_loose_material_shows_the_failure_block_when_its_list_cannot_be_read(
     assert 'href="#/checks">Open Checks</a>' in block
 
 
+_M144_PANELS = [
+    {"id": "psa1", "name": "PSA Cabinet - 001", "sheet": "1", "generated": False},
+    {"id": "ws", "name": "WS Console", "sheet": "10", "generated": False},
+]
+_M144_PAGE: dict[str, Any] = {
+    "ok": True,
+    "data": {
+        "reason": None,
+        "sheet_name": "Loose Material",
+        "title": "Loose Material",
+        "host_panel": "ws",
+        "host_options": _M144_PANELS,
+        "fed_options": _M144_PANELS,
+        "parts": [
+            {"part_id": "NAP-K55", "make": "Ultraview", "model": "NAP-K55", "category": "hmi"},
+            {"part_id": "LPA37-696", "make": "Ultraview", "model": "LPA37-696", "category": "hmi"},
+            {"part_id": "SEL-C662", "make": "SEL", "model": "C662", "category": "serial_cable"},
+        ],
+        "items": [
+            {
+                "part_id": "NAP-K55",
+                "make": "Ultraview",
+                "model": "NAP-K55",
+                "qty": 1,
+                "tag": "Annunciator",
+                "children": ["LPA37-696"],
+                "fed_from": "psa9",
+            },
+            {
+                "part_id": "SEL-C662",
+                "make": "SEL",
+                "model": "C662",
+                "qty": 2,
+                "fed_from": "psa1",
+                "cable": {"from_tag": "A", "to_tag": "B", "length_m": None},
+            },
+            {"description": "Cable ties", "qty": "1 Lot"},
+        ],
+    },
+}
+
+
+def _m144_rows(tmp_path: Path) -> list[str]:
+    """The Loose material table's body rows, drawn by the real screen in node."""
+    snaps = _failed_load(
+        tmp_path, ("screens-loose.js",), "#/loose", {"loose_material": [_M144_PAGE]}
+    )
+    body = snaps["open"]["html"].split("<tbody>")[1].split("</tbody>")[0]
+    return ["<tr>" + row for row in body.split("<tr>")[1:]]
+
+
+def test_n11_46_a_loose_library_row_leads_with_make_and_model(tmp_path: Path) -> None:
+    """polish-v07 N11.46 (M144): make and model first, the part id muted under it; the parts an
+    item comes with and the Remove button are named the same way."""
+    first, cable, free = _m144_rows(tmp_path)
+
+    assert (
+        '<span class="lm-part">Ultraview NAP-K55</span>'
+        '<span class="cell-sub"><span class="mono">NAP-K55</span>'
+        " \N{MIDDLE DOT} comes with Ultraview LPA37-696</span>" in first
+    )
+    assert 'aria-label="Remove Ultraview NAP-K55"' in first
+    assert (
+        '<span class="lm-part">SEL C662</span>'
+        '<span class="cell-sub"><span class="mono">SEL-C662</span></span>' in cable
+    )
+    assert 'aria-label="Remove Cable ties"' in free
+
+
+def test_n11_46_loose_messages_and_lists_name_a_part_by_make_and_model() -> None:
+    js = (UI_DIR / "screens-loose.js").read_text(encoding="utf-8")
+
+    assert "toast(`Removed ${nameOf(r.item) || r.item.description || 'the item'}`" in js
+    assert "r.item.part_id || r.item.description" not in js
+    # the picker and Suggest cables: the name first, the id under it
+    assert js.count('<span class="lm-part">${esc(nameOf(') == 3
+    assert 'value="${esc(p.part_id)}"><span><span class="mono">' not in js
+    assert "${esc(r.part_id || r.description)}" not in js
+
+
+def test_n11_47_a_row_fed_from_a_panel_the_substation_lacks_says_so(tmp_path: Path) -> None:
+    """polish-v07 N11.47 (M144): the stale value stays selectable, marked, and the cell is
+    flagged; a row fed from a real panel is not."""
+    first, cable, _free = _m144_rows(tmp_path)
+
+    assert '<option value="psa9" selected>psa9 (no such panel)</option>' in first
+    assert 'id="lm-fed-0" aria-invalid="true"' in first
+    assert "(no such panel)" not in cable
+    assert 'id="lm-fed-1"  data-dirty' in cable
+
+
+def test_n17_5_loose_placeholders_are_an_instruction_or_an_example(tmp_path: Path) -> None:
+    """polish-v07 N17.5 (M144)."""
+    first, cable, _free = _m144_rows(tmp_path)
+
+    assert 'placeholder="e.g. HMI-01"' in cable
+    assert 'placeholder="Not printed"' in first
+    assert 'placeholder="Length in m"' in cable
+    assert 'placeholder="m"' not in cable
+    assert "Designation on the sheet" not in cable
+
+
+def test_l1_23_the_loose_material_screen_has_no_inline_style() -> None:
+    """polish-v07 L1.23 (M144): its 16 style attributes are classes, each of them styled."""
+    js = (UI_DIR / "screens-loose.js").read_text(encoding="utf-8")
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+
+    assert "style=" not in js
+    used = {
+        name
+        for attr in re.findall(r'class="([^"]*)"', js)
+        for name in re.findall(r"lm-[a-z0-9-]+", attr)  # also inside a template's quotes
+    }
+    assert len(used) >= 8
+    for name in sorted(used):
+        assert re.search(rf"\.{name}[ ,{{:]", css), name
+
+
 def _ui_scripts() -> dict[str, str]:
     return {p.name: p.read_text(encoding="utf-8") for p in UI_DIR.glob("*.js")}
 
@@ -3426,7 +3544,7 @@ def test_suggest_cables_dialog_cable_columns_and_preview_tab() -> None:
     assert "Bridge.call('accept_cables'" in loose
     assert "'fed_from', 'cable', 'note']" in loose  # Save keeps a row's cable data
     assert "<th>From</th><th>To</th><th>Cord</th>" in loose
-    assert '<th style="min-width:150px">From</th>' in loose
+    assert '<th class="lm-col-end">From</th>' in loose
     assert 'title="Save or discard your changes first"' in loose
     preview = (UI_DIR / "screens-preview.js").read_text(encoding="utf-8")
     assert "cablesView(d.cables)" in preview
