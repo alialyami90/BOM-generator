@@ -1468,6 +1468,18 @@ M105_PARTS: dict[str, tuple[Any, ...]] = {
         0,
         1,
     ),
+    # plan M153 (Q159 (3) (a)): the Austin Hughes drawers as their AC standard models
+    "CONSOLE-AH-F1417": ("console", "Austin Hughes", "F1417", "F1417", "230 V AC", 14, 0, 1),
+    "KVM-AH-F1417-801K": (
+        "kvm",
+        "Austin Hughes",
+        "F1417-801K",
+        "F1417-801K",
+        "230 V AC",
+        45,
+        0,
+        1,
+    ),
     "SEL-3610": ("gateway", "SEL", "SEL-3610", None, "125 V DC", 30, 1, 1),
     "NPORT-6650-16-HV-T": (
         "gateway",
@@ -1520,14 +1532,12 @@ M105_PARTS: dict[str, tuple[Any, ...]] = {
 }
 # The records that give no part, and why: what device-research or Ali has to give first
 M105_LEFT_OUT = {
-    "CONSOLE-AH-F1417": "no power, input range or ordering code for its 125 V DC option",
-    "KVM-AH-F1417-801K": "no power, input range or ordering code for its 125 V DC option",
     "PANDUIT-DP24688TGY": "a copper panel would take the FOPP's tag (ADR 0030, Q58)",
-    # already parts as alternatives, with other figures: SEL-3555-GW.SIEMENS-LOW at 15 W
-    # assumed (the record's 12 W is the PS-8622's output) and FGR-60F.CISCO-HIGH with a 30 A
-    # inrush (the record gives none)
+    # already parts as alternatives: SEL-3555-GW.SIEMENS-LOW at 15 W assumed (the record's
+    # 12 W is the PS-8622's output), and FGR-60F.CISCO-HIGH, whose 30 A inrush and 67.5 W the
+    # record gives since finding 38 (c) and whose supply code it orders since plan M153
     "SICAM-A8000-CP-8031": "no input power: 12 W is the supply's output rating",
-    "IR8340-K9": "its record gives no inrush; FGR-60F.CISCO-HIGH's gives 30 A",
+    "IR8340-K9": "already a part as FGR-60F.CISCO-HIGH, with the record's figures",
     "DCDC-QUINT4-PS-48-110DC-24DC-2-5": "a record only (gap-closure L8); no category",
     "DCDC-CP-E-24-2-5": "a record only (gap-closure L8); no category",
     "INV-CSI500-5E-FX": "a record only (gap-closure L8); no category",
@@ -1650,6 +1660,8 @@ def test_m105_each_sized_figure_cites_its_record(shipped: Library) -> None:
 def test_m105_the_new_parts_get_the_tags_their_data_implies(shipped: Library) -> None:
     tags = {
         "CONSOLE-ADV-96KVM-R17V1C": ["Console", "230 V AC", "rack"],
+        "CONSOLE-AH-F1417": ["Console", "230 V AC", "rack"],
+        "KVM-AH-F1417-801K": ["KVM", "230 V AC", "rack"],
         "SEL-3610": ["Gateway", "2-port", "100M RJ45", "125 V DC", "-40 °C", "rack"],
         "NPORT-6650-16-HV-T": ["Gateway", "1-port", "100M RJ45", "125 V DC", "-40 °C", "rack"],
         "RMC30-HI": ["Gateway", "1-port", "100M RJ45", "125 V DC", "-40 °C"],
@@ -1739,7 +1751,75 @@ def test_m105_the_console_role_offers_the_console_drawer_and_the_rack_monitor(
     shipped: Library,
 ) -> None:
     offered = row_choices(shipped, EquipmentRole.CONSOLE, Category.CONSOLE, None)
+
+    assert [p.part_id for p in offered] == [
+        "CONSOLE-ADV-96KVM-R17V1C",
+        "CONSOLE-AH-F1417",  # plan M153
+        "FPM-3171G-X0AE",
+    ]
+
+
+# plan M153: what the second pass on the M105 records (finding 38) allowed (Q159 (3), (7), (8))
+M153_AC_MODELS = {"CONSOLE-AH-F1417": ("F1417", 14), "KVM-AH-F1417-801K": ("F1417-801K", 45)}
+
+
+def _m153_tier(original: str, make: str, tier: str) -> dict[str, Any]:
+    path = REPO / "data" / "device-db" / "network.yaml"
+    records = yaml.safe_load(path.read_text(encoding="utf-8"))["records"]
+    record = next(r for r in records if r["part_id"] == original)
+    alternative = next(a for a in record["alternatives"] if a["make"] == make)
+    found: dict[str, Any] = alternative["tiers"][tier]
+    return found
+
+
+def test_q159_the_cisco_alternative_orders_the_supply_ciscos_sheet_lists(
+    shipped: Library,
+) -> None:
+    # finding 38 (c): the IR8340 data sheet's Table 3 orders PWR-RGD-AC-DC; it has no -H code
+    router = _m105_part(shipped, "FGR-60F.CISCO-HIGH")
+
+    assert router.ordering_code == "IR8340-K9 + 2 x PWR-RGD-AC-DC"
+    assert _m153_tier("FGR-60F", "Cisco", "high")["ordering_code"] == router.ordering_code
+    assert _m105_part(load_library(EXAMPLE), router.part_id).ordering_code == router.ordering_code
+    assert (router.unit_power_w, router.inrush_a, router.power_supplies) == (67.5, 30, 2)
+    for tier in ("LOW", "MID", "HIGH"):  # the IE9300 data sheet's -H stays on the IE9320s
+        switch = _m105_part(shipped, f"RST2228-L2.CISCO-{tier}")
+        assert (switch.ordering_code or "").endswith(" + 2 x PWR-RGD-AC-DC-H"), tier
+
+
+def test_q159_the_austin_hughes_ac_drawer_and_kvm_are_shipped_parts(shipped: Library) -> None:
+    records = _m105_records()
+    for part_id, (model, watts) in M153_AC_MODELS.items():
+        part, datasheet = _m105_part(shipped, part_id), records[part_id]["datasheet"]
+        standard = datasheet["ratings"]["ac_standard_model"]
+
+        assert standard.startswith(f"{model}, auto-sensing 100-240 V AC"), part_id
+        assert f" {watts} W max " in standard, part_id
+        assert (part.model, part.ordering_code, supply_text(part), part.unit_power_w) == (
+            model,
+            model,
+            "230 V AC",
+            watts,
+        ), part_id
+        assert (part.height_u, part.ports) == (datasheet["height_u"], []), part_id
+        source = part.sources["unit_power_w"]
+        assert (source.kind, source.ref) == ("datasheet", datasheet["datasheet_url"]), part_id
+
+
+def test_q159_no_part_is_shipped_for_the_austin_hughes_dc_option(shipped: Library) -> None:
+    # the maker publishes no code, input range or power for its 125 V DC option (finding 38 (a))
+    parts = [p for p in shipped.devices if p.make == "Austin Hughes"]
+
+    assert {p.part_id for p in parts} == set(M153_AC_MODELS)
+    assert {(p.supply_type, p.voltage_v) for p in parts} == {("VAC", 230)}
+
+
+def test_q159_the_kvm_role_offers_the_austin_hughes_kvm_drawer(shipped: Library) -> None:
     kvms = row_choices(shipped, EquipmentRole.KVM, Category.KVM, None)
 
-    assert [p.part_id for p in offered] == ["CONSOLE-ADV-96KVM-R17V1C", "FPM-3171G-X0AE"]
-    assert kvms == []  # the one KVM record, KVM-AH-F1417-801K, is left out (M105_LEFT_OUT)
+    assert [p.part_id for p in kvms] == ["KVM-AH-F1417-801K"]
+
+
+def test_q159_the_sel_3610_still_ships_with_no_ordering_code(shipped: Library) -> None:
+    # finding 38 (d): its grid reads 3610HA00 by the sheet's structure, a code SEL prints nowhere
+    assert _m105_part(shipped, "SEL-3610").ordering_code is None
