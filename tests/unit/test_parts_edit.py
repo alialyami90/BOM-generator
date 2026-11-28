@@ -8,9 +8,10 @@ import pytest
 
 from bomgen.io import fields, parts_edit
 from bomgen.io.edit import EditError
-from bomgen.io.loader import load_project
+from bomgen.io.loader import load_library, load_project
 from bomgen.io.parts_edit import SfpBasis
 from bomgen.io.yaml_source import read_yaml
+from bomgen.models.library import DeviceType, PortGroup
 from bomgen.models.substation import Equipment
 
 EXAMPLES = Path(__file__).parents[2] / "examples"
@@ -360,6 +361,119 @@ def test_a_firewall_with_many_sfp_slots_is_seeded_two_sfps() -> None:
     lib = load_project(EXAMPLES / "project.yaml").library
     seeded = parts_edit.link_defaults(lib.get("FGR-60F.CISCO-HIGH"), "firewall")
     assert seeded["port_plan"] == {"downlinks": [{"count": 2, "speed": "1G", "media": "MM"}]}
+
+
+SHIPPED = EXAMPLES.parent / "data" / "library" / "psa-devices.yaml"
+MC, MC_NO_PORTS = "MC-RMC41-HI-MC", "MC-RMC41-HI-MC.COMNET-LOW"  # 100M MM; no ports stated
+
+
+def converter(**ports: Any) -> DeviceType:
+    """The shipped RMC41 with the port list ``ports["ports"]``."""
+    part = load_library(SHIPPED).get(MC)
+    assert part is not None
+    return part.model_copy(update={"ports": [PortGroup.model_validate(p) for p in ports["ports"]]})
+
+
+def test_q109_a_media_converter_row_starts_at_its_fibre_ports_speed_and_media() -> None:
+    """Q109 (a): the shipped RMC41 is 1 x 10/100TX + 1 x 100FX MM, so its link is 100M MM."""
+    row = {"id": "mc", "role": "media_converter", "part_id": MC}
+    seeded = parts_edit.with_link_defaults(row, load_library(SHIPPED))
+    assert seeded == {**row, "l2_ports": 1, "l2_speed": "100M", "l2_media": "MM"}
+
+
+def test_q109_a_converter_with_several_fibre_ports_takes_the_first() -> None:
+    part = converter(
+        ports=[
+            {"count": 1, "speed": "100M", "media": "RJ45", "kind": "fixed"},
+            {"count": 1, "speed": "1G", "media": "SM", "kind": "sfp_slot"},
+            {"count": 1, "speed": "100M", "media": "MM", "kind": "fixed"},
+        ]
+    )
+    assert parts_edit.link_defaults(part, "media_converter") == {
+        "l2_ports": 1,
+        "l2_speed": "1G",
+        "l2_media": "SM",
+    }
+
+
+def test_q109_a_fibre_port_whose_speed_is_not_sized_is_passed_over() -> None:
+    """ADR 0027: a 25G port is never sized for SFPs, so the link cannot take its speed."""
+    part = converter(
+        ports=[
+            {"count": 1, "speed": "25G", "media": "SM", "kind": "fixed"},
+            {"count": 1, "speed": "100M", "media": "MM", "kind": "fixed"},
+        ]
+    )
+    assert parts_edit.link_defaults(part, "media_converter")["l2_speed"] == "100M"
+
+
+@pytest.mark.parametrize(
+    "ports",
+    [
+        [],  # no ports stated
+        [{"count": 2, "speed": "100M", "media": "RJ45", "kind": "fixed"}],
+        [{"count": 1, "speed": "1G", "kind": "sfp_slot"}],  # an SFP slot of no stated media
+    ],
+)
+def test_q109_a_converter_with_no_fibre_port_keeps_the_1g_default(
+    ports: list[dict[str, Any]],
+) -> None:
+    part = converter(ports=ports)
+    assert parts_edit.link_defaults(part, "media_converter") == {"l2_ports": 1, "l2_speed": "1G"}
+
+
+def test_q109_a_redbox_keeps_its_100m_default_whatever_its_ports() -> None:
+    """Q109 covers the media converter; a RedBox's fibre port need not be its LAN port."""
+    part = converter(ports=[{"count": 2, "speed": "1G", "media": "SM", "kind": "fixed"}])
+    redbox = part.model_copy(update={"category": "redbox"})
+    assert parts_edit.link_defaults(redbox, "redbox") == {"l2_ports": 1, "l2_speed": "100M"}
+
+
+@pytest.fixture
+def shipped(project: Path) -> Path:
+    """The example project on the shipped library, which carries both RMC41 records."""
+    shutil.copy(SHIPPED, project.parent / "library.yaml")
+    return project
+
+
+def add_converter(project: Path, **written: Any) -> int:
+    """A media converter row added on Parts, with ``written`` over its seeded link."""
+    row = parts_edit.seeded_row(project, {"id": "mc", "role": "media_converter", "part_id": MC})
+    fields.insert_item(project, ("equipment",), None, {**row, **written}, substation="gis01")
+    return len(equipment(project)) - 1
+
+
+def mc_link(project: Path, index: int) -> tuple[int, str, str]:
+    row = equipment(project)[index]
+    return row.l2_ports, row.l2_speed.value, row.l2_media.value
+
+
+def test_q109_a_new_part_reseeds_a_converter_link_still_on_its_default(shipped: Path) -> None:
+    index = add_converter(shipped)
+    assert mc_link(shipped, index) == (1, "100M", "MM")
+
+    parts_edit.set_equipment_part(shipped, "gis01", index, MC_NO_PORTS)
+
+    assert mc_link(shipped, index) == (1, "1G", "MM")
+    assert "l2_media" not in read_yaml(substation_yaml(shipped)).data["equipment"][index]
+
+
+def test_q109_a_new_part_keeps_a_converter_link_the_engineer_set(shipped: Path) -> None:
+    index = add_converter(shipped, l2_media="SM")
+
+    parts_edit.set_equipment_part(shipped, "gis01", index, MC_NO_PORTS)
+
+    assert mc_link(shipped, index) == (1, "100M", "SM")
+
+
+def test_q109_a_link_written_at_the_old_1g_default_is_kept(shipped: Path) -> None:
+    """A file from before Q109 holds 1G for the RMC41: nothing rewrites a written link."""
+    row = {"id": "mc", "part_id": MC, "role": "media_converter", "l2_ports": 1, "l2_speed": "1G"}
+    fields.insert_item(shipped, ("equipment",), None, row, substation="gis01")
+    before = substation_yaml(shipped).read_text(encoding="utf-8")
+
+    assert mc_link(shipped, len(equipment(shipped)) - 1) == (1, "1G", "MM")
+    assert substation_yaml(shipped).read_text(encoding="utf-8") == before
 
 
 def test_bom_text_fields_round_trip(project: Path) -> None:
