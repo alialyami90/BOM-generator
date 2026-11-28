@@ -1,0 +1,1059 @@
+# Device database: records for the parts that complete features (plan M102, library expansion).
+# New records, not parts of examples/library.yaml: LC-LC patch cords, SFPs for the SEL, Siemens, Cisco and
+# Fortinet hosts, and the fibre count of the Hubbell FEUR shelves. library-parts turns them into library parts (M103).
+# Q112 (a): a new record has no, one or two alternative brands, and a tier only where a distinct part exists
+# (a tier without one repeats a lower tier and says so with same_as).
+# Format and field meanings: data/device-db/README.md
+schema_version: 1
+area: network
+title: 'Feature parts: patch cords, SFPs and Hubbell fibre shelves'
+records:
+- part_id: PATCH-LC-MM-2M
+  kind: device
+  description: LC-LC duplex patch cord, multimode OM3, 2 m
+  make: Panduit
+  verified: partial
+  datasheet:
+    full_name: Panduit Opti-Core OM3 multimode 50/125 LC duplex to LC duplex patch cord, 1.6 mm LSZH,
+      2 m (FX2ELLNLNSNM002)
+    manufacturer: Panduit Corp.
+    summary: OM3 duplex LC-LC patch cord, 2 m, for the 850 nm multimode SFPs of a cabinet or between cabinets.
+    ratings:
+      fibre_type: OM3 multimode 50/125
+      fibre_count: 2
+      connector: LC duplex to LC duplex
+      length_m: 2
+      jacket: LSZH (low smoke zero halogen), 1.6 mm duplex zipcord
+      insertion_loss: 'standard: 0.15 dB max (OM3), 0.25 dB max (LC OS2)'
+      min_bend_radius_mm: 16
+      jacket_colour: aqua (OM3)
+    operating_temp_c:
+      min: -10
+      max: 60
+    ordering_code_decoded:
+      ordering_code: FX2ELLNLNSNM002
+      F: fibre product
+      X: OM3
+      '2': 2 fibres
+      E: 1.6 mm cable
+      L (5th): LSZH jacket (R would be riser OFNR)
+      LN LN: LC duplex at both ends, no variant
+      S: standard insertion loss
+      NM002: length in metres (2 m)
+    datasheet_url: https://www.panduit.com/content/dam/panduit/en/products/media/9/09/409/2409/111272409.pdf
+    product_url: https://panduit.com/en/products/fiber-optic-systems/industrial-fiber-optic-systems/industrial-fiber-optic-patch-cords-pigtails/fx2ellnlnsnm002.html
+    notes: FX2ELLNLNSNM002 is the title of Panduit's own product page (Opti-Core LC duplex zipcord, found
+      by search; the page's data fields did not render). Operating and installation temperature -10 to
+      60 C, 16 mm minimum bend radius for 1.6 mm cable and the part-number key are from the Opti-Core
+      specification sheet. OM4 sibling FZ2ELLNLNSNM002; riser sibling FX2ERLNLNSNM002 (seen at several
+      distributors).
+    mounting_kind: external
+    height_u: 0
+    height_note: Cable
+  alternatives:
+  - make: Corning
+    manufacturer: Corning Optical Communications
+    tiers:
+      low:
+        model: Fiber Optic Jumper, 2 F, LC Duplex to LC Duplex, zipcord, riser, 2.0 mm, 2 m
+        ordering_code: 050502T5120002M
+        description: OM3 50/125 LC duplex jumper, 2 m, 2 fibres
+        url: https://specialized.net/corning-050502t5120002m-lc-lc-duplex-mm-patch-cord-om3-50um-2m.html
+        notes: Code seen on a distributor page (Specialized). Jacket rating (riser) and 2.0 mm legs from
+          Corning's code family, not read on this page.
+        verified: true
+        mounting_kind: external
+        height_u: 0
+        supply_type: none
+        ratings:
+          fibre_type: OM3 multimode 50/125
+          fibre_count: 2
+          connector: LC duplex to LC duplex
+          length_m: 2
+        sources:
+        - https://specialized.net/corning-050502t5120002m-lc-lc-duplex-mm-patch-cord-om3-50um-2m.html
+      mid:
+        model: Fiber Optic Jumper, 2 F, LC Duplex to LC Duplex, zipcord, riser, 2.0 mm, 2 m
+        ordering_code: 050502T5120002M
+        description: same part as low; Corning's 2 m code is the only one researched
+        url: https://specialized.net/corning-050502t5120002m-lc-lc-duplex-mm-patch-cord-om3-50um-2m.html
+        verified: true
+        mounting_kind: external
+        height_u: 0
+        supply_type: none
+        ratings:
+          fibre_type: OM3 multimode 50/125
+          fibre_count: 2
+          connector: LC duplex to LC duplex
+          length_m: 2
+        sources:
+        - https://specialized.net/corning-050502t5120002m-lc-lc-duplex-mm-patch-cord-om3-50um-2m.html
+        same_as: low
+      high:
+        model: Fiber Optic Jumper, 2 F, LC Duplex to LC Duplex, zipcord, riser, 2.0 mm, 2 m
+        ordering_code: 050502T5120002M
+        description: same part as low; Corning's 2 m code is the only one researched
+        url: https://specialized.net/corning-050502t5120002m-lc-lc-duplex-mm-patch-cord-om3-50um-2m.html
+        verified: true
+        mounting_kind: external
+        height_u: 0
+        supply_type: none
+        ratings:
+          fibre_type: OM3 multimode 50/125
+          fibre_count: 2
+          connector: LC duplex to LC duplex
+          length_m: 2
+        sources:
+        - https://specialized.net/corning-050502t5120002m-lc-lc-duplex-mm-patch-cord-om3-50um-2m.html
+        same_as: low
+  sources:
+  - https://www.panduit.com/content/dam/panduit/en/products/media/9/09/409/2409/111272409.pdf
+  - https://panduit.com/en/products/fiber-optic-systems/industrial-fiber-optic-systems/industrial-fiber-optic-patch-cords-pigtails/fx2ellnlnsnm002.html
+  - https://specialized.net/corning-050502t5120002m-lc-lc-duplex-mm-patch-cord-om3-50um-2m.html
+- part_id: PATCH-LC-MM-5M
+  kind: device
+  description: LC-LC duplex patch cord, multimode OM3, 5 m
+  make: Panduit
+  verified: partial
+  datasheet:
+    full_name: Panduit Opti-Core OM3 multimode 50/125 LC duplex to LC duplex patch cord, 1.6 mm LSZH,
+      5 m (FX2ELLNLNSNM005)
+    manufacturer: Panduit Corp.
+    summary: OM3 duplex LC-LC patch cord, 5 m, for the 850 nm multimode SFPs of a cabinet or between cabinets.
+    ratings:
+      fibre_type: OM3 multimode 50/125
+      fibre_count: 2
+      connector: LC duplex to LC duplex
+      length_m: 5
+      jacket: LSZH (low smoke zero halogen), 1.6 mm duplex zipcord
+      insertion_loss: 'standard: 0.15 dB max (OM3), 0.25 dB max (LC OS2)'
+      min_bend_radius_mm: 16
+      jacket_colour: aqua (OM3)
+    operating_temp_c:
+      min: -10
+      max: 60
+    ordering_code_decoded:
+      ordering_code: FX2ELLNLNSNM005
+      F: fibre product
+      X: OM3
+      '2': 2 fibres
+      E: 1.6 mm cable
+      L (5th): LSZH jacket (R would be riser OFNR)
+      LN LN: LC duplex at both ends, no variant
+      S: standard insertion loss
+      NM005: length in metres (5 m)
+    datasheet_url: https://www.panduit.com/content/dam/panduit/en/products/media/9/09/409/2409/111272409.pdf
+    product_url: https://www.digikey.hk/en/products/detail/panduit-corp/FX2ELLNLNSNM005/8001523
+    notes: 'FX2ELLNLNSNM005 is listed at DigiKey with the Panduit specification sheet, OM3, 1.6 mm LSZH,
+      aqua; DigiKey''s length field for it reads 13.1 ft (4.0 m), which does not match the code''s M005
+      and the riser sibling FX2ERLNLNSNM005 that Element14 lists as 5 m: treated as a DigiKey data error,
+      not confirmed with Panduit. Operating temperature and bend radius from the Opti-Core specification
+      sheet.'
+    mounting_kind: external
+    height_u: 0
+    height_note: Cable
+  alternatives:
+  - make: Corning
+    manufacturer: Corning Optical Communications
+    tiers:
+      low:
+        model: Fiber Optic Jumper, 2 F, LC Duplex to LC Duplex, zipcord, riser, 2.0 mm, 5 m
+        ordering_code: 050502T5120005M
+        description: OM3 50/125 LC duplex jumper, 5 m, 2 fibres
+        url: https://safsale.com/corning-050502t5120005m-fiber-optic-jumper-two-fiber-om3-multimode-2-0mm-zipcord-lc-lc-5-meter
+        notes: Code seen on a reseller page only (Safsale); not on Corning's eCatalog in the results.
+        verified: true
+        mounting_kind: external
+        height_u: 0
+        supply_type: none
+        ratings:
+          fibre_type: OM3 multimode 50/125
+          fibre_count: 2
+          connector: LC duplex to LC duplex
+          length_m: 5
+        sources:
+        - https://safsale.com/corning-050502t5120005m-fiber-optic-jumper-two-fiber-om3-multimode-2-0mm-zipcord-lc-lc-5-meter
+      mid:
+        model: Fiber Optic Jumper, 2 F, LC Duplex to LC Duplex, zipcord, riser, 2.0 mm, 5 m
+        ordering_code: 050502T5120005M
+        description: same part as low; Corning's 5 m code is the only one researched
+        url: https://safsale.com/corning-050502t5120005m-fiber-optic-jumper-two-fiber-om3-multimode-2-0mm-zipcord-lc-lc-5-meter
+        verified: true
+        mounting_kind: external
+        height_u: 0
+        supply_type: none
+        ratings:
+          fibre_type: OM3 multimode 50/125
+          fibre_count: 2
+          connector: LC duplex to LC duplex
+          length_m: 5
+        sources:
+        - https://safsale.com/corning-050502t5120005m-fiber-optic-jumper-two-fiber-om3-multimode-2-0mm-zipcord-lc-lc-5-meter
+        same_as: low
+      high:
+        model: Fiber Optic Jumper, 2 F, LC Duplex to LC Duplex, zipcord, riser, 2.0 mm, 5 m
+        ordering_code: 050502T5120005M
+        description: same part as low; Corning's 5 m code is the only one researched
+        url: https://safsale.com/corning-050502t5120005m-fiber-optic-jumper-two-fiber-om3-multimode-2-0mm-zipcord-lc-lc-5-meter
+        verified: true
+        mounting_kind: external
+        height_u: 0
+        supply_type: none
+        ratings:
+          fibre_type: OM3 multimode 50/125
+          fibre_count: 2
+          connector: LC duplex to LC duplex
+          length_m: 5
+        sources:
+        - https://safsale.com/corning-050502t5120005m-fiber-optic-jumper-two-fiber-om3-multimode-2-0mm-zipcord-lc-lc-5-meter
+        same_as: low
+  sources:
+  - https://www.panduit.com/content/dam/panduit/en/products/media/9/09/409/2409/111272409.pdf
+  - https://www.digikey.hk/en/products/detail/panduit-corp/FX2ELLNLNSNM005/8001523
+  - https://safsale.com/corning-050502t5120005m-fiber-optic-jumper-two-fiber-om3-multimode-2-0mm-zipcord-lc-lc-5-meter
+- part_id: PATCH-LC-SM-2M
+  kind: device
+  description: LC-LC duplex patch cord, singlemode OS2, 2 m
+  make: Panduit
+  verified: partial
+  datasheet:
+    full_name: Panduit Opti-Core OS2 singlemode 9/125 LC duplex to LC duplex patch cord, 1.6 mm LSZH,
+      2 m (F92ELLNLNSNM002)
+    manufacturer: Panduit Corp.
+    summary: OS2 duplex LC-LC patch cord, 2 m, for the 1310 nm singlemode SFPs of a cabinet or between
+      cabinets.
+    ratings:
+      fibre_type: OS2 singlemode 9/125
+      fibre_count: 2
+      connector: LC duplex to LC duplex
+      length_m: 2
+      jacket: LSZH (low smoke zero halogen), 1.6 mm duplex zipcord
+      insertion_loss: 'standard: 0.15 dB max (OM3), 0.25 dB max (LC OS2)'
+      min_bend_radius_mm: 16
+      jacket_colour: yellow (OS2)
+    operating_temp_c:
+      min: -10
+      max: 60
+    ordering_code_decoded:
+      ordering_code: F92ELLNLNSNM002
+      F: fibre product
+      '9': OS2
+      '2': 2 fibres
+      E: 1.6 mm cable
+      L (5th): LSZH jacket (R would be riser OFNR)
+      LN LN: LC duplex at both ends, no variant
+      S: standard insertion loss
+      NM002: length in metres (2 m)
+    datasheet_url: https://www.panduit.com/content/dam/panduit/en/products/media/9/09/409/2409/111272409.pdf
+    product_url: https://www.platt.com/p/0519899/panduit/2-fiber-os2-lc-duplex-to-lc-duplex-lszh-/074983921621/pdtf92ellnlnsnm002
+    notes: F92ELLNLNSNM002 is listed by Platt (OS2, LC duplex to LC duplex, LSZH, 2 m, yellow), Automa
+      and MC-MC (search results). Operating temperature and bend radius from the Opti-Core specification
+      sheet.
+    mounting_kind: external
+    height_u: 0
+    height_note: Cable
+  alternatives:
+  - make: Corning
+    manufacturer: Corning Optical Communications
+    tiers:
+      low:
+        model: Fiber Optic Jumper, 2 F, LC Duplex to LC Duplex, zipcord, LSZH, 2.0 mm, 2 m
+        ordering_code: 040402G5Z20002M
+        description: OS2 9/125 LC duplex jumper, 2 m, 2 fibres
+        url: https://ecatalog.corning.com/optical-communications/EMEA/en/p/040402G5Z20002M
+        notes: Corning eCatalog page found by search (EMEA); an LSZH, 2.0 mm jumper. The riser sibling
+          040402R5120002M is listed at Zoro. Corning's 040402G5120002M (the family of the 5 m code) was
+          not found.
+        verified: true
+        mounting_kind: external
+        height_u: 0
+        supply_type: none
+        ratings:
+          fibre_type: OS2 singlemode 9/125
+          fibre_count: 2
+          connector: LC duplex to LC duplex
+          length_m: 2
+        sources:
+        - https://ecatalog.corning.com/optical-communications/EMEA/en/p/040402G5Z20002M
+      mid:
+        model: Fiber Optic Jumper, 2 F, LC Duplex to LC Duplex, zipcord, LSZH, 2.0 mm, 2 m
+        ordering_code: 040402G5Z20002M
+        description: same part as low; Corning's 2 m code is the only one researched
+        url: https://ecatalog.corning.com/optical-communications/EMEA/en/p/040402G5Z20002M
+        verified: true
+        mounting_kind: external
+        height_u: 0
+        supply_type: none
+        ratings:
+          fibre_type: OS2 singlemode 9/125
+          fibre_count: 2
+          connector: LC duplex to LC duplex
+          length_m: 2
+        sources:
+        - https://ecatalog.corning.com/optical-communications/EMEA/en/p/040402G5Z20002M
+        same_as: low
+      high:
+        model: Fiber Optic Jumper, 2 F, LC Duplex to LC Duplex, zipcord, LSZH, 2.0 mm, 2 m
+        ordering_code: 040402G5Z20002M
+        description: same part as low; Corning's 2 m code is the only one researched
+        url: https://ecatalog.corning.com/optical-communications/EMEA/en/p/040402G5Z20002M
+        verified: true
+        mounting_kind: external
+        height_u: 0
+        supply_type: none
+        ratings:
+          fibre_type: OS2 singlemode 9/125
+          fibre_count: 2
+          connector: LC duplex to LC duplex
+          length_m: 2
+        sources:
+        - https://ecatalog.corning.com/optical-communications/EMEA/en/p/040402G5Z20002M
+        same_as: low
+  sources:
+  - https://www.panduit.com/content/dam/panduit/en/products/media/9/09/409/2409/111272409.pdf
+  - https://www.platt.com/p/0519899/panduit/2-fiber-os2-lc-duplex-to-lc-duplex-lszh-/074983921621/pdtf92ellnlnsnm002
+  - https://ecatalog.corning.com/optical-communications/EMEA/en/p/040402G5Z20002M
+- part_id: PATCH-LC-SM-5M
+  kind: device
+  description: LC-LC duplex patch cord, singlemode OS2, 5 m
+  make: Panduit
+  verified: partial
+  datasheet:
+    full_name: Panduit Opti-Core OS2 singlemode 9/125 LC duplex to LC duplex patch cord, 1.6 mm LSZH,
+      5 m (F92ELLNLNSNM005)
+    manufacturer: Panduit Corp.
+    summary: OS2 duplex LC-LC patch cord, 5 m, for the 1310 nm singlemode SFPs of a cabinet or between
+      cabinets.
+    ratings:
+      fibre_type: OS2 singlemode 9/125
+      fibre_count: 2
+      connector: LC duplex to LC duplex
+      length_m: 5
+      jacket: LSZH (low smoke zero halogen), 1.6 mm duplex zipcord
+      insertion_loss: 'standard: 0.15 dB max (OM3), 0.25 dB max (LC OS2)'
+      min_bend_radius_mm: 16
+      jacket_colour: yellow (OS2)
+    operating_temp_c:
+      min: -10
+      max: 60
+    ordering_code_decoded:
+      ordering_code: F92ELLNLNSNM005
+      F: fibre product
+      '9': OS2
+      '2': 2 fibres
+      E: 1.6 mm cable
+      L (5th): LSZH jacket (R would be riser OFNR)
+      LN LN: LC duplex at both ends, no variant
+      S: standard insertion loss
+      NM005: length in metres (5 m)
+    datasheet_url: https://www.panduit.com/content/dam/panduit/en/products/media/9/09/409/2409/111272409.pdf
+    product_url: https://www.digikey.com.au/en/products/detail/panduit-corp/F92ELLNLNSNM005/7994951
+    notes: 'F92ELLNLNSNM005 read on the DigiKey page: 2-fibre OS2 singlemode, LC duplex to LC duplex,
+      16.4 ft (5.0 m), LSZH. Operating temperature and bend radius from the Opti-Core specification sheet.'
+    mounting_kind: external
+    height_u: 0
+    height_note: Cable
+  alternatives:
+  - make: Corning
+    manufacturer: Corning Optical Communications
+    tiers:
+      low:
+        model: Fiber Optic Jumper, 2 F, LC Duplex to LC Duplex, zipcord, zipcord, 2.0 mm, 5 m
+        ordering_code: 040402G5120005M
+        description: OS2 9/125 LC duplex jumper, 5 m, 2 fibres
+        url: https://specialized.net/corning-040402g5120005m-lc-u-lc-u-duplex-sm-patch-cord-2mm-5m.html
+        notes: Code seen on a distributor page (Specialized); jacket rating not read.
+        verified: true
+        mounting_kind: external
+        height_u: 0
+        supply_type: none
+        ratings:
+          fibre_type: OS2 singlemode 9/125
+          fibre_count: 2
+          connector: LC duplex to LC duplex
+          length_m: 5
+        sources:
+        - https://specialized.net/corning-040402g5120005m-lc-u-lc-u-duplex-sm-patch-cord-2mm-5m.html
+      mid:
+        model: Fiber Optic Jumper, 2 F, LC Duplex to LC Duplex, zipcord, zipcord, 2.0 mm, 5 m
+        ordering_code: 040402G5120005M
+        description: same part as low; Corning's 5 m code is the only one researched
+        url: https://specialized.net/corning-040402g5120005m-lc-u-lc-u-duplex-sm-patch-cord-2mm-5m.html
+        verified: true
+        mounting_kind: external
+        height_u: 0
+        supply_type: none
+        ratings:
+          fibre_type: OS2 singlemode 9/125
+          fibre_count: 2
+          connector: LC duplex to LC duplex
+          length_m: 5
+        sources:
+        - https://specialized.net/corning-040402g5120005m-lc-u-lc-u-duplex-sm-patch-cord-2mm-5m.html
+        same_as: low
+      high:
+        model: Fiber Optic Jumper, 2 F, LC Duplex to LC Duplex, zipcord, zipcord, 2.0 mm, 5 m
+        ordering_code: 040402G5120005M
+        description: same part as low; Corning's 5 m code is the only one researched
+        url: https://specialized.net/corning-040402g5120005m-lc-u-lc-u-duplex-sm-patch-cord-2mm-5m.html
+        verified: true
+        mounting_kind: external
+        height_u: 0
+        supply_type: none
+        ratings:
+          fibre_type: OS2 singlemode 9/125
+          fibre_count: 2
+          connector: LC duplex to LC duplex
+          length_m: 5
+        sources:
+        - https://specialized.net/corning-040402g5120005m-lc-u-lc-u-duplex-sm-patch-cord-2mm-5m.html
+        same_as: low
+  sources:
+  - https://www.panduit.com/content/dam/panduit/en/products/media/9/09/409/2409/111272409.pdf
+  - https://www.digikey.com.au/en/products/detail/panduit-corp/F92ELLNLNSNM005/7994951
+  - https://specialized.net/corning-040402g5120005m-lc-u-lc-u-duplex-sm-patch-cord-2mm-5m.html
+- part_id: SEL-8131-01
+  kind: device
+  description: 1000BASE-SX multimode SFP, LC, 850 nm
+  make: SEL
+  verified: partial
+  datasheet:
+    full_name: SEL 8131-01 1000BASE-SX multimode SFP, LC, 850 nm
+    manufacturer: Schweitzer Engineering Laboratories, Inc.
+    summary: SEL 1G SX SFP, dual-fibre LC, 850 nm, 0.3 km on 62.5/125 um and 0.55 km on 50/125 um.
+    ratings:
+      standard: 1000BASE-SX
+      fibre: multimode
+      wavelength_nm: 850
+      reach_km: 0.3 (62.5/125), 0.55 (50/125)
+      connector: LC duplex
+      sel_part_number: 8131-01
+      supported_by: SEL-T400L, T401L, TWFL, 2730M, 2730U, 2731, 2741, 2743, 2744, 3350, 3390E4, 3390T,
+        400G, 401, 411L, 421, 451, 487B, 487E, 8021-01, 8022-01, 8036-01, 8036-02
+      library_hosts:
+      - SEL-2730M-EXT
+      - SEL-2743
+      - SEL-2744
+    product_url: https://selinc.com/products/sfp/
+    notes: SEL's ordering table does not give an operating temperature per part (it says only that SEL
+      qualified SFPs that meet the temperature and environmental specifications of its products, and +50
+      C for CWDM parts), so operating_temp_c is left out. The SEL data sheets and the application guide
+      'SEL Fiber-Optic Communications Device Specifications' (selinc.com/api/download/103403) were not
+      readable by the fetch tool.
+    mounting_kind: plug_in
+    height_u: 0
+    height_note: SFP cage of its host switch
+  alternatives: []
+  sources:
+  - https://selinc.com/products/sfp/
+- part_id: SEL-8130-01
+  kind: device
+  description: 1000BASE-LX singlemode SFP, LC, 1310 nm, 10 km
+  make: SEL
+  verified: partial
+  datasheet:
+    full_name: SEL 8130-01 1000BASE-LX singlemode SFP, LC, 1310 nm, 10 km
+    manufacturer: Schweitzer Engineering Laboratories, Inc.
+    summary: SEL 1G LX SFP, dual-fibre LC, 1310 nm, 10 km on singlemode fibre (8130-02, -03 and -04 are
+      the 20, 30 and 40 km variants).
+    ratings:
+      standard: 1000BASE-LX
+      fibre: singlemode
+      wavelength_nm: 1310
+      reach_km: 10
+      connector: LC duplex
+      sel_part_number: 8130-01
+      supported_by: SEL-T400L, T401L, TWFL, 2730M, 2730U, 2731, 2741, 2743, 2744, 3350, 3390E4, 3390T,
+        400G, 401, 411L, 421, 451, 487B, 487E, 8021-01, 8022-01, 8036-01, 8036-02
+      library_hosts:
+      - SEL-2730M-EXT
+      - SEL-2743
+      - SEL-2744
+    product_url: https://selinc.com/products/sfp/
+    notes: SEL's ordering table does not give an operating temperature per part (it says only that SEL
+      qualified SFPs that meet the temperature and environmental specifications of its products, and +50
+      C for CWDM parts), so operating_temp_c is left out. The SEL data sheets and the application guide
+      'SEL Fiber-Optic Communications Device Specifications' (selinc.com/api/download/103403) were not
+      readable by the fetch tool.
+    mounting_kind: plug_in
+    height_u: 0
+    height_note: SFP cage of its host switch
+  alternatives: []
+  sources:
+  - https://selinc.com/products/sfp/
+- part_id: SEL-8109-01
+  kind: device
+  description: 100BASE-FX multimode SFP, LC, 1310 nm, 2 km
+  make: SEL
+  verified: partial
+  datasheet:
+    full_name: SEL 8109-01 100BASE-FX multimode SFP, LC, 1310 nm, 2 km
+    manufacturer: Schweitzer Engineering Laboratories, Inc.
+    summary: SEL 100M FX SFP, dual-fibre LC, 1310 nm, 2 km. 8106-01 has the same optics for the SEL-2731,
+      2741, 2743, 2744 and the ICON.
+    ratings:
+      standard: 100BASE-FX
+      fibre: multimode
+      wavelength_nm: 1310
+      reach_km: 2
+      connector: LC duplex
+      sel_part_number: 8109-01
+      supported_by: SEL-T401L, TWFL, 2731, 2741, 2743, 2744, 3350, 3390E4, 3390T, 400G, 401, 411L, 421,
+        451, 487B, 487E
+      library_hosts:
+      - SEL-2743
+      - SEL-2744
+    product_url: https://selinc.com/products/sfp/
+    notes: SEL's ordering table does not give an operating temperature per part (it says only that SEL
+      qualified SFPs that meet the temperature and environmental specifications of its products, and +50
+      C for CWDM parts), so operating_temp_c is left out. The SEL data sheets and the application guide
+      'SEL Fiber-Optic Communications Device Specifications' (selinc.com/api/download/103403) were not
+      readable by the fetch tool. Not listed for the SEL-2730M, whose 100M ports are fixed.
+    mounting_kind: plug_in
+    height_u: 0
+    height_note: SFP cage of its host switch
+  alternatives: []
+  sources:
+  - https://selinc.com/products/sfp/
+- part_id: SEL-8104-01
+  kind: device
+  description: 100BASE-LX singlemode SFP, LC, 1310 nm, 20 km
+  make: SEL
+  verified: partial
+  datasheet:
+    full_name: SEL 8104-01 100BASE-LX singlemode SFP, LC, 1310 nm, 20 km
+    manufacturer: Schweitzer Engineering Laboratories, Inc.
+    summary: SEL 100M singlemode SFP, dual-fibre LC, 1310 nm, 20 km (8104-02 to -05 are the 50 to 160
+      km variants). 8105-01 has the same optics for the SEL-2731, 2741, 2743, 2744 and the ICON.
+    ratings:
+      standard: 100BASE-LX
+      fibre: singlemode
+      wavelength_nm: 1310
+      reach_km: 20
+      connector: LC duplex
+      sel_part_number: 8104-01
+      supported_by: SEL-2731, 2741, 2743, 2744, 3350, 3390E4, 3390T
+      library_hosts:
+      - SEL-2743
+      - SEL-2744
+    product_url: https://selinc.com/products/sfp/
+    notes: SEL's ordering table does not give an operating temperature per part (it says only that SEL
+      qualified SFPs that meet the temperature and environmental specifications of its products, and +50
+      C for CWDM parts), so operating_temp_c is left out. The SEL data sheets and the application guide
+      'SEL Fiber-Optic Communications Device Specifications' (selinc.com/api/download/103403) were not
+      readable by the fetch tool.
+    mounting_kind: plug_in
+    height_u: 0
+    height_note: SFP cage of its host switch
+  alternatives: []
+  sources:
+  - https://selinc.com/products/sfp/
+- part_id: SEL-8145-01
+  kind: device
+  description: 10GBASE-SR multimode SFP, LC, 850 nm
+  make: SEL
+  verified: partial
+  datasheet:
+    full_name: SEL 8145-01 10GBASE-SR multimode SFP, LC, 850 nm
+    manufacturer: Schweitzer Engineering Laboratories, Inc.
+    summary: 'SEL 10G SR SFP, dual-fibre LC, 850 nm: 0.033 km OM1, 0.082 km OM2, 0.3 km OM3, 0.4 km OM4.
+      SEL lists it for the SEL-2744 only.'
+    ratings:
+      standard: 10GBASE-SR
+      fibre: multimode
+      wavelength_nm: 850
+      reach_km: 0.033 (OM1), 0.082 (OM2), 0.3 (OM3), 0.4 (OM4)
+      connector: LC duplex
+      sel_part_number: 8145-01
+      supported_by: SEL-2744
+      library_hosts:
+      - SEL-2744
+    product_url: https://selinc.com/products/sfp/
+    notes: SEL's ordering table does not give an operating temperature per part (it says only that SEL
+      qualified SFPs that meet the temperature and environmental specifications of its products, and +50
+      C for CWDM parts), so operating_temp_c is left out. The SEL data sheets and the application guide
+      'SEL Fiber-Optic Communications Device Specifications' (selinc.com/api/download/103403) were not
+      readable by the fetch tool.
+    mounting_kind: plug_in
+    height_u: 0
+    height_note: SFP cage of its host switch
+  alternatives: []
+  sources:
+  - https://selinc.com/products/sfp/
+- part_id: SEL-8145-02
+  kind: device
+  description: 10GBASE-LR singlemode SFP, LC, 1310 nm, 10 km
+  make: SEL
+  verified: partial
+  datasheet:
+    full_name: SEL 8145-02 10GBASE-LR singlemode SFP, LC, 1310 nm, 10 km
+    manufacturer: Schweitzer Engineering Laboratories, Inc.
+    summary: SEL 10G LR SFP, dual-fibre LC, 1310 nm, 10 km. SEL lists it for the SEL-2744 only.
+    ratings:
+      standard: 10GBASE-LR
+      fibre: singlemode
+      wavelength_nm: 1310
+      reach_km: 10
+      connector: LC duplex
+      sel_part_number: 8145-02
+      supported_by: SEL-2744
+      library_hosts:
+      - SEL-2744
+    product_url: https://selinc.com/products/sfp/
+    notes: SEL's ordering table does not give an operating temperature per part (it says only that SEL
+      qualified SFPs that meet the temperature and environmental specifications of its products, and +50
+      C for CWDM parts), so operating_temp_c is left out. The SEL data sheets and the application guide
+      'SEL Fiber-Optic Communications Device Specifications' (selinc.com/api/download/103403) were not
+      readable by the fetch tool.
+    mounting_kind: plug_in
+    height_u: 0
+    height_note: SFP cage of its host switch
+  alternatives: []
+  sources:
+  - https://selinc.com/products/sfp/
+- part_id: SFP-100M-LX-SM
+  kind: device
+  description: 100BASE-LX singlemode SFP, LC, 20 km (RUGGEDCOM SFP1131-1FX20)
+  make: Siemens
+  verified: partial
+  datasheet:
+    full_name: Siemens RUGGEDCOM SFP1131-1FX20, 100 Mbit/s singlemode LC SFP, 20 km
+    manufacturer: Siemens AG
+    summary: Rugged 100M singlemode SFP (LC duplex, 20 km, -40 to 85 C) for the RUGGEDCOM RST2228 and
+      its SFP cages. Article number 6GK6000-8FE52-0AA0.
+    ratings:
+      standard: 100BASE-LX
+      fibre: singlemode
+      reach_km: 20
+      connector: LC duplex
+      siemens_article_number: 6GK6000-8FE52-0AA0
+      library_hosts:
+      - RST2228-L2
+      - RST2228-L1-24MM
+      - RST2228-28SFP-HV
+    operating_temp_c:
+      min: -40
+      max: 85
+    datasheet_url: https://cache.industry.siemens.com/dl/files/348/109766348/att_980977/v1/SIE_RST2228.pdf
+    notes: From the Accessories table of the RST2228 and RST2228P brochure (Edition 09/2018). The text
+      layer of the table is misaligned (names sit one row below their medium, range and article columns);
+      the pairing SFP1131-1FX20 = singlemode LC, 20 km, 6GK6000-8FE52-0AA0 is read from the order of the
+      rows and agrees with the library's SFP1121-1FX2 = 6GK6000-8FE51-0AA0 (multimode, 2 km). The Siemens
+      Industry Mall page was not readable. The make is Siemens with RUGGEDCOM in the model (Q99 (a), ADR
+      0043).
+    mounting_kind: plug_in
+    height_u: 0
+    height_note: SFP cage of its host switch
+  alternatives:
+  - make: Cisco
+    manufacturer: Cisco Systems
+    tiers:
+      low:
+        model: GLC-FE-100LX-RGD
+        ordering_code: GLC-FE-100LX-RGD
+        description: Rugged 100BASE-LX10 SMF 10 km, industrial temperature (needs SM fibre)
+        url: https://us.stockinthechannel.com/Product/Cisco-GLC-FE-100LX-RGD-network-transceiver-module-100-Mbit-s-SFP-1310-nm/46057492
+        notes: Moved here from the SFP-100M-FX-MM record, where it sits as the high tier (needs SM fibre).
+          Part number seen on a manufacturer or distributor page this session.
+        verified: true
+        mounting_kind: plug_in
+        height_u: 0
+        supply_type: none
+        operating_temp_c:
+          min: -40
+          max: 85
+        sources:
+        - https://www.cisco.com/c/en/us/products/collateral/interfaces-modules/fast-ethernet-sfp-modules/datasheet-c78-486906.html
+      mid:
+        model: GLC-FE-100LX-RGD
+        ordering_code: GLC-FE-100LX-RGD
+        description: same part as low; Cisco's only rugged 100M singlemode SFP researched
+        url: https://us.stockinthechannel.com/Product/Cisco-GLC-FE-100LX-RGD-network-transceiver-module-100-Mbit-s-SFP-1310-nm/46057492
+        verified: true
+        mounting_kind: plug_in
+        height_u: 0
+        supply_type: none
+        operating_temp_c:
+          min: -40
+          max: 85
+        sources:
+        - https://www.cisco.com/c/en/us/products/collateral/interfaces-modules/fast-ethernet-sfp-modules/datasheet-c78-486906.html
+        same_as: low
+      high:
+        model: GLC-FE-100LX-RGD
+        ordering_code: GLC-FE-100LX-RGD
+        description: same part as low; Cisco's only rugged 100M singlemode SFP researched
+        url: https://us.stockinthechannel.com/Product/Cisco-GLC-FE-100LX-RGD-network-transceiver-module-100-Mbit-s-SFP-1310-nm/46057492
+        verified: true
+        mounting_kind: plug_in
+        height_u: 0
+        supply_type: none
+        operating_temp_c:
+          min: -40
+          max: 85
+        sources:
+        - https://www.cisco.com/c/en/us/products/collateral/interfaces-modules/fast-ethernet-sfp-modules/datasheet-c78-486906.html
+        same_as: low
+  - make: Moxa
+    manufacturer: Moxa Inc.
+    tiers:
+      low:
+        model: SFP-1FESLC-T
+        ordering_code: SFP-1FESLC-T
+        description: 100BASE single-mode LC, long reach (about 40 km), -40 to 85 C
+        url: https://www.moxa.com/en/products/accessories/sfp-modules/fast-ethernet-sfp-modules/sfp-1fe-series/sfp-1feslc-t
+        notes: Moved here from the SFP-100M-FX-MM record, where it sits as the high tier. Single-mode
+          only, so it needs SM fibre. SFP-1FELLC-T (80 km) also exists. Part number seen on a manufacturer
+          or distributor page this session.
+        verified: true
+        mounting_kind: plug_in
+        height_u: 0
+        supply_type: none
+        operating_temp_c:
+          min: -40
+          max: 85
+        sources:
+        - https://www.moxa.com/en/products/accessories/sfp-modules/fast-ethernet-sfp-modules/sfp-1fe-series/sfp-1feslc-t
+      mid:
+        model: SFP-1FESLC-T
+        ordering_code: SFP-1FESLC-T
+        description: same part as low; Moxa's 80 km SFP-1FELLC-T also exists; not researched
+        url: https://www.moxa.com/en/products/accessories/sfp-modules/fast-ethernet-sfp-modules/sfp-1fe-series/sfp-1feslc-t
+        verified: true
+        mounting_kind: plug_in
+        height_u: 0
+        supply_type: none
+        operating_temp_c:
+          min: -40
+          max: 85
+        sources:
+        - https://www.moxa.com/en/products/accessories/sfp-modules/fast-ethernet-sfp-modules/sfp-1fe-series/sfp-1feslc-t
+        same_as: low
+      high:
+        model: SFP-1FESLC-T
+        ordering_code: SFP-1FESLC-T
+        description: same part as low; Moxa's 80 km SFP-1FELLC-T also exists; not researched
+        url: https://www.moxa.com/en/products/accessories/sfp-modules/fast-ethernet-sfp-modules/sfp-1fe-series/sfp-1feslc-t
+        verified: true
+        mounting_kind: plug_in
+        height_u: 0
+        supply_type: none
+        operating_temp_c:
+          min: -40
+          max: 85
+        sources:
+        - https://www.moxa.com/en/products/accessories/sfp-modules/fast-ethernet-sfp-modules/sfp-1fe-series/sfp-1feslc-t
+        same_as: low
+  sources:
+  - https://cache.industry.siemens.com/dl/files/348/109766348/att_980977/v1/SIE_RST2228.pdf
+- part_id: SFP-10G-LR-SM
+  kind: device
+  description: 10GBASE-LR singlemode SFP+, LC, 10 km (RUGGEDCOM SFP2133-1LR10)
+  make: Siemens
+  verified: confirmed
+  datasheet:
+    full_name: Siemens RUGGEDCOM SFP2133-1LR10, 10 Gigabit singlemode LC SFP+, 10 km
+    manufacturer: Siemens AG
+    summary: Rugged 10GBASE-LR SFP+ (singlemode, LC, 10 km, -40 to 85 C) for the RUGGEDCOM RST2228 10G
+      cages. Article number 6GK6000-8FT51-0AA0.
+    ratings:
+      standard: 10GBASE-LR
+      fibre: singlemode
+      reach_km: 10
+      connector: LC duplex
+      siemens_article_number: 6GK6000-8FT51-0AA0
+      host_families: Siemens RUGGEDCOM RST2228 (brochure accessories list); the 10G SFPs of the RST2228
+        family are listed as singlemode LC modules only
+      library_hosts:
+      - RST2228-28SFP-HV
+    operating_temp_c:
+      min: -40
+      max: 85
+    datasheet_url: https://cache.industry.siemens.com/dl/files/348/109766348/att_980977/v1/SIE_RST2228.pdf
+    notes: 'Accessories table of the RST2228 and RST2228P brochure (09/2018): 10 Gigabit SFPs SFP2133-1LR10
+      (10 km, 6GK6000-8FT51-0AA0), SFP2133-1ER40 (40 km, -8FT53) and SFP2133-1ZR80 (80 km, -8FT52), all
+      -40 to 85 C. A search summary of the Siemens Industry Mall page for 6GK6000-8FT51-0AA0 gives the
+      same name, article number, 10 km and -40 to 85 C. NOT FOUND: a Siemens RUGGEDCOM 10GBASE-SR multimode
+      SFP+ for the RST2228; the brochure lists none. Make Siemens with RUGGEDCOM in the model (Q99 (a),
+      ADR 0043).'
+    mounting_kind: plug_in
+    height_u: 0
+    height_note: SFP+ cage of its host switch
+  alternatives:
+  - make: Cisco
+    manufacturer: Cisco Systems
+    tiers:
+      low:
+        model: SFP-10G-LR-S
+        ordering_code: SFP-10G-LR-S
+        description: 10GBASE-LR SMF 1310 nm 10 km, commercial temperature (0 to 70 C)
+        url: https://cisco.com/en/US/prod/collateral/modules/ps5455/data_sheet_c78-455693.html
+        notes: Cisco's 10GBASE SFP+ data sheet lists it with the extended-temperature SFP-10G-LR-X. Which
+          Cisco switches accept it is not stated on that data sheet.
+        verified: true
+        mounting_kind: plug_in
+        height_u: 0
+        supply_type: none
+        operating_temp_c:
+          min: 0
+          max: 70
+        sources:
+        - https://cisco.com/en/US/prod/collateral/modules/ps5455/data_sheet_c78-455693.html
+      mid:
+        model: SFP-10G-LR-X
+        ordering_code: SFP-10G-LR-X
+        description: 10GBASE-LR SMF 1310 nm 10 km, extended temperature (-5 to 85 C)
+        url: https://cisco.com/en/US/prod/collateral/modules/ps5455/data_sheet_c78-455693.html
+        notes: Extended temperature class (EXT) as defined on the data sheet. Host support (for example
+          the Catalyst 9300 network modules) not checked.
+        verified: true
+        mounting_kind: plug_in
+        height_u: 0
+        supply_type: none
+        operating_temp_c:
+          min: -5
+          max: 85
+        sources:
+        - https://cisco.com/en/US/prod/collateral/modules/ps5455/data_sheet_c78-455693.html
+      high:
+        model: SFP-10G-LR-X
+        ordering_code: SFP-10G-LR-X
+        description: same part as mid; no more capable Cisco 10G LR part researched
+        url: https://cisco.com/en/US/prod/collateral/modules/ps5455/data_sheet_c78-455693.html
+        verified: true
+        mounting_kind: plug_in
+        height_u: 0
+        supply_type: none
+        operating_temp_c:
+          min: -5
+          max: 85
+        sources:
+        - https://cisco.com/en/US/prod/collateral/modules/ps5455/data_sheet_c78-455693.html
+        same_as: mid
+  - make: Fortinet
+    manufacturer: Fortinet, Inc.
+    tiers:
+      low:
+        model: FN-TRAN-SFP+LR
+        ordering_code: FN-TRAN-SFP+LR
+        description: 10GBASE-LR SM 1310 nm 10 km, LC, -5 to 70 C
+        url: https://www.Boll.ch/datasheets/Fortinet_Transceivers.pdf
+        notes: Fortinet Transceivers data sheet, 10 GE SFP+ long range. Older codes FG-TRAN-SFP+LR were
+          seen on resellers only.
+        verified: true
+        mounting_kind: plug_in
+        height_u: 0
+        supply_type: none
+        operating_temp_c:
+          min: -5
+          max: 70
+        sources:
+        - https://www.Boll.ch/datasheets/Fortinet_Transceivers.pdf
+      mid:
+        model: FN-TRAN-SFP+LRI
+        ordering_code: FN-TRAN-SFP+LRI
+        description: 10GBASE-LR SM 1310 nm 10 km, LC, industrial -40 to 85 C
+        url: https://www.Boll.ch/datasheets/Fortinet_Transceivers.pdf
+        notes: Fortinet Transceivers data sheet. The data sheet says 'for systems with SFP+ slots'; it
+          does not name FortiGate models.
+        verified: true
+        mounting_kind: plug_in
+        height_u: 0
+        supply_type: none
+        operating_temp_c:
+          min: -40
+          max: 85
+        sources:
+        - https://www.Boll.ch/datasheets/Fortinet_Transceivers.pdf
+      high:
+        model: FN-TRAN-SFP+LRI
+        ordering_code: FN-TRAN-SFP+LRI
+        description: same part as mid; no more capable Fortinet 10G LR part researched
+        url: https://www.Boll.ch/datasheets/Fortinet_Transceivers.pdf
+        verified: true
+        mounting_kind: plug_in
+        height_u: 0
+        supply_type: none
+        operating_temp_c:
+          min: -40
+          max: 85
+        sources:
+        - https://www.Boll.ch/datasheets/Fortinet_Transceivers.pdf
+        same_as: mid
+  sources:
+  - https://cache.industry.siemens.com/dl/files/348/109766348/att_980977/v1/SIE_RST2228.pdf
+  - https://mall.industry.siemens.com/mall/en/kr/Catalog/Product/6GK6000-8FT53-0AA0
+- part_id: SFP-10G-SR-MM
+  kind: device
+  description: 10GBASE-SR multimode SFP+, LC, 850 nm (Cisco SFP-10G-SR-X)
+  make: Cisco
+  verified: confirmed
+  datasheet:
+    full_name: Cisco SFP-10G-SR-X, 10GBASE-SR SFP+ module, MMF 850 nm, extended temperature
+    manufacturer: Cisco Systems
+    summary: 10GBASE-SR SFP+ (850 nm, 26 m FDDI-grade MMF, 300 m OM3, 400 m OM4, -5 to 85 C). No Siemens
+      RUGGEDCOM 10G SR part was found, so the Cisco part is the record's own.
+    ratings:
+      standard: 10GBASE-SR
+      fibre: multimode
+      wavelength_nm: 850
+      reach_m: 26 (FDDI-grade MMF), 300 (OM3), 400 (OM4)
+      connector: LC duplex
+      library_hosts:
+      - C9300-24T-A
+      - FG-121G
+      - FG-401G
+      - FG-600F
+      - FG-601F
+      - FG-701G
+      host_note: Hosts are the library parts with 10G SFP+ cages. Cisco's SFP+ data sheet does not name
+        switches; Fortinet's says its SR modules suit 'systems with SFP+ slots'. The Catalyst 9300 compatibility
+        matrix was not read.
+    operating_temp_c:
+      min: -5
+      max: 85
+    datasheet_url: https://cisco.com/en/US/prod/collateral/modules/ps5455/data_sheet_c78-455693.html
+    mounting_kind: plug_in
+    height_u: 0
+    height_note: SFP+ cage of its host switch
+  alternatives:
+  - make: Fortinet
+    manufacturer: Fortinet, Inc.
+    tiers:
+      low:
+        model: FN-TRAN-SFP+SR
+        ordering_code: FN-TRAN-SFP+SR
+        description: 10GBASE-SR MM 850 nm, LC, 0 to 70 C
+        url: https://www.Boll.ch/datasheets/Fortinet_Transceivers.pdf
+        notes: Fortinet Transceivers data sheet; 300 m OM3 / 550 m OM4 in the spec table.
+        verified: true
+        mounting_kind: plug_in
+        height_u: 0
+        supply_type: none
+        operating_temp_c:
+          min: 0
+          max: 70
+        sources:
+        - https://www.Boll.ch/datasheets/Fortinet_Transceivers.pdf
+      mid:
+        model: FN-TRAN-SFP+SRI
+        ordering_code: FN-TRAN-SFP+SRI
+        description: 10GBASE-SR MM 850 nm, LC, industrial -40 to 85 C
+        url: https://www.Boll.ch/datasheets/Fortinet_Transceivers.pdf
+        notes: 'Fortinet Transceivers data sheet; 300 m OM3 / 400 m OM4. Hosts: ''systems with SFP+ slots''.'
+        verified: true
+        mounting_kind: plug_in
+        height_u: 0
+        supply_type: none
+        operating_temp_c:
+          min: -40
+          max: 85
+        sources:
+        - https://www.Boll.ch/datasheets/Fortinet_Transceivers.pdf
+      high:
+        model: FN-TRAN-SFP+SRI
+        ordering_code: FN-TRAN-SFP+SRI
+        description: same part as mid; no more capable Fortinet 10G SR part researched
+        url: https://www.Boll.ch/datasheets/Fortinet_Transceivers.pdf
+        verified: true
+        mounting_kind: plug_in
+        height_u: 0
+        supply_type: none
+        operating_temp_c:
+          min: -40
+          max: 85
+        sources:
+        - https://www.Boll.ch/datasheets/Fortinet_Transceivers.pdf
+        same_as: mid
+  sources:
+  - https://cisco.com/en/US/prod/collateral/modules/ps5455/data_sheet_c78-455693.html
+  - https://www.Boll.ch/datasheets/Fortinet_Transceivers.pdf
+- part_id: FR-TRAN-LX
+  kind: device
+  description: 1000BASE-LX singlemode SFP, LC, 1310 nm, 10 km, -40 to 85 C (FortiGate Rugged)
+  make: Fortinet
+  verified: partial
+  datasheet:
+    full_name: Fortinet FR-TRAN-LX, 1 GE SFP LX transceiver, SM, LC, 10 km
+    manufacturer: Fortinet, Inc.
+    summary: 'FR-series ruggedised 1000BASE-LX SFP: singlemode, 1310 nm, LC duplex, 10 km, power dissipation
+      under 600 mW, -40 to 85 C. The FR-series is ''for use with Fortinet ruggedized products''.'
+    ratings:
+      standard: 1000BASE-LX (802.3z)
+      fibre: singlemode
+      wavelength_nm: 1310
+      reach_km: 10
+      connector: LC duplex
+      power_dissipation_mw: under 600
+      library_hosts:
+      - FGR-60F
+      - FGR-70F
+    operating_temp_c:
+      min: -40
+      max: 85
+    datasheet_url: https://www.beyaz.net/files/elfinder/product_files/brochure/Fortinet_Transceivers_DataSheet%20%282%29.pdf
+    notes: From an undated Fortinet Transceivers data sheet hosted by a reseller (it still lists the FR-series).
+      Fortinet's current data sheet (Boll.ch copy, Oct 2026) lists FN-TRAN-LX with the same optics (1000Base-LX,
+      10 km SM, under 830 mW, -40 to 85 C) and no FR-series; check with Fortinet which code the FortiGate
+      Rugged now takes. The data sheet does not name the rugged FortiGates; the hosts are the library's
+      two rugged models with SFP cages.
+    mounting_kind: plug_in
+    height_u: 0
+    height_note: SFP cage of its host firewall
+  alternatives: []
+  sources:
+  - https://www.beyaz.net/files/elfinder/product_files/brochure/Fortinet_Transceivers_DataSheet%20%282%29.pdf
+  - https://www.Boll.ch/datasheets/Fortinet_Transceivers.pdf
+- part_id: HUBBELL-FEUR-SHELVES
+  kind: device
+  description: 'Hubbell FEUR loaded 1U fibre shelves: fibre count (cores) of each shelf'
+  make: Hubbell
+  verified: partial
+  datasheet:
+    full_name: Hubbell Premise Wiring FEUR rack-mount fibre interconnect shelves, loaded
+    manufacturer: Hubbell Incorporated
+    summary: Twenty loaded 1U shelves (12, 24 and 48 fibre positions; LC duplex, SC duplex or ST; multimode,
+      OM3 or singlemode). The cores of a shelf equal its fibre positions; HUBBELL-FEURFSPD is the unloaded
+      frame (adapter panels not included) and has none.
+    ratings:
+      cores_by_part_id:
+        HUBBELL-FEUR12LCDM: 12
+        HUBBELL-FEUR12LCDOM3: 12
+        HUBBELL-FEUR12LCDSM: 12
+        HUBBELL-FEUR12SCM: 12
+        HUBBELL-FEUR12SCOM3: 12
+        HUBBELL-FEUR12SCSM: 12
+        HUBBELL-FEUR12STM: 12
+        HUBBELL-FEUR24LCDM: 24
+        HUBBELL-FEUR24LCDOM3: 24
+        HUBBELL-FEUR24LCDSM: 24
+        HUBBELL-FEUR24SCM: 24
+        HUBBELL-FEUR24SCOM3: 24
+        HUBBELL-FEUR24SCSM: 24
+        HUBBELL-FEUR24STM: 24
+        HUBBELL-FEUR48LCDM: 48
+        HUBBELL-FEUR48LCDOM3: 48
+        HUBBELL-FEUR48LCDSM: 48
+        HUBBELL-FEUR48SCM: 48
+        HUBBELL-FEUR48SCOM3: 48
+        HUBBELL-FEUR48SCSM: 48
+      rule: cores = fibre positions (12, 24 or 48); an LC or SC duplex adapter holds 2, an ST adapter
+        1
+      unloaded_frame: 'HUBBELL-FEURFSPD: up to 72 LC fibre positions, none loaded: no cores'
+    dimensions_mm:
+      h: 44
+      w: 432
+      d: 218
+    product_url: https://hubbellcdn.com/specsheet/PREMISE_FEUR48LCDOM3_spec.pdf
+    notes: Fibre positions of each shelf are from the Hubbell catalogue VD-EL0009-007 p. 341 (FEUR fibre
+      enclosures) as extracted in data/device-db/contractor-2026-10-31/fiber_patch_panels.csv (fiber_positions
+      column); the catalogue PDF is not in git and was not re-read. Hubbell's FEUR48LCDOM3 spec sheet
+      and its FEUR drawing (hubbellcdn.com, HPW_FEUR_DRAWING_PDF.pdf, FEUR48SCSM = 24 SC duplex = 48 fibres)
+      were seen in search results and agree for the 48 position shelves. The contractor's Hubbell FER
+      (not FEUR) shelves are different parts.
+    mounting_kind: rack
+    height_u: 1
+  alternatives: []
+  sources:
+  - https://hubbellcdn.com/specsheet/PREMISE_FEUR48LCDOM3_spec.pdf
+  - https://hubbellcdn.com/salesdrawings/HPW_FEUR_DRAWING_PDF.pdf

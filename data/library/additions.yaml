@@ -1045,6 +1045,26 @@ overrides:  # values the shipped library changes in the example's parts and cata
       description_template: "25 ft (7 Meters) low-loss antenna cable"
     SEL-C961-025.MEINBERG-HIGH:
       description_template: "Fiber-optic antenna link"
+    # plan M93 (Q80, finding 33): the FR-TRAN-SX alternatives are the SFP-1G-SX-MM ones by
+    # make and ordering code; each is retired for its twin (ADR 0037)
+    FR-TRAN-SX.CISCO-LOW:
+      state: obsolete
+      successor: SFP-1G-SX-MM.CISCO-LOW
+    FR-TRAN-SX.CISCO-MID:
+      state: obsolete
+      successor: SFP-1G-SX-MM.CISCO-MID
+    FR-TRAN-SX.CISCO-HIGH:
+      state: obsolete
+      successor: SFP-1G-SX-MM.CISCO-HIGH
+    FR-TRAN-SX.MOXA-LOW:
+      state: obsolete
+      successor: SFP-1G-SX-MM.MOXA-LOW
+    FR-TRAN-SX.MOXA-MID:
+      state: obsolete
+      successor: SFP-1G-SX-MM.MOXA-MID
+    FR-TRAN-SX.MOXA-HIGH:
+      state: obsolete
+      successor: SFP-1G-SX-MM.MOXA-HIGH
   catalogues:
     housekeeping:
       fan:  # plan Q29: per fan, with the SK 3243.200 outlet filter at 60 Hz

@@ -17,7 +17,8 @@
     part_number: 'Part number on the BOM', external_ac: 'AC loose loads left out of the totals', l2_link: 'Link to the L2 switch', external_link: 'External link',
     duplicate_tag: 'Unique device tags', untagged_device: 'Devices carry a tag', document_number_placeholder: 'Document number typed',
     part_source: 'Power and inrush from a source', vendor_list: 'Parts on the vendor list', part_state: 'Parts released, not draft or obsolete',
-    design_basis: 'Design basis', override: 'Overrides (ADR 0040)'
+    design_basis: 'Design basis', override: 'Overrides (ADR 0040)',
+    sfp_choice: 'SFP choices in use'
   };
   const STATUS = { pass: ['ok', 'Pass', 'check'], warn: ['warn', 'Flag', 'warn'], fail: ['bad', 'Fail', 'error'] };
   const status = (s) => badge(...STATUS[s]);
@@ -173,19 +174,27 @@
       <aside><h3>This workbook contains</h3>${t.sheets ? `<ul class="checklist" style="margin-top:var(--space-3)">${t.sheets.map((s) => `<li>${icon('preview')}<span>${s.cabinet ? `Sheet ${esc(s.name)}: ${esc(s.cabinet)}` : esc(s.name)}</span></li>`).join('')}</ul>` : '<p class="muted small" style="margin-top:var(--space-2)">The sheets are listed once the files load without errors.</p>'}
         <dl class="kv" style="margin-top:var(--space-4);grid-template-columns:120px 1fr"><dt>Library</dt><dd>${esc(t.library.name)} ${esc(t.library.version)}</dd><dt>Revision</dt><dd>${esc(t.revision || '—')}${t.issue.refusal ? ' (issued)' : ''}</dd><dt>Warnings</dt><dd>${warnings ? `${warnings} (do not block)` : 'None'}</dd></dl></aside></div></div>`;
   };
+  /* Plan G10, docs/ui/states.md 6.1: a failed check makes the result a red alert with the failures first. */
   function done(r) {
-    const notPass = r.checks.items.filter((i) => i.status !== 'pass');
+    const failed = r.checks.failed_count, notPass = r.checks.items.filter((i) => i.status !== 'pass');
+    const toRead = failed ? notPass.filter((i) => i.status !== 'fail') : notPass;  // the failures are listed under the banner
     const changes = r.revisions ? r.revisions.changes.length : null;
-    return `${banner(r.checks.failed ? 'warn' : 'ok', `<b>Workbook written.</b><div class="small muted">${kb(r.size)} · ${plural(r.sheets.length, 'sheet')}${changes !== null ? ` · ${plural(changes, 'change')} marked since the previous issue` : ''}</div>`,
-      '<div class="row" style="flex-wrap:nowrap"><button class="btn btn--primary btn--sm" data-action="build-open">Open workbook</button><button class="btn btn--secondary btn--sm" data-action="build-show">Show in folder</button></div>')}
+    const facts = `<div class="small muted">${kb(r.size)} · ${plural(r.sheets.length, 'sheet')}${changes !== null ? ` · ${plural(changes, 'change')} marked since the previous issue` : ''}</div>`;
+    const line = (i) => `<li class="${i.status === 'fail' ? 'bad' : ''}">${icon(i.status === 'fail' ? 'error' : 'warn')}<span>${esc(CHECKS[i.check] || i.check)}${i.subject ? ` · ${esc(i.subject)}` : ''}${i.panel_id ? ` · <span class="mono">${esc(i.panel_id)}</span>` : ''}: ${esc(i.message)}</span></li>`;
+    const head = failed
+      ? `${banner('bad', `<b>Written with ${plural(failed, 'failed check')}. Do not issue.</b>${r.not_issued ? ` ${esc(r.not_issued)}` : ''} It was not opened because checks failed.${facts}`,
+        '<div class="row row--nowrap"><button class="btn btn--secondary btn--sm" data-action="build-show">Show in folder</button><button class="btn btn--secondary btn--sm" data-action="build-open">Open workbook</button></div>')}
+        <ul class="checklist build-failures">${r.checks.items.filter((i) => i.status === 'fail').map(line).join('')}</ul>`
+      : banner('ok', `<b>Workbook written.</b>${facts}`,
+        '<div class="row row--nowrap"><button class="btn btn--primary btn--sm" data-action="build-open">Open workbook</button><button class="btn btn--secondary btn--sm" data-action="build-show">Show in folder</button></div>');
+    return `${head}
       <p class="mono small path-line">${breakable(r.path)}</p>
       <div class="row" style="gap:var(--space-2)"><button class="btn btn--secondary btn--sm" data-action="build-pdf">Export PDF…</button><button class="btn btn--ghost btn--sm" data-action="build-summary-csv">Export summary as CSV</button></div>
       ${r.issued ? banner('ok', `<b>Recorded Rev ${esc(r.issued.rev)} as issued.</b> The next build compares with it.`) : ''}
-      ${r.not_issued ? banner('warn', `<b>${esc(r.not_issued)}</b> Read the failed checks below, fix them and build as issued again.`) : ''}
       ${r.record_warning ? banner('warn', `<b>Not compared with the recorded issue.</b> ${esc(r.record_warning)}`) : ''}
       <div class="stack" style="margin-top:var(--space-4)"><h3>Check report</h3>
         <p class="muted small">${plural(r.checks.items.length, 'check')}: ${r.checks.items.length - notPass.length} pass${notPass.length ? `, ${notPass.length} to read` : ''}. Saved next to the workbook as <span class="mono">.checks.json</span>.</p>
-        ${notPass.length ? `<ul class="checklist">${notPass.slice(0, 6).map((i) => `<li class="${i.status === 'fail' ? 'bad' : ''}">${icon(i.status === 'fail' ? 'error' : 'warn')}<span>${esc(CHECKS[i.check] || i.check)}${i.subject ? ` · ${esc(i.subject)}` : ''}${i.panel_id ? ` · <span class="mono">${esc(i.panel_id)}</span>` : ''}: ${esc(i.message)}</span></li>`).join('')}</ul>${notPass.length > 6 ? '<a href="#/checks">All of them under Checks</a>' : ''}` : ''}</div>`;
+        ${toRead.length ? `<ul class="checklist">${toRead.slice(0, 6).map(line).join('')}</ul>${toRead.length > 6 ? '<a href="#/checks">All of them under Checks</a>' : ''}` : ''}</div>`;
   }
   const keep = () => { const n = $('#b-name'), d = $('#b-dir'); if (n) B.name = n.value.trim(); if (d) B.folder = d.value.trim(); };
   /* ADR 0036: with no previous issue chosen, the build compares with the latest recorded issue. */
@@ -199,9 +208,10 @@
     B.state = 'building'; B.issue = issue; App.render();
     Bridge.call('build_workbook', S.project.file, S.sub, B.folder, B.name, B.compare && B.previous ? B.previous : null, replace, issue || null)
       .then((r) => {
-        Object.assign(B, { state: 'done', result: r, issue: null }); reload('checks'); toast(r.issued ? `Rev ${r.issued.rev} issued` : 'Workbook written');
+        Object.assign(B, { state: 'done', result: r, issue: null }); reload('checks');
+        if (!r.checks.failed_count) toast(r.issued ? `Rev ${r.issued.rev} issued` : 'Workbook written');  // a failed check: the alert says it
         if (r.issued) { reload('target'); App.preview.reload(); }
-        if (B.open) Bridge.call('open_file', r.path).catch((err) => toast(err.message, 'error'));
+        if (B.open && !r.checks.failed_count) Bridge.call('open_file', r.path).catch((err) => toast(err.message, 'error'));
       })
       .catch((err) => {
         if (err.kind === 'file_exists') { B.state = 'ready'; confirmReplace(); return; }

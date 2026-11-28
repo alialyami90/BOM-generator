@@ -1,0 +1,449 @@
+# The words for a check and for readiness
+
+Plan item G8 (milestone M113) of `docs/superpowers/plans/2026-11-28-gap-closure.md`; it answers UI
+critique items 11, 12 and 33 and conflicts C5, C6 and C7. One set of words, written once, so that
+Checks, the rail, the status bar, Home, Project, Build and every check added later say the same
+thing. The design is a proposal until Ali has read it; the built app follows it from G9 on.
+
+Where this page and an older sentence in `screens.md`, `components.md` or the code differ, this page
+wins. Colours are the existing tokens in [`tokens.json`](tokens.json); nothing here adds one.
+
+## 1. The rules
+
+1. **A state is one of six words**, used exactly as written, with an icon and a colour. A screen never
+   makes up a seventh (no "Flag", "Clear", "Pass", "Engine flag", "Not run").
+2. **A count uses the same word as the state**: `2 errors`, `3 failed`, `4 warnings`, `5 skipped`,
+   `12 passed`. Failed does not take an s.
+3. **Readiness is derived, never typed.** It comes from the counts of the last run of the checks on
+   the saved files (section 4). "Ready" means one thing everywhere.
+4. **A message names things as the engineer knows them** (G8 rule 1 of the plan, UI 11): the panel by
+   its name ("PSA Cabinet - 001"), a device by make and model with its BOM tag ("SEL SEL-2488
+   (PSA1-GPS-01)"), a field by the label on its screen ("Main MCB rating"). A screen shows no YAML key
+   (`main_mcb_override_a`), no panel id (`psa1`), no list path (`Loose_material.items[0].fed_from`) and
+   no file name or `file:line`. They stay in the command-line output and in the log. Section 7.
+5. **No state is told by colour alone.** Every state has an icon and its word; the colours are the
+   existing `success`, `warning`, `danger` and muted roles.
+6. **The UI shows what the engine returned.** It does not decide a state; it maps the engine's status
+   to a word (section 2). The one state the UI owns is *Not checked*, because it means "the engine
+   has not answered".
+
+## 2. The states of a check
+
+A check is one line the engine (or the loader) reports about an input or a result. Each has exactly
+one state.
+
+| Word | Meaning | Consequence | Colour tokens | Icon | Badge | Comes from |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Error** | An input is wrong and the build cannot run. | Blocks the build. | `danger` icon, `dangerText` word, `dangerSoft` fill | `error` | `badge--bad` | The loader's located problems with level `error` |
+| **Failed** | The check ran and the result is not acceptable (a fan too small, an MCB that does not cover the feed). | A draft can still be built. **Do not issue.** | same as Error | `error` | `badge--bad` | An engine check with status `fail` |
+| **Warning** | The check ran and the result needs a person to read it, but may be fine. | Never blocks. | `warning`, `warningSoft` | `warn` | `badge--warn` | A loader problem with level `warning`; an engine check with status `warn` |
+| **Passed** | The check ran and the result is acceptable. | None. | `success`, `successSoft` | `check` | `badge--ok` | An engine check with status `pass` |
+| **Skipped** | The check did not run because something it needs is not stated ("Design basis not stated"). The gap is the engineer's to close. | Nothing is known about it. Counts against readiness (section 4). | `textMuted` word, `surfaceSunken` fill, hairline border | `info` | `badge--plain` | An engine check with status `skipped` (new with G13; the library import already uses it) |
+| **Not checked** | No result exists yet: the checks have not run for the current files, or an upstream error stopped the engine's checks. | Nothing is known about it. | same as Skipped | `help` | `badge--plain` | The UI, when it holds no answer |
+
+Notes that apply to the table.
+
+- **Error against Failed.** Both are red and both use the `error` icon, so the word and the sub-line
+  carry the difference: an Error row has the muted sub-line "Blocks the build", a Failed row has
+  "Do not issue". The two never share a count.
+- **Skipped against Not checked.** *Skipped* is a check that was looked at and cannot apply (the
+  engineer can fix it by stating something). *Not checked* is a check with no answer yet (run the
+  checks, or fix the errors first). They look alike on purpose, both muted and neither green, because
+  in both the app does not know; the icon and the word tell them apart. If the muted pair is too quiet
+  when built, the fix is the sub-line, not a new colour.
+- **Accepted** is not a state. It marks a *Warning* that an engineer accepted with a reason (ADR 0036):
+  the badge reads "Accepted" (`badge--info`, `check` icon) in place of "Warning", the reason follows
+  in the message cell, and the row is no longer counted as a warning. The Checks filter has a chip
+  "Accepted 2". Errors and failed checks cannot be accepted.
+- **A Warning that an override causes** keeps its ADR 0040 behaviour: it shows "Give a reason…" or
+  "Edit the reason…".
+- **The import checklist** (Library import, Project import) uses the same words for its four
+  statuses: `ok` is Passed, `warning` is Warning, `failed` is Failed, `skipped` is Skipped. When a
+  failed check stops the rest, the later lines are Not checked.
+
+### Count line
+
+Counts are written in this order, most serious first, zero counts left out, separated by ` · `:
+`2 errors · 3 failed · 4 warnings · 5 skipped`. One of each is `1 error`, `1 failed`, `1 warning`,
+`1 skipped`. Passed is counted only on Checks (the chip, and "12 checks passed" in a footer).
+
+### How a state is drawn
+
+A **state badge** is the existing badge (20 px, 12 px medium text, 2 px radius, 12 px icon, always the
+word) with the kind from the table. In a table the State column is 112 px wide and holds the badge with
+its muted 12 px sub-line under it. In running text the state is the word with its icon in the token
+colour (the `checklist` pattern). A row's state never changes the row's own fill.
+
+## 3. What today's screens say, and what they say instead
+
+Inventory of the built app on `main` at `676998e` (`src/bomgen/app/ui/`, `src/bomgen/app/projects.py`).
+Every word in the left column is replaced by the word in the middle.
+
+| Where | Today's word or sentence | The word to use |
+| --- | --- | --- |
+| Checks, problem table, column head and cell (`screens-verify.js`) | "Level": "Error", "Warning" | The column is **State**; words **Error**, **Warning** (unchanged) |
+| Checks, engine table, column head and cell | "Result": "Pass", "Flag", "Fail" | **State**: **Passed**, **Warning**, **Failed** |
+| Checks, engine table, an accepted warning | "Accepted" | **Accepted** (kept, section 2) |
+| Checks, banner with errors | "N errors must be fixed before you can build. Warnings do not block a build." | "**N errors block the build.** Fix them below; the checks run again when you save." |
+| Checks, banner with a failed engine check | "An engine check failed. The workbook can still be built; read the failed checks below first." (amber-red mix, Go to Build) | "**N checks failed. Do not issue.** You can still build a draft." |
+| Checks, banner with no errors | "No errors. You can build the workbook." and "N warnings and N engine flags worth reading first." | "**Ready.** No errors and no failed checks." then, if any, "N warnings to read first." |
+| Checks, headings | "Problems" and "Engine checks" (two tables, two column sets) | One table headed **Checks**, one **Item** column (section 5.1) |
+| Checks, engine checks that did not run | "Not run" and the engine's reason | **Not checked**, with the reason: "Fix the 2 errors first." |
+| Checks, counts | "engine flag" | **warning** |
+| Checks, where-column | `substation.yaml:12` and `design_basis.time_sync` in mono | The field's label and the panel or device by name (section 5.1, rule 4) |
+| Checks, action buttons | "Show the line", "Open the panel", "Open the project", "Go to the row", "Go to the field" | Keep the five labels (each says where it lands); every button's accessible name adds the field: "Go to the field: Main MCB rating, PSA Cabinet - 001" |
+| Rail, Checks tail (`ui.js` `checksTail`) | "2 errors", "Failed", "Clear" | `2 errors`, `3 failed`, `4 warnings`, `5 skipped`, **Passed**, **Not checked**, **Checking…**, **Could not run** (section 5.2) |
+| Rail, Build tail (`ui.js` `buildTail`) | "Blocked", "Ready" (and "Ready" when a check failed) | **Blocked**, **Do not issue**, **Partly checked**, **Ready**, **Not checked**, **Checking…**, **Checks could not run** (section 4) |
+| Rail, Project tail | the count of errors, "1" with a warning icon, a bare tick | `N errors`; `1 warning`; a tick whose accessible name is "No errors". The word "Ready" is never used here |
+| Rail, Parts tail | "Not set up", "N errors" | Unchanged: "Not set up" is a setup state, not a check state; `N errors` already follows rule 2 |
+| Status bar (`ui.js` `renderStatus`) | No counts. Save state, file path | The count line as a button to Checks (section 5.3) |
+| Home, project status (`projects.py` `_status`) | "Ready", "N errors", "Library out of date" | The project's readiness (section 5.4). "Library out of date" becomes one **Warning**, named in the Library column |
+| Project, Substations table (`screens-projects.js`) | "Ready", "N errors", "Not checked" (when the project has errors) | Readiness of the substation (section 5.4). A project error is an Error in every substation's Checks, so those rows read **Blocked** |
+| Build, banner (`screens-verify.js`) | "N errors block the build." | Kept as the readiness line, in the words of section 5.5 |
+| Build, button | "Build workbook" and "Build as issued…" | "**Build a draft**" and "**Build as issued…**" (section 5.5) |
+| Build, success banner | "Workbook written." (amber when a check failed) | "**Draft written.**" or "**Rev B issued.**"; with a failed check: "**Written with N failed checks. Do not issue.**" in red (section 6.1) |
+| Build, check report | "N checks: M pass, K to read" | "N checks: M passed, K to read" |
+| Build, aside | "Warnings" | "Warnings" (a count, unchanged) |
+| Device preview, banners | "N warnings from the checks", a red banner of errors | The box "If the panels were laid out automatically" (section 6.4) |
+| Device preview, panel header | "N errors, see above", "No errors" | "N problems, see above", "No problems" (section 6.4) |
+| Library, health | "The library could not be checked." | "The library check could not run." (the *Checks could not run* wording, section 4) |
+| Library import and project import checklist (`ui.js` `CHECK`) | status icons; "N later checks were not run"; "Not signed (not used)" | Words as in section 2; "N later checks: Not checked"; the signature line reads "Signature: Skipped. Packages are not signed." |
+| Settings, YAML badge | "No errors", "N errors" | Kept: it counts syntax errors of the text, not a check state |
+| Parts, Device picker | "Not on the list" (vendor list) | Unchanged: it is a part property, and the Checks row for it is a **Warning** |
+
+## 4. Readiness
+
+Readiness answers one question for a substation: **can I build, and may I issue?** It is derived from
+the counts of the last run of the checks on the saved files, in this order, first match wins.
+
+| Readiness | When | The word | Icon, token | Means |
+| --- | --- | --- | --- | --- |
+| Checking | A run is under way and has lasted more than 300 ms | **Checking…** | spinner, muted | Wait. Nothing is replaced until the answer arrives |
+| Checks could not run | The run raised an error | **Checks could not run** | `error`, `dangerText` | Nothing is known; the old counts are removed, not kept |
+| Not checked | No answer for the current files (never run in this session, or the files changed and no run has finished) | **Not checked** | `help`, muted | Nothing is known |
+| Blocked | At least 1 Error | **Blocked** | `error`, `dangerText` | The build cannot run |
+| Do not issue | No Error, at least 1 Failed | **Do not issue** | `error`, `dangerText` | A draft can be built; an issue cannot be recorded |
+| Partly checked | No Error, no Failed, at least 1 Skipped | **Partly checked** | `info`, muted | Everything that ran is fine, but some checks did not run. Never shown as ready |
+| Ready | No Error, no Failed, no Skipped | **Ready** | `check`, `success` | All checks ran and none failed. Warnings may remain and are shown beside the word |
+
+- **One meaning of Ready.** "The checks ran on the saved files and found no error, no failed check
+  and no skipped check." It is never "the project loads" (the Home meaning today) and never "the
+  last Checks visit had no errors" (the rail's meaning today). Warnings do not change it, because they
+  never block and only a person can judge them; they are shown beside it ("Ready · 2 warnings").
+- **Before the first run: Not checked.** On opening a substation the checks run once at once, in the
+  background (`run_checks` takes 0.02 to 0.03 s, decision D1). "Not checked" shows only until that
+  answer arrives, and for substations in a list that has not run them (section 5.4).
+- **After an edit.** After every successful save the checks run again (decision D1 (a)). Nothing is
+  shown for a result that is older than the last save: the old counts are never presented as current.
+  - A run that finishes within 300 ms replaces the counts without any visible change in between.
+  - A run that takes longer shows **Checking…** in place of the counts.
+  - If the run fails, the state is **Checks could not run**, with Retry on Checks and Build.
+  - If the files changed behind the app (the disk-change banner), the state is **Not checked** until
+    the run that follows the reload finishes; its tooltip reads "The files changed. The checks run
+    again."
+  - While a form has unsaved changes, the state describes the *saved* files, and the status bar's
+    tooltip says so: "These checks ran on the saved files. 2 changes are not saved." The save bar
+    already says the changes are unsaved; readiness does not turn amber for it.
+- **Not checked never blocks reading**, and it does not disable Build a draft: the build writes its
+  own check report. It only means no screen may say Ready.
+- **Aggregating for a list** (a project over its substations): the most serious wins, in the order
+  Blocked, Do not issue, Checks could not run, Not checked, Partly checked, Ready. A project with no
+  substation reads "No substations".
+- **Project files.** An error in the project's own files (register, defaults) is an Error in the
+  Checks of every substation of that project, so each is Blocked. Today's "Not checked" on those rows
+  is replaced by Blocked with the sub-line "The project has 2 errors".
+
+## 5. What each screen shows
+
+### 5.1 The Checks screen
+
+**Readiness line**, one banner under the page title, by readiness:
+
+| Readiness | Banner | Text | Action |
+| --- | --- | --- | --- |
+| Blocked | `bad` | "**2 errors block the build.** Fix them below; the checks run again when you save." | none |
+| Do not issue | `bad` | "**3 checks failed. Do not issue.** You can still build a draft." | Go to Build |
+| Partly checked | `info` | "**4 checks skipped.** The others passed or are listed below. A skipped check says what it needs." | none |
+| Ready | `ok` | "**Ready.** No errors, no failed checks." and, when any, " 2 warnings to read first." | Go to Build (primary) |
+| Not checked | `info` | "**Not checked yet.** Run the checks to see whether this substation is ready." | Run the checks (primary) |
+| Checking | none | The page keeps its content; the Run button is busy ("Checking…") | |
+| Checks could not run | the failure block ([`components.md`](components.md) "Failure block") | | Retry |
+
+**The table.** One table headed "Checks"; the loader's problems and the engine's checks are in it
+together, because the engineer's question is the same ("what needs me?").
+
+| Column | Content |
+| --- | --- |
+| **State** (112 px) | The state badge, and under it the muted sub-line: "Blocks the build" (Error), "Do not issue" (Failed); nothing for the others |
+| **Item** | Line 1, medium weight: **what is checked**, in words ("Main MCB rating", "Fans cover the heat load", "Design basis"). Line 2, muted 12 px: **where**, by name: "PSA Cabinet - 001" for a panel, "SEL SEL-2488 (PSA1-GPS-01)" for a device, "Loose material, item 3" for a loose line. One column; there is no separate Panel, Subject or file column |
+| **What it found** | The message, then the recovery in muted text. Section 7 gives the pattern |
+| **Action** (170 px) | Go to the field, Accept…, Give a reason…, Edit the reason… |
+
+- **Order:** Error, Failed, Warning, Skipped, Not checked; inside a state by panel order, then by
+  item. Passed rows are not listed in the default view (the "12 checks passed" footer says how many);
+  the chip **Passed 12** shows them.
+- **Filter chips:** `All 9`, `Errors 2`, `Failed 3`, `Warnings 4`, `Skipped 1`, `Accepted 2`,
+  `Passed 12`. A chip with a zero count is left out. All covers everything except Passed.
+- **Skipped rows** say what they need and where to state it: "Design basis not stated: 4 checks
+  skipped" with the action "Go to Design basis" (section 6.3).
+- **Not checked rows** while errors exist collapse to one: "9 checks are not checked until the 2
+  errors are fixed" with the state Not checked. They are listed in full once the run has happened.
+- **Empty (Ready):** the table reads "Nothing to read. 12 checks passed." with the Passed chip.
+- **Run checks again** (secondary, top right) stays: it runs the same run by hand. Busy label
+  "Checking…", `aria-busy`.
+- **Unused acceptances** (ADR 0036) stay as a second table under it, unchanged.
+
+### 5.2 The navigation rail
+
+Each tail is the state badge's word and icon at the right edge (12 px, as today). The item's own name
+is not repeated in its tail.
+
+| Item | Tail |
+| --- | --- |
+| **Checks** | The most serious non-zero count, in this order: `2 errors`, `3 failed`, `4 warnings`, `5 skipped`; none of these and the run is done: **Passed**; **Not checked**; **Checking…**; **Could not run** (the item is already named Checks). Tooltip and accessible name give the whole count line |
+| **Build** | The readiness word from section 4: **Blocked**, **Do not issue**, **Partly checked**, **Ready**, **Not checked**, **Checking…**, **Checks could not run** (if 216 px cannot hold it the tail wraps to two lines, never an ellipsis; a check for the built app) |
+| **Project** | `N errors`, `1 warning` or a tick named "No errors". Never "Ready" |
+| **Parts** | Unchanged ("Not set up", `N errors`) |
+| **Workbook preview** | No tail |
+| **Panel layout** | No tail |
+
+### 5.3 The status bar
+
+The bar keeps its save state and path on the left. On the right, when a substation is open, one
+**button** (a link styled as the library chip, 24 px minimum target) opens Checks: the icon of the
+most serious state and the count line, or the readiness word when there is nothing to count.
+
+| Readiness | Text |
+| --- | --- |
+| Blocked, Do not issue, or only warnings and skips | The count line: "2 errors · 3 failed · 4 warnings · 5 skipped" |
+| Ready | "Ready" and, when any, " · 2 warnings" |
+| Not checked | "Not checked" |
+| Checking | "Checking…" with the spinner |
+| Checks could not run | "Checks could not run" |
+
+Accessible name: "Checks: 2 errors, 3 failed. Open Checks." With no substation open there is no
+button; the bar keeps the project's counts out of it, because counts belong to a substation.
+The label is 12 px and one line; the button never wraps and is the last item before the right edge.
+
+### 5.4 Home and the Project lists
+
+- **Home, Status column:** the project's readiness (the most serious of its substations, section 4)
+  as a state badge, with the count line as the muted sub-line ("2 errors · 1 warning"). **Not
+  checked** until the project's substations have an answer. The Library column carries the library
+  note ("Built with 1.15.0, 1.18.0 installed"), so "Library out of date" is no longer a status.
+- **Project › Substations, Status column:** the substation's readiness as a badge and its count line
+  as the sub-line. A substation not yet run reads **Not checked**.
+- **Both lists** use the same badge as the rail's Build tail, so "Ready" in a list and "Ready" on the
+  rail are one fact.
+- **Where the answer comes from** is for the screens' owners (open question 1): a list may start the
+  checks for the rows it shows, one at a time and in the background, or leave them Not checked until
+  the substation is opened. Either way the list never shows Ready for a substation it has not
+  checked.
+
+### 5.5 The Build screen
+
+Two sentences sit above the form, under the title, before any button.
+
+**The readiness line** (banner, as the Checks banner, same words, with the action "Open Checks"):
+
+| Readiness | Line |
+| --- | --- |
+| Blocked | `bad`: "**2 errors block the build.** Fix them under Checks, then come back." |
+| Do not issue | `bad`: "**3 checks failed. Do not issue.** You can build a draft; Build as issued… will refuse." |
+| Partly checked | `info`: "**4 checks skipped.** Build a draft to read the full report." |
+| Ready | none (a ready screen needs no banner; the status line below says the rest) |
+| Not checked | `info`: "**Not checked yet.** The build runs its own check report." |
+| Checking | `info`: "**Checking…**" |
+| Checks could not run | the failure block with Retry |
+
+**The issue line** (plain 13 px text, `aria-live="polite"`, from G11): the register's revision and the
+last recorded issue. The engine supplies the facts; the UI composes the sentence.
+
+| Fact | Sentence |
+| --- | --- |
+| No issue recorded | "Rev A. Not issued yet." |
+| Register rev is ahead of the last issue | "Rev B, not issued yet. Last issued: Rev A, 12 Nov 2026." |
+| Register rev was issued, no change since | "Rev B was issued on 12 Nov 2026. Nothing has changed since." |
+| Register rev was issued, changed since | "Rev B was issued on 12 Nov 2026. This substation was edited since." |
+
+**Buttons.** "Build a draft" and "Build as issued…". With decision D2 (a) *Build a draft* is primary
+and *Build as issued…* secondary; with D2 (b) they swap variants and the labels stay. A button that
+cannot be used is shown disabled with the reason beside it:
+
+| Disabled | Reason |
+| --- | --- |
+| Both, Blocked | "Unavailable until the 2 errors are fixed." |
+| Both, building | The busy label "Building…" |
+| Build as issued…, already issued | "Rev B is already issued. Change the revision in the register to issue again." |
+
+**The last result clears when an input changes** and the issue line takes its place; the result area
+never says "written" about a file the inputs no longer match. The result banners are in section 6.1.
+
+## 6. The wording other items use
+
+Written here so G10, G11, G13 and G17 do not reword anything. Text in quotes is exact; `N` is the count.
+
+### 6.1 G10 and G11: the build result and the two buttons
+
+| Case | Banner | Text | Actions |
+| --- | --- | --- | --- |
+| Draft written, no failed check | `ok` | "**Draft written.** 118 KB · 7 sheets" and, when any, " · 2 warnings · 4 skipped" | Open workbook (primary), Show in folder |
+| Draft written, `N` failed checks | `bad`, `role="alert"` | "**Written with 3 failed checks. Do not issue.**" | Show in folder, Open workbook (secondary) |
+| Issued | `ok` | "**Rev B issued.** The next build compares with it." | as the draft |
+| Issued refused, `N` failed checks | `bad`, `role="alert"` | "**Written with 3 failed checks. Do not issue.** Rev B was not recorded as issued." | as above |
+| File open in Excel | `bad` | "**The file could not be written.** *Name* is open in another program, such as Excel. Close it there and try again, or save under a different name." (unchanged) | Try again, Save as new name |
+| The build itself failed | the failure block (`components.md`) | | Retry |
+
+- **Failures first.** In the red banner case the failed checks follow at once as a list, each with
+  its item line and message, before the file path, the PDF export and the check report. Warnings and
+  skipped checks follow the failures.
+- **The workbook is not opened by itself** when any check failed, whatever "Open the workbook when it
+  is written" says. The banner states it: "It was not opened because checks failed." The Open
+  workbook button is secondary.
+- **The red banner uses the existing `banner--bad` and `error` icon.** It is an alert and it is
+  announced at once.
+- **Draft against issued.** Only the issued build records the register's revision. The draft banner
+  never says "issued", and the issued banner never says "draft".
+
+### 6.2 G9: the three phrases the plan fixes
+
+"**Not checked**" before the first run; "**Checks could not run**" when the run fails (with Retry);
+"**Ready**" only as section 4 defines it.
+
+### 6.3 G13: a skipped check
+
+The engine writes one item for the whole group; the UI shows its text unchanged.
+
+- Item: "Design basis". State: **Skipped**. Message: "**Design basis not stated: 4 checks skipped.**"
+  then, in muted text, the names of those checks ("Purdue scope, time sync, vendor list, supply
+  voltage") and the recovery "State the design basis to run them."
+- Action: "Go to Design basis" (opens Settings, Design basis, on the first empty field).
+- The same pattern serves every future skipped group: "<What is missing> not stated: N checks
+  skipped." The engine owner writes the sentence; the screens show it.
+- A skipped group makes readiness **Partly checked** and never **Ready**.
+
+### 6.4 G17: the layout screen and its box
+
+- **The screen is "Panel layout"; the box is titled "If the panels were laid out automatically".**
+  The title is a `h2` of the box; the box is not called "the checks" anywhere (no "from the checks",
+  no "check report").
+- **The box is not a blocking error.** It is a bordered section on `surface` (hairline border, 4 px
+  radius), not a `banner--bad`, not `role="alert"`, with no red fill. A muted lede under the title:
+  "A trial layout built from Parts, not your panels. The Checks screen covers the panels as they are
+  saved." For a substation with generated panels the second sentence reads "The panels are generated
+  from Parts, so Checks lists what the layout would write."
+- **Rows** inside it use the `info` icon and no colour: "Would be an error: *sentence*" or "Would be a
+  warning: *sentence*", then "Go to the row". Each sentence is the engine's and follows section 7. A
+  panel that would overflow reads "Would be an error: Panel PSA Cabinet - 001 needs 35 U and has 32
+  U. Move a device to PSA Cabinet - 003, or raise the rack space under Settings, Design basis."
+- **Counts on the elevation header** are "N problems, see above" and "No problems" (the second line
+  that keeps the frames aligned); "35 of 32 U used" stays in `dangerText`, because it is a measured
+  fact of the trial layout.
+- **The box never feeds readiness.** No count in the rail, the status bar or the lists comes from it.
+
+## 7. Writing a message
+
+A message shown on a screen has the pattern: **where, what is wrong, what to do.** Short, in the
+engineer's words, no codes.
+
+> *Panel PSA Cabinet - 001:* the main MCB is set to 7 A, but the MCB set has only 6, 10 and 16 A.
+> Choose one of them.
+
+| Part | Rule |
+| --- | --- |
+| Where | The panel by its name, a device by make and model then BOM tag in brackets ("SEL SEL-2488 (PSA1-GPS-01)"; the tag alone when no make and model is known), a loose line by "Loose material, item 3 (Cable manager)". Never the panel id (`psa1`), never a list index. The Item column carries the same thing, so the message does not repeat it when the Item says it |
+| What is wrong | The field by the label on its screen ("Main MCB rating", "Fed from"), the value as typed, the rule in a clause. Units with numbers (7 A, 35 U) |
+| What to do | One imperative sentence, with the choices when they are few ("Choose one of them"; "Pick a panel from the list") |
+| Never | YAML keys, file names, `file:line`, Python or engine exception text, "internal", error codes, a stack |
+
+Before and after, from the plan's examples.
+
+| Before (an engineer reads this today) | After |
+| --- | --- |
+| `main_mcb_override_a: 7 is not one of 6, 10, 16` on `psa1` | Panel PSA Cabinet - 001: the main MCB is set to 7 A, but the MCB set has only 6, 10 and 16 A. Choose one of them. |
+| `Loose_material.items[0].fed_from` names an unknown panel | Loose material, item 1 (Cable manager): Fed from is "psa9", and no panel has that name. Pick a panel from the list. |
+| "internal" | Something went wrong inside the app while reading the panel. Nothing was changed. Try again, and if it happens again copy the details and send them to the person who supports this app. |
+| `A RUGGEDCOM part: SFP of another make` | SEL SEL-2743 (PSA1-SW-01) takes SFPs of another make (Siemens 6GK6000-8FG51-0AA0). Pick an SFP from the same make, or accept this warning with a reason. |
+
+**What the app owners build.** The engine and the API must hand each message the parts it needs (panel
+name, device make and model with the BOM tag, field label), not the id or key; the screen puts them
+together and never looks a name up from a key itself. A message that arrives with only a key is a bug
+to report, and the failure block's Copy details (`components.md` "Failure block") carries the raw text for the log.
+
+## 8. The new screen names
+
+Decided by Ali on 2026-11-27 (plan G17, UI 15):
+
+| Old name | New name | Route (unchanged) | Rail icon (unchanged) |
+| --- | --- | --- | --- |
+| Device preview | **Panel layout** | `#/device-preview` | `elevation` |
+| Preview | **Workbook preview** | `#/preview` | `preview` |
+
+The routes and the icons stay, so a bookmark, a deep link and the code's route keys do not change.
+"Panels" (the board) is a third screen and keeps its name; its page title and the rail item "Panels"
+sit directly under "Panel layout", so the two must not be confused in prose: "the Panels board" for
+the board, "Panel layout" for the front views.
+
+Rename list for the agents that build G17. **A** is an app string, **C** a code comment or docstring
+(optional), **T** a test that asserts the old text and must change with the string. Line numbers are
+`main` at `676998e`.
+
+| Where | Old text | New text | Kind |
+| --- | --- | --- | --- |
+| `src/bomgen/app/ui/ui.js:151` | rail item "Device preview" | "Panel layout" | A, T (`test_app_ui_assets.py:605`) |
+| `src/bomgen/app/ui/ui.js:157` | rail item "Preview" | "Workbook preview" | A |
+| `src/bomgen/app/ui/ui.js:133` | comment "Device preview waits for the first parts" | "Panel layout waits…" | C |
+| `src/bomgen/app/ui/screens-device-preview.js:139` | page title "Device preview" | "Panel layout" | A |
+| `src/bomgen/app/ui/screens-device-preview.js:141` | "Generating the preview…" | "Laying out the panels…" | A |
+| `src/bomgen/app/ui/screens-device-preview.js:143` | "No preview." | "No panel layout." | A |
+| `src/bomgen/app/ui/screens-device-preview.js` (the warnings banner) | "N warnings from the checks" | the box of section 6.4 | A |
+| `src/bomgen/app/ui/screens-device-preview.js:97` | "N errors, see above" / "No errors" | "N problems, see above" / "No problems" | A |
+| `src/bomgen/app/ui/screens-device-preview.js:1,236` | comments | "Panel layout" | C |
+| `src/bomgen/app/ui/screens-preview.js:37,39,44,66` | page title "Preview" | "Workbook preview" | A |
+| `src/bomgen/app/ui/screens-preview.js:45` | "Nothing to preview." | "No workbook preview." | A |
+| `src/bomgen/app/ui/screens-panel-editor.js:222` | button "Preview BOM" | "Show in Workbook preview" | A |
+| `src/bomgen/app/ui/screens-panel-editor.js:212,213` | banner and button "Open Device preview" | "…on Panel layout or the board", "Open Panel layout" | A |
+| `src/bomgen/app/ui/screens-panel-editor.js:271` | "Move or pin them on Device preview or the board." | "…on Panel layout or the board." | A |
+| `src/bomgen/app/ui/screens-panel-editor.js:275` | button "Show on Device preview" | "Show on Panel layout" | A, T (`test_app_ui_assets.py:868`) |
+| `src/bomgen/app/ui/screens-panel-editor.js:5,27,280` | comments | "Panel layout" | C |
+| `src/bomgen/app/ui/screens-parts.js:490` | button "Generate preview" (and its disabled twin) | "Show panel layout" | A, T (`test_app_ui_assets.py:545`) |
+| `src/bomgen/app/ui/screens-parts.js:532` | comment | "Panel layout" | C |
+| `src/bomgen/app/ui/screens-loose.js:111` | link "See it in Preview" | "See it in Workbook preview" | A |
+| `src/bomgen/app/ui/screens-projects.js:64` | step "Check, preview and build the workbook" | unchanged (a verb, not the screen) | none |
+| `src/bomgen/app/ui/drag.js:1` | comment | "Panel layout" | C |
+| `screens-parts.js:1`, `screens-device-preview.js:1`, `test_app_ui_assets.py:384,572` | references to `components.md` "Parts and Device preview" and `screens.md` "Device preview" | `components.md` "Parts and Panel layout" and `screens.md` "Panel layout" (the headings are renamed in this change) | C |
+| `src/bomgen/app/api.py:1703, 2110`, `device_preview.py:1`, `preview.py:1`, `engine/preview.py:1`, `models/preview.py:1` | docstrings | "Panel layout" and "Workbook preview" | C |
+| `README.md:60` | "Checks, Preview and Build show…" | "Checks, Workbook preview and Build show…" | doc |
+| `README.md:94` | "Preview tab" | "Workbook preview tab" | doc |
+| `README.md:109` | "the Device preview page draws…" | "the Panel layout page draws…" | doc |
+| `tests/unit/README.md:95` | row text "the device preview" | "the panel layout" | doc |
+| `docs/ui/prototype/ui.js:123,128`, `screens-device-preview.js:89`, `screens-output.js:43`, `screens-parts.js:131`, `screens-project.js:94` | the same labels | the new names, when the prototype is next opened for design work | prototype |
+
+This page and the other files of `docs/ui` (`screens.md`, `components.md`, `editing.md`,
+`README.md`) already use the new names as the screens' titles; their old names appear only as "(was
+Device preview)" so a reader of an older ADR can find them. The ADRs, plans and handoff notes keep the
+names they were written with.
+
+## 9. Open questions
+
+1. **Home and Project lists: who runs the checks?** (a) Run them in the background for the substations
+   a list shows, one at a time, so a row says Ready only when it is. (b) Leave a row Not checked until
+   its substation has been opened. **Recommended: (a).** A run takes 0.02 to 0.03 s, so a Home with 20
+   projects of 5 substations costs about 3 s in the background, and (b) leaves most rows reading
+   "Not checked", which is honest but unhelpful.
+2. **One table or two on Checks?** (a) One table, as section 5.1. (b) Keep Problems and Engine checks
+   as two tables with the new words. **Recommended: (a)**; the engineer's question is the same, and
+   the one Item column is the plan's own ask.
+3. **Should a skipped check stop "Build as issued…"?** (a) No: it warns in the dialog. (b) Yes, as a
+   failed check does. **Recommended: (a)**, because the engine decides what stops an issue and the
+   plan does not ask for a change; the issue dialog repeats "4 checks were skipped".
+4. **The rail's longest tail** ("Checks could not run" beside "Build"). If 216 px cannot hold it, the
+   fallback is "Could not run". Decide on the built app at 125 % scaling.
+5. **Copy details** on the failure block is a new small capability. If Ali prefers no clipboard action, the
+   failure block loses that one button and nothing else changes.
+
+## 10. Where this page is used
+
+[`components.md`](components.md) "Failure block", "Status bar", "Navigation rail";
+[`screens.md`](screens.md) Home, Project, Checks, Build, Panel layout, Workbook preview;
+`design-language.md` principle 5.

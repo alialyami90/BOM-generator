@@ -9,6 +9,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- *Export PDF…* with the built-in renderer prints the company logo in the page header, at
+  Excel's size scaled with the sheet; a logo taller than the header is shrunk to fit (ADR 0039
+  amended).
 - A monitor or keyboard row (on the workstation desk) is no longer placed as a 0 U unit in a
   generated PSA cabinet, and Parts offers it no panel or rack priority; the layout warns when no
   console panel lists it (M94, Q81 (a), ADR 0013 R5 amended).
@@ -27,6 +30,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Library psa-devices 1.23.0: the six Cisco and Moxa `FR-TRAN-SX` alternatives, which are the
+  same orderable items as the `SFP-1G-SX-MM` ones, are obsolete and name their successor. No
+  automatic SFP pick changes (M93, Q80 (a), ADR 0037 item 1 amended).
 - Settings › Design basis › Nameplate text: set the plate text for RedBoxes and media
   converters (ADR 0038).
 - Library psa-devices 1.22.0: a RedBox (Moxa PT-G503-PHR-PTP-HV) and a media converter
@@ -55,6 +61,10 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- A firewall in a hand-written panel takes a cable manager, as it already did in a generated
+  panel: one rule for every panel (M92, Q101 (a), ADR 0013 amended). Set *Cable manager* off
+  on the firewall row to keep a panel without one, as the example project now does; its 9 per
+  network cabinet are unchanged.
 - A Cisco or Moxa switch with no SFP choice takes its make's extended-temperature SFP (M97,
   Q83): the mid tier, e.g. Moxa SFP-1GSXLC-T rather than the 0 to 60 °C SFP-1GSXLC. Where the
   make has no such part for a link it picks as before. *Automatic* on Parts names the same
