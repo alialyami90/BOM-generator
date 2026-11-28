@@ -26,6 +26,7 @@ from bomgen.models.library import (
     DEFAULT_BRAND,
     CatalogueChoice,
     Category,
+    DeviceType,
     Library,
     Media,
     PortKind,
@@ -76,17 +77,17 @@ def check_report(loaded: LoadedSubstation, result: BuildResult) -> CheckReport:
     items += external_ac_checks(result.loose, loaded.library)
     items += sfp_choice_checks(loaded.substation.equipment, expanded)  # ADR 0041
     items += document_number_checks(loaded.documents)
-    parts = picked_parts(loaded)
-    items += part_state_checks(parts, loaded.library)
+    on_bom = bom_parts(tables)
+    items += part_state_checks(on_bom, loaded.library)
     basis = loaded.substation.design_basis
     if basis is not None:
-        items += design_basis_checks(parts, loaded.library, basis)
+        items += design_basis_checks(picked_parts(loaded), loaded.library, basis)
     avl = loaded.project.vendor_list(basis.vendor_list) if basis is not None else None
     if avl is not None:
         choice = merge_defaults(
             loaded.project.defaults.catalogue_choice, loaded.substation.catalogue_choice
         )
-        items += vendor_list_checks(parts, choice, loaded.library, avl)
+        items += vendor_list_checks(on_bom, choice, loaded.library, avl)
     items += override_checks(loaded, result)
     report = CheckReport(items=tuple(items))
     checks = loaded.substation.checks
@@ -650,27 +651,47 @@ def document_number_checks(documents: Mapping[str, RegisterEntry]) -> list[Check
     ]
 
 
+def bom_parts(tables: Iterable[BomTable]) -> dict[str, tuple[str, ...]]:
+    """Every part id the built BOM's lines carry, with the BOM tags of its rows (a kit
+    child's row goes by its parent's tag)."""
+    parts: dict[str, dict[str, None]] = {}
+    for table in tables:
+        for line in table.lines:
+            if line.part_id is None:
+                continue
+            tag = line.tag if line.parent is None else table.lines[line.parent].tag
+            parts.setdefault(line.part_id, {}).update({tag: None} if tag else {})
+    return {part_id: tuple(tags) for part_id, tags in parts.items()}
+
+
+def _part_name(part: DeviceType) -> str:
+    return f"{part.make or ''} {part.model or part.part_id}".strip()
+
+
+def _rows(tags: Sequence[str]) -> str:
+    return f". BOM rows: {'; '.join(tags)}" if tags else ""
+
+
 def vendor_list_checks(
-    part_ids: Iterable[str],
+    parts: Mapping[str, Sequence[str]],
     choice: CatalogueChoice,
     library: Library,
     vendor_list: VendorList,
 ) -> list[CheckItem]:
-    """A warning per picked part, and per chosen brand set, outside the design basis's
-    vendor list (ADR 0031, plan M53)."""
+    """A warning per part on the built BOM, and per chosen brand set, outside the design
+    basis's vendor list (ADR 0031, plan M53)."""
     items = []
-    for part_id in sorted(set(part_ids)):
+    for part_id in sorted(parts):
         part = library.get(part_id)
         if part is None or vendor_list.allows(part_id, part.make):
             continue
+        name = _part_name(part) if part.make else f"{_part_name(part)} (no make)"
         items.append(
             CheckItem(
                 check="vendor_list",
                 status=CheckStatus.WARN,
                 subject=part_id,
-                message=f"{part.make} {part_id} is not on {vendor_list.name}"
-                if part.make
-                else f"{part_id} (no make) is not on {vendor_list.name}",
+                message=f"{name} is not on {vendor_list.name}{_rows(parts[part_id])}",
             )
         )
     for kind in CatalogueChoice.model_fields:
@@ -687,18 +708,21 @@ def vendor_list_checks(
     return items
 
 
-def part_state_checks(part_ids: Iterable[str], library: Library) -> list[CheckItem]:
-    """A warning per picked part that is a draft or obsolete (ADR 0037, plan M53)."""
+def part_state_checks(parts: Mapping[str, Sequence[str]], library: Library) -> list[CheckItem]:
+    """A warning per part on the built BOM that is a draft or obsolete (ADR 0037, plan M53)."""
     items = []
-    for part_id in sorted(set(part_ids)):
+    for part_id in sorted(parts):
         part = library.get(part_id)
         if part is None or part.state not in ("draft", "obsolete"):
             continue
-        message = f"{part_id} is a draft: its values are not checked yet"
+        message = f"{_part_name(part)} is a draft: its values are not checked yet"
         if part.state == "obsolete":
-            message = f"{part_id} is obsolete" + (
-                f"; replaced by {part.successor}" if part.successor else ""
+            successor = library.get(part.successor) if part.successor else None
+            replaced_by = _part_name(successor) if successor else part.successor
+            message = f"{_part_name(part)} is obsolete" + (
+                f"; replaced by {replaced_by}" if replaced_by else ""
             )
+        message += _rows(parts[part_id])
         items.append(
             CheckItem(check="part_state", status=CheckStatus.WARN, subject=part_id, message=message)
         )
