@@ -211,6 +211,40 @@ def test_mirror_unknown_grounding_busbar_is_reported_in_mirror_file(tmp_path: Pa
     ]
 
 
+@pytest.mark.parametrize(
+    ("part_id", "message"),
+    [
+        ("NOPE", "unknown part_id 'NOPE' (not in the library)"),
+        ("RST2228-L2", "part 'RST2228-L2' is not a socket (its category is network_switch)"),
+    ],
+)
+def test_the_chosen_socket_must_be_a_library_socket(
+    tmp_path: Path, part_id: str, message: str
+) -> None:
+    p1 = default_p1()
+    p1["options"] = {"housekeeping": {"socket": part_id}}
+    issues = issues_for(write_project(tmp_path, panels={"p1.yaml": p1}))
+    assert [(i.file.name, i.location, i.message) for i in issues] == [
+        ("p1.yaml", "options.housekeeping.socket", message)
+    ]
+
+
+def test_a_library_socket_is_a_valid_choice(tmp_path: Path) -> None:
+    p1 = default_p1()
+    p1["options"] = {"aux_socket_a": 10, "housekeeping": {"socket": "SOCKET-10"}}
+    loaded = load_s1(write_project(tmp_path, panels={"p1.yaml": p1}))
+    assert loaded.panels[0].options.housekeeping.socket == "SOCKET-10"
+
+
+def test_mirror_chosen_socket_is_reported_in_mirror_file(tmp_path: Path) -> None:
+    p2 = default_p2()
+    p2["options"] = {"housekeeping": {"socket": "NOPE"}}
+    issues = issues_for(write_project(tmp_path, panels={"p2.yaml": p2}))
+    assert [(i.file.name, i.location) for i in issues] == [
+        ("p2.yaml", "options.housekeeping.socket")
+    ]
+
+
 def test_duplicate_sheet_names_ignore_case(tmp_path: Path) -> None:
     p1 = default_p1()
     p1["sheet_name"] = "power consumption"

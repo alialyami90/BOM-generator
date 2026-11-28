@@ -27,6 +27,23 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Settings › Design basis › Nameplate text: set the plate text for RedBoxes and media
+  converters (ADR 0038).
+- Library psa-devices 1.22.0: a RedBox (Moxa PT-G503-PHR-PTP-HV) and a media converter
+  (Siemens RUGGEDCOM RMC41) as shipped parts for the ADR 0038 roles, with the alternatives that
+  give a power figure (Hirschmann RSPE35, ComNet RLMC1005M2-HV), sourced to their device-database
+  records (finding 34).
+- A panel can choose its auxiliary socket from the library's sockets, in the panel editor's
+  *Cabinet housekeeping* (`options.housekeeping.socket`). The BOM row, the Aux PS breaker (from
+  the part's AC watts, never below the socket rating) and the part's own terminal strips follow
+  it; a part that is not a library socket is refused at the field. Unset, the catalogue's socket
+  is used as before (an M56 open end).
+- Library psa-devices 1.21.0: the Siemens SIMATIC IPC427E, IPC647E and IPC847E are the
+  SEL-3355's low, mid and high alternatives, with the power their operating instructions give
+  (finding 30). Alternatives from the device database cite their own tier as their source, not
+  the contractor delivery.
+- Library: the device detail pane's Overview shows the part's function tags (for example RTAC,
+  SFP, GPS clock) as read-only badges (an M81 open end).
 - Library psa-devices 1.20.0 (M93, from finding 33): the SICAM tiers that are a pair of modules
   order `2 x` the module, the LMR-400 antenna cable tiers carry their 25 ft or 50 ft length in
   the code, and the RTAC, SFP, GPS clock and IO chassis tags are in capitals.

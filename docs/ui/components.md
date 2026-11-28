@@ -129,13 +129,40 @@ dot). Label is part of the target. Group labels use a `label` element above.
 simple on/off options. Always has a text label to its right; `role` is checkbox.
 
 ### Device picker (combobox)
-Opens from "Add device" and from a device cell. A popover with a search input
-(`role="combobox"`), a listbox of up to 8 matches, and a hint line. Each option:
-part id (mono), make · model · supply · rated power, and the data-quality badge.
-Keyboard: type to filter, ↑ ↓ to move, Enter to add, Esc to close and return
-focus. Source is always the active library version, shown in the listbox's
-label. No match: "No device matches. Check the spelling, or install a library
-that has it."
+Opens from a part cell (built on the Parts page). A popover with a search input (`role="combobox"`),
+a listbox of up to 8 matches, and a hint line ("Showing 8 of 20. Type to narrow the list. From
+psa-devices 1.20.0. ↑ ↓ to move, Enter to pick, Esc to close."). Keyboard: type to filter, ↑ ↓ to
+move, Enter to pick, Esc to close and return focus. Source is always the active library version,
+shown in the listbox's label and the hint. No match: "No device matches. Check the spelling, or
+install a library that has it."
+
+- **The name is the make and model (M83, Q82).** A part is named by its make and model ("SEL
+  SEL-2488"). The library id is the value written to the file, never the name; search still finds
+  it. A part with no make and no model shows its id. No configuration text is added: the engineer
+  types the part number of the configuration in the row's Part number box.
+- **Each option:** the name (the row's current part carries a muted "current"), a muted sub-line,
+  and at the right the data-quality badge and, when the project's vendor list does not allow the
+  part, a warning "Not on the list" badge. The sub-line joins what tells parts apart: a switch's
+  level ("L2 switch", only in the all-parts list), "Low-tier alternative to <name of the original>"
+  for an alternative (Low, Mid or High), the supply type and the rated power.
+- **The row's own list.** The API decides what a row offers (`parts.row_choices`, Q74 (a)); the UI
+  shows it and decides nothing. The row's category; for a switch only its role's level (L1, L2 or
+  EXT); alternatives only of the row's current part; no obsolete part; the current part always.
+  Parts on the vendor list come first; the current part is shown first. With the library of M83 the
+  L1 row offered 9 switches, the L2 row 10 and the EXT row 7, none an alternative of another part.
+  Search matches the id, make, model, the alternative line and the part's function tags
+  ("24-port").
+- **Search all parts.** The last option, offered only when the row's list is shorter than its
+  category: "Search all parts", with "All 26, not only the 10 for this row." under it. Choosing it
+  (click, or Enter on it) swaps the list to the whole category, keeps the popover open and the focus
+  in the search, and turns the option into "Show the parts for this row". Switches then say their
+  level in the sub-line, because two switches may share a make and model. A part picked from the
+  whole list stays in the row's list.
+- **Sized L1 row.** The first option is "The sizing picks the switch" ("The engine picks the L1
+  switch from the IED count.").
+- **Select or picker.** A row whose category has 12 parts or fewer, all of which the row offers,
+  uses a plain select with the same option text; every other row uses the picker. The *Add a device*
+  dialog is a select of the category's own list, without Search all parts.
 
 ### File picker field
 A mono text field showing the path, plus a "Browse…" secondary button that
@@ -395,8 +422,10 @@ One device type on the Parts page. A bordered row on `surface`, 4 px radius, 8 p
    switches, firewalls and patch panels, off for gateways (ADR 0013, amended).
 2. **Fields line**, a three-column grid shared by every row so the columns line up under one muted header
    ("Library part · Part number on the BOM · Qty"):
-   the **part select**, a select of the library parts of the row's category, each as "part id · make
-   model" in mono (the Device picker replaces it when a category has more than 12 parts); the **part
+   the **part select**, a select of the parts the row offers, each named by its make and model (and,
+   for an alternative, "Low-tier alternative to <original>"; M83, Q82), in mono. The library id is
+   not shown. The Device picker replaces the select when the category has more than 12 parts or the
+   row offers fewer than its category holds, and then carries *Search all parts*; the **part
    number** box, mono, placeholder "Prints <library part id>" (free text printed in the BOM's ORDERING
    CODE column; disabled until a part is picked); **Qty** (number, or "Sized" in muted text on L1 and L2
    rows). The row menu holds Move up, Move down, a rule, and Remove in danger colour; Remove is absent on
@@ -412,7 +441,8 @@ One device type on the Parts page. A bordered row on `surface`, 4 px radius, 8 p
 | Changed | Changed marker before the role label (the rule in "Changed marker"). |
 | Collapsed (20 or more rows) | The strip becomes one muted line ("1 U · 15 W · 125 VDC · 2 overrides"); clicking it opens the full strip for that row. |
 
-Accessible name of the row group: "Time server clock, SEL-2488, quantity 1".
+Accessible name of the row group: the role and the part's name, "Time server clock, SEL SEL-2488"
+(built; "no part yet" without one).
 
 ### Detail value
 One library value in a details strip: a 24 px button with the label in muted text and the value in mono
@@ -447,9 +477,14 @@ sits on the Overrides group of the Checks page.
 
 ### SFP sub-row
 Under an L1 or L2 row, one per media and speed the sizing needs: "1G · Multi-mode · 6 needed" in muted
-text (the count is the engine's), then a select of the library's SFPs for that media and speed. The first
-option is "Automatic: <part> (same make first)". Indented 24 px with a hairline rule at the left edge of
-the indent. No part number box, no overrides.
+text (the count is the engine's), then a select of the library's SFPs for that media and speed, each named
+by its make and model. The first option is "Automatic: <make model>", the part the engine takes with no
+choice, returned by the API and never worked out in the UI (M86). For a switch the engine takes the
+switch's own make's extended-temperature SFP: the make's lowest tier rated down to -40 °C, else its mid
+tier, else the rest of the make, else the first in the library (spec, generation step 3; M97, M99, ADR
+0042 item 7). So a Cisco 1G multimode link names GLC-SX-MM-RGD, not the low tier it named before M99,
+and a Moxa 100M multimode link, which has no mid tier, falls back to its -40 °C part.
+Indented 24 px with a hairline rule at the left edge of the indent. No part number box, no overrides.
 
 ### Accessory sub-row
 Under the time server row: part select (accessories category), quantity, remove. Ends with *Add

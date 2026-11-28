@@ -11,6 +11,7 @@ import pytest
 
 from bomgen.app.api import Api
 from bomgen.app.window import INDEX, UI_DIR
+from bomgen.models.substation import Tagging
 
 REPO = Path(__file__).parents[3]
 DESIGN = REPO / "docs" / "ui"
@@ -1248,7 +1249,7 @@ def test_the_library_table_opens_on_originals(tmp_path: Path) -> None:
 
     originals = [p["id"] for p in parts if not p["tier"]]
     assert _shown(rows) == [(i, 0) for i in originals]
-    assert len(rows) == 94  # 381 parts less 287 alternatives in psa-devices 1.17.0
+    assert len(rows) == 96  # 388 parts less 292 alternatives in psa-devices 1.22.0
     ext = next(r for r in rows if r["d"]["id"] == "SEL-2730M-EXT")
     assert (ext["kids"], ext["open"]) == (6, False)
 
@@ -1568,3 +1569,113 @@ def test_m91_add_a_device_draws_the_entries_the_page_offers() -> None:
     assert "role: c.role };" in add
     assert "if (c.ab && v('pa-red').checked) row.redundant = true;" in add
     assert "time_server" not in js  # which roles are offered is the API's rule
+
+
+def test_the_library_detail_pane_shows_a_parts_function_tags(tmp_path: Path) -> None:
+    """plan M81: the detail pane's Overview lists the part's function tags, read-only, as
+    plain badges; a part without tags shows no row."""
+    shown = _library_js(
+        "(globalThis.badge = (kind, text) => `<${kind}>${text}`,"
+        " [tagRow({ tags: ['RTAC', 'SFP'] }), tagRow({ tags: [] })])",
+        [],
+        tmp_path,
+    )
+
+    assert shown == [
+        '<dt>Function tags</dt><dd class="row" style="gap:4px"><plain>RTAC<plain>SFP</dd>',
+        "",
+    ]
+    js = LIBRARY.read_text(encoding="utf-8")
+    start, end = js.index("if (t === 'overview') body ="), js.index("else if (t === 'datasheet')")
+    overview = js[start:end]
+    assert "<dd>${esc(catName(d.cat))}</dd>${tagRow(d)}<dt>Tag</dt>" in overview
+
+
+def _kit_section(page: dict[str, Any], own: bool, tmp_path: Path) -> str:
+    """The Cabinet housekeeping section's HTML for ``page``, from screens-panel-editor.js in
+    node, with the form helpers stubbed to bare controls."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    js = (UI_DIR / "screens-panel-editor.js").read_text(encoding="utf-8")
+    start, end = "  /* ---------- Cabinet housekeeping", "  /* ---------- Miscellaneous"
+    script = tmp_path / "kit-section.js"
+    script.write_text(
+        "const esc = (s) => String(s == null ? '' : s), str = esc, badge = (k, t) => t;\n"
+        "const dig = (o, path) => path.reduce((x, k) => (x == null ? x : x[k]), o);\n"
+        'const num = (k) => `<input id="${k}">`, stripQty = () => "";\n'
+        "const field = (label, control) => `<label>${label}</label>${control}`;\n"
+        "const edit = (k, label, control, help) => field(label, control) + (help || '');\n"
+        'const choice = (k, opts) => `<select id="${k}">${opts.map(([v, t]) => '
+        '`<option value="${v}">${t}</option>`).join("")}</select>`;\n'
+        f"{js[js.index(start) : js.index(end)]}\n"
+        f"const page = {json.dumps(page)}, own = {json.dumps(own)};\n"
+        "console.log(JSON.stringify(kitSection(page, 'all.', own)));\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    return json.loads(run.stdout)  # type: ignore[no-any-return]
+
+
+def _socket_select(html: str) -> str:
+    select = html[html.index('<select id="hk.all.socket">') :]
+    return select[: select.index("</select>")]
+
+
+def test_the_socket_is_picked_from_the_librarys_sockets(tmp_path: Path) -> None:
+    """M56's open end: the panel's socket from the library's sockets (the API's list);
+    empty is the catalogue's, or the shared choice for a panel with no kit of its own."""
+    kit = {"own": False, "value": {}, "shared": {}}
+    page: dict[str, Any] = {
+        "panel": {"generated": True},
+        "options": [{"key": "housekeeping"} | kit],
+        "housekeeping": {
+            "defaults": dict.fromkeys(
+                ("lamps", "fans", "thermostats_forced", "thermostats_natural", "filters"), 1
+            ),
+            "roles": {"heater": True, "hygrostat": True, "smoke_detector": True},
+            "ratings": {},
+            "sockets": [
+                {"part_id": "SOCKET-730076", "label": "Legrand 730076"},
+                {"part_id": "SOCKET-B", "label": "Schneider Lisse"},
+            ],
+            "socket_default": "SOCKET-730076",
+        },
+    }
+
+    html = _kit_section(page, False, tmp_path)
+
+    select = _socket_select(html)
+    assert '<option value="">Default: Legrand 730076</option>' in select
+    assert '<option value="SOCKET-B">Schneider Lisse</option>' in select
+    assert "Fitted when the panel has an auxiliary socket (Options above)." in html
+    page["options"] = [{"key": "housekeeping"} | kit | {"shared": {"socket": "SOCKET-B"}}]
+    select = _socket_select(_kit_section(page, True, tmp_path))
+    assert '<option value="">Shared: Schneider Lisse</option>' in select
+
+
+def test_design_basis_sets_the_nameplate_text_of_a_redbox_and_a_media_converter(
+    tmp_path: Path,
+) -> None:
+    """ADR 0038's open end: the Design basis nameplate patterns (plan M75) include the two
+    new network categories, after the gateways as "Add a device" offers them, and every
+    key is a category the model's tagging takes."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    js = (UI_DIR / "screens-substation.js").read_text(encoding="utf-8")
+    start = js.index("  const PLATES = [")
+    script = tmp_path / "plates.js"
+    script.write_text(
+        f"{js[start : js.index(chr(10), start)]}\nconsole.log(JSON.stringify(PLATES));\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    plates = [tuple(p) for p in json.loads(run.stdout)]
+    keys = [c for c, _ in plates]
+    gateway = keys.index("gateway")
+    assert plates[gateway + 1 : gateway + 3] == [
+        ("redbox", "RedBoxes"),
+        ("media_converter", "Media converters"),
+    ]
+    assert Tagging.model_validate({"nameplate_pattern": dict.fromkeys(keys, "{tag}")})

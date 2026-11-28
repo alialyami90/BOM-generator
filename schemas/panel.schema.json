@@ -333,6 +333,19 @@
           "default": null,
           "title": "Lamps"
         },
+        "socket": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Socket"
+        },
         "thermostats_forced": {
           "anyOf": [
             {

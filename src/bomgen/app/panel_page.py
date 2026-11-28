@@ -37,6 +37,7 @@ from bomgen.io.yaml_source import read_yaml
 from bomgen.library_store.store import LibraryStore
 from bomgen.models.bom import BomLine, Group, QtySum, StripRow
 from bomgen.models.calc import DcMains, FanChoice, HousekeepingBranch, SpareRatings
+from bomgen.models.library import Category
 from bomgen.models.output import Derived
 from bomgen.models.panel import Panel, PanelOptions
 from bomgen.models.substation import EquipmentRole, GeneratedPanels
@@ -347,6 +348,13 @@ def panel_page(
                 for b in reversed(kit)  # the first branch of each load wins
             },
             "branches": [{"tag": b.tag, "load": b.load, "key": b.key} for b in kit],
+            # the socket pick list: the library's sockets; unset is the catalogue's
+            "sockets": [
+                {"part_id": d.part_id, "label": _part_label(loaded, d.part_id)}
+                for d in loaded.library.devices
+                if d.category is Category.SOCKET
+            ],
+            "socket_default": loaded.library.catalogues.housekeeping.socket.part_id,
         },
         "ports": _ports(loaded, panel, fill, lines) if fill else [],
         "parts": [] if board else part_list(loaded),
