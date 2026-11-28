@@ -2236,9 +2236,11 @@ def test_the_library_detail_pane_shows_a_parts_function_tags(tmp_path: Path) -> 
     assert "<dd>${esc(catName(d.cat))}</dd>${tagRow(d)}<dt>Tag</dt>" in overview
 
 
-def _kit_section(page: dict[str, Any], own: bool, tmp_path: Path) -> str:
-    """The Cabinet housekeeping section's HTML for ``page``, from screens-panel-editor.js in
-    node, with the form helpers stubbed to bare controls."""
+def _kit_section(
+    page: dict[str, Any], own: bool, tmp_path: Path, call: str = "kitSection(page, 'all.', own)"
+) -> Any:
+    """The Cabinet housekeeping section's HTML for ``page`` (or what ``call`` gives), from
+    screens-panel-editor.js in node, with the form helpers stubbed to bare controls."""
     node = shutil.which("node")
     if node is None:
         pytest.skip("node is not installed")
@@ -2255,11 +2257,11 @@ def _kit_section(page: dict[str, Any], own: bool, tmp_path: Path) -> str:
         '`<option value="${v}">${t}</option>`).join("")}</select>`;\n'
         f"{js[js.index(start) : js.index(end)]}\n"
         f"const page = {json.dumps(page)}, own = {json.dumps(own)};\n"
-        "console.log(JSON.stringify(kitSection(page, 'all.', own)));\n",
+        f"console.log(JSON.stringify({call}));\n",
         encoding="utf-8",
     )
     run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
-    return json.loads(run.stdout)  # type: ignore[no-any-return]
+    return json.loads(run.stdout)
 
 
 def _socket_select(html: str) -> str:
@@ -2278,7 +2280,7 @@ def test_the_socket_is_picked_from_the_librarys_sockets(tmp_path: Path) -> None:
             "defaults": dict.fromkeys(
                 ("lamps", "fans", "thermostats_forced", "thermostats_natural", "filters"), 1
             ),
-            "roles": {"heater": True, "hygrostat": True, "smoke_detector": True},
+            "unavailable": {},
             "ratings": {},
             "sockets": [
                 {"part_id": "SOCKET-730076", "label": "Legrand 730076"},
@@ -2297,6 +2299,82 @@ def test_the_socket_is_picked_from_the_librarys_sockets(tmp_path: Path) -> None:
     page["options"] = [{"key": "housekeeping"} | kit | {"shared": {"socket": "SOCKET-B"}}]
     select = _socket_select(_kit_section(page, True, tmp_path))
     assert '<option value="">Shared: Schneider Lisse</option>' in select
+
+
+ADD_ONE = "Add one under Library \u203a Catalogues \u203a Housekeeping."
+
+
+def _kit_page(unavailable: dict[str, str]) -> dict[str, Any]:
+    return {
+        "panel": {"generated": False},
+        "options": [{"key": "housekeeping", "own": False, "value": {}, "shared": {}}],
+        "housekeeping": {
+            "defaults": dict.fromkeys(
+                ("lamps", "fans", "thermostats_forced", "thermostats_natural", "filters"), 1
+            ),
+            "unavailable": unavailable,
+            "ratings": {},
+            "sockets": [],
+            "socket_default": "SOCKET-730076",
+        },
+    }
+
+
+def _select(html: str, key: str) -> str:
+    select = html[html.index(f'<select id="{key}">') :]
+    return select[: select.index("</select>")]
+
+
+def test_a_housekeeping_part_the_library_lacks_is_offered_greyed_with_the_reason(
+    tmp_path: Path,
+) -> None:
+    """Plan M124: the heater and hygrostat stay on the form, their Yes greyed so it cannot be
+    chosen, and the page's reason is the help; with the parts, Yes is offered as before."""
+    lacking = {
+        "heater": "This library has no heater part",
+        "hygrostat": "This library has no hygrostat part",
+    }
+    html = _kit_section(_kit_page(lacking), False, tmp_path)
+
+    for role in ("heater", "hygrostat"):
+        select = _select(html, f"hk.all.{role}")
+        assert '<option value="true" disabled>Yes</option>' in select
+        assert '<option value="false">No</option>' in select
+        assert f"This library has no {role} part." in html
+    assert ADD_ONE in html
+
+    html = _kit_section(_kit_page({}), False, tmp_path)
+    assert "disabled" not in html
+    assert "This library has no" not in html
+    assert '<option value="true">Yes</option>' in _select(html, "hk.all.heater")
+    assert "Adds its row, its own breaker and its strips." in html
+
+
+def test_a_smoke_detector_the_library_lacks_cannot_be_supplied_with_the_panel(
+    tmp_path: Path,
+) -> None:
+    """Plan M124: Options offers "Supplied with the panel" greyed, with the page's reason, when
+    the library has no smoke detector part; which parts are lacking is the page's, never the
+    screen's."""
+    smoke = (
+        '<select id="o.all.smoke_detector"><option value="terminals">Terminals only</option>'
+        '<option value="supplied">Supplied with the panel</option></select>'
+    )
+    call = f"offer(page, 'smoke_detector', {json.dumps(smoke)}, '')"
+    lacking = {"smoke_detector": "This library has no smoke detector part"}
+
+    ctl, help_ = _kit_section(_kit_page(lacking), False, tmp_path, call)
+    assert '<option value="supplied" disabled>Supplied with the panel</option>' in ctl
+    assert '<option value="terminals">Terminals only</option>' in ctl
+    assert help_ == f"This library has no smoke detector part. {ADD_ONE}"
+    assert _kit_section(_kit_page({}), False, tmp_path, call) == [smoke, ""]
+
+    js = (UI_DIR / "screens-panel-editor.js").read_text(encoding="utf-8")
+    rows = js[js.index("  function options(p) {") : js.index("  /* ADR 0040: what the engine")]
+    assert "offer(p, k, opts ? choice(key, opts)" in rows
+    hand = js[js.index("  function handOptions(p) {") : js.index("  function options(p) {")]
+    assert "offer(p, k, Array.isArray(kind) ? choice(key" in hand
+    assert "This library has no" not in js  # the reason is the page's
 
 
 def test_design_basis_sets_the_nameplate_text_of_a_redbox_and_a_media_converter(
