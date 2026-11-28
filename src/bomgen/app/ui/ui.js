@@ -88,14 +88,17 @@
 
   /* ---------- overlay: dialog, toast ---------- */
   let lastFocus = null;
+  const BEHIND = '#bar, .shell, #status';  // the page behind a dialog is inert while it is open (plan G4)
   function dialog({ title, body, actions }) {
     lastFocus = document.activeElement;
     const ov = $('#overlay');
     ov.innerHTML = `<div class="scrim" data-action="scrim"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title"><h2 id="dlg-title">${title}</h2><div class="body">${body}</div><div class="foot">${actions}</div></div></div>`;
-    const first = $('.dialog .btn--primary, .dialog .btn', ov);
+    $$(BEHIND).forEach((el) => { el.inert = true; });
+    // a dialog with a field opens with the caret in it; one without keeps its first button, which is Cancel on a delete (plan G4)
+    const first = $('.dialog .body input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([disabled]), .dialog .body textarea:not([disabled])', ov) || $('.dialog .btn--primary, .dialog .btn', ov);
     first && first.focus();
   }
-  function closeDialog() { $('#overlay').innerHTML = ''; if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+  function closeDialog() { const ov = $('#overlay'); ov.innerHTML = ''; delete ov.dataset.typed; $$(BEHIND).forEach((el) => { el.inert = false; }); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
   function toast(text, ic = 'check', undo = null) {
     const sticky = ic === 'error';  // an error stays until it is dismissed (plan G3)
     const t = document.createElement('div'); t.className = 'toast'; if (sticky) t.setAttribute('role', 'alert');
@@ -141,7 +144,7 @@
   function renderNav() {
     const r = route().a, np = hasProject(), p = curProject();
     const ns = hasSub();
-    const noParts = () => { const sp = App.sub && App.sub.peek(); return !!sp && !!sp.equipment && !sp.equipment.length; };  // Device preview waits for the first parts
+    const noParts = () => { const sp = App.sub && App.sub.peek(); return !!sp && !!sp.equipment && !sp.equipment.length; };  // Panel layout waits for the first parts
     /* APP-24: "Not set up" until the first parts; else a count of rows whose part the library lacks, as on Checks */
     const unknown = () => { const sp = App.sub && App.sub.peek(); return sp && sp.parts ? sp.parts.rows.filter((x) => x.part_id && !x.known).length : 0; };
     const partsTail = !ns ? '' : noParts() ? `${icon('warn')}Not set up` : unknown() ? `${icon('error')}${unknown()} ${unknown() === 1 ? 'error' : 'errors'}` : '';
@@ -159,13 +162,13 @@
       <div class="nav-group">Substation</div>${switcher}
       ${navItem('#/settings', 'file', 'Settings', '', 'ok', !ns, r === 'settings')}
       ${navItem('#/parts', 'parts', 'Parts', partsTail, partsTail ? (noParts() ? 'warn' : 'bad') : 'ok', !ns, r === 'parts')}
-      ${navItem('#/device-preview', 'elevation', 'Device preview', '', '', !ns || noParts(), r === 'device-preview')}
+      ${navItem('#/device-preview', 'elevation', 'Panel layout', '', '', !ns || noParts(), r === 'device-preview')}
       ${navItem('#/panels', 'panels', 'Panels', ns ? esc(App.panelCount && App.panelCount() != null ? App.panelCount() : curSub().panels) : '', '', !ns, r === 'panels')}
       ${navItem('#/loose', 'pkg', 'Loose material', App.looseCount && App.looseCount() != null ? String(App.looseCount()) : '', '', !ns, r === 'loose')}
       ${navItem('#/spares', 'shield', 'Spares', '', '', !ns, r === 'spares')}
       <div class="nav-group">Verify and issue</div>
       ${navItem('#/checks', 'checks', 'Checks', checksTail, bad ? 'bad' : 'ok', !ns, r === 'checks')}
-      ${navItem('#/preview', 'preview', 'Preview', '', '', !ns, r === 'preview')}
+      ${navItem('#/preview', 'preview', 'Workbook preview', '', '', !ns, r === 'preview')}
       ${navItem('#/build', 'build', 'Build', buildTail, v && v.errors ? 'bad' : 'ok', !ns, r === 'build')}` : ''}
       <div class="nav-foot">App ${S.app ? esc(S.app.version) : ''}<br>Works offline. Nothing leaves this PC.</div>`;
   }
@@ -246,9 +249,15 @@
     if (ACTIONS[name]) { ACTIONS[name](el, e); }
   });
   document.addEventListener('input', (e) => { if (e.target.dataset && e.target.dataset.dirty && !S.dirty) { S.dirty = true; renderStatus(); } });
+  document.addEventListener('input', (e) => { if (e.target.closest && e.target.closest('#overlay')) $('#overlay').dataset.typed = '1'; });  // see ACTIONS.scrim
   document.addEventListener('change', (e) => { const sel = e.target.closest('select[data-action]'); if (sel && ACTIONS[sel.dataset.action]) ACTIONS[sel.dataset.action](sel); });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && $('#overlay').innerHTML) { e.preventDefault(); closeDialog(); }
+    // Enter in a dialog's text field presses its main button; a delete dialog has none, and a field that took the key itself (the part picker's search) keeps it (plan G4)
+    if (e.key === 'Enter' && !e.isComposing && !e.defaultPrevented && e.target.tagName === 'INPUT' && !['checkbox', 'radio', 'file'].includes(e.target.type) && e.target.closest('#overlay')) {
+      const main = $('#overlay .dialog .foot .btn--primary');
+      if (main && !main.disabled) { e.preventDefault(); main.click(); }
+    }
     if (e.key === 'Tab' && $('#overlay .dialog')) {
       const f = $$('#overlay button, #overlay input, #overlay select, #overlay a[href]').filter((x) => !x.disabled);
       if (!f.length) return; const first = f[0], last = f[f.length - 1];
@@ -339,7 +348,7 @@
   ACTIONS.help = () => dialog({ title: 'Help', body: '<p>The user guide is not written yet.</p>', actions: '<button class="btn btn--primary" data-action="close">Close</button>' });
   ACTIONS.close = () => closeDialog();
   ACTIONS['retry-backend'] = () => { S.backend = 'unknown'; render(); Bridge.call('app_info').then(setAppInfo).catch((err) => { if (err.kind === 'no_backend') { S.backend = 'no'; render(); } else toast(`Could not read the app's state: ${err.message}`, 'error'); }); };
-  ACTIONS.scrim = () => closeDialog();
+  ACTIONS.scrim = () => { if (!$('#overlay').dataset.typed) closeDialog(); };  // a click beside the dialog keeps what was typed (plan G4)
   /* Leaving a form page with unsaved changes asks first (editing.md "Leaving with unsaved changes").
      Each draft form adds a guard; `leaving(then)` opens the first dirty one's dialog and returns true. */
   const GUARDS = [];

@@ -2,7 +2,7 @@
    panel_page gives one panel. A generated panel's enclosure, document, options and the port plans
    of its devices live in substation.yaml, so the form tabs draft and save there through the shared
    save bar (draftForm); adding or removing a port allocation writes at once. Devices and YAML are
-   read-only: Parts and Device preview place the devices. Hand-written panels are edited in M32b. */
+   read-only: Parts and Panel layout place the devices. Hand-written panels are edited in M32b. */
 (function () {
   const { esc, S, ACTIONS, badge, banner, tabs, field, input, select, pageHead, toast } = App;
   const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -24,7 +24,7 @@
   }
   const reload = () => { PE.state = 'idle'; };
   App.onDiskChange(reload);
-  /* A write changes the board, Device preview and Parts too. */
+  /* A write changes the board, Panel layout and Parts too. */
   const changed = () => { reload(); App.network.reload(); App.devicePreview.reload(); App.sub.reload(); };
 
   /* ---------- the form: keys e.<enclosure field>, doc, o.<all|panel>.<option>, p.<row>.… ---------- */
@@ -225,8 +225,8 @@
     const t = TABS.some(([k]) => k === S.tab.panel) ? S.tab.panel : 'enclosure';
     const meta = `<span class="mono" style="font-size:13px">${esc(h.cabinet_number)}</span> · ${KIND[h.kind] || esc(h.kind)}${gen ? ` · Side ${esc(h.side)}, pair ${h.pair} (panels ${2 * h.pair - 1} and ${2 * h.pair})` : ` · hand-written${h.manual ? ' (manual)' : ''}`}`;
     const intro = gen
-      ? banner('info', '<b>Written by the layout.</b> Its devices come from Parts and where you place them on Device preview or the board. Numbering, enclosure, port plans, options and the document are yours to set.',
-        '<a class="btn btn--secondary btn--sm" href="#/parts">Open Parts</a><a class="btn btn--secondary btn--sm" href="#/device-preview">Open Device preview</a>')
+      ? banner('info', '<b>Written by the layout.</b> Its devices come from Parts and where you place them on Panel layout or the board. Numbering, enclosure, port plans, options and the document are yours to set.',
+        '<a class="btn btn--secondary btn--sm" href="#/parts">Open Parts</a><a class="btn btn--secondary btn--sm" href="#/device-preview">Open Panel layout</a>')
       : mirror ? banner('info', `<b>Mirror of ${esc(h.mirror_of)}.</b> It takes its devices, enclosure and options from that panel, so they are shown here as they are. Change them on ${esc(h.mirror_of)}.`, `<a class="btn btn--secondary btn--sm" href="#/panels/${esc(h.mirror_of)}">Open ${esc(h.mirror_of)}</a>`)
       : banner('info', '<b>Hand-written panel.</b> The layout does not touch it. Everything on it is yours to set here.');
     const other = !gen && HD.dirty() && hPanel !== h.id ? `<div style="margin-bottom:var(--space-4)">${banner('warn', `<b>Unsaved changes on ${esc(hPanel)}.</b> Save or discard them before you change this panel.`, `<a class="btn btn--secondary btn--sm" href="#/panels/${esc(hPanel)}">Open ${esc(hPanel)}</a>`)}</div>` : '';
@@ -235,7 +235,7 @@
       : t === 'yaml' ? yaml(p) : mirror || other || t === 'ports' ? readOnly(p, t)
         : { enclosure: handEnclosure, devices: handDevices, options: handOptions, terminals, document: docTab }[t](p);
     const del = gen ? '' : `<button class="btn btn--danger" data-action="pe-delete">${icon('trash')}Delete panel…</button>`;
-    return `<div class="page">${pageHead(esc(h.cabinet_name), meta, `<a class="btn btn--secondary" href="#/preview/${esc(h.id)}">${icon('preview')}Preview BOM</a>${del}`, crumbs(h.cabinet_name))}
+    return `<div class="page">${pageHead(esc(h.cabinet_name), meta, `<a class="btn btn--secondary" href="#/preview/${esc(h.id)}">${icon('preview')}Show in Workbook preview</a>${del}`, crumbs(h.cabinet_name))}
       <div style="margin-bottom:var(--space-4)">${intro}</div>${other}${engine}
       ${tabs('panel', TABS.map(([k, x]) => [k, x, mirror ? '' : tabMark(k)]), t, 'Panel sections')}
       <div role="tabpanel" aria-labelledby="tab-panel-${t}" style="margin-top:var(--space-4)">${body}</div>${F.bar()}</div>`;
@@ -284,16 +284,16 @@
   const ROLES = { fopp: 'Fibre patch panel', l2_switch: 'L2 switch', l1_switch: 'L1 switch', ext_switch: 'External switch', firewall: 'Firewall' };
   const devName = (d) => ROLES[d.role] || d.label;
   function devices(p) {
-    return `<div class="toolbar"><span class="muted small">Add or remove devices on Parts. Move or pin them on Device preview or the board.</span><span class="sp"></span><a class="btn btn--secondary btn--sm" href="#/parts">${icon('parts')}Open Parts</a></div>
+    return `<div class="toolbar"><span class="muted small">Add or remove devices on Parts. Move or pin them on Panel layout or the board.</span><span class="sp"></span><a class="btn btn--secondary btn--sm" href="#/parts">${icon('parts')}Open Parts</a></div>
       <div class="table-wrap"><table class="table"><thead><tr><th>Device</th><th>Part</th><th class="num" style="width:80px">Height</th><th style="width:90px">Side</th><th style="width:110px">Origin</th><th style="width:190px"><span class="sr-only">Action</span></th></tr></thead>
       <tbody>${p.devices.map((d, i) => `<tr><td>${esc(devName(d))}${d.label !== devName(d) ? `<span class="cell-sub">${esc(d.label)}</span>` : ''}</td><td class="mono">${esc(d.part_id)}</td><td class="num">${d.height_u ? d.height_u + ' U' : 'DIN rail'}</td><td>${d.side ? 'Side ' + esc(d.side) : 'Common'}</td>
         <td>${d.origin === 'pinned' ? badge('info', 'Pinned', 'pin') : '<span class="muted small">Layout</span>'}</td>
-        <td><button class="btn btn--ghost btn--sm" data-action="pe-show" data-i="${i}">${icon('elevation')}Show on Device preview</button></td></tr>`).join('')}</tbody></table>
+        <td><button class="btn btn--ghost btn--sm" data-action="pe-show" data-i="${i}">${icon('elevation')}Show on Panel layout</button></td></tr>`).join('')}</tbody></table>
       <div class="table-foot"><span>${plural(p.devices.length, 'unit')} in this panel</span></div></div>`;
   }
   ACTIONS['pe-show'] = (el) => {
     const p = PE.page, d = p.devices[+el.dataset.i];
-    const id = `${p.panel.number}:${d.device}#${d.n}:${(d.side || '').toLowerCase()}`;  // Device preview's uid
+    const id = `${p.panel.number}:${d.device}#${d.n}:${(d.side || '').toLowerCase()}`;  // Panel layout's uid
     App.devicePreview.select(id);
     App.fix({ file: '', location: '' }, { label: '', hash: '#/device-preview', focus: `.eu[data-uid="${id}"]` });
   };
@@ -342,9 +342,9 @@
     return `<p class="muted" style="max-width:68ch;margin-bottom:var(--space-4)">Empty a value to use the default.</p><div class="form form--2">${OPTIONS.map(([k, label, kind, help]) => {
       const o = p.options.find((x) => x.key === k), key = `o.${k}`;
       if (DV[k] && p.derived[DV[k][0]]) return edit(key, DV[k][1], mainMcb(p, key, '', DV[k][0]), 'Click the rating to type your own.');
-      const ctl = Array.isArray(kind) ? choice(key, [['', `Default: ${shownValue(o.shared, kind)}`], ...kind]) : num(key, kind, { placeholder: `Default: ${str(o.shared) || 'none'}` });
+      const [ctl, why] = offer(p, k, Array.isArray(kind) ? choice(key, [['', `Default: ${shownValue(o.shared, kind)}`], ...kind]) : num(key, kind, { placeholder: `Default: ${str(o.shared) || 'none'}` }), help || '');  // plan M124
       const note = o.own ? `${badge('info', `Own value · default ${shownValue(o.shared, kind)}`)} <button class="btn btn--ghost btn--sm" data-action="ph-use-default" data-key="${key}">Use the default</button>` : '';
-      return edit(key, esc(label), ctl, [help || '', note].filter(Boolean).join(' '));
+      return edit(key, esc(label), ctl, [why, note].filter(Boolean).join(' '));
     }).join('')}</div>${busbars(p, false)}${kitSection(p, '', false)}${miscSection(p, 'mi', false)}`;
   }
   ACTIONS['ph-use-default'] = (el) => { HD.set(el.dataset.key, ''); S.dirty = true; App.render(); };
@@ -459,10 +459,10 @@
       const o = p.options.find((x) => x.key === k), key = `o.${scope}.${k}`;
       if (DV[k] && p.derived[DV[k][0]]) return edit(key, DV[k][1], mainMcb(p, key, own ? o.shared : '', DV[k][0]), `Click the rating to type your own${own ? ' for this panel' : ' for every generated panel'}.`);
       const opts = Array.isArray(kind) ? (own ? [['', `Shared: ${shownValue(o.shared, kind)}`], ...kind] : kind) : null;
-      const ctl = opts ? choice(key, opts) : num(key, kind, own ? { placeholder: `Shared: ${str(o.shared) || 'none'}` } : {});
+      const [ctl, why] = offer(p, k, opts ? choice(key, opts) : num(key, kind, own ? { placeholder: `Shared: ${str(o.shared) || 'none'}` } : {}), help || '');  // plan M124
       const note = own && o.own ? `${badge('info', `Own value · shared ${shownValue(o.shared, kind)}`)} <button class="btn btn--ghost btn--sm" data-action="pe-use-shared" data-key="${key}">Use the shared value</button>`
         : !own && o.own ? `<span class="muted small">This panel has its own value, ${esc(shownValue(o.value, kind))}.</span>` : '';
-      return edit(key, esc(label), ctl, [help || '', note].filter(Boolean).join(' '));
+      return edit(key, esc(label), ctl, [why, note].filter(Boolean).join(' '));
     }).join('');
     return `${scopeField(own, `${own ? `Values you set are kept for ${esc(p.panel.cabinet_name)} only and marked Own value.` : 'Values you set apply to every generated panel that has no value of its own.'}${owned.length ? ` This panel has ${plural(owned.length, 'own value')}.` : ''}`)}
       <div class="form form--2">${rows}</div>${derivedRules(p)}${busbars(p, own)}${kitSection(p, `${own ? p.panel.number : 'all'}.`, own)}${miscSection(p, `mi.${own ? p.panel.number : 'all'}`, own)}`;
@@ -527,14 +527,23 @@
   /* ---------- Cabinet housekeeping (ADR 0032): the kit's counts, heater and hygrostat, each load's breaker ---------- */
   const KIT = [['lamps', 'Lamps'], ['fans', 'Fans', 'With fans'], ['thermostats_forced', 'Thermostats with fans'], ['thermostats_natural', 'Thermostats with filters'], ['filters', 'Vent filters', 'With filters']];
   const LOADS = { lamp: 'Lamp breaker', fan: 'Fan and thermostat breaker', thermostat: 'Thermostat breaker', heater: 'Heater breaker' };
+  /* A housekeeping part this library lacks (plan M124): the choice that asks for it stays listed but greyed,
+     so it cannot be chosen, and the page's reason replaces the help. A file that already asks shows the
+     refusal on the field (seedRefused). */
+  const ASKS = { heater: 'true', hygrostat: 'true', smoke_detector: 'supplied' };
+  function offer(p, f, ctl, help) {
+    const reason = p.housekeeping.unavailable[f];
+    if (!reason) return [ctl, help];
+    return [ctl.replace(`<option value="${ASKS[f]}"`, '$& disabled'), `${esc(reason)}. Add one under Library › Catalogues › Housekeeping.`];
+  }
   function kitSection(p, pre, own) {
     const hk = p.housekeeping, o = p.options.find((x) => x.key === 'housekeeping'), inh = (path) => (own && !o.own ? str(dig(o.shared, path)) : '');
     const shownBool = (v) => (v === true || v === 'true' ? 'Yes' : 'No');
     const counts = KIT.map(([f, label]) => { const key = `hk.${pre}${f}`, i = inh([f]);
       return edit(key, esc(label), num(key, '', { placeholder: i ? `Shared: ${i}` : `Spec: ${hk.defaults[f]}` })); }).join('');
     const extras = [['heater', 'Heater'], ['hygrostat', 'Hygrostat']].map(([f, label]) => { const key = `hk.${pre}${f}`;
-      if (!hk.roles[f]) return field(esc(label), `<span class="muted small">The library has no ${f} part. Add one under Library › Catalogues › Housekeeping.</span>`);
-      return edit(key, esc(label), choice(key, [['', `${own && !o.own ? 'Shared' : 'Default'}: ${shownBool(inh([f]) || false)}`], ['true', 'Yes'], ['false', 'No']]), f === 'heater' ? 'Adds its row, its own breaker and its strips.' : ''); }).join('');
+      const [ctl, help] = offer(p, f, choice(key, [['', `${own && !o.own ? 'Shared' : 'Default'}: ${shownBool(inh([f]) || false)}`], ['true', 'Yes'], ['false', 'No']]), f === 'heater' ? 'Adds its row, its own breaker and its strips.' : '');
+      return edit(key, esc(label), ctl, help); }).join('');
     /* the socket from the library's sockets (the page's list); empty is the catalogue's */
     const sk = `hk.${pre}socket`, sockLabel = (id) => (hk.sockets.find((s) => s.part_id === id) || { label: id }).label;
     const socket = edit(sk, 'Socket', choice(sk, [['', `${own && !o.own ? 'Shared' : 'Default'}: ${sockLabel(inh(['socket']) || hk.socket_default)}`], ...hk.sockets.map((s) => [s.part_id, s.label])]), 'Fitted when the panel has an auxiliary socket (Options above).');

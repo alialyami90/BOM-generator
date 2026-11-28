@@ -1480,7 +1480,10 @@ One PR each, test first, golden values unchanged. Each entry names the agent tha
   plan has fibre. Size M. Starts after Ali accepts the ADR. *ADR 0041 drafted 2026-11-21*
   (Proposed), with two questions: an unused choice, and the quantity on such a row.
   *ADR 0041 accepted (Ali, 2026-11-27):* (i) (a) a choice nothing uses is kept and Checks
-  warns; (ii) (a) the quantity is typed as on a switch (M87). To build.
+  warns; (ii) (a) the quantity is typed as on a switch (M87). **Built (#452):** the
+  model's one rule dropped; SFP rows on any row with fibre; the check `sfp_choice`; the
+  page-against-BOM test on generated and hand-written panels (a Parts choice does not
+  reach a hand-written BOM, Q87). The spec and ADR 0024 carry the dated note. Q121.
 - **M89 — The L2 link only on networked rows.** *`parts-network`, with `panel-detailing` for the
   Ports tab; Q75, Q78, Q79.* **Done (#402, #404).** On Parts: `io/parts_edit.has_l2_link` is the rule: a written
   link always; never a sized switch or the patch panel; else the part's category (the seeded
@@ -1548,7 +1551,9 @@ One PR each, test first, golden values unchanged. Each entry names the agent tha
   contradicts ADR 0037 item 1 ("a shipped library is all released") and Q80 is open, so it
   waits for Ali. Q98 (FGR-60F Moxa high) and Q99 (the RUGGEDCOM make) are open.
   *Answered 2026-11-27:* Q80 (a) with the ADR 0037 amendment, so the draft merges as
-  psa-devices 1.23.0; Q98 (a) and Q99 (a), with ADR 0043, to build.
+  psa-devices 1.23.0; Q98 (a) and Q99 (a), with ADR 0043, built as psa-devices 1.24.0: the
+  five originals carry the make Siemens (the golden MAKE cells and two spec example cells
+  follow), and the FGR-60F Moxa high tier orders the MXsecurity licence.
 - **M96 — One port plan per row.** *`panel-layout`, then `parts-network`.* Found under M83 and
   confirmed on a copy of `examples/`: the generated port plans are keyed by part id
   (`engine/layout.py` `_port_plans`), and `engine/network.py` `port_plan()` reads them by tag,
@@ -1666,12 +1671,17 @@ recommended answer, and each becomes a section 6 question when Ali answers it.
 
 Milestone numbers for the must-do items (handed out 2026-11-28; G19 is M102 and M103):
 
-- **M106** (G1) an MCB rating the set lacks is refused. *`panel-detailing`.*
+- **M106** (G1) an MCB rating the set lacks is refused. *`panel-detailing`.* **Done
+  (#449):** refused where it is read (`io/references.py` `rating_issues`), in
+  hand-written, mirror and generated panels; `engine/mcb.py` raises `EngineError` as the
+  backstop; the panel editor opens with the message on the field. Q126.
 - **M107** (G2) a failed load is never a dead end. *Lead, with `ui-design`'s failure block.*
-- **M108** (G3) error toasts stay until dismissed. *Lead.*
-- **M109** (G4) dialogs focus the first field and Enter confirms. *Lead.*
+- **M108** (G3) error toasts stay until dismissed. *Lead.* **Done (#451).**
+- **M109** (G4) dialogs focus the first field and Enter confirms. *Lead.* **Done
+  (#456).**
 - **M110** (G5) focus survives a redraw. *Lead.*
 - **M111** (G6) removing a vendor list asks first or can be undone. *`setup-design-basis`.*
+  **Done (#448):** `io/lifecycle.py` `remove_vendor_list` and `restore_vendor_list`. Q120.
 - **M112** (G7) the window works below 1280 × 720. *Lead.*
 - **M113** (G8) one set of words for a check and for readiness. *`ui-design`.* **Done
   (#447):** [`docs/ui/states.md`](ui/states.md) has the six states, readiness, what each
@@ -1681,8 +1691,11 @@ Milestone numbers for the must-do items (handed out 2026-11-28; G19 is M102 and 
 - **M114** (G9) readiness is never blank or out of date. *Lead, `issue-outputs`,
   `setup-design-basis`; D1.*
 - **M115** (G10) a build with a failed check is not shown as a success. *`issue-outputs`.*
+  **Done (#453):** `build_workbook`'s reply carries `checks.failed_count`. Q122.
 - **M116** (G11) a draft and an issue cannot be confused. *`issue-outputs`; D2.*
-- **M117** (G12) the vendor-list and lifecycle checks read the built BOM. *Lead.*
+- **M117** (G12) the vendor-list and lifecycle checks read the built BOM.
+  *`setup-design-basis`, in the lead's `checks.py`.* **Done (#460):** `bom_parts(tables)`,
+  all 51 part ids of the example; the golden check counts did not move. Q124.
 - **M118** (G13) a skipped check is said out loud. *Lead, `issue-outputs`.*
 - **M119** (G14) a part for another supply voltage is flagged. *Lead, `parts-network`,
   `library-parts`; D3.*
@@ -1690,9 +1703,12 @@ Milestone numbers for the must-do items (handed out 2026-11-28; G19 is M102 and 
   D4 (Q110).*
 - **M121** (G16) an automatic SFP of another make is flagged. *Lead, `parts-network`.*
 - **M122** (G17) Checks and the layout screen stop contradicting each other.
-  *`panel-layout`, `ui-design`.*
+  *`panel-layout`, `ui-design`.* **Done (#457):** the box "If the panels were laid out
+  automatically"; the screens are named Panel layout and Workbook preview (routes, files
+  and functions keep their names). Q125.
 - **M123** (G18) the spares policy and the cord lengths can be typed in the app.
-  *`setup-design-basis`.*
+  *`setup-design-basis`.* **Done (#454):** no new input; the fields were in the model.
+  Q123.
 - **M124** (G20) the panel editor offers no housekeeping part the library lacks.
   *`panel-detailing`.*
 
@@ -1709,13 +1725,17 @@ beside it; the tasks, with what each one does and how it is checked, are in
 - **M101 — Function tags from what a part already states.** *`library-parts`.* Ports by speed and
   medium, the total port count, the supply voltage, dual supply, the -40 °C class and rack
   mounting, written by `data/library/build.py`. No research, no model change.
-- **M102 — Records for the parts that complete features.** *`device-research`; Q111, Q112.* Patch
+- **M102 — Records for the parts that complete features.** *`device-research`; Q111, Q112.*
+  **Done (#450):** 23 records (finding 35); no smoke detector, no SEL SFP temperature, no
+  Siemens 10G multimode SFP and no Hubbell cord could be sourced (Q119). Patch
   cords with a medium and a length, the heater, hygrostat, smoke detector and door switch, SEL
   SFPs, 10G and 100M single-mode SFPs, MCB ratings above 16 A, the Hubbell shelves' fibre counts
   and two alternatives' ports.
 - **M103 — Those records as library parts.** *`library-parts`; after M102.* With guards in
   `tests/unit/test_shipped_library.py` and five builds that failed in the audit and must pass.
-- **M104 — Records for new device classes.** *`device-research`; Q113.* KVM and console, serial
+- **M104 — Records for new device classes.** *`device-research`; Q113.* *First run built
+  (#461): 15 records (finding 36); a second run looks for a gateway family, RedBoxes and
+  media converters, and DC/DC converters (Q127).* KVM and console, serial
   servers, a second gateway family, clocks and time distribution, servers, monitors and
   printers, more RedBoxes and media converters, copper patching, station routers; converters as
   records only.
@@ -2351,13 +2371,15 @@ second reads "Edited above" with its own engine lines (recommended, built). (b) 
 with the same heading and the edit table twice. (c) Merge the rows into one section showing the
 combined plan.
 
-**Q98 — The FGR-60F Moxa high tier** (M93). *Answered (Ali, 2026-11-27): (a); to build.* `FGR-60F.MOXA-MID` and
+**Q98 — The FGR-60F Moxa high tier** (M93). *Answered (Ali, 2026-11-27): (a), built
+(psa-devices 1.24.0).* `FGR-60F.MOXA-MID` and
 `-HIGH` are the same hardware (EDR-G9010-VPN-2MGSFP-HV-T); HIGH adds only the MXsecurity licence,
 which its ordering code leaves out (finding 33). (a) Keep it and add the licence,
 `+ LIC-MXsecurity-NEW-XN-SR`, to its code (recommended by the research; the IPS licence SKU is
 not confirmed). (b) Retire it with successor `FGR-60F.MOXA-MID`, as Q80 (a) reads.
 
-**Q99 — The make name of the RUGGEDCOM family** (M93). *Answered (Ali, 2026-11-27): (a), ADR 0043; to build.* Five originals
+**Q99 — The make name of the RUGGEDCOM family** (M93). *Answered (Ali, 2026-11-27): (a), ADR
+0043, built (psa-devices 1.24.0).* Five originals
 say `Ruggedcom` (RST2228-L2, RST2228-L1-24MM and the three SFPs), thirty other parts `Siemens`;
 the data sheets name Siemens as maker (finding 33). (a) `Siemens` everywhere, RUGGEDCOM kept in
 the model (recommended by the research; the example library, the golden values in
@@ -2459,3 +2481,60 @@ it fits, else "Could not run" (recommended).
 **Q118 — *Copy details* on the failure block** (M113, M107). *Open; (a) assumed.* It puts the
 technical text (keys, file names) on the clipboard for whoever supports the app, without
 showing it on screen. (a) Keep the button (recommended). (b) Leave it out.
+
+**Q119 — What M102 could not source** (M102, M103). *Open; (a) assumed for each.* (1) The six SEL
+SFPs have no published operating temperature: (a) ship them without one and add it when SEL gives
+it (recommended); (b) hold them out of the library. (2) No smoke detector could be sourced (the
+Rittal one is fed from a CMC III unit): (a) leave `smoke_detector` unset in the shipped catalogue
+(recommended); (b) research a standalone 24 V DC detector. (3) The C60H-DC set has no 32 A part:
+(a) it gets 20, 25, 40 and 63 A, with a note that its nearest part is 30 A (recommended); (b) add
+30 A as a rating.
+
+**Q120 — Removing a vendor list a substation uses** (M111). *Open; (a) built for each.* (1) (a) It
+can be removed after the dialog, which clears the substations' choice, with Undo (recommended);
+(b) keep refusing it. (2) Undo of a hand-written list entry: (a) the content comes back, comments
+and flow style do not (recommended); (b) restore the files' exact bytes when nothing changed since.
+
+**Q121 — An SFP quantity off a sized switch** (M88). *Open; (a) built for each.* (1) An EXT switch
+whose fibre is all external links has no allocation to carry a spare: (a) store it as the row's
+`sfp[].spare` (recommended); (b) a `spare` on each external link; (c) keep that quantity
+read-only. (2) A typed total on a BOM row of several units: (a) refuse one that does not share out
+evenly and name the two nearest totals (recommended); (b) store it per BOM row; (c) round up. (3)
+The unused-choice warning looks at (a) rows whose part the panels place (recommended); (b)
+hand-written panels too.
+
+**Q122 — The red banner of a build with failed checks** (M115). *Open; (a) built for each.* (1)
+"It was not opened because checks failed." is shown (a) always (recommended); (b) only when the
+open-when-written switch was on. (2) Its buttons are (a) both secondary, *Show in folder* first
+(recommended); (b) *Show in folder* as the main button.
+
+**Q123 — The spares fields on Design basis** (M123). *Open; (a) built for each.* (1) The words
+for a refused value live (a) in the model, one message everywhere (recommended); (b) in the app.
+(2) The table lists (a) all 30 kinds of part (recommended); (b) the usual dozen with a "Show every
+kind"; (c) only the ticked kinds with a picker. (3) A percentage is (a) disabled until its kind is
+ticked (recommended); (b) typing one ticks the kind.
+
+**Q124 — What else reads the whole built BOM** (M117). *Open; (a) assumed for each.* (1) Should
+the design-basis checks (voltage, scope, time sync) also read every part of the BOM, as the
+vendor-list and lifecycle checks now do? (a) Yes, as its own item with a test; the 230 V AC
+housekeeping parts would then be compared with the stated AC voltage (recommended). (b) No. (2) A
+row with no tag (the nameplate): (a) the message names the part and no row (recommended); (b) it
+names the panel.
+
+**Q125 — The layout screen's box** (M122). *Open; (a) built for each.* (1) A panel header's "N
+problems" counts (a) the trial layout's errors that name the panel (recommended); (b) errors and
+warnings; (c) every row of the box. (2) With no problems (a) no box is drawn (recommended); (b)
+the box says "No problems".
+
+**Q126 — An MCB rating the set lacks** (M106). *Open; (a) built for each.* (1) A rating the panel
+would not use today (a heater's with no heater) is (a) refused all the same (recommended); (b)
+refused only where it is used. (2) On a generated panel a refused value of its own shows on the
+field only under "This panel only": (a) leave it, the tab's red dot shows either way
+(recommended); (b) switch the scope by itself.
+
+**Q127 — M104's records** (M104). *Open; (a) assumed for each.* (1) Austin Hughes is not a
+library make: (a) keep its two records, since Advantech sells only AC drawers (recommended); (b)
+drop them. (2) The 8U Advantech rack monitor is (a) a `console` (recommended); (b) a desk monitor.
+(3) The classes not sourced (a second gateway family, more RedBoxes and media converters, DC/DC
+converters and inverters): (a) a second research run, started 2026-11-28 (recommended); (b) drop
+them.

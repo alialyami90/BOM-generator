@@ -108,7 +108,7 @@
         <aside class="lm-cards" aria-label="Where it goes in the workbook">
           <section class="card" style="padding:var(--space-4)"><h3>On the workbook</h3>
             <dl class="kv" style="margin-top:var(--space-2);grid-template-columns:78px 1fr"><dt>Sheet</dt><dd><b style="font-weight:500">${esc(d.sheet_name)}</b></dd><dt>Position</dt><dd>After the cabinet sheets, before Power Consumption</dd><dt>Written</dt><dd>Only while there are items</dd></dl>
-            <p class="small muted" style="margin-top:var(--space-2)">Rename the sheet under Settings › Output. <a href="#/preview">See it in Preview</a></p></section>
+            <p class="small muted" style="margin-top:var(--space-2)">Rename the sheet under Settings › Output. <a href="#/preview">See it in Workbook preview</a></p></section>
           <section class="card" style="padding:var(--space-4)"><h3>Issued under</h3>
             ${field('Document of', select('lm-host', host, draft.host || ''), 'Its document number, revision and date print in the sheet header.')}</section>
         </aside></div>${saveBar()}</div>`;

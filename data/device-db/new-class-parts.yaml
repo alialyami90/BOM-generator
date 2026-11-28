@@ -1,0 +1,857 @@
+# Device database: records for new device classes (plan M104, library expansion, audit 4.2).
+# New records, not parts of examples/library.yaml: consoles and KVM, serial device servers, time
+# distribution, a substation computer, a rack monitor and a printer, copper patch panel and cords, a
+# station router. library-parts turns them into library parts (M105).
+# Q112 (a): a new record has no, one or two alternative brands and a tier only where a distinct part
+# exists. Q113 (a): the makes the library already has, another only where none of them builds the
+# device (Austin Hughes: no library make sells a rack console with a 125 V DC option; HP: no library
+# make builds a printer). Q99 (a): a RUGGEDCOM part takes the make Siemens.
+# M94: a rack-mount monitor or console drawer is category `console`, never `monitor`.
+# Supply, power basis and the library category sit under datasheet.ratings (free-form) because the
+# datasheet block has no supply keys; `library_category` is where library-parts files the part.
+# Format and field meanings: data/device-db/README.md
+schema_version: 1
+area: new-classes
+title: 'New device classes: consoles, serial servers, time distribution, computer, printer, copper, router'
+records:
+- part_id: CONSOLE-ADV-96KVM-R17V1C
+  kind: device
+  description: 1U 17" LCD console drawer (keyboard, touchpad), 100-240 V AC auto-sensing, EU plug code for 230 V AC
+  make: Advantech
+  verified: confirmed
+  datasheet:
+    full_name: Advantech 96KVM-R17V1C-EU, 1U 17" LCD console drawer, single console
+    manufacturer: Advantech Co., Ltd.
+    summary: Rack-mount console drawer with a 17" 1280 x 1024 LED-backlit TFT, 104-key keyboard with touchpad
+      and a 6 ft combo KVM cable (VGA, USB or PS/2). One server connection; AC supply only.
+    power:
+      input: Auto-sensing 100 to 240 VAC, 50/60 Hz (no DC variant on the datasheet)
+      redundant_psu: false
+      max_w: 25
+    ratings:
+      library_category: console
+      supply_type: VAC
+      nominal_voltage_v: 230
+      power_supplies: 1
+      power_basis: datasheet_max
+      power_note: 'Screen on max. 25 W, power saving mode max. 4 W, power button on max. 1 W (datasheet,
+        single console).'
+      supply_ok_125vdc: false
+      purpose: Local console (screen, keyboard, pointer) for a cabinet rack; the layout puts it at waist height.
+      video_input: VGA
+      screen: 17" TFT, 1280 x 1024, 250 cd/m2, LED backlight
+      depth_note: Short depth design of 460 mm (product 441.6 x 460 x 44 mm)
+    ports:
+    - 'Console cable CE-6, 6 ft combo KVM: VGA + USB or PS/2 at the server end, DB-15 at the drawer'
+    dimensions_mm:
+      h: 44
+      w: 441.6
+      d: 460
+    rack_units: 1
+    weight_kg: 12
+    mounting: 19-inch rack, sliding drawer
+    operating_temp_c:
+      min: 0
+      max: 55
+    certifications:
+    - cUL
+    - FCC
+    - CE
+    - RoHS2
+    - REACH
+    ordering_code_decoded:
+      96KVM-R17V1C: 1U 17" single console drawer
+      EU: European plug (IN Indian, US US, UK UK plug)
+    datasheet_url: https://advdownload.advantech.com/productfile/PIS/96kvm-r17v1c-us/Product%20-%20Datasheet/96KVM-R17V1C-US_datasheet20170828164520.pdf
+    notes: Datasheet PS-CV-751-96KVM-R17V1C-XX-0817V1 (2017), read in full. The drawer is made by Austin Hughes
+      and sold by Advantech. The datasheet lists the four plug codes under Ordering Part Number; the EU code
+      is recorded for 230 V AC. No inrush figure is published.
+    mounting_kind: rack
+    height_u: 1
+    inrush_basis: not_given
+    inrush_note: The datasheet (2017) gives no inrush current.
+  alternatives: []
+  sources:
+  - https://advdownload.advantech.com/productfile/PIS/96kvm-r17v1c-us/Product%20-%20Datasheet/96KVM-R17V1C-US_datasheet20170828164520.pdf
+- part_id: CONSOLE-AH-F1417
+  kind: device
+  description: 1U 17.3" FHD ultra short depth LCD console drawer, optional 125 V DC power, HDMI and VGA input
+  make: Austin Hughes
+  verified: partial
+  datasheet:
+    full_name: Austin Hughes F1417, 1U ultra short depth FHD LED-backlit LCD console drawer (single console)
+    manufacturer: Austin Hughes Electronics Ltd.
+    summary: Rack-mount console drawer, 17.3" 1920 x 1080 LED-backlit LCD, 104-key USB keyboard with touchpad or
+      trackball, HDMI 1.4 and VGA input. 400 mm deep. A DC power option (12, 24, 48, 125 or 250 V) is listed
+      next to the standard auto-sensing 100 to 240 V AC input.
+    power:
+      input: 'Standard: auto-sensing 100 to 240 VAC, 50/60 Hz. Option: DC power 12 V / 24 V / 48 V / 125 V / 250 V'
+      redundant_psu: false
+      max_w: 14
+    ratings:
+      library_category: console
+      supply_type: VDC
+      nominal_voltage_v: 125
+      power_supplies: 1
+      power_basis: datasheet_max
+      power_note: 'Console only, screen on: max. 14 W; power saving mode max. 2 W; power button off max. 1 W.
+        The figure is given for the AC model; the DC option has no separate figure.'
+      supply_options: 'AC 100-240 V standard; DC 12 / 24 / 48 / 125 / 250 V as an option'
+      supply_ok_125vdc: true
+      purpose: Local console (screen, keyboard, pointer) for a cabinet rack, for DC-only stations; the layout puts it at waist height.
+      video_input: HDMI 1.4 + VGA
+      screen: 17.3" 1920 x 1080, 300 cd/m2
+      depth_note: Single console 442 x 400 x 44 mm; mounting distance 410 to 640 mm
+    ports:
+    - 'Console cable CB-6A (6 ft VGA) or CX-6B (6 ft HDMI) with 2 x USB type A at the server end'
+    dimensions_mm:
+      h: 44
+      w: 442
+      d: 400
+    rack_units: 1
+    weight_kg: 9.8
+    mounting: 19-inch rack, sliding drawer (short-depth racks, 410 to 640 mm)
+    operating_temp_c:
+      min: 0
+      max: 55
+    certifications:
+    - FCC
+    - CE
+    - UKCA
+    - RoHS3
+    - REACH
+    datasheet_url: https://www.austin-hughes.com/wp-content/uploads/2020/07/PS-CV-F1417.pdf
+    notes: Datasheet PS-CV-751-F1417-Q326V3 (2026), read in full. Austin Hughes publishes no ordering suffix for
+      the DC option on the datasheet or in the search results, so the code is the model F1417 only and the
+      125 V DC variant is not an ordering code seen anywhere; ask Austin Hughes for the code and for the DC
+      input range and power. Advantech (a library make) sells the Austin Hughes drawers in AC only.
+    mounting_kind: rack
+    height_u: 1
+    inrush_basis: not_given
+    inrush_note: The datasheet gives no inrush current and no DC input range.
+  alternatives: []
+  sources:
+  - https://www.austin-hughes.com/wp-content/uploads/2020/07/PS-CV-F1417.pdf
+- part_id: KVM-AH-F1417-801K
+  kind: device
+  description: 1U 17.3" console drawer with a built-in 8-port HDMI KVM switch, optional 125 V DC power
+  make: Austin Hughes
+  verified: partial
+  datasheet:
+    full_name: Austin Hughes F1417-801K, 1U FHD LCD console drawer with 8-port HDMI KVM switch
+    manufacturer: Austin Hughes Electronics Ltd.
+    summary: F1417 console drawer with an 8-port HDMI KVM switch (no remote IP access, Remote 0 in the table), for one console in front of several servers. Same optional DC power as the F1417.
+    power:
+      input: 'Standard: auto-sensing 100 to 240 VAC, 50/60 Hz. Option: DC power 12 V / 24 V / 48 V / 125 V / 250 V'
+      redundant_psu: false
+      max_w: 45
+    ratings:
+      library_category: kvm
+      supply_type: VDC
+      nominal_voltage_v: 125
+      power_supplies: 1
+      power_basis: datasheet_max
+      power_note: 'Console with KVM, screen on: max. 45 W; power saving mode max. 34 W (datasheet table, AC
+        model). The DC option has no separate figure.'
+      supply_options: 'AC 100-240 V standard; DC 12 / 24 / 48 / 125 / 250 V as an option'
+      supply_ok_125vdc: true
+      purpose: One console for up to eight servers or IEDs with HDMI output; waist-height console in a cabinet rack.
+      kvm_ports: 8
+      kvm_cable: HDMI KVM cable CK-6H (6 ft HDMI to HDMI) per port
+    ports:
+    - 8 x HDMI KVM server ports (cables CK-6H, CK-6P or CH-6D, 6 ft, sold separately)
+    dimensions_mm:
+      h: 44
+      w: 442
+      d: 540
+    rack_units: 1
+    weight_kg: 11.6
+    mounting: 19-inch rack, sliding drawer (mounting distance 410 to 760 mm)
+    operating_temp_c:
+      min: 0
+      max: 55
+    datasheet_url: https://www.austin-hughes.com/wp-content/uploads/2020/07/PS-CV-F1417.pdf
+    notes: 'Page 2 of the datasheet lists F1417 - 801K in the HDMI KVM row (Remote 0, 8-port). Dimensions and
+      weight are the console-with-KVM column (442 x 540 x 44 mm, 11.6 kg). As for the F1417, the DC option
+      has no published ordering suffix.'
+    mounting_kind: rack
+    height_u: 1
+    inrush_basis: not_given
+    inrush_note: The datasheet gives no inrush current and no DC input range.
+  alternatives: []
+  sources:
+  - https://www.austin-hughes.com/wp-content/uploads/2020/07/PS-CV-F1417.pdf
+- part_id: SEL-3610
+  kind: device
+  description: 1U serial port server, 16 DB-9 and 1 isolated serial port, 2 Ethernet, 125/250 V DC option
+  make: SEL
+  verified: partial
+  datasheet:
+    full_name: SEL-3610 Port Server, 1U horizontal rack mount, power option A (125/250 Vdc; 120/240 Vac)
+    manufacturer: Schweitzer Engineering Laboratories, Inc.
+    summary: EIA-232/422/485 serial-to-serial and Ethernet-to-serial cryptographic port server (SSH, Telnet,
+      UDP, raw TCP, Modbus conversion), 17 serial ports, an IRIG-B input and output and an Ethernet port bridge.
+    power:
+      input: 'Option A: 125-250 Vdc / 110-240 Vac (85-300 Vdc, 85-264 Vac). Option B: 48-125 Vdc / 120 Vac. Option C: 24-48 Vdc'
+      redundant_psu: false
+      max_w: 30
+    ratings:
+      library_category: gateway
+      supply_type: VDC
+      nominal_voltage_v: 125
+      power_supplies: 1
+      power_basis: datasheet_max
+      power_note: 'Power consumption: AC < 40 VA, DC < 30 W (data sheet p. 12).'
+      supply_ok_125vdc: true
+      purpose: Serial port expansion and secure serial-over-Ethernet access to IEDs and RTACs.
+      standards:
+      - IRIG-B in and out
+      - NTP
+      - SSH and Telnet tunnelling
+      serial_ports: 17 (EIA-232, EIA-422 or EIA-485, software selectable; 16 DB-9 and 1 isolated 8-pin)
+      ethernet_options: two 10/100BASE-T, or one or two 100BASE-FX (multimode) or 100BASE-LX10 (single-mode)
+      other_supply_ranges: 'B: 38.4-137.5 Vdc / 88-132 Vac; C: 18-60 Vdc (polarity dependent)'
+    ports:
+    - 16 x EIA-232/422/485 DB-9 female (ports 1-16), 1 x isolated 8-pin (port 17)
+    - 2 x Ethernet at the rear, 1 x Ethernet at the front (10/100BASE-T or 100BASE-FX / LX10 by option)
+    - IRIG-B BNC input and output, USB type B (device), USB type A (not functional)
+    dimensions_mm:
+      h: 43.7
+      w: 482.6
+      d: 159
+    rack_units: 1
+    mounting: 19-inch rack, horizontal rack mount (option H); panel mount is option 3 (80 mm high)
+    operating_temp_c:
+      min: -40
+      max: 85
+    certifications:
+    - UL (E220228)
+    - CE
+    - UKCE
+    - RCM
+    ordering_code_decoded:
+      '3610': product
+      H: horizontal rack mount (3 = horizontal panel mount)
+      A: power 125/250 Vdc; 120/240 Vac (B 48/125 Vdc; 120 Vac, C 24/48 Vdc)
+      '0 (Ethernet)': two 10/100BASE-T (1 to 4 are FX or LX10 options)
+      '0 (coat)': no conformal coating (1 = coated)
+    datasheet_url: https://selinc.com/api/download/6784
+    product_url: https://selinc.com/products/3610/
+    notes: 'Data sheet PDS3610-01, date code 20221003, and the SEL-3610 ordering sheet WI-8673 (20150317, the
+      sheet is older). The 12-cell part number grid on the ordering sheet was read as an image, but which
+      cell holds which digit was not decoded, so no full part number is recorded and verified is partial.
+      The operating range -40 to +85 C is marked "not applicable to UL applications". The data sheet gives
+      no inrush figure.'
+    mounting_kind: rack
+    height_u: 1
+    input_v_min: 85
+    input_v_max: 300
+    inrush_basis: not_given
+    inrush_note: The data sheet (date code 20221003) gives no inrush current for the power supply.
+    port_groups:
+    - ports: Ethernet 1-2 (rear)
+      count: 2
+      speed: 100M
+      media: RJ45
+      kind: fixed
+      usable_for: any
+      note: Option 0; options 1 to 4 replace one or both by 100BASE-FX (MM) or 100BASE-LX10 (SM). All three Ethernet ports can join a bridge.
+  alternatives: []
+  sources:
+  - https://selinc.com/api/download/6784
+  - https://selinc.com/api/download/6791
+- part_id: NPORT-6650-16-HV-T
+  kind: device
+  description: 16-port RS-232/422/485 secure terminal server, 19" rack, 110 V DC (88-300 V DC), -40 to 85 C
+  make: Moxa
+  verified: confirmed
+  datasheet:
+    full_name: Moxa NPort 6650-16-HV-T, 16-port RS-232/422/485 secure terminal server, high-voltage DC wide temperature model
+    manufacturer: Moxa Inc.
+    summary: Terminal server that carries 16 serial devices (8-pin RJ45) over SSL/SSH or plain TCP/UDP on one
+      Ethernet address, 64 KB port buffers, optional redundancy modules; the HV-T model takes 88 to 300 V DC.
+    power:
+      input: 'DC models: 110 VDC (88 to 300 VDC); the 48 VDC models take 20 to 72 VDC'
+      redundant_psu: false
+      max_w: 17.6
+    ratings:
+      library_category: gateway
+      supply_type: VDC
+      nominal_voltage_v: 110
+      power_supplies: 1
+      power_basis: computed
+      power_note: 'The datasheet gives input current, not watts: 200 mA @ 88 VDC and 293 mA @ 48 VDC for DC
+        models of the NPort 6600 series (p. 3). 0.200 A x 88 V = 17.6 W is recorded; the row covers the series,
+        not the HV-T alone.'
+      supply_ok_125vdc: true
+      purpose: Serial port expansion and secure serial-over-Ethernet for IEDs and RTUs.
+      standards:
+      - No IEC 61850-3 or IEEE 1613 claim was read on the datasheet; the HV series EMC table lists EFT power 4 kV and surge power 2 kV
+      serial_ports: 16 (RS-232/422/485, 8-pin RJ45)
+      mtbf_h: 380006
+    ports:
+    - 16 x RS-232/422/485 8-pin RJ45 (cable CBL-RJ45M9-150 etc. sold separately)
+    - 1 x 10/100BaseT(X) RJ45, one network module slot for redundancy (NM-TX01-T, NM-TX02-T or fibre)
+    dimensions_mm:
+      h: 44
+      w: 440
+      d: 195
+    rack_units: 1
+    mounting: 19-inch rack (2 rack-mounting ears included; 480 mm wide with ears)
+    operating_temp_c:
+      min: -40
+      max: 85
+    datasheet_url: https://www.moxa.com/getmedia/824bc0fd-e8a8-4a76-8f4e-ff7755a654b3/moxa-nport-6400-6600-series-datasheet-v1.2.pdf
+    product_url: https://ipc2u.com/catalog/nport6650-16-hv-t/
+    notes: 'Datasheet NPort 6400/6600 series v1.2 (updated Feb 17, 2020), pp. 1-7. The ordering table (p. 6)
+      lost its column alignment in the text extraction, so the pairing of the HV-T model with 110 VDC (88 to
+      300 VDC) and -40 to 85 C rests on the table order and the footers "High-Voltage Wide Temp. Models: -40
+      to 85 C"; confirm on Moxa''s product page. Dimensions 440 x 195 x 44 mm without ears (p. 4). Weight of
+      the 16-port model not read.'
+    mounting_kind: rack
+    height_u: 1
+    input_v_min: 88
+    input_v_max: 300
+    inrush_basis: not_given
+    inrush_note: The datasheet (v1.2) lists no inrush current.
+    port_groups:
+    - ports: Ethernet 1
+      count: 1
+      speed: 100M
+      media: RJ45
+      kind: fixed
+      usable_for: any
+  alternatives: []
+  sources:
+  - https://www.moxa.com/getmedia/824bc0fd-e8a8-4a76-8f4e-ff7755a654b3/moxa-nport-6400-6600-series-datasheet-v1.2.pdf
+- part_id: RMC30-HI
+  kind: device
+  description: 2-port serial device server, DIN rail, HI supply 88-300 V DC / 85-265 V AC
+  make: Siemens
+  verified: partial
+  datasheet:
+    full_name: Siemens RUGGEDCOM RMC30, 2-port serial-to-Ethernet server with 128-bit encryption, HI power option (6GK6003-0AC2 family)
+    manufacturer: Siemens Industry, Inc. (RUGGEDCOM)
+    summary: Compact serial device server, one RS-232 and one RS-232/422/485 port (300 to 115200 bit/s) to
+      10/100BASE-TX, integrated power supply in 24 V, 48 V or HI options, -40 to 85 C.
+    power:
+      input: 'HI option: 88...300 VDC or 85...265 VAC. Other options: 24 V (18...36 V DC) and 48 V (36...59 V DC)'
+      redundant_psu: false
+      typical_w: 2
+    ratings:
+      library_category: gateway
+      supply_type: VDC
+      nominal_voltage_v: 110
+      power_supplies: 1
+      power_basis: datasheet_typical
+      power_note: 'Siemens datasheet 02/2014 rev 01 (ipc2u copy): power loss nominal value 2 W.'
+      supply_ok_125vdc: true
+      purpose: Serial port server for one or two IEDs in a cabinet.
+      standards:
+      - The Siemens RMC overview (08.2021) says the RMC family meets the most stringent international EMI and environmental standards; no IEC 61850-3 clause was read
+      serial_ports: 2 (RS-232 on both, RS-422/485 on one)
+    ports:
+    - 2 x serial (7-pole terminal block), RS-232, one also RS-422/485
+    - 1 x 10/100BASE-TX RJ45
+    dimensions_mm:
+      h: 109
+      w: 58
+      d: 94
+    weight_kg: 0.68
+    mounting: DIN rail or panel (galvanized steel enclosure, family overview)
+    operating_temp_c:
+      min: -40
+      max: 85
+    ordering_code_decoded:
+      6GK6003-0AC2: RMC30 family code; the digits for the HI supply were not seen
+    datasheet_url: https://cdn.shopify.com/s/files/1/0267/5366/3039/files/RUGGEDCOM-RMC30_Datasheet_rev_01.pdf
+    product_url: https://assets.new.siemens.com/siemens/assets/api/uuid:8f83d876-2cf5-4c6e-9075-2a81707d2d62/di-pa-ci-rcm-its-media-converters-datasheet-en.pdf
+    notes: 'The datasheet copy is dated 02/2014 and its column alignment is lost in the text, so the voltage
+      ranges and the 2 W line were paired by order; the Siemens RMC overview (08.2021) gives the HI, 24 V and
+      48 V options and the DIN or panel mounting. The full ordering code of the HI variant was not found. This
+      part is not a media converter.'
+    mounting_kind: din_rail
+    height_u: 0
+    input_v_min: 88
+    input_v_max: 300
+    inrush_basis: not_given
+    inrush_note: The datasheet (02/2014) gives no inrush current.
+    port_groups:
+    - ports: Ethernet
+      count: 1
+      speed: 100M
+      media: RJ45
+      kind: fixed
+      usable_for: any
+  alternatives: []
+  sources:
+  - https://cdn.shopify.com/s/files/1/0267/5366/3039/files/RUGGEDCOM-RMC30_Datasheet_rev_01.pdf
+  - https://assets.new.siemens.com/siemens/assets/api/uuid:8f83d876-2cf5-4c6e-9075-2a81707d2d62/di-pa-ci-rcm-its-media-converters-datasheet-en.pdf
+- part_id: IMS-M1000S
+  kind: device
+  description: 1U modular time server and PTP grandmaster platform, 90-250 V DC / 90-265 V AC supply, two supply slots
+  make: Meinberg
+  verified: partial
+  datasheet:
+    full_name: Meinberg LANTIME IMS-M1000S, compact modular synchronisation solution, 1U (CPU-C15G2, AD10 power supply)
+    manufacturer: Meinberg Funkuhren GmbH & Co. KG
+    summary: Modular NTP and PTP (IEEE 1588-2008) time server and edge grandmaster with GPS or GLONASS
+      receiver modules, IRIG-B and 1PPS in and out modules, optional second supply and receiver, PRP.
+    power:
+      input: 'AD10: 90-265 V AC, 47-63 Hz / 90-250 V DC. DC20: 20-60 V DC. DC10: 10-36 V DC. Two supply slots'
+      redundant_psu: true
+      max_w: 100
+    ratings:
+      library_category: gps_clock
+      supply_type: VDC
+      nominal_voltage_v: 125
+      power_supplies: 2
+      power_basis: datasheet_max
+      power_note: 'Pmax = 50 W with one PWR module, 100 W with two; the figure for a configuration depends on the modules fitted.'
+      supply_ok_125vdc: true
+      purpose: Station time source and PTP grandmaster; IRIG-B (AM or DCLS) and 1PPS outputs by module.
+      standards:
+      - IEEE 1588-2008 (PTPv2)
+      - IRIG-B
+      - NTP / SNTP
+      - IEC 62439-3 PRP
+      - IEC 61850 (SNTP sync)
+      modules: up to 4 PTP modules; IMS-MRI IRIG, 1PPS, 10 MHz input module; IMS-BPE output modules; up to 16 more GbE ports (LNE)
+    ports:
+    - 'CPU-C15G2: 1 x 100/1000BASE-T RJ45 and 1 x 1000BASE-T SFP; CPU-C05F1: 1 x 10/100 RJ45'
+    - IRIG, PPS and PTP ports by module (not fixed)
+    dimensions_mm:
+      h: 44
+      w: 483
+      d: 266
+    rack_units: 1
+    mounting: 19-inch rack, 1U / 84 HE
+    operating_temp_c:
+      min: 0
+      max: 50
+    datasheet_url: https://www.meinbergglobal.com/download/docs/shortinfo/english/info_ims-lantime-m1000-s.pdf
+    product_url: https://www.meinbergglobal.com/english/products/ims-lantime-m1000-s.htm
+    notes: 'Product sheet rev 2026.0930.1604, read in full. The platform is modular: CPU, receiver, PTP and
+      output modules are ordered separately and the sheet gives no single ordering code, so none is recorded.
+      Depth 266 mm (300 mm with connections and handles). A 20-60 V DC supply also exists; the AD10 supply
+      is the one that takes 125 V DC. Operating range is 0 to 50 C. No inrush figure is published.'
+    mounting_kind: rack
+    height_u: 1
+    input_v_min: 90
+    input_v_max: 250
+    inrush_basis: not_given
+    inrush_note: The product sheet (rev 2026.0930.1604) gives no inrush current.
+    port_groups:
+    - ports: Ethernet (CPU-C15G2 RJ45)
+      count: 1
+      speed: 1G
+      media: RJ45
+      kind: fixed
+      usable_for: any
+    - ports: Ethernet (CPU-C15G2 SFP)
+      count: 1
+      speed: 1G
+      media: SFP
+      kind: sfp_slot
+      usable_for: any
+      note: Sheet says 1000BASE-T SFP; further GbE ports by LNE option (up to 16)
+  alternatives: []
+  sources:
+  - https://www.meinbergglobal.com/download/docs/shortinfo/english/info_ims-lantime-m1000-s.pdf
+- part_id: RMC8388-HI
+  kind: device
+  description: PTP to IRIG-B time protocol converter, DIN rail or panel, HI supply 88-300 V DC / 85-264 V AC
+  make: Siemens
+  verified: partial
+  datasheet:
+    full_name: Siemens RUGGEDCOM RMC8388, compact time protocol converter, HI power supply (base article 6GK6083-8AC2)
+    manufacturer: Siemens Industry, Inc. (RUGGEDCOM)
+    summary: Converts PTP (IEEE 1588 v2) to IRIG-B (two TTL outputs, PWM or 1PPS, and an AM output) and IRIG-B AM
+      to PTP; can act as a grandmaster. One 100BASE-TX or 100BASE-FX Ethernet port.
+    power:
+      input: 'HI: 88 VDC to 300 VDC or 85 VAC to 264 VAC (same supply). Low DC: 24 V (11-36 V) or 48 V (38-72 V)'
+      redundant_psu: false
+      max_w: 7
+    ratings:
+      library_category: component
+      supply_type: VDC
+      nominal_voltage_v: 125
+      power_supplies: 1
+      power_basis: datasheet_max
+      power_note: 'Installation Guide Table 4.1: maximum power consumption 7 W; internal fuse 3.15 A (T) for the HI supply.'
+      supply_ok_125vdc: true
+      purpose: Distribute IRIG-B (AM or TTL) and PPS to legacy IEDs from a PTP source, or the reverse.
+      standards:
+      - IEEE 1588 v2 PTP
+      - IRIG-B (IEEE 1344, C37.118.2011 extensions)
+      - IEEE 1613 Class 2
+      - IEC 61850-3
+      time_ports: 2 x BNC TTL OUT (IRIG-B PWM or PPS), 1 x BNC AM OUT, 1 x BNC AM IN
+    ports:
+    - 1 x 100BASE-TX RJ45 or 1 x 100BASE-FX LC (by ordering option)
+    - 2 x BNC TTL OUT, 1 x BNC AM OUT, 1 x BNC AM IN, RS-232 console
+    weight_kg: 1.1
+    mounting: DIN rail or panel mounting kit, or no kit (ordering option)
+    operating_temp_c:
+      min: -40
+      max: 85
+    ordering_code_decoded:
+      6GK6083-8AC2: RMC8388 base article; suffix digits select power (24 V, 48 V, HI), mounting, Ethernet port and coating
+    datasheet_url: https://www.siemens-pro.ru/docs/ruggedcom/RMC8388_Hardware-Installation-Guide_EN.pdf
+    product_url: https://ipc2u.com/catalog/ruggedcom-rmc8388/
+    notes: 'RMC8388 Installation Guide (siemens-pro.ru copy), sections 1.1, 3 and 4.1 to 4.6. Dimensions are in
+      drawings only (chapter 5), not read. The base article 6GK6083-8AC2 and the three mounting options are
+      from a search summary of Siemens'' ordering table; the suffix for the HI, DIN rail, 100BASE-TX variant
+      was not seen, so verified is partial.'
+    mounting_kind: din_rail
+    height_u: 0
+    input_v_min: 88
+    input_v_max: 300
+    inrush_basis: not_given
+    inrush_note: The Installation Guide gives no inrush current.
+    port_groups:
+    - ports: Ethernet
+      count: 1
+      speed: 100M
+      media: RJ45
+      kind: fixed
+      usable_for: any
+      note: 100BASE-FX LC by ordering option instead of RJ45
+  alternatives: []
+  sources:
+  - https://www.siemens-pro.ru/docs/ruggedcom/RMC8388_Hardware-Installation-Guide_EN.pdf
+- part_id: SEL-3360E
+  kind: device
+  description: Substation-rated computer, surface mount, 125-250 V DC / 120-240 V AC or 48 V DC supply, -40 to 60 C
+  make: SEL
+  verified: partial
+  datasheet:
+    full_name: SEL-3360E computing platform (Intel Xeon E3-1505L, internal SEL-9331 power supply)
+    manufacturer: Schweitzer Engineering Laboratories, Inc.
+    summary: Rugged computer for Blueframe or Windows or Linux with ECC RAM, SLC SSDs, two expansion slots,
+      two Gigabit Ethernet ports, two EIA-232 ports, DVI-D and DisplayPort, built-in AC/DC supply.
+    power:
+      input: 'SEL-3360E: 125-250 Vdc, 120-240 Vac, or 48 Vdc (internal SEL-9331). SEL-3360S: 12 Vdc'
+      redundant_psu: false
+      typical_w: 48
+      max_w: 157
+    ratings:
+      library_category: workstation
+      supply_type: VDC
+      nominal_voltage_v: 125
+      power_supplies: 1
+      power_basis: datasheet_max
+      power_note: 'Typical burden 48 W, maximum burden 157 W at cold startup, peak inrush 15 A (SEL-3360E,
+        specifications page of the data sheet PF00356, 20260626).'
+      supply_ok_125vdc: true
+      purpose: Substation computer, HMI or application server for SEL RTAC or Blueframe applications.
+      os: Windows 10, 11, Server, RHEL, Ubuntu, VMware ESXi, Blueframe, RTAC
+    ports:
+    - 2 x Gigabit Ethernet RJ45 (rear), 2 x EIA-232 DB-9, 4 USB 3.1 rear and 2 front, DVI-D x 2, DisplayPort
+    - Optional cards: SEL-3390E4 (4 x Gb Ethernet), SEL-3390S8 (serial), SEL-3390T (PTP and IRIG-B)
+    mounting: Surface mount (panel mount plate and others are SEL-9331 options); not a 19-inch rack part
+    operating_temp_c:
+      min: -40
+      max: 60
+    datasheet_url: https://selinc.com/api/download/110265
+    product_url: https://selinc.com/products/3360/
+    notes: 'Data sheet PF00356 (20260626). Operating range -40 to +60 C is the SEL-3360E with the E3-1505L CPU
+      (the S model is rated to +75 C). The sheet has no ordering code (the model is configured online) and
+      no height in rack units; mounting kind is recorded as enclosure with height 0 because the sheet calls
+      the model surface mount. Dimensions are drawn in inches without a legend that survived the text
+      extraction and are left out. The Siemens SIMATIC IPC847E (6AG4114-3GQ02-0XX0, 4U rack, 100/240 V AC)
+      was read too but its data sheet gives no power consumption, so it is not recorded.'
+    mounting_kind: enclosure
+    height_u: 0
+    height_note: Surface mount; the data sheet gives no rack height
+    inrush_a: 15
+    inrush_basis: datasheet
+    inrush_note: Peak inrush 15 A for the SEL-3360E (duration not given). The sheet gives no DC input range in volts.
+  alternatives: []
+  sources:
+  - https://selinc.com/api/download/110265
+- part_id: FPM-3171G-X0AE
+  kind: device
+  description: 17" SXGA industrial monitor, 8U 19-inch rackmount, 24 V DC input, -20 to 60 C
+  make: Advantech
+  verified: confirmed
+  datasheet:
+    full_name: Advantech FPM-3171G-X0AE, 8U rackmount 17" SXGA industrial monitor (VGA and DVI-D, no touchscreen)
+    manufacturer: Advantech Co., Ltd.
+    summary: Industrial 17" 1280 x 1024 TFT monitor with an IP65 front panel and stainless steel chassis, mounted
+      in a panel, wall, desktop, VESA arm or 19-inch rack (8U pre-drilled holes), 24 V DC Phoenix input.
+    power:
+      input: 'Phoenix jack: 24 VDC; or DC jack with the supplied external 57 W adapter, 100 to 240 VAC to 12 VDC at 4.75 A'
+      redundant_psu: false
+      typical_w: 35
+      max_w: 42
+    ratings:
+      library_category: console
+      supply_type: VDC
+      nominal_voltage_v: 24
+      power_supplies: 1
+      power_basis: computed
+      power_note: 'Datasheet: power consumption 35 W + 20%; the maximum 42 W is 35 W x 1.2.'
+      supply_ok_125vdc: false
+      supply_note: 24 V DC fits only a 24 V rail; on 125 V DC or 230 V AC the monitor runs from the included AC adapter (230 V AC).
+      purpose: Rack-mounted operator display for a cabinet; M94 treats a rack-mount monitor as a console part.
+      screen: 17" SXGA 1280 x 1024, 350 cd/m2, 5-wire resistive touch optional (-R3AE variant)
+    ports:
+    - VGA and DVI-D video input
+    dimensions_mm:
+      h: 354.8
+      w: 482
+      d: 63.9
+    weight_kg: 9.25
+    mounting: Panel, wall, desktop, VESA arm and 19-inch rackmount (8U pre-drilled holes, direct rack mounting)
+    operating_temp_c:
+      min: -20
+      max: 60
+    certifications:
+    - BSMI
+    - CCC
+    - CE
+    - FCC Class A
+    - UL
+    - IP65 front panel
+    ordering_code_decoded:
+      FPM-3171G-X0AE: 17" SXGA WT industrial monitor with VGA and DVI, no touchscreen
+      FPM-3171G-R3AE: same with resistive touchscreen (combo)
+    datasheet_url: https://www.l-trondirect.com/image/data/advantech/datasheets/FPM-3171G-R3AE.pdf
+    notes: 'Datasheet last updated 5 May 2015, read in full. An older catalogue gives 23 W for the same model;
+      the 2015 sheet is recorded. The unit is 354.8 mm high (8U), recorded as height_u 8 from the sheet''s
+      title "8U Rackmount".'
+    mounting_kind: rack
+    height_u: 8
+    inrush_basis: not_given
+    inrush_note: The datasheet (2015) gives no inrush current.
+  alternatives: []
+  sources:
+  - https://www.l-trondirect.com/image/data/advantech/datasheets/FPM-3171G-R3AE.pdf
+- part_id: HP-LJ-M404DN
+  kind: device
+  description: Black and white laser printer, A4, duplex, Gigabit Ethernet, 220-240 V AC model
+  make: HP
+  verified: confirmed
+  datasheet:
+    full_name: HP LaserJet Pro M404dn (W1A53A)
+    manufacturer: HP Inc.
+    summary: Desk laser printer, Gigabit Ethernet and USB, internal power supply; the 220-240 V version is
+      a separate part number (not dual voltage).
+    power:
+      input: 220 to 240 VAC (+/- 10%), 50/60 Hz (+/- 2 Hz); the 110 to 127 VAC model has another part number
+      redundant_psu: false
+      typical_w: 5.5
+      max_w: 495
+    ratings:
+      library_category: peripheral
+      supply_type: VAC
+      nominal_voltage_v: 230
+      power_supplies: 1
+      power_basis: datasheet_max
+      power_note: '495 W active printing, 5.5 W ready, 0.5 W sleep, 0.5 W auto off with wake on LAN, 0.05 W manual off (HP spec sheet).'
+      printing_w: 495
+      ready_w: 5.5
+      supply_ok_125vdc: false
+      purpose: Report and drawing printout in a control room; a desk part, never placed in a generated cabinet.
+    ports:
+    - 1 x Hi-Speed USB 2.0, 1 x host USB at the rear, 10/100/1000BASE-T Ethernet
+    dimensions_mm:
+      h: 216
+      w: 381
+      d: 357
+    weight_kg: 8.56
+    mounting: Desk
+    operating_temp_c:
+      min: 15
+      max: 32.5
+    datasheet_url: https://pcb.inc.hp.com/dc/api/spec-sheet/ww-en/19203838/pdf/W1A53A.pdf
+    product_url: https://www.hp.com/za/en/printers/product-details/product-specifications/19203838
+    notes: 'HP spec sheet W1A53A, read in full. Operating temperature 15 to 32.5 C (recommended 17 to 25 C).
+      Dimensions are the sheet''s 381 x 357 x 216 mm (W x D x H), trays closed. The active-printing figure is
+      a peak and does not belong in a continuous heat load.'
+    mounting_kind: external
+    height_u: 0
+    inrush_basis: not_given
+    inrush_note: The spec sheet gives no inrush current.
+  alternatives: []
+  sources:
+  - https://pcb.inc.hp.com/dc/api/spec-sheet/ww-en/19203838/pdf/W1A53A.pdf
+- part_id: PANDUIT-DP24688TGY
+  kind: device
+  description: 24-port Category 6 flat patch panel, 1U, 110 punchdown, unshielded
+  make: Panduit
+  verified: confirmed
+  datasheet:
+    full_name: Panduit DP24688TGY, DP6 PLUS 24-port flat Category 6 patch panel with 24 RJ45 8-position 8-wire ports
+    manufacturer: Panduit Corp.
+    summary: 1U 19-inch Category 6 patch panel, 24 RJ45 ports with 110 punchdown back and retention caps, for
+      4-pair 22 to 26 AWG 100 ohm cable, T568A and T568B labels, PoE (802.3af, 802.3at) capable.
+    ratings:
+      library_category: patch_panel
+      supply_type: none
+      power_supplies: 0
+      purpose: Copper patching for IED and switch ports in the cabinet; Category 6, ANSI/TIA-568-C.2 and ISO 11801 Class E.
+      standards:
+      - ANSI/TIA-568-C.2 Category 6
+      - ISO 11801 Class E
+      - IEEE 802.3af and 802.3at PoE
+      port_count: 24
+      media: Cat6 UTP RJ45
+    ports:
+    - 24 x RJ45 8-position 8-wire (110 punchdown termination)
+    rack_units: 1
+    mounting: 19-inch rack (23-inch with an optional bracket); M6 and #12-24 screws included
+    datasheet_url: https://www.farnell.com/datasheets/1765575.pdf
+    notes: 'Panduit catalogue page "DP6 PLUS UTP Patch Panels" (Farnell copy): DP24688TGY lists 24-port,
+      Category 6, 1 rack space (1.75 in). The angled sibling DPA24688TGY (Farnell datasheet 3982946) states
+      operating temperature -10 to 65 C and a 4.75 in deep angled body; those figures are not claimed for
+      the flat panel. Dimensions of the flat panel were not read.'
+    mounting_kind: rack
+    height_u: 1
+    height_note: 1 rack space (1.75 in, 44.45 mm) per the catalogue page
+  alternatives: []
+  sources:
+  - https://www.farnell.com/datasheets/1765575.pdf
+- part_id: PATCH-RJ45-2M
+  kind: device
+  description: Category 6 UTP RJ45 patch cord, 28 AWG, blue, 2 m
+  make: Panduit
+  verified: partial
+  datasheet:
+    full_name: Panduit TX6 PLUS UTP28SP2MBU, Category 6 UTP patch cord, 28 AWG, 2 m, blue
+    manufacturer: Panduit Corp.
+    summary: Category 6 UTP copper patch cord with a modular plug each end, for IED to switch or patch panel links
+      inside a cabinet (2 m).
+    ratings:
+      library_category: cable
+      supply_type: none
+      media: Cat6 UTP
+      connector: RJ45 to RJ45
+      length_m: 2
+      awg: 28
+      jacket_colour: blue
+      jacket: CM and LSZH (search result of the Panduit product page)
+    datasheet_url: https://panduit.com/asean/en/products/copper-systems/patch-cords-accessories/patch-cords/utp28sp2mbu.html
+    notes: 'The code UTP28SP2MBU is the title of Panduit''s product page and is listed by distributors, with
+      the text "TX6 PLUS UTP patch cord in metric lengths, 2 m, blue". The page''s data fields did not render
+      in the fetch tool (they showed template placeholders), and the specification sheet C-COUTP28SP could
+      not be fetched, so the jacket rating and the operating temperature (-10 to 75 C in a search summary)
+      are not recorded as facts. A passive part: no power.'
+    mounting_kind: external
+    height_u: 0
+    height_note: Cable
+  alternatives: []
+  sources:
+  - https://panduit.com/asean/en/products/copper-systems/patch-cords-accessories/patch-cords/utp28sp2mbu.html
+- part_id: PATCH-RJ45-5M
+  kind: device
+  description: Category 6 UTP RJ45 patch cord, 28 AWG, blue, 5 m
+  make: Panduit
+  verified: partial
+  datasheet:
+    full_name: Panduit TX6 PLUS UTP28SP5MBU, Category 6 UTP patch cord, 28 AWG, 5 m, blue
+    manufacturer: Panduit Corp.
+    summary: Category 6 UTP copper patch cord with a modular plug each end, for links between cabinets (5 m).
+    ratings:
+      library_category: cable
+      supply_type: none
+      media: Cat6 UTP
+      connector: RJ45 to RJ45
+      length_m: 5
+      awg: 28
+      jacket_colour: blue
+    datasheet_url: https://panduit.com/asean/en/products/copper-systems/patch-cords-accessories/patch-cords/utp28sp5mbu.html
+    notes: 'The 5 m code UTP28SP5MBU comes from a search summary that cites a Panduit datasheet naming it as the
+      5 meter blue cord of the TX6 28 AWG Category 6 family; the Panduit page title for the 5 m cord reads
+      "TX6 PLUS UTP patch cord in metric lengths" and its data fields did not render. Treated as seen on the
+      manufacturer''s page title only, hence partial. A passive part: no power.'
+    mounting_kind: external
+    height_u: 0
+    height_note: Cable
+  alternatives: []
+  sources:
+  - https://panduit.com/asean/en/products/copper-systems/patch-cords-accessories/patch-cords/utp28sp5mbu.html
+- part_id: IR8340-K9
+  kind: device
+  description: Rugged station router, 2RU 19-inch, 14 Gigabit ports, high-range AC/DC supply (88-300 V DC), IEC 61850-3
+  make: Cisco
+  verified: partial
+  datasheet:
+    full_name: Cisco Catalyst IR8340 Rugged Router (IR8340-K9) with PWR-RGD-AC-DC power supply
+    manufacturer: Cisco Systems, Inc.
+    summary: Modular rugged layer 3 router with 2 combo WAN and 12 LAN Gigabit ports, four module slots (2 NIM,
+      2 PIM), substation hardening for IEC 61850-3 and IEEE 1613, rack-mount kit included.
+    power:
+      input: 'PWR-RGD-AC-DC: 100-250 VDC (88-300 VDC) or 100-240 VAC (85-264 VAC), 150 W; PWR-RGD-AC-DC-250: same input, 250 W; PWR-RGD-LOW-DC: 24-60 VDC (18-75 VDC)'
+      redundant_psu: true
+      typical_w: 67.5
+    ratings:
+      library_category: network_switch
+      supply_type: VDC
+      nominal_voltage_v: 125
+      power_supplies: 2
+      power_basis: datasheet_typical
+      power_note: 'The SKU line reads "67.5 base watts": the base chassis without modules, not a maximum. The
+        data sheet gives no maximum for the loaded router; the supplies are 150 W or 250 W modules. The
+        number of supply slots is not stated; dual power supply is described as the default.'
+      supply_ok_125vdc: true
+      purpose: Layer 3 station router joining the substation LAN to the WAN, with routing, IPsec and cellular modules.
+      standards:
+      - IEC 61850-3
+      - IEEE 1613
+      layer: 3
+    ports:
+    - 'WAN: 2 x combo (RJ45 or SFP) Gigabit Ethernet'
+    - 'LAN: 12 x 1GE, 4 x RJ45, 4 x combo (RJ45 or SFP), 4 x SFP'
+    dimensions_mm:
+      h: 88.9
+      w: 438.2
+      d: 381
+    rack_units: 2
+    weight_kg: 9.52
+    mounting: 19-inch rack, rack-mount kit included (2 RU)
+    operating_temp_c:
+      min: -40
+      max: 60
+    certifications:
+    - IEC 61850-3
+    - IEEE 1613
+    ordering_code_decoded:
+      IR8340-K9: chassis SKU
+      PWR-RGD-AC-DC: high-range AC/DC supply, 150 W
+    datasheet_url: https://www.cisco.com/c/en/us/products/collateral/routers/catalyst-ir8300-rugged-series-router/nb-06-cat-ir8340-rugged-ser-rout-ds-cte-en.html
+    notes: 'Cisco IR8300 data sheet Tables 2, 3 and 10. The data sheet gives -40 to 60 C continuous operation.
+      The supply is ordered as a separate SKU, so the ordering code is the chassis plus PWR-RGD-AC-DC; the
+      combination was not seen as one line. No inrush figure is published. The 4 + 4 + 2 combo ports share
+      cages: 6 combo ports are counted as SFP slots below, so the 14 physical ports are 4 RJ45 plus 10 cages.'
+    mounting_kind: rack
+    height_u: 2
+    input_v_min: 88
+    input_v_max: 300
+    inrush_basis: not_given
+    inrush_note: The data sheet gives no inrush current.
+    port_groups:
+    - ports: LAN RJ45
+      count: 4
+      speed: 1G
+      media: RJ45
+      kind: fixed
+      usable_for: ied
+    - ports: LAN SFP and LAN combo
+      count: 8
+      speed: 1G
+      media: SFP
+      kind: sfp_slot
+      usable_for: any
+      note: 4 SFP cages and 4 combo ports (RJ45 or SFP, one at a time)
+    - ports: WAN combo
+      count: 2
+      speed: 1G
+      media: SFP
+      kind: sfp_slot
+      usable_for: uplink
+      note: Combo ports (RJ45 or SFP, one at a time)
+  alternatives: []
+  sources:
+  - https://www.cisco.com/c/en/us/products/collateral/routers/catalyst-ir8300-rugged-series-router/nb-06-cat-ir8340-rugged-ser-rout-ds-cte-en.html

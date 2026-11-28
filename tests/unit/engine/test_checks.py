@@ -603,7 +603,7 @@ def test_part_outside_vendor_list_warns() -> None:
         {"key": "avl", "name": "Client AVL", "makes": ["Siemens"], "brands": {"mcb": ["abb"]}}
     )
     lib = library(switch("L2", "L2"))
-    items = vendor_list_checks({"L2"}, CatalogueChoice(mcb="schneider"), lib, avl)
+    items = vendor_list_checks({"L2": ()}, CatalogueChoice(mcb="schneider"), lib, avl)
     assert [(i.check, i.status, i.subject) for i in items] == [
         ("vendor_list", CheckStatus.WARN, "L2"),
         ("vendor_list", CheckStatus.WARN, "mcb"),
@@ -619,13 +619,13 @@ def test_obsolete_part_names_successor() -> None:
         {**switch("OLD", "L2"), "state": "obsolete", "successor": "L2"},
         {**switch("NEW", "L2"), "state": "draft"},
     )
-    items = part_state_checks({"OLD", "NEW", "L2"}, lib)
+    items = part_state_checks({"OLD": (), "NEW": (), "L2": ()}, lib)
     assert [(i.subject, i.status) for i in items] == [
         ("NEW", CheckStatus.WARN),
         ("OLD", CheckStatus.WARN),
     ]
     assert "draft" in items[0].message
-    assert "replaced by L2" in items[1].message
+    assert "replaced by Ruggedcom L2" in items[1].message
 
 
 def test_check_report_warns_by_the_design_basis_vendor_list() -> None:
@@ -640,7 +640,7 @@ def test_check_report_warns_by_the_design_basis_vendor_list() -> None:
 
     example = Path(__file__).resolve().parents[3] / "examples" / "substations" / "gis01"
     loaded = load_substation(example / "substation.yaml")
-    avl = VendorList(key="avl", name="Client AVL", makes=["Ruggedcom"], parts_allowed=[])
+    avl = VendorList(key="avl", name="Client AVL", makes=["Siemens"], parts_allowed=[])
     project = loaded.project.model_copy(update={"vendor_lists": [avl]})
     substation = loaded.substation.model_copy(
         update={"design_basis": DesignBasis(vendor_list="avl")}
@@ -648,10 +648,108 @@ def test_check_report_warns_by_the_design_basis_vendor_list() -> None:
     with_list = replace(loaded, project=project, substation=substation)
     items = check_report(with_list, build(with_list)).items
     flagged = {i.subject for i in items if i.check == "vendor_list"}
-    assert "SEL-2488" in flagged  # a SEL part on a Ruggedcom-only list
+    assert "SEL-2488" in flagged  # a SEL part on a Siemens-only list
     assert "RST2228-L2" not in flagged
     plain = check_report(loaded, build(loaded)).items
     assert not [i for i in plain if i.check == "vendor_list"]
+
+
+def _example() -> Any:
+    from pathlib import Path
+
+    from bomgen.io.loader import load_substation
+
+    example = Path(__file__).resolve().parents[3] / "examples" / "substations" / "gis01"
+    return load_substation(example / "substation.yaml")
+
+
+def _with_vendor_list(loaded: Any, makes: list[str]) -> Any:
+    from dataclasses import replace
+
+    from bomgen.models.project import VendorList
+    from bomgen.models.substation import DesignBasis
+
+    avl = VendorList(key="avl", name="Client AVL", makes=makes)
+    project = loaded.project.model_copy(update={"vendor_lists": [avl]})
+    basis = DesignBasis(vendor_list="avl")
+    substation = loaded.substation.model_copy(update={"design_basis": basis})
+    return replace(loaded, project=project, substation=substation)
+
+
+def _tables(result: Any) -> list[Any]:
+    return [*result.panels, *([result.loose] if result.loose else [])]
+
+
+def _bom_part_ids(result: Any) -> set[str]:
+    return {line.part_id for table in _tables(result) for line in table.lines if line.part_id}
+
+
+def test_vendor_list_and_lifecycle_checks_cover_every_part_on_the_built_bom() -> None:
+    from dataclasses import replace
+
+    from bomgen.checks import bom_parts, check_report
+    from bomgen.engine.pipeline import build
+
+    loaded = _example()
+    result = build(loaded)
+    on_bom = _bom_part_ids(result)
+    assert len(on_bom) == 51
+    assert set(bom_parts(_tables(result))) == on_bom
+    # A vendor list naming one make nobody uses flags every part the BOM carries.
+    with_list = _with_vendor_list(loaded, ["Nobody"])
+    flagged = {
+        i.subject
+        for i in check_report(with_list, build(with_list)).items
+        if i.check == "vendor_list" and i.subject in on_bom
+    }
+    assert flagged == on_bom
+    # Every part a draft: the lifecycle check names every part the BOM carries.
+    devices = [d.model_copy(update={"state": "draft"}) for d in loaded.library.devices]
+    drafts = replace(loaded, library=loaded.library.model_copy(update={"devices": devices}))
+    states = {
+        i.subject for i in check_report(drafts, build(drafts)).items if i.check == "part_state"
+    }
+    assert states == on_bom
+
+
+def test_an_obsolete_sfp_on_the_bom_warns_naming_its_successor() -> None:
+    from dataclasses import replace
+
+    from bomgen.checks import check_report
+    from bomgen.engine.pipeline import build
+
+    loaded = _example()
+    update = {"state": "obsolete", "successor": "SFP-1G-LX-SM"}
+    devices = [
+        d.model_copy(update=update) if d.part_id == "SFP-1G-SX-MM" else d
+        for d in loaded.library.devices
+    ]
+    old = replace(loaded, library=loaded.library.model_copy(update={"devices": devices}))
+    (item,) = [i for i in check_report(old, build(old)).items if i.check == "part_state"]
+    assert (item.status, item.subject) == (CheckStatus.WARN, "SFP-1G-SX-MM")
+    assert item.message.startswith(
+        "Siemens 6GK6000-8FG51-0AA0 is obsolete; replaced by Siemens 6GK6000-8FG52-0AA0"
+    )
+    assert "L2-ESW-A01 SFP (MM)" in item.message
+    assert "L1-ESW-B11 to B16 SFP (MM)" in item.message
+
+
+def test_a_housekeeping_part_off_the_vendor_list_warns() -> None:
+    from bomgen.checks import check_report
+    from bomgen.engine.pipeline import build
+
+    loaded = _example()
+    makes = {loaded.library.get(p).make for p in _bom_part_ids(build(loaded))} - {"Rittal"}
+    with_list = _with_vendor_list(loaded, sorted(m for m in makes if m))
+    items = [i for i in check_report(with_list, build(with_list)).items if i.check == "vendor_list"]
+    part = loaded.library.get
+    by_part = {i.subject: i for i in items if part(i.subject or "") and part(i.subject).make}
+    assert set(by_part) == {"SK3110-TH", "SK3238-FILTER", "SK3243-FAN", "SZ2500-LAMP"}
+    fan = by_part["SK3243-FAN"]
+    assert fan.status is CheckStatus.WARN
+    assert fan.message.startswith("Rittal SK 3243.100 is not on Client AVL")
+    assert "PSA1-FAN-1,2" in fan.message
+    assert "SK3243-FAN" not in fan.message
 
 
 # -- Accepted warnings (ADR 0036, plan M66) --

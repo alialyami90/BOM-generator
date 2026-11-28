@@ -659,7 +659,7 @@ def test_generate_preview_is_disabled_while_parts_has_changes() -> None:
         'PF.dirty() ? `<button class="btn btn--secondary" disabled title="Save your changes first."'
         in js
     )
-    assert "href=\"#/device-preview\">${icon('elevation')}Generate preview</a>" in js
+    assert "href=\"#/device-preview\">${icon('elevation')}Show panel layout</a>" in js
 
 
 def test_an_empty_category_shows_a_line_not_an_empty_dropdown() -> None:
@@ -686,7 +686,7 @@ def test_network_rows_have_a_cable_manager_switch_written_through_its_endpoint()
     assert "${r.cable_manager ? " in js  # network rows only
 
 
-# -- Device preview (plan M24; docs/ui/screens.md "Device preview") ---------------------------
+# -- Panel layout (plan M24; docs/ui/screens.md "Panel layout") -------------------------------
 
 
 def test_board_and_preview_load_the_shared_drag_helper() -> None:
@@ -719,7 +719,7 @@ def test_device_preview_draws_only_what_the_engine_gives() -> None:
 def test_device_preview_rail_item_follows_parts() -> None:
     ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
     parts = ui.index("navItem('#/parts'")
-    preview = ui.index("navItem('#/device-preview', 'elevation', 'Device preview'")
+    preview = ui.index("navItem('#/device-preview', 'elevation', 'Panel layout'")
     assert parts < preview < ui.index("navItem('#/panels'")
     assert "!ns || noParts()" in ui
     index = (UI_DIR / "index.html").read_text(encoding="utf-8")
@@ -752,6 +752,194 @@ def test_device_preview_shows_the_ac_branch_mcb_like_any_other() -> None:
     """ADR 0025: AC units have their own branch MCB, so no AC-only dash."""
     js = (UI_DIR / "screens-device-preview.js").read_text(encoding="utf-8")
     assert "AC devices have no branch MCB" not in js
+
+
+def _layout_page(generated: bool, issues: list[dict[str, object]]) -> dict[str, object]:
+    """A device_preview reply with two empty panels, as the bridge returns it."""
+    panel: dict[str, object] = {"used_u": 20, "overflow_u": 0, "base_frame_mm": None, "units": []}
+    return {
+        "problems": [],
+        "reason": None,
+        "generated": generated,
+        "panel_files": 2,
+        "overrides": [],
+        "removed": [],
+        "waist_u": 15,
+        "waist_height_mm": 1000,
+        "rack_start_mm": 100,
+        "capacity_u": 32,
+        "enclosure_u": 42,
+        "panels": [
+            panel | {"panel_id": "psa1", "name": "PSA Cabinet - 001", "number": 1, "side": "a"},
+            panel | {"panel_id": "psa2", "name": "PSA Cabinet - 002", "number": 2, "side": "b"},
+        ],
+        "issues": issues,
+    }
+
+
+def _layout_screen(page: dict[str, object], tmp_path: Path) -> str:
+    """Draws the Panel layout screen in node for one device_preview reply."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    script = tmp_path / "layout.js"
+    script.write_text(
+        "const document = { addEventListener: () => {} }, SCREENS = {}, ACTIONS = {};\n"
+        'const icon = (n) => `<svg data-icon="${n}"></svg>`;\n'
+        "const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')"
+        ".replace(/\"/g, '&quot;');\n"
+        "const S = { backend: 'yes', project: { file: 'p.yaml', real: true }, sub: 'gis01' };\n"
+        "const App = { esc, S, ACTIONS, SCREENS, toast: () => {}, go: () => {},\n"
+        "  $: () => null, $$: () => [], onDiskChange: () => {}, pointerDrag: () => {},\n"
+        "  fixButtons: () => '', render: () => {}, network: { reload: () => {} },\n"
+        "  route: () => ({ a: 'device-preview' }),\n"
+        "  banner: (k, html, act) =>\n"
+        "    `<div class=\"banner banner--${k}\">${html}${act || ''}</div>`,\n"
+        "  pageHead: (t, lede, act) => `<h1>${t}</h1><p>${lede}</p>${act || ''}` };\n"
+        f"const Bridge = {{ call: () => Promise.resolve({json.dumps(page)}) }};\n"
+        f"{DEVICE_PREVIEW.read_text(encoding='utf-8')}\n"
+        "SCREENS['device-preview']();\n"
+        "setTimeout(() => console.log(JSON.stringify(SCREENS['device-preview']())), 0);\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    return json.loads(run.stdout)  # type: ignore[no-any-return]
+
+
+OVERFLOW: dict[str, object] = {
+    "severity": "error",
+    "kind": "capacity",
+    "message": "panel 1 needs 35 U and has 32 U",
+    "panel": 1,
+}
+WARNING: dict[str, object] = {
+    "severity": "warning",
+    "kind": "check",
+    "message": "L1 switch: SEL SEL-2730M takes 7.05 A",
+    "device": "l1",
+}
+
+
+def test_g17_the_layout_box_is_titled_if_the_panels_were_laid_out_automatically(
+    tmp_path: Path,
+) -> None:
+    """states.md 6.4: a bordered section with an h2, not a banner, not an alert."""
+    html = _layout_screen(_layout_page(False, [OVERFLOW, WARNING]), tmp_path)
+    box = html[html.index('<section class="dp-trial"') : html.index("</section>")]
+    assert 'aria-labelledby="dp-trial-title"' in box
+    assert '<h2 id="dp-trial-title">If the panels were laid out automatically</h2>' in box
+    assert (
+        '<p class="dp-trial-lede">A trial layout built from Parts, not your panels.'
+        " The Checks screen covers the panels as they are saved.</p>"
+    ) in box
+    for absent in ("banner", 'role="alert"', "the checks", "check report", 'error"></svg>'):
+        assert absent not in box, absent
+    for absent in ("banner--bad", "banner--warn", "from the checks"):
+        assert absent not in html, absent
+
+
+def test_g17_the_box_rows_read_would_be_an_error_and_would_be_a_warning(
+    tmp_path: Path,
+) -> None:
+    """states.md 6.4: the info icon, no colour, the engine's sentence, then Go to the row."""
+    html = _layout_screen(_layout_page(False, [OVERFLOW, WARNING]), tmp_path)
+    box = html[html.index('<section class="dp-trial"') : html.index("</section>")]
+    rows = re.findall(r"<li>(.*?)</li>", box)
+    assert len(rows) == 2
+    assert rows[0].startswith('<svg data-icon="info"></svg><span>Would be an error: Panel 1')
+    assert "needs 35 U and has 32 U.</span>" in rows[0]
+    assert rows[1].startswith(
+        '<svg data-icon="info"></svg><span>Would be a warning: L1 switch: SEL SEL-2730M'
+    )
+    assert 'data-action="dp-goto" data-device="l1">Go to the row</button>' in rows[1]
+
+
+def test_g17_with_generated_panels_the_box_says_checks_lists_what_the_layout_writes(
+    tmp_path: Path,
+) -> None:
+    html = _layout_screen(_layout_page(True, [WARNING]), tmp_path)
+    assert (
+        '<p class="dp-trial-lede">A trial layout built from Parts, not your panels.'
+        " The panels are generated from Parts, so Checks lists what the layout would write.</p>"
+    ) in html
+
+
+def test_g17_no_box_when_the_trial_layout_has_no_problems(tmp_path: Path) -> None:
+    html = _layout_screen(_layout_page(False, []), tmp_path)
+    assert "dp-trial" not in html
+    assert "problem" not in html
+
+
+def test_g17_panel_headers_read_n_problems_see_above_or_no_problems(tmp_path: Path) -> None:
+    """states.md 6.4 and 8: the second line keeps the frames aligned."""
+    html = _layout_screen(_layout_page(False, [OVERFLOW, WARNING]), tmp_path)
+    first, second = html.split('data-panel="1"')[1].split('data-panel="2"')
+    assert '<svg data-icon="info"></svg>1 problem, see above' in first
+    assert '<span class="muted">No problems</span>' in second
+    assert "No errors" not in html
+    assert "error, see above" not in html
+
+
+def test_g17_the_box_feeds_nothing_into_the_rail_or_the_status_bar() -> None:
+    """states.md 6.4: no count outside the layout screen comes from the trial layout."""
+    for name in ("ui.js", "app.js", "screens-verify.js", "screens-projects.js"):
+        js = (UI_DIR / name).read_text(encoding="utf-8")
+        assert "App.devicePreview" not in js, name
+        assert "Bridge.call('device_preview'" not in js, name
+
+
+def test_g17_the_trial_box_is_a_hairline_section_on_surface() -> None:
+    """states.md 6.4: surface, hairline border, 4 px radius, no fill colour; text 12 px or more."""
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    box = re.search(r"^\.dp-trial \{([^}]*)\}", css, re.MULTILINE)
+    assert box is not None
+    rule = box.group(1)
+    assert "background: var(--color-surface);" in rule
+    assert "border: var(--border-hairline) solid var(--color-border);" in rule
+    assert "border-radius: var(--radius-md);" in rule
+    assert "danger" not in rule
+    assert "warning" not in rule
+
+
+def test_g17_the_screens_are_named_panel_layout_and_workbook_preview() -> None:
+    """states.md 8: the rail, titles, buttons and links; routes and icons keep their names."""
+    ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    assert "navItem('#/device-preview', 'elevation', 'Panel layout'," in ui
+    assert "navItem('#/preview', 'preview', 'Workbook preview'," in ui
+    layout = DEVICE_PREVIEW.read_text(encoding="utf-8")
+    assert "pageHead('Panel layout'," in layout
+    assert "Laying out the panels…" in layout
+    assert "<b>No panel layout.</b>" in layout
+    preview = (UI_DIR / "screens-preview.js").read_text(encoding="utf-8")
+    assert preview.count("pageHead('Workbook preview'") == 4
+    assert "<b>No workbook preview.</b>" in preview
+    editor = (UI_DIR / "screens-panel-editor.js").read_text(encoding="utf-8")
+    assert "${icon('preview')}Show in Workbook preview</a>" in editor
+    assert "where you place them on Panel layout or the board." in editor
+    assert 'href="#/device-preview">Open Panel layout</a>' in editor
+    assert "Move or pin them on Panel layout or the board." in editor
+    assert "${icon('elevation')}Show on Panel layout</button>" in editor
+    parts = PARTS.read_text(encoding="utf-8")
+    assert parts.count("${icon('elevation')}Show panel layout</") == 2
+    assert '<a href="#/preview">See it in Workbook preview</a>' in LOOSE.read_text(encoding="utf-8")
+    old = ("Device preview", "Generate preview", "Preview BOM", "Nothing to preview", "'Preview'")
+    for path in (UI_DIR / n for n in ("ui.js", "screens-device-preview.js", "screens-preview.js")):
+        text = path.read_text(encoding="utf-8")
+        assert [o for o in old if o in text] == [], path.name
+    for text in (editor, LOOSE.read_text(encoding="utf-8")):
+        assert "Device preview" not in text
+        assert "See it in Preview<" not in text
+    assert "Generate preview" not in parts
+
+
+def test_g17_the_readmes_use_the_new_screen_names() -> None:
+    readme = (REPO / "README.md").read_text(encoding="utf-8")
+    assert "Checks, Workbook preview and Build show" in readme
+    assert "Workbook preview tab" in readme
+    assert "the Panel layout page draws" in readme
+    assert "Device preview" not in readme
+    tests = (REPO / "tests" / "unit" / "README.md").read_text(encoding="utf-8")
+    assert "the panel layout: every generated unit" in tests
 
 
 def test_preview_shows_the_nameplates_sheet_after_loose_material() -> None:
@@ -982,7 +1170,7 @@ def test_the_panel_editor_writes_generated_panels_through_the_save_bar() -> None
     assert "Bridge.call('set_port_plan'" in editor
     assert "Bridge.call('panel_page'" in editor
     assert "Use the shared value" in editor
-    assert "Show on Device preview" in editor
+    assert "Show on Panel layout" in editor
     index = (UI_DIR / "index.html").read_text(encoding="utf-8")
     assert index.index('src="screens-panels.js"') < index.index('src="screens-panel-editor.js"')
 
@@ -1720,6 +1908,122 @@ def test_the_toasts_come_first_in_the_tab_order() -> None:
     assert html.index('id="toasts"') < html.index('class="skip"') < html.index('id="bar"')
 
 
+def _dialog_run(steps: str, tmp_path: Path) -> Any:
+    """Runs ui.js's ``dialog``, ``closeDialog`` and page-wide handlers in node on a stand-in
+    page. ``steps`` is JavaScript that sets ``parts`` (the dialog's first ``field``, its
+    ``primary`` button and its ``buttons``), calls ``dialog({})``, ``key(event)``, ``typed()``
+    and ``outside()`` and ends with ``out(value)``."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    js = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    overlay = js[js.index("  let lastFocus = null;") : js.index("  function toast(")]
+    events = js[js.index("  /* ---------- events ---------- */") : js.index("  ACTIONS.tab = ")]
+    scrim = next(line for line in js.splitlines() if line.startswith("  ACTIONS.scrim = "))
+    script = tmp_path / "dialog.js"
+    script.write_text(
+        "const listeners = {}, ACTIONS = {}, S = { dirty: false }, renderStatus = () => {};\n"
+        "let focused = 'page';\n"
+        "const item = (name, more = {}) => ({ name, inert: false, disabled: false,\n"
+        "  focus() { focused = name; }, click() { clicked.push(name); }, ...more });\n"
+        "const clicked = [], behind = [item('bar'), item('shell'), item('status')];\n"
+        "const ov = { innerHTML: '', dataset: {} };\n"
+        "let parts = { field: null, primary: null, buttons: [] };\n"
+        "const document = {\n"
+        "  get activeElement() { return item(focused); },\n"
+        "  addEventListener: (type, f) => (listeners[type] ||= []).push(f),\n"
+        "};\n"
+        "const $ = (sel) => {\n"
+        "  if (sel === '#overlay') return ov;\n"
+        "  if (!ov.innerHTML) return null;\n"
+        "  if (sel === '#overlay .dialog') return {};\n"
+        "  if (sel.includes('input')) return parts.field;\n"
+        "  if (sel.includes('.foot .btn--primary')) return parts.primary;\n"
+        "  return sel.includes('.btn') ? parts.buttons[0] || null : null;\n"
+        "};\n"
+        "const $$ = (sel) => (sel.includes('#bar') ? behind : []);\n"
+        f"{overlay}\n{events}\n{scrim}\n"
+        "const inside = (more) => ({ dataset: {}, closest: (sel) =>\n"
+        "  (sel === '#overlay' ? ov : null), ...more });\n"
+        "const fire = (type, event) => (listeners[type] || []).forEach((f) => f(event));\n"
+        "const key = (k, target) => fire('keydown', { key: k, target, preventDefault() {} });\n"
+        "const typed = () => fire('input', { target: inside({ tagName: 'INPUT' }) });\n"
+        "const outside = () => { const el = { tagName: 'DIV', dataset: { action: 'scrim' } };\n"
+        "  el.closest = () => el; fire('click', { target: el }); };\n"
+        "const out = (value) => console.log(JSON.stringify(value));\n"
+        f"{steps}\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, text=True, check=True)
+    return json.loads(run.stdout)
+
+
+FORM_DIALOG = (
+    "parts = { field: item('field'), primary: item('create'),\n"
+    "  buttons: [item('cancel'), item('create')] };\n"
+    "dialog({ title: 'New project', body: '', actions: '' });\n"
+)
+DELETE_DIALOG = (
+    "parts = { field: null, primary: null, buttons: [item('cancel'), item('delete')] };\n"
+    "dialog({ title: 'Delete this project?', body: '', actions: '' });\n"
+)
+
+
+def test_a_dialog_with_a_field_opens_with_the_caret_in_it(tmp_path: Path) -> None:
+    """Gap closure G4 (M109): New project, New substation and Rename start in the name field,
+    not on Cancel."""
+    assert _dialog_run(FORM_DIALOG + "out(focused);", tmp_path) == "field"
+
+
+def test_a_dialog_without_a_field_keeps_its_first_button_as_the_default(tmp_path: Path) -> None:
+    """Gap closure G4 (M109): a delete dialog still opens on Cancel."""
+    assert _dialog_run(DELETE_DIALOG + "out(focused);", tmp_path) == "cancel"
+
+
+def test_enter_in_a_dialog_field_presses_the_main_button(tmp_path: Path) -> None:
+    """Gap closure G4 (M109): Enter in a text field confirms; it does not in a text area, in a
+    field that took the key itself (the part picker's search), on a disabled main button or in
+    a dialog with no main button (a delete)."""
+    steps = (
+        FORM_DIALOG + "const text = inside({ tagName: 'INPUT', type: 'text' });\n"
+        "key('Enter', text); const pressed = clicked.length;\n"
+        "key('Enter', inside({ tagName: 'TEXTAREA' })); const area = clicked.length;\n"
+        "key('Enter', inside({ tagName: 'INPUT', type: 'checkbox' }));\n"
+        "const box = clicked.length;\n"
+        "fire('keydown', { key: 'Enter', target: text, defaultPrevented: true });\n"
+        "const taken = clicked.length;\n"
+        "parts.primary.disabled = true; key('Enter', text); const off = clicked.length;\n"
+        "closeDialog();\n" + DELETE_DIALOG + "key('Enter', text);\n"
+        "out([clicked[0], pressed, area, box, taken, off, clicked.length]);"
+    )
+    assert _dialog_run(steps, tmp_path) == ["create", 1, 1, 1, 1, 1, 1]
+
+
+def test_an_outside_click_closes_only_a_dialog_with_nothing_typed(tmp_path: Path) -> None:
+    """Gap closure G4 (M109): a click beside the dialog no longer throws away what was typed;
+    Escape and Cancel still close it."""
+    steps = (
+        FORM_DIALOG
+        + "outside(); const untouched = ov.innerHTML === '';\n"
+        + FORM_DIALOG
+        + "typed(); outside(); const kept = ov.innerHTML !== '';\n"
+        "key('Escape', inside({})); const escaped = ov.innerHTML === '';\n"
+        + FORM_DIALOG
+        + "outside(); out([untouched, kept, escaped, ov.innerHTML === '']);"
+    )
+    assert _dialog_run(steps, tmp_path) == [True, True, True, True]
+
+
+def test_the_page_behind_a_dialog_is_inert(tmp_path: Path) -> None:
+    """Gap closure G4 (M109): the bar, the page and the status bar cannot be reached while a
+    dialog is open, and are back when it closes with the focus where it was."""
+    steps = (
+        FORM_DIALOG + "const open = behind.map((el) => el.inert);\n"
+        "closeDialog(); out([open, behind.map((el) => el.inert)]);"
+    )
+    assert _dialog_run(steps, tmp_path) == [[True, True, True], [False, False, False]]
+
+
 def test_a_search_that_matches_an_alternative_shows_it(tmp_path: Path) -> None:
     parts = _shipped_library_rows()
 
@@ -1760,8 +2064,8 @@ def test_a_library_row_is_named_by_make_and_model_not_by_its_id(tmp_path: Path) 
 
     assert named == [
         ["SEL-2730M", "EXT switch"],
-        ['Ruggedcom <span class="muted">RST-2228</span>', "L2 switch"],
-        ['Ruggedcom <span class="muted">RST-2228</span>', "L1 switch"],
+        ['Siemens <span class="muted">RST-2228</span>', "L2 switch"],
+        ['Siemens <span class="muted">RST-2228</span>', "L1 switch"],
         ["SEL-3555", "Gateway"],
         ["SEL-3555", "RTAC"],
         # no make: its description leads, so the two 10 m cables differ
@@ -2049,9 +2353,11 @@ def test_the_library_detail_pane_shows_a_parts_function_tags(tmp_path: Path) -> 
     assert "<dd>${esc(catName(d.cat))}</dd>${tagRow(d)}<dt>Tag</dt>" in overview
 
 
-def _kit_section(page: dict[str, Any], own: bool, tmp_path: Path) -> str:
-    """The Cabinet housekeeping section's HTML for ``page``, from screens-panel-editor.js in
-    node, with the form helpers stubbed to bare controls."""
+def _kit_section(
+    page: dict[str, Any], own: bool, tmp_path: Path, call: str = "kitSection(page, 'all.', own)"
+) -> Any:
+    """The Cabinet housekeeping section's HTML for ``page`` (or what ``call`` gives), from
+    screens-panel-editor.js in node, with the form helpers stubbed to bare controls."""
     node = shutil.which("node")
     if node is None:
         pytest.skip("node is not installed")
@@ -2068,11 +2374,11 @@ def _kit_section(page: dict[str, Any], own: bool, tmp_path: Path) -> str:
         '`<option value="${v}">${t}</option>`).join("")}</select>`;\n'
         f"{js[js.index(start) : js.index(end)]}\n"
         f"const page = {json.dumps(page)}, own = {json.dumps(own)};\n"
-        "console.log(JSON.stringify(kitSection(page, 'all.', own)));\n",
+        f"console.log(JSON.stringify({call}));\n",
         encoding="utf-8",
     )
     run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
-    return json.loads(run.stdout)  # type: ignore[no-any-return]
+    return json.loads(run.stdout)
 
 
 def _socket_select(html: str) -> str:
@@ -2091,7 +2397,7 @@ def test_the_socket_is_picked_from_the_librarys_sockets(tmp_path: Path) -> None:
             "defaults": dict.fromkeys(
                 ("lamps", "fans", "thermostats_forced", "thermostats_natural", "filters"), 1
             ),
-            "roles": {"heater": True, "hygrostat": True, "smoke_detector": True},
+            "unavailable": {},
             "ratings": {},
             "sockets": [
                 {"part_id": "SOCKET-730076", "label": "Legrand 730076"},
@@ -2110,6 +2416,82 @@ def test_the_socket_is_picked_from_the_librarys_sockets(tmp_path: Path) -> None:
     page["options"] = [{"key": "housekeeping"} | kit | {"shared": {"socket": "SOCKET-B"}}]
     select = _socket_select(_kit_section(page, True, tmp_path))
     assert '<option value="">Shared: Schneider Lisse</option>' in select
+
+
+ADD_ONE = "Add one under Library \u203a Catalogues \u203a Housekeeping."
+
+
+def _kit_page(unavailable: dict[str, str]) -> dict[str, Any]:
+    return {
+        "panel": {"generated": False},
+        "options": [{"key": "housekeeping", "own": False, "value": {}, "shared": {}}],
+        "housekeeping": {
+            "defaults": dict.fromkeys(
+                ("lamps", "fans", "thermostats_forced", "thermostats_natural", "filters"), 1
+            ),
+            "unavailable": unavailable,
+            "ratings": {},
+            "sockets": [],
+            "socket_default": "SOCKET-730076",
+        },
+    }
+
+
+def _select(html: str, key: str) -> str:
+    select = html[html.index(f'<select id="{key}">') :]
+    return select[: select.index("</select>")]
+
+
+def test_a_housekeeping_part_the_library_lacks_is_offered_greyed_with_the_reason(
+    tmp_path: Path,
+) -> None:
+    """Plan M124: the heater and hygrostat stay on the form, their Yes greyed so it cannot be
+    chosen, and the page's reason is the help; with the parts, Yes is offered as before."""
+    lacking = {
+        "heater": "This library has no heater part",
+        "hygrostat": "This library has no hygrostat part",
+    }
+    html = _kit_section(_kit_page(lacking), False, tmp_path)
+
+    for role in ("heater", "hygrostat"):
+        select = _select(html, f"hk.all.{role}")
+        assert '<option value="true" disabled>Yes</option>' in select
+        assert '<option value="false">No</option>' in select
+        assert f"This library has no {role} part." in html
+    assert ADD_ONE in html
+
+    html = _kit_section(_kit_page({}), False, tmp_path)
+    assert "disabled" not in html
+    assert "This library has no" not in html
+    assert '<option value="true">Yes</option>' in _select(html, "hk.all.heater")
+    assert "Adds its row, its own breaker and its strips." in html
+
+
+def test_a_smoke_detector_the_library_lacks_cannot_be_supplied_with_the_panel(
+    tmp_path: Path,
+) -> None:
+    """Plan M124: Options offers "Supplied with the panel" greyed, with the page's reason, when
+    the library has no smoke detector part; which parts are lacking is the page's, never the
+    screen's."""
+    smoke = (
+        '<select id="o.all.smoke_detector"><option value="terminals">Terminals only</option>'
+        '<option value="supplied">Supplied with the panel</option></select>'
+    )
+    call = f"offer(page, 'smoke_detector', {json.dumps(smoke)}, '')"
+    lacking = {"smoke_detector": "This library has no smoke detector part"}
+
+    ctl, help_ = _kit_section(_kit_page(lacking), False, tmp_path, call)
+    assert '<option value="supplied" disabled>Supplied with the panel</option>' in ctl
+    assert '<option value="terminals">Terminals only</option>' in ctl
+    assert help_ == f"This library has no smoke detector part. {ADD_ONE}"
+    assert _kit_section(_kit_page({}), False, tmp_path, call) == [smoke, ""]
+
+    js = (UI_DIR / "screens-panel-editor.js").read_text(encoding="utf-8")
+    rows = js[js.index("  function options(p) {") : js.index("  /* ADR 0040: what the engine")]
+    assert "offer(p, k, opts ? choice(key, opts)" in rows
+    hand = js[js.index("  function handOptions(p) {") : js.index("  function options(p) {")]
+    assert "offer(p, k, Array.isArray(kind) ? choice(key" in hand
+    assert "This library has no" not in js  # the reason is the page's
 
 
 def test_design_basis_sets_the_nameplate_text_of_a_redbox_and_a_media_converter(

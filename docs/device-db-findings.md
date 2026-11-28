@@ -197,7 +197,9 @@ height, ports) and the MCB brand sets. Ali chose to keep the iC60N as the defaul
     licence listing the EDR-G9010 series). With that licence added to the code they would no longer be
     one orderable item. The record keeps the hardware code, because `examples/library.yaml` holds
     these alternatives and `test_device_db_tools` requires the two to match; the IPS licence SKU is
-    still not confirmed.
+    still not confirmed. *Changed 2026-11-28 (Ali's Q98 (a)):* the high tier's code adds the
+    licence, `EDR-G9010-VPN-2MGSFP-HV-T + LIC-MXsecurity-NEW-XN-SR`, in the record and the example
+    library, so the two tiers are no longer one orderable item.
     *Defects found.* (a) and (b) were changed in the records and in `examples/library.yaml`
     together (`test_device_db_tools` requires the two to match), and (e) in `build.py`, by M93's
     library half (psa-devices 1.20.0). (a) `SEL-2241` high (CP-8050
@@ -211,7 +213,8 @@ height, ports) and the MCB brand sets. Ali chose to keep the iC60N as the defaul
     non-standard length is given at order). (d) The make "Ruggedcom" on the five RUGGEDCOM
     originals (RST2228 L2 and L1, the three SFPs) should be "Siemens", the make of the 30 other
     Siemens-family parts (RUGGEDCOM stays in the model name). Not changed here: the example
-    library, the golden values and a UI test
+    library, the golden values and a UI test (changed on 2026-11-28 after Ali's Q99 (a), with
+    ADR 0043: the five records, the example library and the golden MAKE cells read "Siemens")
     (`test_a_library_row_is_named_by_make_and_model_not_by_its_id`) read "Ruggedcom". (e) The tag "Rtac" (also "Sfp") came from
     `data/library/build.py` `_tags()` capitalising the category; it now reads "RTAC" (and "SFP",
     "GPS clock", "IO chassis"). That was a build.py change, not a record. Not confirmed: the
@@ -260,3 +263,19 @@ height, ports) and the MCB brand sets. Ali chose to keep the iC60N as the defaul
     operating temperature; none is invented. (i) The fibre count of the 20 loaded Hubbell FEUR
     shelves comes from the catalogue extract (VD-EL0009-007 p. 341, via the contractor CSV), not a
     re-read of the catalogue.
+36. **New device classes (plan M104, researched 2026-11-28).** Fifteen new records in
+    `new-class-parts.yaml` (Q112 (a), Q113 (a), M94). Things that disagree with the plan or the
+    library: (a) Advantech's console drawers (96KVM-R17V1C) take 100-240 V AC only; the 125 V DC
+    option is Austin Hughes' (F1417, F1417-801K), listed as "DC power 12/24/48/125/250 V" with no
+    ordering suffix, input range or power figure, so those two records are `partial`. (b) The SEL-3610
+    ordering sheet's part number grid could not be decoded, so no full code is recorded. (c) The Moxa
+    NPort 6650-16-HV-T power (17.6 W) is computed from a series-level current row, not a figure for the
+    model. (d) The Siemens IPC847E (6AG4114-3GQ02-0XX0) data sheet gives no power consumption, so it is
+    not recorded; the SEL-3360E (48 W typical, 157 W cold start) is. (e) The Cisco IR8340 data sheet gives
+    "67.5 base watts" for the chassis only and no maximum. (f) The Panduit patch cord pages
+    (UTP28SP2MBU, UTP28SP5MBU) did not render their data fields in the fetch tool; the cords are
+    `partial`. (g) The Advantech FPM-3171G has two datasheet figures: 23 W (2013 catalogue) and
+    35 W + 20 % (2015 sheet, recorded). (h) Not recorded: a second substation gateway or RTU family
+    (class 3; Hitachi Energy RTU500 and Siemens SICAM A8000 datasheets gave no usable power and mounting
+    figures), RedBox and media converter of a second and third make (class 7; Siemens RSG907R power not
+    found), and the DC/DC converter and inverter of class 10.
