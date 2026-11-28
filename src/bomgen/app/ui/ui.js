@@ -105,16 +105,25 @@
     first && first.focus();
   }
   function closeDialog() { const ov = $('#overlay'); ov.innerHTML = ''; delete ov.dataset.typed; $$(BEHIND).forEach((el) => { el.inert = false; }); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+  /* The toasts' lane (polish-v07 L1.13): at most three at once, the oldest that is not an error going first; and
+     the end of the page scrolls clear of them, as #main is padded by what the stack covers of it. */
+  function toastLane() {
+    const box = $('#toasts'), main = $('#main'), all = [...box.querySelectorAll('.toast')];
+    if (all.length > 3) (all.find((x) => x.getAttribute('role') !== 'alert') || all[0]).remove();
+    const over = box.querySelectorAll('.toast').length ? main.getBoundingClientRect().bottom - box.getBoundingClientRect().top : 0;
+    main.style.paddingBottom = over > 0 ? `${Math.ceil(over) + 24}px` : '';
+  }
   function toast(text, ic = 'check', undo = null) {
     const sticky = ic === 'error';  // an error stays until it is dismissed (plan G3)
     const t = document.createElement('div'); t.className = 'toast'; if (sticky) t.setAttribute('role', 'alert');
     t.innerHTML = `${icon(ic)}<span>${esc(text)}</span>${undo ? '<button class="toast-btn" data-toast-undo>Undo</button>' : ''}${sticky ? `<button class="toast-btn toast-btn--close" data-toast-close aria-label="Dismiss">${icon('x')}</button>` : ''}`;
-    if (undo) t.querySelector('[data-toast-undo]').addEventListener('click', () => { undo(); t.remove(); });
-    $('#toasts').appendChild(t);
-    if (sticky) { t.querySelector('[data-toast-close]').addEventListener('click', () => t.remove()); return; }
+    const gone = () => { t.remove(); toastLane(); };
+    if (undo) t.querySelector('[data-toast-undo]').addEventListener('click', () => { undo(); gone(); });
+    $('#toasts').appendChild(t); toastLane();
+    if (sticky) { t.querySelector('[data-toast-close]').addEventListener('click', gone); return; }
     // the others go by themselves; the time left is kept while the pointer or the focus is on the toast
     let left = undo ? 8000 : 3600, since = 0, timer = null;
-    const run = () => { if (timer === null) { since = Date.now(); timer = setTimeout(() => t.remove(), left); } };
+    const run = () => { if (timer === null) { since = Date.now(); timer = setTimeout(gone, left); } };
     const hold = () => { if (timer !== null) { clearTimeout(timer); timer = null; left -= Date.now() - since; } };
     const free = (e) => { if (!t.matches(':hover') && !t.contains(e.type === 'focusout' ? e.relatedTarget : document.activeElement)) run(); };
     t.addEventListener('mouseenter', hold); t.addEventListener('focusin', hold);
@@ -136,7 +145,7 @@
   function renderBar() {
     const p = curProject(), s = curSub();
     $('#bar').innerHTML = `
-      <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>BOM Generator</div>
+      <div class="brand"><span class="brand-mark" aria-hidden="true">${"<i></i>".repeat(6)}</span>BOM Generator</div>
       ${hasProject() ? `<span class="bar-divider"></span><div class="bar-project"><b title="${esc(p.name)}">${esc(p.name)}</b><span>${s ? esc(s.name) : 'No substation open'}</span></div>` : ''}
       <div class="bar-spacer"></div>
       <a class="bar-btn" href="#/library" aria-label="Device library ${S.backend !== 'yes' ? 'unknown' : S.firstRun ? 'not installed' : noActive() ? 'needs attention' : esc(lib().name + ' ' + lib().version)}">
@@ -171,12 +180,12 @@
       ${np ? `<div class="nav-group">Project</div>
       ${navItem('#/project', 'project', esc(p.name), projTail, p.status === 'bad' ? 'bad' : p.status === 'warn' ? 'warn' : 'ok', false, r === 'project', '', '', p.name)}
       <div class="nav-group">Substation</div>${switcher}${off ? '<div class="nav-why" id="nav-why">Choose a substation to open these pages.</div>' : ''}
-      ${navItem('#/settings', 'file', 'Settings', '', 'ok', off, r === 'settings')}
+      ${navItem('#/settings', 'sliders', 'Settings', '', 'ok', off, r === 'settings')}
       ${navItem('#/parts', 'parts', 'Parts', partsTail, partsTail ? (noParts() ? 'warn' : 'bad') : 'ok', off, r === 'parts')}
       ${navItem('#/device-preview', 'elevation', 'Panel layout', ns && noParts() ? 'Needs parts' : '', '', off || noParts(), r === 'device-preview')}
       ${navItem('#/panels', 'panels', 'Panels', ns ? esc(App.panelCount && App.panelCount() != null ? App.panelCount() : curSub().panels) : '', '', off, r === 'panels')}
       ${navItem('#/loose', 'pkg', 'Loose material', App.looseCount && App.looseCount() != null ? String(App.looseCount()) : '', '', off, r === 'loose')}
-      ${navItem('#/spares', 'shield', 'Spares', '', '', off, r === 'spares')}
+      ${navItem('#/spares', 'spares', 'Spares', '', '', off, r === 'spares')}
       <div class="nav-group">Verify and issue</div>
       ${navItem('#/checks', 'checks', 'Checks', rd ? `${mark(cic)}${cword}` : '', ccls || '', off, r === 'checks', checksTip, moved ? `${cword}. ${MOVED}` : checksTip)}
       ${navItem('#/preview', 'preview', 'Workbook preview', '', '', off, r === 'preview')}
