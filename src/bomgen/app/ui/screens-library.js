@@ -458,6 +458,8 @@
     Bridge.call('choose_file', 'bomlib').then((path) => { if (path) { IMP.path = path; review(false); } }).catch(fail);
   };
   ACTIONS['show-versions'] = () => { S.libTab = 'versions'; go('#/library/import'); };
+  /* M129: Home's library-update banner reviews the package the app ships, as Choose package… would. */
+  ACTIONS['lib-review-package'] = (el) => { IMP.path = el.dataset.path; S.libTab = 'import'; go('#/library/import'); review(false); };
   ACTIONS['import-cancel'] = () => { IMP.step = 'choose'; IMP.preview = null; App.render(); };
   ACTIONS['force-toggle'] = () => review(true);
   ACTIONS['force-off'] = () => review(false);

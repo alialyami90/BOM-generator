@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import sys
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -16,18 +17,25 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from bomgen import __version__
+from bomgen.app.launcher import BUNDLED_LIBRARY
+from bomgen.bundle.container import inspect_bundle
 from bomgen.io.errors import InputError, Issue
 from bomgen.io.fields import assumed_fields, document_users
 from bomgen.io.lifecycle import project_id_for, vendor_list_users
 from bomgen.io.loader import PROJECT_FILE, LoadedProject, load_project
 from bomgen.io.yaml_source import read_yaml
 from bomgen.library_store.errors import LibraryPackageError
+from bomgen.library_store.package import parse_manifest
 from bomgen.library_store.store import LibraryRef, LibraryStore, library_mismatch
+from bomgen.library_store.versions import Version
 from bomgen.models.library import DEFAULT_BRAND, CatalogueBrands, Library
 from bomgen.models.project import LayoutDefaults, Project, ProjectInfo
 
 RECENT_FILE = "recent-projects.json"
 MAX_RECENT = 50
+SETTINGS_FILE = "settings.json"  # the app's own settings, beside RECENT_FILE in the app home
+DISMISSED_UPDATES = "dismissed_library_updates"  # library name -> the shipped version dismissed
 
 
 class RecentProjects:
@@ -115,6 +123,81 @@ def library_note(project: Project, store: LibraryStore) -> str | None:
         return str(exc)
     recorded = LibraryRef(selection.name, selection.version)
     return library_mismatch(recorded, LibraryRef(selection.name, active) if active else None)
+
+
+def library_uses(project: Project, store: LibraryStore) -> str | None:
+    """The library version the project names, in words, when it is not the active one."""
+    selection = project.library
+    if selection.file is not None:
+        return None
+    try:
+        active = store.active_version(selection.name)
+    except LibraryPackageError:
+        return None  # library_note says why
+    named = f"{selection.name} {selection.version}"
+    if active is None:
+        return f"Uses {named}, which is not installed"
+    return None if active == selection.version else f"Uses {named}; {active} is installed"
+
+
+def shipped_package() -> Path:
+    """The library package the installed app ships, beside its exe (``{app}\\library``); the
+    first start installs it into an empty store (``launcher.install_bundled_library``)."""
+    return Path(sys.executable).parent / BUNDLED_LIBRARY
+
+
+def _settings(app_home: Path) -> dict[str, Any]:
+    try:
+        settings = json.loads((app_home / SETTINGS_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return settings if isinstance(settings, dict) else {}
+
+
+def shipped_library_update(
+    package: Path, store: LibraryStore, app_home: Path
+) -> dict[str, str] | None:
+    """What Home's library-update banner says: the shipped package's library and version and
+    the active version of that library, when the package is newer in the store's version
+    order and that version was not dismissed. None with no package (a development run), a
+    package that does not verify, no active version of that library, or one as new."""
+    if not package.is_file():
+        return None
+    inspection = inspect_bundle(
+        package, lambda raw: parse_manifest(raw, __version__), ".bomlib package"
+    )
+    shipped = inspection.manifest
+    if inspection.error is not None or shipped is None:
+        return None
+    try:
+        active = store.active_version(shipped.name)
+    except LibraryPackageError:
+        return None
+    if active is None or Version.parse(active) >= shipped.parsed_version:
+        return None
+    dismissed = _settings(app_home).get(DISMISSED_UPDATES)
+    if isinstance(dismissed, dict) and dismissed.get(shipped.name) == shipped.version:
+        return None
+    return {
+        "name": shipped.name,
+        "version": shipped.version,
+        "installed": active,
+        "file": str(package),
+    }
+
+
+def dismiss_library_update(app_home: Path, name: str, version: str) -> None:
+    """Remember that the banner was dismissed for this shipped version of ``name``."""
+    settings = _settings(app_home)
+    dismissed = settings.get(DISMISSED_UPDATES)
+    settings[DISMISSED_UPDATES] = (dismissed if isinstance(dismissed, dict) else {}) | {
+        name: version
+    }
+    file = app_home / SETTINGS_FILE
+    partial = file.with_name(f".{file.name}.partial")
+    app_home.mkdir(parents=True, exist_ok=True)
+    partial.write_text(json.dumps(settings, indent=2), encoding="utf-8")
+    os.replace(partial, file)
 
 
 def _changed(path: Path) -> datetime | None:
@@ -282,6 +365,7 @@ def summarize(project_file: Path, store: LibraryStore, *, details: bool = False)
                 "version": project.library.version,
                 "local_file": project.library.file is not None,
                 "note": note,
+                "uses": library_uses(project, store),
             }
             if project
             else None

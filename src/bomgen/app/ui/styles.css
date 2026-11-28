@@ -658,3 +658,6 @@ body.is-dragging-dev { user-select: none; }
 .db-section > .form, .db-section > .table-wrap { margin-top: var(--space-3); }
 .db-spares { max-width: 640px; }
 .db-pct { max-width: 140px; }
+/* Home and Project: the library the app ships and the one a project names (plan M129) */
+.home-banner { margin-bottom: var(--space-4); }
+.lib-uses { margin-top: var(--space-2); color: var(--color-warning); }

@@ -60,9 +60,12 @@ from bomgen.app.parts import parts_page, sfp_basis
 from bomgen.app.preview import preview_page
 from bomgen.app.projects import (
     RecentProjects,
+    dismiss_library_update,
     free_id,
     project_files,
     project_only,
+    shipped_library_update,
+    shipped_package,
     summarize,
 )
 from bomgen.app.spares import spares_page
@@ -737,6 +740,18 @@ class Api:
         return sorted(
             rows, key=lambda r: r["changed"] or datetime.min.replace(tzinfo=UTC), reverse=True
         )
+
+    @endpoint
+    def library_update(self) -> dict[str, str] | None:
+        """Home's library-update banner (plan M129): the library package the installed app
+        ships, when it is newer than the active version of that library; else None."""
+        store, home = self._library_store(), default_app_home(self._env)
+        return shipped_library_update(shipped_package(), store, home)
+
+    @endpoint
+    def dismiss_library_update(self, name: str, version: str) -> None:
+        """Hide the banner for this shipped version; another version ships it again."""
+        dismiss_library_update(default_app_home(self._env), name, version)
 
     @endpoint
     def open_project(self, project_file: str) -> dict[str, Any]:
