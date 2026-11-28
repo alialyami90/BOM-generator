@@ -74,7 +74,8 @@ path exists before relying on it.
   either. Don't move golden values without an ADR. Only Ali marks ADRs Accepted. Don't commit `.xlsx`.
   Don't force-push (LESSONS "Branch restart"). Don't bump the version outside a release PR (on main it
   publishes at once). Don't push tags.
-- Next free numbers: ADR 0044, Q114, milestone M106 (ADR 0043 is Q99's, the one make name). Handed out on 2026-11-27 for the library
+- Next free numbers: ADR 0044, Q119, milestone M125 (M106 to M124 are the gap closure's
+  must-do items, `plan.md` "Gap closure"; ADR 0043 is Q99's, the one make name). Handed out on 2026-11-27 for the library
   expansion: M101–M105 and Q110–Q113 (`plan.md` "M101–M105"). Handed out for M82–M94 (2026-11-11): ADR 0041
   to `parts-network` for M88, Q74–Q81 as `plan.md` section 6 lists them. Handed out for M70–M81
   (2026-11-04): ADR 0038 to

@@ -5,14 +5,17 @@ route form (`prototype/index.html#/…`). Components are in
 [`components.md`](components.md); the approved scope is in [`brief.md`](brief.md).
 **v0.2:** every value is editable; how values are saved, validated, created and deleted is in
 [`editing.md`](editing.md), which also lists every field. Where this file and `editing.md` differ on
-editing behaviour, `editing.md` is newer.
+editing behaviour, `editing.md` is newer. The words for a check, for readiness and for the two renamed
+screens (**Panel layout**, was Device preview; **Workbook preview**, was Preview; Ali, 2026-11-27) are in
+[`states.md`](states.md); where this file still says "Ready", "Flag" or an old screen name outside a
+heading, `states.md` wins.
 
 ## Map
 
 ```
 Home (all projects) ─ Project ─┬─ Overview · Substations · Documents · Backup and share
-                               └─ Substation ─ Settings · Parts · Device preview · Panels (board, list, panel editor) · Loose material
-Library (import, versions)         └─ Checks ─ Preview ─ Build        (each per substation)
+                               └─ Substation ─ Settings · Parts · Panel layout · Panels (board, list, panel editor) · Loose material
+Library (import, versions)         └─ Checks ─ Workbook preview ─ Build   (each per substation)
 ```
 
 A **project** holds the document register, the project information, shared
@@ -25,17 +28,17 @@ panels, checks and workbook. The first substation can be copied to start the nex
 | `#/project/<tab>` | Project | `info`, `substations`, `documents`, `share` |
 | `#/settings/<tab>` | Substation settings | Substation-only settings (general, documents used, output, constants, YAML) |
 | `#/parts` | Parts | IED count and topology, network fine tuning, one row per device type with its library part, part number and overrides, the catalogue brands (M22; `#/network` redirects here) |
-| `#/device-preview` | Device preview | Each device with its panel, rack position and MCBs, and a front view of each panel, before the workbook is built (M22) |
+| `#/device-preview` | Panel layout (was Device preview) | Each device with its panel, rack position and MCBs, and a front view of each panel, before the workbook is built (M22) |
 | `#/panels` | Panels | The Board and List views of the generated panels |
 | `#/panels/<id>/<tab>` | Panel editor | One cabinet; generated panels have editable enclosure, port plans, options and document, hand-written ones are fully editable |
 | `#/loose` | Loose material | The substation's own list of items not mounted in a cabinet, printed on its own sheet |
 | `#/library`, `#/library/import` | Library, Import and versions | Browse the installed devices; review and install a `.bomlib` |
-| `#/checks`, `#/preview/<sheet>`, `#/build` | Verify and issue | For the open substation |
+| `#/checks`, `#/preview/<sheet>`, `#/build` | Verify and issue (Checks, Workbook preview, Build) | For the open substation. The routes keep their names |
 
 The rail has three groups. Top: Home and Library, always reachable. **Project**:
 one item that opens the project page, with its status. **Substation**: a
-switcher (a select that lists the project's substations) over Settings, Parts, Device preview,
-Panels and Loose material, then **Verify and issue** (Checks, Preview, Build). The substation
+switcher (a select that lists the project's substations) over Settings, Parts, Panel layout,
+Panels and Loose material, then **Verify and issue** (Checks, Workbook preview, Build). The substation
 items are disabled until a substation is open.
 
 ## Primary flows
@@ -53,13 +56,13 @@ manual layout changes, build output or document numbers.
 
 **3. Open, fix, build.** Open a project → open a substation (Panels) → Checks
 shows the problem list → "Go to field" opens the screen that owns the field →
-fix → "Run checks again" → Preview → Build. Build is disabled while errors exist
+fix → the checks run again on save → Workbook preview → Build. Build is disabled while errors exist
 and says why. The project's document register is edited once, on the project
 page, and every substation's headers read from it.
 
 **4. Pick the parts, check the placement, adjust the panels.** Parts sets the IED count, topology, one
 library part per device type with this design's part number and overrides, and the network fine tuning;
-the layout engine places the devices in panels. **Generate preview** opens Device preview: each device's
+the layout engine places the devices in panels. **Show panel layout** (was *Generate preview*) opens Panel layout: each device's
 panel, rack position and MCBs, and a front view of each panel. The Panels board shows
 the result, and the engineer moves, deletes or resets (see Panels below). Each
 change is saved as an override and the layout runs again.
@@ -92,8 +95,11 @@ line. "Apply to form" is available only when the YAML is valid.
 - **New project:** a dialog with name, client, device library (default: the active one) and an
   optional first substation; the folder is shown, not asked for. Creating opens the new
   substation's Parts page.
-- **Behaviour:** a row opens the project page on Substations. Status uses the
-  same words as Checks (`Ready`, `2 errors`, `Library out of date`).
+- **Behaviour:** a row opens the project page on Substations. Status is the project's readiness in the
+  words of [`states.md`](states.md) section 4 (`Ready`, `Blocked`, `Do not issue`, `Partly checked`,
+  `Not checked`) as a badge, with its count line under it (`2 errors · 1 warning`). "Library out of
+  date" is no longer a status: it is one warning, named in the Library column. No row says `Ready`
+  for a substation whose checks have not run.
 - **States:** first run (steps list, "Install a library…" primary, the project
   actions disabled with an explanation); no projects yet; opened from a file.
 
@@ -105,7 +111,7 @@ line. "Apply to form" is available only when the YAML is valid.
   defaults** (power margin, spare ports, rack space kept free, spare DC and AC
   branches). A substation starts from these; the values it changes are marked
   in its own screens.
-- **Substations:** a table (name and folder, panels, last changed, status) with
+- **Substations:** a table (name and folder, panels, last changed, status: the substation's readiness and count line, `states.md` section 5.4) with
   Open and a row menu (Rename…, Create from this…, Delete…), and a primary "New substation…". Substations created
   from another say so under their name.
 - **Documents:** the **register**, one per project, grouped by substation with a
@@ -133,7 +139,7 @@ here.
 - **Layout:** title and lede; header actions *Add free text…* and *Add from library…* (primary). The
   table (No., Part or description, Designation, Qty, Fed from, remove) across the page, with a foot that counts
   the items and says what a quantity may be. Below it, two cards side by side: *On the workbook* (sheet name,
-  position, "written only while there are items", link to Preview) and *Issued under* (the document the sheet
+  position, "written only while there are items", link to Workbook preview) and *Issued under* (the document the sheet
   header takes).
 - **Behaviour:** a form; every cell is editable in place; add and remove are held until saved (Undo toast on
   remove, Discard restores). A free-text item shows a *Free text* badge and "—" for Fed from (ADR 0022). Details, field rules and back-end
@@ -177,7 +183,7 @@ with the save bar; everything on it is saved together.
      blocks. No part number, no overrides.
 
   Right: the **Result** card as before (L1 and L2 switches per side, ports used, links), plus
-  **Generate preview** (primary). The L1 ranking table is gone: the L1 switch is picked in its row.
+  **Show panel layout** (primary; was *Generate preview*). The L1 ranking table is gone: the L1 switch is picked in its row.
   The L1 and L2 switch counts are derived values (M72): the sizing's count with its rule, a click to
   type more switches per side, a reset back. Under them, the busier side's **port budget** per level
   (all ports, reserved, kept spare, in use, free) with the reserved and spare rules. A count below the
@@ -193,7 +199,7 @@ with the save bar; everything on it is saved together.
 - **Sized switches:** the L1 and L2 rows show "Sized" for quantity. With no part picked, the sizing picks
   one and the row says so ("The sizing picks the switch"); the strip then reads "Pick the switch to
   change its data." and offers no overrides.
-- **Generate preview** opens Device preview. With unsaved changes it is disabled, and its hint says
+- **Show panel layout** (was *Generate preview*) opens Panel layout. With unsaved changes it is disabled, and its hint says
   "Save your changes first".
 - **States:** new substation (setup card; IED count required; only the rows of the default order, each
   with no part); set up and clean; overrides present; an override that is invalid (inline error and the
@@ -241,8 +247,8 @@ with the save bar; everything on it is saved together.
   present.
 
 ### Panel editor
-- **Header:** breadcrumb, cabinet name, cabinet number · kind · side, "Preview
-  BOM" and Save.
+- **Header:** breadcrumb, cabinet name, cabinet number · kind · side, "Show in
+  Workbook preview" (was "Preview BOM") and Save.
 - **Generated panel:** a banner says the layout writes the devices. Devices (with an Origin
   column that marks pinned devices) is read-only; Enclosure, Port plans, Options and Document are
   editable, with their scope stated (shared by all generated panels, or this panel only).
@@ -368,22 +374,26 @@ Per substation, under Loose material in the rail.
 
 ### Checks
 Per substation. Problems in the project files (register, defaults) appear here
-too and their "Go to field" opens the project page.
-- **Layout:** a status banner (red with the count, or green with "Go to
-  Build"); a Problems section with level filter chips and a table (level,
-  `file:line` and field path, what is wrong and what to do, "Go to field");
-  an Engine checks section (SFPs match the port plans, main MCB covers the feed
-  current, airflow covers the heat load, digital inputs cover the hardwired
-  points) with Pass / Flag / Not run.
-- **Behaviour:** "Run checks again" shows a busy button then a toast. Engine
-  checks are "Not run" while errors exist and say why.
-- **Accepted warnings (ADR 0036):** an engine warning has **Accept…**, a dialog
+too, as Errors of every substation, and their "Go to the field" opens the project page. The words,
+colours and icons are in [`states.md`](states.md); this section says what is on the page.
+- **Layout:** a **readiness line** (one banner; red "N errors block the build", red "N checks failed.
+  Do not issue", info "N checks skipped", green "Ready", info "Not checked yet"; with a Go to Build or
+  Run the checks action), the filter chips (All, Errors, Failed, Warnings, Skipped, Accepted, Passed),
+  and **one table** headed Checks: State (badge and consequence), Item (what is checked, then where, by
+  name), What it found (the message and the recovery), Action. The table is ordered Error, Failed,
+  Warning, Skipped, Not checked; Passed rows are folded under the Passed chip. No `file:line`, key or
+  panel id is shown.
+- **Behaviour:** the checks run when the substation opens, after every successful save and on "Run
+  checks again" (a busy button, then a toast "Checks finished"). While errors exist the checks that
+  cannot run are one Not checked row with the reason. A run that fails shows the failure block
+  ("Checks could not run", `components.md`).
+- **Accepted warnings (ADR 0036):** a Warning has **Accept…**, a dialog
   with a reason and an optional name, saved to `checks.accepted:`. The row then
   shows **Accepted** with its reason and no longer counts as open. Failures
-  can't be accepted. *Unused acceptances* lists those no warning matches any
+  and errors can't be accepted. *Unused acceptances* lists those no warning matches any
   more, each with **Remove**.
 
-### Preview
+### Workbook preview (was Preview)
 - **Layout:** title, a banner when the last load had errors, sheet tabs (one
   Sheet per panel, then **Loose Material (n)** when the substation has loose material, then **Nameplates (n)** when some panel has plates, then Power Consumption, Heat Dissipation, Heat Calculations, then **Summary BOM (n)** when included, ADR 0035, then **Spare Parts (n)** when the policy or the edits give a line, plan M64, then **Revision History** when it has rows, ADR 0036),
   then the sheet.
@@ -406,14 +416,16 @@ too and their "Go to field" opens the project page.
   metrics and the resulting recommendation.
 - **Behaviour:** read-only. Filters change the view only.
 
-### Device preview (M22)
+### Panel layout (M22; was Device preview)
 
 Part picking design §6. "Will this build the way I expect?" answered before the workbook is
-written. Reached from Parts (**Generate preview**) and the rail. Read-only except for dragging on the
-front view. The workbook's sheet preview (above) is unchanged.
+written. Reached from Parts (**Show panel layout**) and the rail. Read-only except for dragging on the
+front view. The Workbook preview (above) is unchanged.
 
-- **Layout:** title and lede, the check report's errors and then its warnings for this substation
-  (banners above the front views; warnings have **Go to the row**, which opens the Parts row), then a
+- **Layout:** title and lede, then the box **"If the panels were laid out automatically"** (the trial
+  layout's errors and warnings as "Would be an error" and "Would be a warning" rows, each with **Go to
+  the row**, which opens the Parts row; not a red banner, not called the checks; `states.md` section 6.4),
+  then a
   **panel strip**: one front view per panel (`components.md` "Rack
   elevation"), side by side and scrolling sideways when they do not fit. Under it, the **device table**,
   one row per unit: device, part, BOM part number, panel, U position, watts, supply, PS1 MCB (tag and
@@ -432,7 +444,7 @@ front view. The workbook's sheet preview (above) is unchanged.
 - **Keyboard:** the selected unit bar (`components.md` "Rack elevation") moves a unit up or down 1 U
   and unpins it; Arrow Up and Down on the selected unit do the same.
 - **States:** clean; warnings; a panel that overflows (an error banner above the front views with the
-  check report's sentence and the fix, and the panel's count in red, "35 of 32 U used"; units are
+  trial layout's sentence and the fix, and the panel's count in red, "35 of 32 U used"; units are
   never drawn outside the rack); a KVM that cannot sit at waist height (the same banner, the KVM drawn
   where it landed); an engine error (no front views or table, one banner naming the row and the
   library version, with **Go to the row**); unsaved changes on Parts (a banner says the preview shows
@@ -443,15 +455,23 @@ front view. The workbook's sheet preview (above) is unchanged.
   options (highlight changes since the previous issue with a file picker, add a
   Summary BOM sheet, saved to `output.include` at once (ADR 0035), open when written), the Build button and the result area. Right: what the
   workbook contains (the Loose Material sheet only when it will be written), library, project revision and warning count.
-- **States:** blocked (errors: red banner, disabled button with a reason);
+- **Status lines (`states.md` sections 5.5 and 6.1):** a **readiness line** (red "N errors block the
+  build", red "N checks failed. Do not issue", info "N checks skipped", info "Not checked yet") and an
+  **issue line** (the register's rev, the last issue and whether the substation was edited since).
+  The buttons read **Build a draft** and **Build as issued…** (G11; with decision D2 (a) the draft is
+  primary); the last result clears when an input changes.
+- **States:** blocked (errors: red banner, disabled buttons with a reason);
   ready; building (button busy, four named steps with a progress bar);
-  success (path, size, sheet count, Open workbook primary, Show in folder, Export PDF…, Export summary as CSV, and
-  a short check report); failed because the file is open in Excel (red banner,
+  success ("Draft written." or "Rev B issued.": path, size, sheet count, Open workbook primary, Show in
+  folder, Export PDF…, Export summary as CSV, and a short check report); a **build with failed checks**
+  (red "Written with N failed checks. Do not issue.", the failures listed first, the workbook not
+  opened by itself); failed because the file is open in Excel (red banner,
   "Try again", "Save as new name"). An existing file with the same name asks
   for confirmation in a dialog before it is replaced.
 - **Recorded issues (ADR 0036):** **Build as issued…** beside Build asks for a
   description, builds, then records the register's rev, unless a check failed.
-  It is disabled with the reason when that rev is already recorded. With no
+  It is disabled with the reason when that rev is already recorded ("Rev B is already issued. Change the
+  revision in the register to issue again."). With no
   previous issue chosen, the build compares with the last recorded issue; the
   options say which, or warn when its file is missing or changed.
 - **PDF export (ADR 0039, plan M78):** **Export PDF…** after a build lists the
@@ -473,7 +493,7 @@ reviewed by the design owner and is the intended behaviour; the prototype in
 - **Changed marker, not revision yellow (v0.2.1, #205).** An unsaved edit shows the
   Changed marker (a warning dot before the label or at the start of the cell, with
   a hidden "changed" for screen readers). The revision yellow is used only in
-  Preview, for cells revised since the previous issue.
+  Workbook preview, for cells revised since the previous issue.
 - **Panels board of hand-written panels (v0.2).** When the substation's panels are
   hand-written files the board is read-only: no grips, no pins, no delete, and a
   one-line banner says why ("Hand-written panels. The board shows what `bomgen
@@ -513,7 +533,7 @@ reviewed by the design owner and is the intended behaviour; the prototype in
   - At 20 or more rows a row's strip stays open while one of its values is being edited
     or refused, and an opened row stays open until the page is left.
   - The annunciator's "Mount in panel" switch is not built (Q51).
-- **Device preview (M24).** The app differs from the M22 prototype in these ways:
+- **Panel layout (M24; was Device preview).** The app differs from the M22 prototype in these ways:
   - The Strip column shows a unit's own terminal strips as the engine gives them, not
     the X1/X2 feed strips the prototype shows, and only when some unit has strips.
   - An AC unit's own AC branch MCB (ADR 0025) shows as its PS1, and its PS2 is "—".
@@ -549,7 +569,7 @@ reviewed by the design owner and is the intended behaviour; the prototype in
   id. The decision banner sits at the top and says that Replace backs up the
   existing project first. Restoring a backup uses the same dialog with a
   "Restore" action.
-- **Preview.** Sheet tabs use short labels (Sheet 1 to Sheet 4, Power, Heat
+- **Workbook preview (was Preview).** Sheet tabs use short labels (Sheet 1 to Sheet 4, Power, Heat
   dissipation, Heat calculations) so they fit one row; the cabinet name is the
   tooltip and the title block. The "Show revised cells" switch is removed. An
   ordering code equal to the model reads "Same as model" (muted).
@@ -579,8 +599,9 @@ reviewed by the design owner and is the intended behaviour; the prototype in
 - **Unsaved changes:** form pages show a save bar and the status bar says "Unsaved changes";
   leaving the page, switching project or substation, or closing the app opens a dialog with
   Keep editing, Discard changes and Save and leave. Details in [`editing.md`](editing.md).
-- **Validation:** runs on save and on "Run checks again"; the counts in the
-  navigation and status bar update after each run.
+- **Validation:** the checks run when a substation opens, after every successful save and on "Run checks
+  again"; the counts in the rail and the status bar update after each run, without opening Checks
+  (`states.md` sections 4 and 5; plan G9, decision D1 (a)).
 - **Library version:** opening a project whose recorded library differs from
   the active one adds a warning to Checks, never blocks.
 - **Keyboard:** Ctrl+S saves, Ctrl+O opens a project, F6 moves between the
@@ -610,7 +631,7 @@ The UI is built on a small Python API (milestone M10). From the design, it needs
 | Create a substation from another (copy rules above) and write `substation.yaml` | New substation |
 | The installed library: devices with datasheet, alternatives, sources and data-quality level | Library, device picker |
 | Library packages: `library_store.preview_library_import(package, force=False) -> LibraryImportPreview(checks, manifest, files, previous, diff, can_import)` (check ids: package, paths, size, manifest, files, checksums, library, validation, version, signature; signature is always skipped, there is no signing), import, list versions, roll back | Import and versions |
-| Sheet models or computed rows for each workbook sheet | Preview |
+| Sheet models or computed rows for each workbook sheet | Workbook preview |
 | Build: stage events (load, engine, sheets, write) and the result path, or a typed error such as "file is open" | Build |
 
 If any of these is missing, or shaped differently, the engine owner decides
@@ -635,16 +656,16 @@ open PRs at the time.
 
 ## Decisions from the critique pass
 
-- Preview: groups are chosen from one named select (for example "B Network
+- Workbook preview: groups are chosen from one named select (for example "B Network
   devices"), not eight lettered chips. Group letters are preview-only.
-- Preview: while errors exist the primary action is on the warning banner
+- Workbook preview: while errors exist the primary action is on the warning banner
   (Open checks) and the header offers a secondary "Build (blocked)".
 - Checks: while errors exist the engine checks collapse to one sentence; the
   table appears once they have run. The Where column leads with the panel and
   tab, with `file:line` and the field path underneath.
 - Navigation rail: Project and Substation are separate groups, so it is always clear whether an item acts on the project or the substation.
-- Navigation rail: Build shows an icon with "Blocked" or "Ready" so state is never
-  colour only.
+- Navigation rail: Build shows an icon with its readiness word (`Blocked`, `Do not issue`, `Partly
+  checked`, `Ready`, `Not checked`; `states.md`) so state is never colour only.
 - Devices table: the drag handle is full-contrast. Keyboard reorder is
   Alt+Up/Alt+Down on the focused row. Removing a row marks the project unsaved
   and offers Undo (Ctrl+Z) until the next save. The prototype only hides the row.
@@ -652,21 +673,21 @@ open PRs at the time.
   Devices, Port plans and Options are read-only; only hand-written panels
   (`manual_panels`) keep the full editor. This replaces the Mirror dialog of the
   first design.
-- Preview, Power and Heat show figures the engine supplies. The prototype holds
+- Workbook preview, Power and Heat show figures the engine supplies. The prototype holds
   them as literal values in `data.js`; no rule is computed in the UI.
-- Parts and Device preview (M22): every U number comes from one source. A switch with a cable
+- Parts and Panel layout (M22; was Device preview): every U number comes from one source. A switch with a cable
   manager reads "1 U + CM" on the front view, matching the 1 U on Parts; an overflowing panel counts
   what could not be drawn ("35 of 32 U used"); the waist error names the U above the line.
 - Parts (M22): the rail shows "Not set up" on a new substation and "1 error" when a row is invalid or
   its part is missing from the library, like Checks. The setup card ticks a step only when its field
-  is filled. Device preview is disabled in the rail until Parts is set up.
-- Device preview (M22): errors sit in a banner above the front views, not under the base frame, so
+  is filled. Panel layout is disabled in the rail until Parts is set up.
+- Panel layout (M22): errors sit in a banner above the front views, not under the base frame, so
   they are seen at 800 px tall. Each panel keeps a second meta line while any panel has an error, so
   the frames stay aligned.
-- Device preview (M22): a selected unit gets a bar with Up 1 U, Down 1 U and Unpin, plus Arrow Up and
+- Panel layout (M22): a selected unit gets a bar with Up 1 U, Down 1 U and Unpin, plus Arrow Up and
   Down, so pinning does not need a mouse. Moving to another panel stays drag-only for now: the only
   other panel in the example is on the other side, where every move is refused anyway.
-- Device preview (M22): a drop or a move writes the pin straight away with a toast and Undo, as the
+- Panel layout (M22): a drop or a move writes the pin straight away with a toast and Undo, as the
   Panels board does (`editing.md` "Drag and drop contract"). It does not go through the save bar. A
   KVM pinned away from waist height is added to the warnings banner in words.
 - Kept as they are after the M22 critique: the green drop colour (the board uses it, and the ghost

@@ -12,9 +12,11 @@ import pytest
 from typer.testing import CliRunner
 
 from bomgen.app import api
+from bomgen.app.parts import parts_page
 from bomgen.cli import app as cli
 from bomgen.engine.layout import l1_candidates
 from bomgen.io.loader import load_substation
+from bomgen.library_store.store import LibraryStore
 
 EXAMPLES = Path(__file__).parents[3] / "examples"
 
@@ -288,3 +290,17 @@ def test_a_switch_count_below_the_sizing_gives_the_reason(
     data = page(app, project)
     assert data["plan"] is None
     assert "fewer than the 3" in data["reason"]
+
+
+def test_r5_a_desk_part_row_offers_no_panel_or_rack_priority(
+    project: Path, substation: Path, tmp_path: Path
+) -> None:
+    edit(
+        substation,
+        "\nnetwork:\n",
+        "  - { id: mon, part_id: NAP-F23, role: other }\n"
+        "  - { id: kbd, part_id: KEYTEK-KBM, role: other }\n\nnetwork:\n",
+    )
+    rows = parts_page(project, "gis01", LibraryStore(tmp_path / "libraries"))["parts"]["rows"]
+    desk = {r["id"]: r["placement"] for r in rows if r["id"] in ("mon", "kbd")}
+    assert desk == {"mon": None, "kbd": None}

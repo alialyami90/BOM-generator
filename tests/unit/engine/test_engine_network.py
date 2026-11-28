@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from engine_factories import device, library, panel, powered, sfp, switch
 
+from bomgen.engine import layout
 from bomgen.engine.errors import EngineError
 from bomgen.engine.items import BomItem
 from bomgen.engine.network import accessories, automatic_sfp
@@ -70,7 +71,7 @@ def test_spare_ports_give_formula_quantity() -> None:
 def test_sfp_choice_prefers_host_make() -> None:
     plans = {"FW": {"downlinks": [{"count": 2, "speed": "1G", "media": "MM"}]}}
     items = build([{"part_id": "FW"}], plans)
-    assert summary(items) == [("EXT-FW-A01 SFP (MM)", 2, "FR-SX")]
+    assert summary(items) == [("EXT-FW-A01 SFP (MM)", 2, "FR-SX"), ("Cable Manager", 1, "CM")]
 
 
 def test_sfp_falls_back_to_library_order() -> None:
@@ -110,8 +111,8 @@ def test_missing_sfp_is_an_error() -> None:
         build([{"part_id": "L2"}], plans)
 
 
-def test_cable_managers_one_per_switch_and_patch_panel() -> None:
-    # 001: FOPP + L2 + 6 x L1 = 8 here, plus the firewall, which gets none.
+def test_cable_managers_one_per_switch_patch_panel_and_firewall() -> None:
+    # FOPP + L2 + 6 x L1 + the firewall = 9: a hand-written panel follows the layout's rule (Q101).
     devices: list[dict[str, Any]] = [
         {"part_id": "FOPP"},
         {"part_id": "L2"},
@@ -119,7 +120,27 @@ def test_cable_managers_one_per_switch_and_patch_panel() -> None:
         {"part_id": "FW"},
     ]
     (item,) = build(devices, {})
-    assert (item.line.tag, item.line.qty, item.line.description) == ("Cable Manager", 8, "CM")
+    assert (item.line.tag, item.line.qty, item.line.description) == ("Cable Manager", 9, "CM")
+
+
+def test_a_firewall_row_can_turn_its_cable_manager_off() -> None:
+    # 001 of the example: FOPP + L2 + 6 x L1 = 8, the firewall row says it has none.
+    devices: list[dict[str, Any]] = [
+        {"part_id": "FOPP"},
+        {"part_id": "L2"},
+        {"part_id": "L1", "qty": 6},
+        {"part_id": "FW", "cable_manager": False},
+    ]
+    (item,) = build(devices, {})
+    assert item.line.qty == 8
+
+
+def test_hand_written_panels_take_the_layouts_cable_manager_rule() -> None:
+    category = {part.part_id: part.category for part in library(*PARTS).devices}
+    managed = {
+        part for part in ("FOPP", "L2", "L1", "FW", "RTAC") if build([{"part_id": part}], {})
+    }
+    assert {category[part] for part in managed} == layout.CABLE_MANAGED
 
 
 def test_no_cable_managers_without_switches() -> None:

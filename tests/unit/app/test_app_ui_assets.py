@@ -994,6 +994,95 @@ def test_a_link_with_no_library_sfp_is_flagged_on_its_parts_row() -> None:
     assert "focus: id(`p-l.${m[1]}.${m[2]}`) };  // M46" in ui
 
 
+def _spare_kinds(tmp_path: Path) -> list[tuple[str, str]]:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    js = (UI_DIR / "screens-substation.js").read_text(encoding="utf-8")
+    start = js.index("  const SPARE_KINDS = [")
+    script = tmp_path / "kinds.js"
+    script.write_text(
+        f"{js[start : js.index(chr(10), start)]}\nconsole.log(JSON.stringify(SPARE_KINDS));\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    return [(c, label) for c, label in json.loads(run.stdout)]
+
+
+def test_design_basis_offers_spares_for_every_kind_of_library_part(tmp_path: Path) -> None:
+    """Plan M123 (G18): one row per category the spares policy can name, each labelled in
+    words, so a policy the YAML tab wrote always shows on the tab."""
+    from bomgen.models.library import Category  # local: this module's imports stay as they are
+    from bomgen.models.substation import SparesPolicy
+
+    kinds = _spare_kinds(tmp_path)
+    assert sorted(c for c, _ in kinds) == sorted(c.value for c in Category)
+    labels = [label for _, label in kinds]
+    assert len(set(labels)) == len(labels)
+    assert all("_" not in label for label in labels)
+    assert ("sfp", "SFPs") in kinds
+    assert SparesPolicy.model_validate({"categories": [c for c, _ in kinds]})
+
+
+def test_design_basis_writes_the_spares_policy_and_cord_lengths_under_design_basis() -> None:
+    """Plan M123 (G18): each field's path in substation.yaml, and its label in words."""
+    sub = (UI_DIR / "screens-substation.js").read_text(encoding="utf-8")
+    assert "spares_minimum: [['design_basis', 'spares_policy', 'minimum_per_part'], 'int']" in sub
+    assert "spares_categories: [['design_basis', 'spares_policy', 'categories'], 'list']" in sub
+    assert "[['design_basis', 'spares_policy', 'percent', c], 'num']" in sub
+    assert "[['design_basis', 'cables', k], 'num']" in sub
+    for label in (
+        "Minimum spares per part",
+        "Spares for ${esc(l)}",
+        "Patch cord length inside a cabinet",
+        "Patch cord length between cabinets",
+        "Cord length to the L3 network and external links",
+    ):
+        assert label in sub, label
+    # the values an empty field leaves come from the page, not the screen
+    assert "p.design_basis.defaults.spares_policy.minimum_per_part" in sub
+    assert "p.design_basis.defaults.cables[k]" in sub
+
+
+def test_the_spares_page_opens_the_design_basis_at_the_spare_parts() -> None:
+    """Plan M123 (G18): Edit the policy lands on the policy's fields, not the tab's top."""
+    spares = (UI_DIR / "screens-spares.js").read_text(encoding="utf-8")
+    assert 'href="#/settings/basis/spares">Edit the policy</a>' in spares
+    sub = (UI_DIR / "screens-substation.js").read_text(encoding="utf-8")
+    assert '<h3 id="db-spares" tabindex="-1">Spare parts</h3>' in sub
+    assert "App.route().c === 'spares'" in sub
+    assert "history.replaceState(null, '', '#/settings/basis')" in sub
+
+
+def test_the_spares_and_cord_sections_have_no_inline_style() -> None:
+    """Gap-closure rule 5: the new sections take classes, not style attributes."""
+    sub = (UI_DIR / "screens-substation.js").read_text(encoding="utf-8")
+    start = sub.index('<h3 id="db-spares"')
+    end = sub.index("\n", sub.index("${CORDS.map(", start))
+    table = sub.index("  function sparesTable(p) {")
+    for part in (sub[start:end], sub[table : sub.index("\n  }\n", table)]):
+        assert "style=" not in part
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    assert ".db-section {" in css
+
+
+def test_a_spares_or_cord_problem_leads_to_its_design_basis_field() -> None:
+    """Plan M123 (G18): Checks' Go to the field lands on the new fields, or on the Spare
+    parts section when the problem names the whole list or the percentages."""
+    sub = "C:\\work\\gis01\\substation.yaml"
+    where = {
+        "design_basis.cables.in_cabinet_m": '[id="st-db_cables_in_cabinet_m"]',
+        "design_basis.spares_policy.minimum_per_part": '[id="st-db_spares_minimum"]',
+        "design_basis.spares_policy.percent.sfp": '[id="st-db_spares_percent_sfp"]',
+        "design_basis.spares_policy.percent": "#db-spares",
+        "design_basis.spares_policy.categories[0]": "#db-spares",
+    }
+    found = _where_to_fix([{"file": sub, "location": loc} for loc in where])
+    assert [(f["hash"], f["focus"]) for f in found] == [
+        ("#/settings/basis", focus) for focus in where.values()
+    ]
+
+
 def test_new_substation_starts_from_a_template_and_settings_saves_one() -> None:
     """Plan M55: templates in the Start from select; Save as template on General."""
     proj = (UI_DIR / "screens-projects.js").read_text(encoding="utf-8")
@@ -1681,90 +1770,13 @@ def test_design_basis_sets_the_nameplate_text_of_a_redbox_and_a_media_converter(
     assert Tagging.model_validate({"nameplate_pattern": dict.fromkeys(keys, "{tag}")})
 
 
-def _spare_kinds(tmp_path: Path) -> list[tuple[str, str]]:
-    node = shutil.which("node")
-    if node is None:
-        pytest.skip("node is not installed")
-    js = (UI_DIR / "screens-substation.js").read_text(encoding="utf-8")
-    start = js.index("  const SPARE_KINDS = [")
-    script = tmp_path / "kinds.js"
-    script.write_text(
-        f"{js[start : js.index(chr(10), start)]}\nconsole.log(JSON.stringify(SPARE_KINDS));\n",
-        encoding="utf-8",
-    )
-    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
-    return [(c, label) for c, label in json.loads(run.stdout)]
-
-
-def test_design_basis_offers_spares_for_every_kind_of_library_part(tmp_path: Path) -> None:
-    """Plan M123 (G18): one row per category the spares policy can name, each labelled in
-    words, so a policy the YAML tab wrote always shows on the tab."""
-    from bomgen.models.library import Category  # local: this module's imports stay as they are
-    from bomgen.models.substation import SparesPolicy
-
-    kinds = _spare_kinds(tmp_path)
-    assert sorted(c for c, _ in kinds) == sorted(c.value for c in Category)
-    labels = [label for _, label in kinds]
-    assert len(set(labels)) == len(labels)
-    assert all("_" not in label for label in labels)
-    assert ("sfp", "SFPs") in kinds
-    assert SparesPolicy.model_validate({"categories": [c for c, _ in kinds]})
-
-
-def test_design_basis_writes_the_spares_policy_and_cord_lengths_under_design_basis() -> None:
-    """Plan M123 (G18): each field's path in substation.yaml, and its label in words."""
-    sub = (UI_DIR / "screens-substation.js").read_text(encoding="utf-8")
-    assert "spares_minimum: [['design_basis', 'spares_policy', 'minimum_per_part'], 'int']" in sub
-    assert "spares_categories: [['design_basis', 'spares_policy', 'categories'], 'list']" in sub
-    assert "[['design_basis', 'spares_policy', 'percent', c], 'num']" in sub
-    assert "[['design_basis', 'cables', k], 'num']" in sub
-    for label in (
-        "Minimum spares per part",
-        "Spares for ${esc(l)}",
-        "Patch cord length inside a cabinet",
-        "Patch cord length between cabinets",
-        "Cord length to the L3 network and external links",
-    ):
-        assert label in sub, label
-    # the values an empty field leaves come from the page, not the screen
-    assert "p.design_basis.defaults.spares_policy.minimum_per_part" in sub
-    assert "p.design_basis.defaults.cables[k]" in sub
-
-
-def test_the_spares_page_opens_the_design_basis_at_the_spare_parts() -> None:
-    """Plan M123 (G18): Edit the policy lands on the policy's fields, not the tab's top."""
-    spares = (UI_DIR / "screens-spares.js").read_text(encoding="utf-8")
-    assert 'href="#/settings/basis/spares">Edit the policy</a>' in spares
-    sub = (UI_DIR / "screens-substation.js").read_text(encoding="utf-8")
-    assert '<h3 id="db-spares" tabindex="-1">Spare parts</h3>' in sub
-    assert "App.route().c === 'spares'" in sub
-    assert "history.replaceState(null, '', '#/settings/basis')" in sub
-
-
-def test_the_spares_and_cord_sections_have_no_inline_style() -> None:
-    """Gap-closure rule 5: the new sections take classes, not style attributes."""
-    sub = (UI_DIR / "screens-substation.js").read_text(encoding="utf-8")
-    start = sub.index('<h3 id="db-spares"')
-    end = sub.index("\n", sub.index("${CORDS.map(", start))
-    table = sub.index("  function sparesTable(p) {")
-    for part in (sub[start:end], sub[table : sub.index("\n  }\n", table)]):
-        assert "style=" not in part
-    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
-    assert ".db-section {" in css
-
-
-def test_a_spares_or_cord_problem_leads_to_its_design_basis_field() -> None:
-    """Plan M123 (G18): Checks' Go to the field lands on the new fields, or on the Spare
-    parts section when the problem names the whole list or the percentages."""
-    sub = "C:\\work\\gis01\\substation.yaml"
-    where = {
-        "design_basis.cables.in_cabinet_m": '[id="st-db_cables_in_cabinet_m"]',
-        "design_basis.spares_policy.minimum_per_part": '[id="st-db_spares_minimum"]',
-        "design_basis.spares_policy.percent.sfp": '[id="st-db_spares_percent_sfp"]',
-        "design_basis.spares_policy.percent": "#db-spares",
-        "design_basis.spares_policy.categories[0]": "#db-spares",
-    }
-    found = _where_to_fix([{"file": sub, "location": loc} for loc in where])
-    assert [(f["hash"], f["focus"]) for f in found] == [
-        ("#/settings/basis", focus) for focus in where.values()
-    ]
+def test_a_refused_mcb_rating_is_shown_on_its_field_when_the_panel_opens() -> None:
+    """Plan M106: the page's refused ratings become the field messages of the panel's form,
+    the hand-written one's or the generated panels' (scoped all or by number), keyed as the
+    form keys the option and the housekeeping branch rating."""
+    editor = (UI_DIR / "screens-panel-editor.js").read_text(encoding="utf-8")
+    assert "PE.page = p; seedRefused(p);" in editor
+    assert "D = gen ? PD : HD" in editor
+    assert "`${all ? 'all' : r.path[2]}.`" in editor
+    assert "`hk.${scope}${f.slice(1).join('.')}` : `o.${scope}${f[0]}`" in editor
+    assert "D.errors[k] = r.message" in editor

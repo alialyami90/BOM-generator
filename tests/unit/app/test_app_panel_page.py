@@ -333,12 +333,9 @@ def test_m89_a_monitor_on_the_ports_tab_is_not_offered_an_allocation(
     app: api.Api, desk: Path
 ) -> None:
     """Ali: "Monitors and KVMs are showing SFPs that shouldn't be there"."""
-    ports = ports_of(app, desk, "psa2")
+    ports = {**ports_of(app, desk, "psa1"), **ports_of(app, desk, "psa2")}
 
-    for device in ("mon", "kbm"):
-        assert ports[device]["offered"] is False
-        assert ports[device]["l2"] is None  # no link, not "0 x 1G MM"
-        assert ports[device]["own"] is None
+    assert {"mon", "kbm"}.isdisjoint(ports)  # M94: on the desk, in no generated panel
 
 
 def test_m89_the_patch_panel_is_not_offered_an_allocation(app: api.Api, desk: Path) -> None:
@@ -349,12 +346,12 @@ def test_m89_the_patch_panel_is_not_offered_an_allocation(app: api.Api, desk: Pa
 def test_m89_a_device_with_a_written_port_plan_keeps_its_table(app: api.Api, desk: Path) -> None:
     """Written data is never hidden, whatever the device's category."""
     plan = {"uplinks_l3": [], "uplinks": [], "downlinks": [], "serial_ports": 1}
-    assert ok(app.set_port_plan(str(desk), "gis01", "mon", plan))["written"]
+    assert ok(app.set_port_plan(str(desk), "gis01", "fopp", plan))["written"]
 
-    monitor = ports_of(app, desk, "psa2")["mon"]
-    assert monitor["offered"] is True
-    assert monitor["own"]["serial_ports"] == 1
-    assert monitor["l2"] is None
+    fopp = ports_of(app, desk, "psa1")["fopp"]
+    assert fopp["offered"] is True
+    assert fopp["own"]["serial_ports"] == 1
+    assert fopp["l2"] is None
 
 
 def test_m89_a_networked_device_is_still_offered_an_allocation(app: api.Api, desk: Path) -> None:

@@ -6,15 +6,13 @@ from collections.abc import Sequence
 from bomgen.engine.errors import EngineError
 from bomgen.engine.items import BomItem
 from bomgen.engine.kits import device_item
+from bomgen.engine.layout import CABLE_MANAGED
 from bomgen.engine.tags import without_prefix
 from bomgen.engine.units import DeviceRow, describe, expand_devices
 from bomgen.models.bom import BomLine, Group, Qty, QtySum
 from bomgen.models.library import Category, DeviceType, Library, Media, PortSpeed, SfpChoice
 from bomgen.models.panel import DeviceInstance, Panel, PortAllocation, PortPlan
 from bomgen.models.substation import Equipment
-
-# "roughly one per rack-mounted switch/patch panel"
-CABLE_MANAGED = frozenset({Category.NETWORK_SWITCH, Category.PATCH_PANEL})
 
 
 def accessories(panel: Panel, rows: Sequence[DeviceRow], library: Library) -> list[BomItem]:
