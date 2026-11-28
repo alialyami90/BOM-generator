@@ -2,11 +2,13 @@
 
 Names are edited with ``fields.set_field`` (``project.name``, ``substation.name``); ids
 name folders and register keys, so the app shows them read-only. A delete saves a backup
-first (ADR 0012) and returns its file.
+first (ADR 0012) and returns its file. A vendor list is removed with its users' choice of
+it, and put back by Undo (G6).
 """
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 from collections.abc import Mapping
@@ -21,9 +23,11 @@ from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 
 from bomgen.io.edit import EditError, EditResult, commit, project_problems, substation_file
 from bomgen.io.errors import InputError, Issue
+from bomgen.io.loader import LoadedProject, load_project
 from bomgen.io.round_trip import (
     dump_text,
     edit_document,
+    insert_entry,
     load_text,
     remove_entry,
     set_comment,
@@ -31,6 +35,7 @@ from bomgen.io.round_trip import (
     write_atomic,
 )
 from bomgen.io.yaml_source import read_yaml
+from bomgen.models.substation import Substation
 from bomgen.models.template import SubstationTemplate
 from bomgen.project_store.backup import backup_project
 from bomgen.project_store.export import export_project, project_files
@@ -71,6 +76,16 @@ class Deleted:
 
     result: EditResult
     backup: Path | None
+
+
+@dataclass(frozen=True)
+class RemovedVendorList:
+    """What ``remove_vendor_list`` took out, which ``restore_vendor_list`` puts back."""
+
+    result: EditResult
+    index: int
+    entry: dict[str, Any]  # the list as the project file wrote it
+    users: dict[str, int]  # substation id -> where ``vendor_list`` sat in its design basis
 
 
 def project_id_for(name: str) -> str:
@@ -388,6 +403,83 @@ def delete_substation(
     if result.written:
         shutil.rmtree(file.parent, ignore_errors=True)
     return Deleted(result, backup)
+
+
+def vendor_list_users(loaded: LoadedProject, key: str) -> list[Substation]:
+    """The substations whose design basis names vendor list ``key`` (ADR 0031)."""
+    return [
+        s.substation
+        for s in loaded.substations
+        if s.substation.design_basis is not None and s.substation.design_basis.vendor_list == key
+    ]
+
+
+def remove_vendor_list(
+    project_file: Path, index: int, *, store: LibraryStore | None = None
+) -> RemovedVendorList:
+    """Remove vendor list ``index`` and, in the same checked write, the ``vendor_list`` of
+    each design basis naming it (an emptied design basis goes too, as when the Design basis
+    tab picks None); ``restore_vendor_list`` takes the answer back."""
+    try:
+        loaded = load_project(project_file, store=store)
+    except InputError:
+        raise EditError(
+            "Fix the project's problems first: which substations use the list is not known."
+        ) from None
+    lists = loaded.project.vendor_lists
+    if not 0 <= index < len(lists):
+        raise EditError(f"There is no vendor list {index + 1}.")
+    project = load_text(project_file.read_text(encoding="utf-8-sig"))
+    entry = json.loads(json.dumps(project["vendor_lists"][index], default=str))
+    edit_document(project, lambda root: remove_entry(root["vendor_lists"], index))
+    texts: dict[Path, str | None] = {project_file: dump_text(project)}
+    users: dict[str, int] = {}
+    for sub in vendor_list_users(loaded, lists[index].key):
+        file = substation_file(project_file, sub.substation.id)
+        data = load_text(file.read_text(encoding="utf-8-sig"))
+        users[sub.substation.id] = list(data["design_basis"]).index("vendor_list")
+
+        def change(root: CommentedMap) -> None:
+            remove_entry(root["design_basis"], "vendor_list")
+            if not root["design_basis"]:
+                remove_entry(root, "design_basis")
+
+        edit_document(data, change)
+        texts[file] = dump_text(data)
+    return RemovedVendorList(commit(project_file, None, texts, store=store), index, entry, users)
+
+
+def restore_vendor_list(
+    project_file: Path,
+    index: int,
+    entry: Mapping[str, Any],
+    users: Mapping[str, int],
+    *,
+    store: LibraryStore | None = None,
+) -> EditResult:
+    """Put back what ``remove_vendor_list`` took: the list at ``index`` and each user's
+    ``vendor_list`` where it sat in its design basis (Undo)."""
+    project = load_text(project_file.read_text(encoding="utf-8-sig"))
+    edit_document(project, lambda root: insert_entry(_list(root, "vendor_lists"), index, entry))
+    texts: dict[Path, str | None] = {project_file: dump_text(project)}
+    for substation_id, position in users.items():
+        file = substation_file(project_file, substation_id)
+        data = load_text(file.read_text(encoding="utf-8-sig"))
+
+        def change(root: CommentedMap, position: int = position) -> None:
+            basis = root.get("design_basis")
+            if not isinstance(basis, CommentedMap):
+                set_entry(root, "design_basis", {"vendor_list": entry["key"]})
+            elif "vendor_list" in basis:
+                return  # picked again since the removal: that choice stays
+            elif position < len(basis):
+                basis.insert(position, "vendor_list", entry["key"])
+            else:
+                set_entry(basis, "vendor_list", entry["key"])
+
+        edit_document(data, change)
+        texts[file] = dump_text(data)
+    return commit(project_file, None, texts, store=store)
 
 
 def delete_project(project_file: Path, deleted_folder: Path) -> Path:

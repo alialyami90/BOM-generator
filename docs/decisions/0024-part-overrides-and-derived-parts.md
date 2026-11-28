@@ -20,6 +20,10 @@ An equipment entry gains `ordering_code`, `overrides` (any of `height_u`, `unit_
 `supply_type`, `voltage_v`, `power_supplies`, `inrush_a`, `load_type`) and `sfp` (L1 and L2
 switches only). Each needs a `part_id`: a sized L1 switch with no pick cannot be overridden.
 
+*Amended (Ali, 2026-11-27, ADR 0041, M88):* `sfp` is allowed on any equipment entry with a
+`part_id`, so a firewall, an EXT switch or any other row with fibre ports can choose its SFP
+part. A choice no port of the row uses is kept and Checks warns.
+
 The loader turns each entry that sets any of them into a **derived part**: a copy of the library
 part with those values, id `<part_id>+<equipment id>` (`+` because `PartId` allows it and `~` it
 does not), `derived_from` naming the library part, and the SFP choice in `sfp_choice`. The copy is

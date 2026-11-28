@@ -1097,6 +1097,27 @@ def test_row_notes_on_parts_panels_loose_preview_and_build() -> None:
     assert "ACTIONS['build-notes'] = includeSheet('notes');" in verify
 
 
+def test_removing_a_used_vendor_list_asks_first_and_every_removal_offers_undo() -> None:
+    """G6 (M111): a used list is removed only from a dialog naming its substations (the
+    page's ``used_by`` holds their names), Cancel first; every removal's toast has Undo."""
+    js = (UI_DIR / "screens-projects.js").read_text(encoding="utf-8")
+    block = js[js.index("  const removeList = ") : js.index("  const reregister = ")]
+    ask = block[block.index("  ACTIONS['vl-remove'] = ") :]
+    assert "if (!users.length) return removeList(i);" in ask
+    assert "dialog({ title: `Remove ${esc(v.name)}?`" in ask
+    assert "${esc(andList(users))}" in ask
+    cancel = ask.index('<button class="btn btn--secondary" data-action="close">Cancel</button>')
+    assert cancel < ask.index('<button class="btn btn--danger" data-action="vl-remove-do"')
+    assert "{ closeDialog(); removeList(Number(el.dataset.i)); }" in ask
+    remove = block[: block.index("  ACTIONS['vl-remove'] = ")]
+    assert "Bridge.call('remove_vendor_list', curProject().file, i).then((r) => {" in remove
+    assert (
+        "toast(`Removed ${v.name}`, 'trash', "
+        "() => Bridge.call('restore_vendor_list', file, r.removed)"
+    ) in remove
+    assert 'style="' not in block
+
+
 def test_ied_schedule_sheet_switch_and_preview_tab() -> None:
     # plan M80: an optional IED Schedule sheet, chosen on Build, previewed as a tab.
     verify = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
@@ -1122,6 +1143,128 @@ def test_export_pdf_after_a_build() -> None:
     assert "Bridge.call('pdf_options', B.result.path)" in verify
     assert 'name="pdf-engine" value="builtin" checked' in verify
     assert "Bridge.call('export_pdf', B.result.path," in verify
+
+
+def _build_js(result: dict[str, Any], tmp_path: Path, *, open_on: bool = True) -> Any:
+    """Runs Build's result banner `done(r)` and its `build()` in node on a `build_workbook`
+    reply. Returns the banner's HTML, the bridge calls and the toasts (plan G10)."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    js = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
+    starts = ("  const esc = ", "  const banner = ", "  const plural = ", "  const breakable = ")
+    helpers = [
+        line
+        for line in (*ui.splitlines(), *js.splitlines())
+        if line.startswith((*starts, "  const kb = "))
+    ]
+    done = js[js.index("  function done(r) {") : js.index("  const keep = ")]
+    build = js[js.index("  function build(replace") : js.index("  function confirmReplace()")]
+    script = tmp_path / "build-result.js"
+    script.write_text(
+        'const icon = (n) => `<i data-icon="${n}"></i>`, CHECKS = {};\n'
+        + "\n".join(helpers)
+        + f"\n{done}\n{build}\n"
+        f"const R = {json.dumps(result)};\n"
+        f"const B = {{ open: {json.dumps(open_on)}, compare: false }};\n"
+        "const S = { project: { file: 'project.yaml' }, sub: 'gis01' };\n"
+        "const calls = [], toasts = [], keep = () => {}, reload = () => {};\n"
+        "const App = { render: () => {}, preview: { reload: () => {} } };\n"
+        "const Bridge = { call: (name) => { calls.push(name);"
+        " return Promise.resolve(name === 'build_workbook' ? R : null); } };\n"
+        "const toast = (text, kind) => toasts.push(text);\n"
+        "build();\n"
+        "setTimeout(() => console.log(JSON.stringify({ html: done(R), calls, toasts })), 0);\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    return json.loads(run.stdout)
+
+
+def _built(failed: int, *, not_issued: str | None = None) -> dict[str, Any]:
+    """A `build_workbook` reply with `failed` failed checks, one warning and one pass."""
+    items = [
+        {"check": "dc_main", "status": "fail", "panel_id": "psa1", "message": f"failure {n}"}
+        for n in range(1, failed + 1)
+    ]
+    items += [
+        {"check": "airflow", "status": "warn", "panel_id": "psa2", "message": "a warning"},
+        {"check": "airflow", "status": "pass", "panel_id": "psa3", "message": "a pass"},
+    ]
+    return {
+        "path": "C:/out/Rev02.xlsx",
+        "size": 120000,
+        "sheets": ["PSA1", "Power Consumption"],
+        "checks": {"failed": failed > 0, "failed_count": failed, "items": items},
+        "revisions": None,
+        "record_warning": None,
+        "issued": None,
+        "not_issued": not_issued,
+    }
+
+
+def test_g10_a_build_with_failed_checks_is_a_red_alert_that_says_do_not_issue(
+    tmp_path: Path,
+) -> None:
+    """Plan G10, docs/ui/states.md 6.1: the words are the page's, exactly."""
+    html = _build_js(_built(3), tmp_path)["html"]
+    assert html.startswith('<div class="banner banner--bad" role="alert">')
+    assert "<b>Written with 3 failed checks. Do not issue.</b>" in html
+    assert "It was not opened because checks failed." in html
+    assert "banner--ok" not in html
+    assert "banner--warn" not in html
+    assert "Workbook written." not in html
+    one = _build_js(_built(1), tmp_path)["html"]
+    assert "<b>Written with 1 failed check. Do not issue.</b>" in one
+
+
+def test_g10_the_count_of_failed_checks_is_the_engines() -> None:
+    verify = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
+    assert "r.checks.failed_count" in verify
+    assert "r.checks.failed ?" not in verify
+
+
+def test_g10_the_failed_checks_come_first_then_the_file_then_the_rest(tmp_path: Path) -> None:
+    html = _build_js(_built(2), tmp_path)["html"]
+    banner_end = html.index('data-action="build-open"')
+    failures = [html.index("failure 1"), html.index("failure 2")]
+    assert banner_end < failures[0] < failures[1]
+    path, pdf = html.index("path-line"), html.index("Export PDF")
+    assert failures[1] < path < pdf < html.index("a warning")
+    # Show in folder first; Open workbook stays, as a secondary button.
+    assert html.index('data-action="build-show"') < html.index('data-action="build-open"')
+    assert 'btn--secondary btn--sm" data-action="build-open"' in html
+    assert "btn--primary" not in html
+
+
+def test_g10_a_refused_issue_says_so_in_the_red_banner(tmp_path: Path) -> None:
+    html = _build_js(_built(2, not_issued="Rev 02 was not recorded as issued."), tmp_path)["html"]
+    head = html[: html.index("</div>")]
+    assert (
+        "<b>Written with 2 failed checks. Do not issue.</b> Rev 02 was not recorded as issued."
+        in head
+    )
+    assert "banner--warn" not in html
+
+
+def test_g10_a_workbook_with_failed_checks_is_not_opened_by_itself(tmp_path: Path) -> None:
+    run = _build_js(_built(1), tmp_path, open_on=True)
+    assert run["calls"] == ["build_workbook"]
+    assert run["toasts"] == []  # the alert says it; no "Workbook written" toast
+
+
+def test_g10_a_build_with_no_failed_check_is_as_before(tmp_path: Path) -> None:
+    run = _build_js(_built(0), tmp_path, open_on=True)
+    assert run["calls"] == ["build_workbook", "open_file"]
+    assert run["toasts"] == ["Workbook written"]
+    html = run["html"]
+    assert html.startswith('<div class="banner banner--ok" role="status">')
+    assert "<b>Workbook written.</b>" in html
+    assert 'btn--primary btn--sm" data-action="build-open">Open workbook' in html
+    assert "Do not issue" not in html
+    assert "not opened" not in html
+    assert _build_js(_built(0), tmp_path, open_on=False)["calls"] == ["build_workbook"]
 
 
 def _actions_run(tag: str, action: str, event: str, tmp_path: Path) -> list[str]:
@@ -1712,6 +1855,21 @@ def test_m87_hand_written_panels_show_their_sfp_rows_read_only_with_why() -> Non
     hand = sized.index("if (r.sfp_hand) return")
     assert '<span class="muted small">${esc(r.sfp_hand)}</span>' in sized[hand:]
     assert hand < sized.index("Pin this switch to change its SFPs")
+
+
+def test_m88_an_sfp_rows_links_say_where_they_come_from() -> None:
+    """plan M88, ADR 0041: SFP rows show on any row with fibre, edited and read-only as on
+    a switch; the Links value names its source, which the API words: the switch sizing, or
+    the row's own ports and external links."""
+    js = PARTS.read_text(encoding="utf-8")
+    sized = js[js.index("function sizedSfpRows(r)") : js.index("function sfpRows(r)")]
+    counts = js[js.index("function sfpCounts(") : js.index("function linkRow(r)")]
+    for part in (sized, counts):
+        assert '<span class="dv" title="${esc(f.links_from)}"><span class="dv-label">Links' in part
+        assert 'title="From the switch sizing"' not in part
+    # read-only (hand-written panels): a spare the row's port plan writes is the one shown
+    spare = "${f.spare.override == null ? f.spare.value : f.spare.override}"
+    assert f'<span class="dv-label">Spare</span><span class="dv-val">{spare}</span>' in sized
 
 
 def test_m87_sfp_rows_that_differ_by_cabinet_show_each_cabinets_row() -> None:

@@ -5,7 +5,7 @@ from datetime import date
 from typing import Any
 
 import pytest
-from engine_factories import device, library, panel, powered, switch
+from engine_factories import device, get, library, panel, powered, switch
 
 from bomgen.checks import (
     apply_acceptances,
@@ -23,6 +23,7 @@ from bomgen.checks import (
     part_source_checks,
     render_json,
     render_text,
+    sfp_choice_checks,
     sfp_slot_checks,
     untagged_device_checks,
     unused_acceptances,
@@ -802,3 +803,46 @@ def test_a_substation_matching_its_design_basis_passes_once() -> None:
     basis = _basis(dc_voltage_v=125, ac_voltage_v=230, purdue_scope=["L1", "L2", "EXT"])
     items = design_basis_checks({"L2", "L1", "EXT", "FW", "WS"}, _basis_lib(), basis)
     assert [(i.check, i.status) for i in items] == [("design_basis", CheckStatus.PASS)]
+
+
+# ADR 0041 (i) (a): an SFP choice no port of its row uses is kept, and Checks warns.
+
+FW_CHOICES = [
+    SfpChoice(speed=PortSpeed.G1, media=Media.MM, part_id="SFP-1G"),
+    SfpChoice(speed=PortSpeed.G1, media=Media.SM, extra=1),
+]
+
+
+def sfp_choice_items(port_plans: dict[str, Any]) -> list[CheckItem]:
+    """The firewall row ``fw`` with ``FW_CHOICES``, placed as its derived part (ADR 0024)."""
+    lib = library(NO_INVENTORY, *SFPS)
+    fw = get(lib, "FW").model_copy(
+        update={"part_id": "FW+fw", "derived_from": "FW", "sfp_choice": FW_CHOICES}
+    )
+    lib = lib.model_copy(update={"devices": [*lib.devices, fw]})
+    p = panel([{"part_id": "FW+fw"}], port_plans=port_plans)
+    entry = Equipment(id="fw", part_id="FW", role="firewall", sfp=FW_CHOICES)
+    return sfp_choice_checks([entry], [(p, expand_devices(p, lib))])
+
+
+def test_adr_0041_an_sfp_choice_no_port_of_its_row_uses_warns() -> None:
+    (item,) = sfp_choice_items({"FW+fw": {"downlinks": [mm(2)]}})
+
+    assert (item.check, item.status, item.subject) == ("sfp_choice", CheckStatus.WARN, "fw")
+    assert item.message == (
+        "SFP choice for 1G SM is not used: PSA1-EXT-FW-A01 has no 1G SM ports. Clear it on "
+        "Parts, or keep it for when the row has such ports again"
+    )
+
+
+def test_adr_0041_sfp_choices_the_ports_use_pass_silently() -> None:
+    sm = {"count": 1, "speed": "1G", "media": "SM"}
+    assert sfp_choice_items({"FW+fw": {"downlinks": [mm(2)], "uplinks": [sm]}}) == []
+
+
+def test_adr_0041_a_choice_on_a_row_whose_part_is_not_placed_is_not_checked() -> None:
+    """Hand-written panels name the library part, never the derived one (Q87)."""
+    lib = library(NO_INVENTORY, *SFPS)
+    p = panel([{"part_id": "FW"}], port_plans={"FW": {"downlinks": [mm(2)]}})
+    entry = Equipment(id="fw", part_id="FW", role="firewall", sfp=FW_CHOICES)
+    assert sfp_choice_checks([entry], [(p, expand_devices(p, lib))]) == []

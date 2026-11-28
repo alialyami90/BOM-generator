@@ -56,7 +56,7 @@ from bomgen.app.output import (
     pdf_options,
 )
 from bomgen.app.panel_page import PanelNotFoundError, panel_page, part_list
-from bomgen.app.parts import parts_page, sfp_links
+from bomgen.app.parts import parts_page, sfp_basis
 from bomgen.app.preview import preview_page
 from bomgen.app.projects import (
     RecentProjects,
@@ -1073,21 +1073,23 @@ class Api:
 
     @endpoint
     def remove_vendor_list(self, project_file: str, index: int) -> dict[str, Any]:
-        """Remove a vendor list no substation names; returns the page."""
+        """Remove a vendor list and clear it from the substations that name it (the page
+        asks first, G6). Returns the page and what ``restore_vendor_list`` needs, for Undo."""
         file, store = Path(project_file), self._library_store()
-        rows = summarize(file, store, details=True)["vendor_lists"]
-        if not 0 <= index < len(rows):
-            raise AppError("edit_refused", f"There is no vendor list {index + 1}.")
-        if rows[index]["used_by"] is None:
-            raise AppError("edit_refused", "Fix the project's problems first.")
-        if rows[index]["used_by"]:
-            raise AppError(
-                "edit_refused",
-                f"{rows[index]['name']} is the vendor list of {', '.join(rows[index]['used_by'])}. "
-                "Pick another list on their Design basis tab first.",
-            )
         with _edit_refusals():
-            result = remove_item(file, ("vendor_lists",), index, store=store)
+            removed = lifecycle.remove_vendor_list(file, index, store=store)
+        _written(removed.result)
+        undo = {"index": removed.index, "entry": removed.entry, "users": removed.users}
+        return {"page": summarize(file, store, details=True), "removed": undo}
+
+    @endpoint
+    def restore_vendor_list(self, project_file: str, removed: dict[str, Any]) -> dict[str, Any]:
+        """Put back what ``remove_vendor_list`` took (Undo); returns the page."""
+        file, store = Path(project_file), self._library_store()
+        with _edit_refusals():
+            result = lifecycle.restore_vendor_list(
+                file, removed["index"], removed["entry"], removed["users"], store=store
+            )
         _written(result)
         return summarize(file, store, details=True)
 
@@ -1374,7 +1376,7 @@ class Api:
         save writes, else the row's (plan M87)."""
         store = self._library_store()
         with self._substation(substation_id), _edit_refusals():
-            links = sfp_links(Path(project_file), substation_id, store, index, speed, media)
+            basis = sfp_basis(Path(project_file), substation_id, store, index, speed, media)
         return self._parts_write(
             project_file,
             substation_id,
@@ -1384,7 +1386,7 @@ class Api:
                 speed=speed,
                 media=media,
                 total=total,
-                links=links,
+                basis=basis,
                 extra=extra,
             ),
         )
@@ -1404,9 +1406,9 @@ class Api:
         project, store = Path(project_file), self._library_store()
         with self._substation(substation_id), _edit_refusals():
             try:
-                links = sfp_links(project, substation_id, store, index, speed, media)
+                basis = sfp_basis(project, substation_id, store, index, speed, media)
                 parts_edit.sfp_spare_for_total(
-                    project, substation_id, index, speed, media, total, links=links, extra=extra
+                    project, substation_id, index, speed, media, total, basis=basis, extra=extra
                 )
             except EditError as exc:
                 return str(exc)
