@@ -435,10 +435,15 @@ def test_m102_mcb_ratings_are_above_16_a_and_cover_all_six_shipped_sets() -> Non
         assert siemens["ordering_code"] == f"5SY52{n:02d}-7"
 
 
-def test_m102_a_code_built_from_a_pattern_is_not_marked_verified() -> None:
+def test_q138_the_abb_32_a_code_is_verified_from_the_makers_catalogue() -> None:
+    """M102 built this code from the S 200 M UC pattern and left it unverified; the maker's
+    catalogue now confirms it, and the note says where."""
     record = FEATURE_BY_ID["MCB-A9F74232"]
     abb = next(a for a in record["alternatives"] if a["make"] == "ABB")
-    assert abb["tiers"]["low"]["verified"] is False
+    low = abb["tiers"]["low"]
+    assert low["verified"] is True
+    assert "1SXU400144L0201" in low["notes"]
+    assert "2CDS272061R0324" in low["notes"]
     assert record["datasheet"]["ratings"]["same_brand_dc_range"]["available"] is False
 
 

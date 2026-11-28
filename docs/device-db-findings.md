@@ -28,6 +28,9 @@ matching record in `data/device-db/`.
    page as `power_source`; the shipped library still has 65 W until `library-parts` rebuilds it. The same
    page gives 380 m³/h with the PFA 60.000 outlet filter and 480 / 505 m³/h unimpeded (50 / 60 Hz); the
    tier's `airflow_m3h: 505` is the unimpeded figure, left unchanged. The two distributor pages refuse download.
+   *Resolved 2026-11-28 (psa-devices 1.27.0):* the shipped tier now carries 100 W and `airflow_m3h: 380`
+   (with the outlet filter, the README's definition). The record's `airflow_free_m3h` is now 505 (60 Hz,
+   the maker's page; it was 831 from an RS listing title, which the maker's page does not contain).
 3. **Several device wattages are not published.** SEL gives no typical power for the
    SEL-3555 (62 W and 73 W in the workbook) or the Axion system (31 W). For the SEL-2488
    it gives under 45 W per power supply, not 50 W total. For the SEL-3355 it gives only the
@@ -257,7 +260,8 @@ height, ports) and the MCB brand sets. Ali chose to keep the iC60N as the defaul
     *Re-sourced 2026-11-28:* the RSPE35 alternative took 18 W and 0 to 60 C from a distributor. The
     maker's RSPE brochure (Belden, 2020-07) gives maximum 36 W plus PoE for RSPE35/37 (34 W for
     RSPE30/32), so 18 W became 36 W (this code has no PoE). `RBX-PT-G503-PHR-PTP-HV.HIRSCHMANN-LOW` in
-    psa-devices still carries 18 W until `library-parts` rebuilds the library. The -40 to +70 C range is the extended (EEC)
+    psa-devices still carried 18 W until `library-parts` rebuilt the library. *Resolved 2026-11-28
+    (psa-devices 1.27.0):* the shipped part carries 36 W. The -40 to +70 C range is the extended (EEC)
     models'; the brochure says the standard model is 0 to +60 C and this code's `S` reads as standard
     (from a search summary of the RSP order-code key; the RSPE35 manual was refused), so 0 to +60 C stays.
 35. **Parts that complete features (plan M102, researched 2026-11-28).** New records in
@@ -268,7 +272,11 @@ height, ports) and the MCB brand sets. Ali chose to keep the iC60N as the defaul
     no 32 A. (b) The ABB S200M UC 2P 32 A code 2CDS272061R0324 was not found (ABB's catalogue
     shows only the 1-pole S201M-C32UC, 2CDS271061R0324); it is recorded built from the pattern,
     `verified: false`. Hager MCN225, MCN232, NCN232A and NCN240A were not seen on a Hager page
-    either. (c) The two single-mode parts in the 100M multimode record `SFP-100M-FX-MM` (Cisco
+    either. *Resolved 2026-11-28 (Q138 (2)):* all five codes are now confirmed on the maker's own
+    document and `verified: true`. ABB's catalogue 1SXU400144L0201 (page 9) lists S202M-C32UC as
+    2CDS272061R0324, so the pattern-built code was right (2P, C, 32 A, Icn 10 kA, 400 V AC / 440 V DC).
+    Hager's pages give MCN225 (25 A) and MCN232 (32 A) as 2P, C, 6 kA at 400 V AC, and NCN232A
+    (32 A) and NCN240A (40 A) as 2P, C, 10 kA at 400 V AC; none disagrees with the records. (c) The two single-mode parts in the 100M multimode record `SFP-100M-FX-MM` (Cisco
     GLC-FE-100LX-RGD, Moxa SFP-1FESLC-T) are copied as the alternatives of the new
     `SFP-100M-LX-SM`; the old tiers were left in place so the shipped library stays as built, and
     M103 should replace them with `same_as` when it moves them. (d) Siemens publishes no

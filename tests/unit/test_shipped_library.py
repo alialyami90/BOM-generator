@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 import yaml
 
-from bomgen.app.parts import parts_page
+from bomgen.app.parts import parts_page, supply_text
 from bomgen.build import build_substation
 from bomgen.engine.layout import layout_preview, with_layout
 from bomgen.engine.network import automatic_sfp
@@ -779,13 +779,15 @@ def test_m81_a_switch_is_tagged_with_its_level_and_port_count(shipped: Library) 
     switch = shipped.get("C9300-24T-A")
     assert switch is not None
 
-    assert switch.tags == ["Network switch", "L2 switch", "24-port"]  # its largest group
+    # plan M101: the count is all its ports (24 + 8 + 1), then each kind, supply and rack
+    tags = ["Network switch", "L2 switch", "33-port", "1G RJ45", "10G SFP", "230 V AC", "rack"]
+    assert switch.tags == tags
 
 
 def test_m81_a_part_without_ports_has_no_port_tag(shipped: Library) -> None:
     fan = next(p for p in shipped.devices if p.category.value == "fan")
 
-    assert fan.tags == ["Fan"]
+    assert not [tag for tag in fan.tags if tag.endswith("-port")]
 
 
 def test_m93_an_acronym_in_a_category_tag_is_in_capitals(shipped: Library) -> None:
@@ -793,6 +795,124 @@ def test_m93_an_acronym_in_a_category_tag_is_in_capitals(shipped: Library) -> No
     found = {(p.category.value, p.tags[0]) for p in shipped.devices if p.category in expected}
 
     assert found == set(expected.items())
+
+
+# plan M101: function tags from what a part already states (audit 4.4 item 2, W14)
+
+_M101_PORT_TAG = re.compile(r"^[0-9.]+[MG] (SFP|MM|SM|RJ45)$")
+
+
+def _m101_port_tags(part: DeviceType) -> list[str]:
+    return [tag for tag in part.tags if _M101_PORT_TAG.match(tag)]
+
+
+def _m101_tagged(shipped: Library, tag: str) -> set[str]:
+    """The parts a search of the tags for ``tag`` finds, as the Library list matches."""
+    return {p.part_id for p in shipped.devices if tag.lower() in " ".join(p.tags).lower()}
+
+
+def test_m101_a_switch_is_tagged_with_its_ports_by_speed_and_medium(shipped: Library) -> None:
+    switch = shipped.get("RST2228-L1-24MM")  # 24 x 100M MM fixed, 4 x 1G SFP slots
+    assert switch is not None
+
+    assert _m101_port_tags(switch) == ["100M MM", "1G SFP"]
+
+
+def test_m101_each_port_kind_is_one_tag_in_the_order_of_the_groups(shipped: Library) -> None:
+    for part in shipped.devices:
+        kinds = [
+            f"{g.speed} SFP" if g.kind == "sfp_slot" else f"{g.speed} {g.media}" for g in part.ports
+        ]
+
+        assert _m101_port_tags(part) == list(dict.fromkeys(kinds)), part.part_id
+
+
+def test_m101_an_sfp_is_tagged_with_the_port_it_serves_and_no_port_count(
+    shipped: Library,
+) -> None:
+    sfp = shipped.get("SFP-1G-SX-MM")
+    assert sfp is not None
+
+    assert sfp.tags == ["SFP", "1G MM", "-40 °C"]
+    sfps = [p for p in shipped.devices if p.category == "sfp"]
+    assert not [p.part_id for p in sfps if any(t.endswith("-port") for t in p.tags)]
+
+
+def test_m101_the_port_count_is_the_total_of_every_port_group(shipped: Library) -> None:
+    for part in shipped.devices:
+        total = sum(group.count for group in part.ports)
+        expected = [f"{total}-port"] if total and part.category != "sfp" else []
+
+        assert [t for t in part.tags if t.endswith("-port")] == expected, part.part_id
+
+
+def test_m101_the_rst2228_l2_reads_24_port(shipped: Library) -> None:
+    switch = shipped.get("RST2228-L2")  # 20 SFP slots and 4 uplink slots
+    assert switch is not None
+
+    assert "24-port" in switch.tags
+    assert "20-port" not in switch.tags
+
+
+def test_m101_a_powered_part_is_tagged_with_its_supply_as_the_picker_shows_it(
+    shipped: Library,
+) -> None:
+    for part in shipped.devices:
+        supply = [t for t in part.tags if t.endswith((" V DC", " V AC"))]
+
+        assert supply == ([supply_text(part)] if part.supply_type else []), part.part_id
+
+
+def test_m101_a_part_with_two_supplies_is_tagged_dual_feed(shipped: Library) -> None:
+    dual = {p.part_id for p in shipped.devices if p.power_supplies == 2}
+
+    assert dual
+    assert {p.part_id for p in shipped.devices if "dual feed" in p.tags} == dual
+
+
+def test_m101_a_part_rated_down_to_minus_40_is_tagged_with_the_class(shipped: Library) -> None:
+    rated = {
+        p.part_id
+        for p in shipped.devices
+        if p.operating_temp_c is not None and p.operating_temp_c.min <= -40
+    }
+
+    assert "SFP-1G-SX-MM.CISCO-LOW" not in rated  # -5 °C
+    assert {p.part_id for p in shipped.devices if "-40 °C" in p.tags} == rated
+
+
+def test_m101_a_part_one_or_more_units_high_is_tagged_rack(shipped: Library) -> None:
+    racked = {p.part_id for p in shipped.devices if (p.height_u or 0) >= 1}
+
+    assert {p.part_id for p in shipped.devices if "rack" in p.tags} == racked
+
+
+def test_m101_a_search_for_1g_sfp_finds_every_switch_and_firewall_with_1g_cages(
+    shipped: Library,
+) -> None:
+    hosts = {
+        p.part_id
+        for p in shipped.devices
+        if p.category in ("network_switch", "firewall")
+        and any(g.kind == "sfp_slot" and g.speed == "1G" for g in p.ports)
+    }
+    caged = {
+        p.part_id
+        for p in shipped.devices
+        if any(g.kind == "sfp_slot" and g.speed == "1G" for g in p.ports)
+    }
+    found = _m101_tagged(shipped, "1G SFP")
+
+    assert "RST2228-L2" in hosts
+    assert hosts <= found
+    assert found == caged  # and no part without 1G cages
+
+
+def test_m101_a_search_for_24_v_dc_finds_the_nine_24_v_parts(shipped: Library) -> None:
+    parts = {p.part_id for p in shipped.devices if p.supply_type == "VDC" and p.voltage_v == 24}
+
+    assert len(parts) == 9  # audit 2.3
+    assert _m101_tagged(shipped, "24 V DC") == parts
 
 
 # plan M85: an SFP is matched to a link by its port's speed and media
@@ -989,7 +1109,9 @@ def test_finding_34_the_redbox_and_the_media_converter_are_shipped_parts(shipped
         (1, "100M", "RJ45", "fixed"),
         (1, "100M", "MM", "fixed"),
     ]
-    assert (rbx.tags, mc.tags) == (["RedBox", "3-port"], ["Media converter", "1-port"])
+    # plan M101: the count is every port, then each kind, supply, dual feed and -40 °C
+    assert rbx.tags == ["RedBox", "3-port", "1G SFP", "125 V DC", "dual feed", "-40 °C"]
+    assert mc.tags == ["Media converter", "2-port", "100M RJ45", "100M MM", "125 V DC", "-40 °C"]
 
 
 def test_finding_34_a_researched_original_cites_its_record_not_the_contractor(

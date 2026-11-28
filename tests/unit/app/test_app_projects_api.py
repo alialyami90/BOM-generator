@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from bomgen.app import api
+from bomgen.app import api, output, projects
 from bomgen.io.yaml_source import read_yaml
 from bomgen.library_store.package import pack
 
@@ -91,7 +91,124 @@ def test_projects_in_the_workspace_are_listed_with_their_substations(
     assert project["library"]["name"] == LIBRARY["name"]
     assert project["library"]["version"] == LIBRARY["version"]
     assert [(s["id"], s["panels"]) for s in project["substations"]] == [("gis01", 4)]
-    assert project["status"] == {"level": "ok", "text": "Ready", "errors": 0}
+    assert project["status"] == {"level": "ok", "text": "No errors", "errors": 0}
+
+
+# -- plan G9: one meaning of Ready (docs/ui/states.md 4 and 5.4) --
+
+
+def _g9l_reading(state: str, **counts: int) -> dict[str, Any]:
+    zero = {"errors": 0, "failed": 0, "warnings": 0, "skipped": 0}
+    return {"state": state, "counts": {**zero, **counts}}
+
+
+def test_g9_a_substation_row_is_the_readiness_its_checks_give(app: api.Api, example: Path) -> None:
+    (project,) = ok(app.list_projects())
+    page = ok(app.open_project(str(example)))
+    checks = ok(app.run_checks(str(example), "gis01"))
+
+    assert project["substations"][0]["readiness"] == checks["readiness"]
+    assert page["substations"][0]["readiness"] == checks["readiness"]
+    assert checks["readiness"]["state"] == "ready"
+
+
+@pytest.mark.parametrize(
+    ("states", "worst"),
+    [
+        (["ready", "partly_checked"], "partly_checked"),
+        (["partly_checked", "not_checked"], "not_checked"),
+        (["not_checked", "could_not_run"], "could_not_run"),
+        (["could_not_run", "do_not_issue"], "do_not_issue"),
+        (["ready", "do_not_issue", "blocked", "partly_checked"], "blocked"),
+        (["ready", "ready"], "ready"),
+    ],
+)
+def test_g9_a_project_row_takes_the_worst_readiness_of_its_substations(
+    states: list[str], worst: str
+) -> None:
+    readings = [_g9l_reading(s) for s in states]
+
+    assert projects.worst_readiness(readings)["state"] == worst
+
+
+def test_g9_a_project_row_counts_what_its_substations_count() -> None:
+    readings = [
+        _g9l_reading("do_not_issue", failed=2, warnings=1),
+        _g9l_reading("partly_checked", warnings=3, skipped=4),
+        {"state": "could_not_run"},
+    ]
+
+    assert projects.worst_readiness(readings)["counts"] == {
+        "errors": 0,
+        "failed": 2,
+        "warnings": 4,
+        "skipped": 4,
+    }
+
+
+def test_g9_a_project_with_no_substation_reads_no_substations() -> None:
+    assert projects.worst_readiness([]) == {"state": "no_substations", "counts": None}
+
+
+def test_g9_a_substation_whose_checks_cannot_run_reads_checks_could_not_run(
+    app: api.Api, example: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_: object) -> None:
+        raise RuntimeError("the run failed")
+
+    monkeypatch.setattr(output, "checks_page", broken)
+
+    (project,) = ok(app.list_projects())
+
+    assert project["substations"][0]["readiness"] == {"state": "could_not_run", "counts": None}
+    assert project["readiness"]["state"] == "could_not_run"
+
+
+def test_g9_a_project_that_does_not_load_is_blocked_with_each_error_once(
+    app: api.Api, example: Path
+) -> None:
+    """States.md 4 "Project files": an error in the project's own files blocks every
+    substation; the project row counts each problem once, as the Project page lists them."""
+    copy = ok(app.create_substation(str(example), "GIS 02", "gis01"))["id"]
+    named_library(example)  # and none installed: an error in project.yaml
+
+    (project,) = ok(app.list_projects())
+
+    assert [(s["id"], s["errors"]) for s in project["substations"]] == [("gis01", 0), (copy, 0)]
+    assert {s["readiness"]["state"] for s in project["substations"]} == {"blocked"}
+    assert project["status"]["errors"] == 1
+    assert project["readiness"]["state"] == "blocked"
+    assert project["readiness"]["counts"]["errors"] == 1  # not once per substation
+
+
+def test_g9_an_unreadable_project_file_is_blocked(app: api.Api, workspace: Path) -> None:
+    broken = workspace / "broken"
+    broken.mkdir(parents=True)
+    (broken / "project.yaml").write_text("project: [", "utf-8")
+
+    (project,) = ok(app.list_projects())
+
+    assert project["readiness"] == _g9l_reading("blocked", errors=1)
+
+
+def test_g9_a_library_out_of_date_is_one_warning_not_a_status(
+    app: api.Api, example: Path, tmp_path: Path
+) -> None:
+    """States.md 3: "Library out of date" becomes one Warning; the rail's Project tail says
+    "1 warning", and the project row counts it once, not once per substation."""
+    copy = ok(app.create_substation(str(example), "GIS 02", "gis01"))["id"]
+    named_library(example)
+    install_version(app, tmp_path, LIBRARY["version"])
+    install_version(app, tmp_path, "1.99.0")
+    first, second = (ok(app.run_checks(str(example), s))["readiness"] for s in ("gis01", copy))
+
+    (project,) = ok(app.list_projects())
+
+    assert project["status"] == {"level": "warn", "text": "1 warning", "errors": 0}
+    assert project["readiness"]["state"] == "ready"
+    assert project["readiness"]["counts"]["warnings"] == (
+        first["counts"]["warnings"] + second["counts"]["warnings"] - 1
+    )
 
 
 def test_a_project_with_errors_is_listed_with_the_count(app: api.Api, example: Path) -> None:
