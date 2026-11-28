@@ -924,3 +924,32 @@ h3 .pe-head-sub { font-weight: 400; font-size: 13px; }
 .lib-block { display: block; }
 .lib-block-label { display: block; margin-bottom: 4px; }
 .lib-choice { justify-content: flex-start; height: auto; padding: 10px 12px; text-align: left; }
+/* Home, Project and Settings (polish-v07 L1.25): the screens' former inline styles, each as it looked (pr- Home and Project, st- Settings) */
+.steps.pr-steps { max-width: 600px; gap: 18px; }
+.pr-name { font-weight: 500; }
+.table td.pr-end { text-align: right; }
+.pr-problems { margin: 6px 0 0; padding-left: 18px; }
+.row.pr-assumed { gap: var(--space-2); margin-top: 4px; flex-wrap: nowrap; }
+.row.pr-nowrap { flex-wrap: nowrap; }
+.pr-warn { color: var(--color-warning); }
+.section.pr-flush { margin: 0; }
+.table.pr-register { min-width: 1240px; }
+.table th.pr-w-44 { width: 44px; } .table th.pr-w-76 { width: 76px; } .table th.pr-w-110 { width: 110px; } .table th.pr-w-130 { width: 130px; }
+.table th.pr-w-150 { width: 150px; } .table th.pr-w-170 { width: 170px; } .table th.pr-w-220 { width: 220px; } .table th.pr-w-240 { width: 240px; }
+.sp.pr-sp { flex: 1; }
+h3.pr-vl-head { margin: var(--space-3) 0 var(--space-2); }
+.pr-enc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-3); }
+.pr-doc-grid { display: grid; grid-template-columns: 2fr 1fr 1.2fr; gap: var(--space-3); }
+.stack.pr-share { max-width: 860px; gap: var(--space-6); }
+.pr-share-lede { max-width: 68ch; margin: var(--space-2) 0 var(--space-3); }
+.row.pr-share-head { justify-content: space-between; margin-bottom: var(--space-2); }
+.table td .cell-sub.pr-sans { font-family: var(--font-sans); }
+.table td .cell-sub.pr-bad { color: var(--color-danger-text); }
+.kv.pr-kv { grid-template-columns: 130px 1fr; }
+.section.st-flush { margin: 0; }
+.table-wrap.st-docs { max-width: 980px; }
+.table-wrap.st-constants { max-width: 860px; }
+.table th.st-w-70 { width: 70px; } .table th.st-w-120 { width: 120px; } .table th.st-w-130 { width: 130px; } .table th.st-w-230 { width: 230px; } .table th.st-w-300 { width: 300px; }
+.err.st-yaml-err { color: var(--color-danger-text); margin-top: 8px; display: flex; gap: 6px; }
+.mono.st-yaml-name { font-size: 12.5px; }
+.st-yaml-note { margin: 0 0 var(--space-2); }
