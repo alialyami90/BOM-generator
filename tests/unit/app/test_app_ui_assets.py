@@ -1124,6 +1124,128 @@ def test_export_pdf_after_a_build() -> None:
     assert "Bridge.call('export_pdf', B.result.path," in verify
 
 
+def _build_js(result: dict[str, Any], tmp_path: Path, *, open_on: bool = True) -> Any:
+    """Runs Build's result banner `done(r)` and its `build()` in node on a `build_workbook`
+    reply. Returns the banner's HTML, the bridge calls and the toasts (plan G10)."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    js = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
+    starts = ("  const esc = ", "  const banner = ", "  const plural = ", "  const breakable = ")
+    helpers = [
+        line
+        for line in (*ui.splitlines(), *js.splitlines())
+        if line.startswith((*starts, "  const kb = "))
+    ]
+    done = js[js.index("  function done(r) {") : js.index("  const keep = ")]
+    build = js[js.index("  function build(replace") : js.index("  function confirmReplace()")]
+    script = tmp_path / "build-result.js"
+    script.write_text(
+        'const icon = (n) => `<i data-icon="${n}"></i>`, CHECKS = {};\n'
+        + "\n".join(helpers)
+        + f"\n{done}\n{build}\n"
+        f"const R = {json.dumps(result)};\n"
+        f"const B = {{ open: {json.dumps(open_on)}, compare: false }};\n"
+        "const S = { project: { file: 'project.yaml' }, sub: 'gis01' };\n"
+        "const calls = [], toasts = [], keep = () => {}, reload = () => {};\n"
+        "const App = { render: () => {}, preview: { reload: () => {} } };\n"
+        "const Bridge = { call: (name) => { calls.push(name);"
+        " return Promise.resolve(name === 'build_workbook' ? R : null); } };\n"
+        "const toast = (text, kind) => toasts.push(text);\n"
+        "build();\n"
+        "setTimeout(() => console.log(JSON.stringify({ html: done(R), calls, toasts })), 0);\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    return json.loads(run.stdout)
+
+
+def _built(failed: int, *, not_issued: str | None = None) -> dict[str, Any]:
+    """A `build_workbook` reply with `failed` failed checks, one warning and one pass."""
+    items = [
+        {"check": "dc_main", "status": "fail", "panel_id": "psa1", "message": f"failure {n}"}
+        for n in range(1, failed + 1)
+    ]
+    items += [
+        {"check": "airflow", "status": "warn", "panel_id": "psa2", "message": "a warning"},
+        {"check": "airflow", "status": "pass", "panel_id": "psa3", "message": "a pass"},
+    ]
+    return {
+        "path": "C:/out/Rev02.xlsx",
+        "size": 120000,
+        "sheets": ["PSA1", "Power Consumption"],
+        "checks": {"failed": failed > 0, "failed_count": failed, "items": items},
+        "revisions": None,
+        "record_warning": None,
+        "issued": None,
+        "not_issued": not_issued,
+    }
+
+
+def test_g10_a_build_with_failed_checks_is_a_red_alert_that_says_do_not_issue(
+    tmp_path: Path,
+) -> None:
+    """Plan G10, docs/ui/states.md 6.1: the words are the page's, exactly."""
+    html = _build_js(_built(3), tmp_path)["html"]
+    assert html.startswith('<div class="banner banner--bad" role="alert">')
+    assert "<b>Written with 3 failed checks. Do not issue.</b>" in html
+    assert "It was not opened because checks failed." in html
+    assert "banner--ok" not in html
+    assert "banner--warn" not in html
+    assert "Workbook written." not in html
+    one = _build_js(_built(1), tmp_path)["html"]
+    assert "<b>Written with 1 failed check. Do not issue.</b>" in one
+
+
+def test_g10_the_count_of_failed_checks_is_the_engines() -> None:
+    verify = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
+    assert "r.checks.failed_count" in verify
+    assert "r.checks.failed ?" not in verify
+
+
+def test_g10_the_failed_checks_come_first_then_the_file_then_the_rest(tmp_path: Path) -> None:
+    html = _build_js(_built(2), tmp_path)["html"]
+    banner_end = html.index('data-action="build-open"')
+    failures = [html.index("failure 1"), html.index("failure 2")]
+    assert banner_end < failures[0] < failures[1]
+    path, pdf = html.index("path-line"), html.index("Export PDF")
+    assert failures[1] < path < pdf < html.index("a warning")
+    # Show in folder first; Open workbook stays, as a secondary button.
+    assert html.index('data-action="build-show"') < html.index('data-action="build-open"')
+    assert 'btn--secondary btn--sm" data-action="build-open"' in html
+    assert "btn--primary" not in html
+
+
+def test_g10_a_refused_issue_says_so_in_the_red_banner(tmp_path: Path) -> None:
+    html = _build_js(_built(2, not_issued="Rev 02 was not recorded as issued."), tmp_path)["html"]
+    head = html[: html.index("</div>")]
+    assert (
+        "<b>Written with 2 failed checks. Do not issue.</b> Rev 02 was not recorded as issued."
+        in head
+    )
+    assert "banner--warn" not in html
+
+
+def test_g10_a_workbook_with_failed_checks_is_not_opened_by_itself(tmp_path: Path) -> None:
+    run = _build_js(_built(1), tmp_path, open_on=True)
+    assert run["calls"] == ["build_workbook"]
+    assert run["toasts"] == []  # the alert says it; no "Workbook written" toast
+
+
+def test_g10_a_build_with_no_failed_check_is_as_before(tmp_path: Path) -> None:
+    run = _build_js(_built(0), tmp_path, open_on=True)
+    assert run["calls"] == ["build_workbook", "open_file"]
+    assert run["toasts"] == ["Workbook written"]
+    html = run["html"]
+    assert html.startswith('<div class="banner banner--ok" role="status">')
+    assert "<b>Workbook written.</b>" in html
+    assert 'btn--primary btn--sm" data-action="build-open">Open workbook' in html
+    assert "Do not issue" not in html
+    assert "not opened" not in html
+    assert _build_js(_built(0), tmp_path, open_on=False)["calls"] == ["build_workbook"]
+
+
 def _actions_run(tag: str, action: str, event: str, tmp_path: Path) -> list[str]:
     """Runs ui.js's page-wide event handlers in node: one `event` on a `tag` element that
     carries `data-action`. Returns the actions that ran."""

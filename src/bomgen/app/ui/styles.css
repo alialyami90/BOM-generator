@@ -171,6 +171,9 @@ svg.i--lg { width: 20px; height: 20px; }
 .banner--ok { background: var(--color-success-soft); border-color: var(--color-success); } .banner--ok > svg { color: var(--color-success); }
 .banner--info { background: var(--color-action-faint); border-color: var(--color-action-text); } .banner--info > svg { color: var(--color-action-text); }
 .banner .btn { align-self: center; }
+/* Build (plan G10): a banner's buttons on one line; the failed checks under the red banner */
+.row.row--nowrap { flex-wrap: nowrap; }
+.build-failures { margin-top: var(--space-3); }
 
 /* ---------- tabs ---------- */
 .tabs { display: flex; gap: var(--space-5); border-bottom: 1px solid var(--color-border); margin-bottom: var(--space-5); overflow-x: auto; }
