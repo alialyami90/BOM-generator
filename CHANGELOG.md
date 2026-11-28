@@ -9,6 +9,28 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- "Ready" means one thing everywhere. Home and Project › Substations show each substation's
+  readiness from its checks (Blocked, Do not issue, Checks could not run, Not checked, Partly
+  checked or Ready) with its counts, and a project the worst of its substations; before, "Ready"
+  there meant only that the files load. "Library out of date" is one warning, not a status. The
+  rail's Project item says "1 warning" or "2 errors" in words (G9, M114).
+- The theme follows Windows and is remembered. With no theme chosen the app takes Windows' light
+  or dark setting, also when it changes while the app is open; a chosen theme is there after a
+  restart. The button reads "Theme: Follows Windows", "Light" or "Dark" (N16, M137).
+- A greyed item in the rail says why: "Choose a substation to open these pages." under the
+  substation switcher, and "Needs parts" on Panel layout (N16, M137).
+- Changing screen is heard and seen: the title names the screen ("Parts · GIS Substation · BOM
+  Generator") and the focus goes to the page's heading, where it stays when the data arrives
+  (N16, M137).
+- The dot beside an unsaved field stands out on a light page (it was 1.8:1 against the page and
+  is 5.5:1 or more), and the dark theme's primary button keeps its white label readable under
+  the pointer (4.66:1, was 4.0:1) (N16, M137).
+- The Panels board and Panel layout show the keys they take, beside the selection bar and in
+  each unit's description. Deleting a board unit says what was deleted and how to undo it
+  ("Deleted L1 switch 2 (Siemens RST-2228, both units) from the BOM. Press Ctrl+Z to undo.") and
+  moves the focus to the next unit (N16, M136).
+- The board's Delete and Ctrl+Z no longer act from other screens. Before, Delete pressed on
+  Checks or Parts deleted the unit still selected on the board, unseen (M136).
 - Readiness is never blank or out of date. The checks run when a substation opens, after every
   save made on any screen and after a change on disk. The rail's Checks and Build items and a new
   button in the status bar say "Not checked", "Checking…", "Checks could not run", or the
@@ -171,6 +193,15 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Library psa-devices 1.28.0: each shipped part carries function tags from what it already
+  states: its total ports, each port kind ("1G SFP", "100M MM", "1G RJ45"; an SFP, the port it
+  serves), its supply ("125 V DC"), "dual feed", "-40 °C" and "rack". The Library search and the
+  part picker find "1G SFP" or "24 V DC". The port count is the total of every port, so the
+  RST2228-L2 reads 24-port and the RST2228-L1-24MM 28-port (N1, M101).
+- Device records: the five breaker codes that had only been seen on distributors' listings (ABB
+  S202M-C32UC and Hager MCN225, MCN232, NCN232A, NCN240A) are confirmed on the makers' own
+  documents, and the Pfannenberg PF 65.000 fan's free airflow is the maker's 505 m3/h, not 831.
+  The shipped library does not change.
 - Home shows the library update banner only when the library the app comes with is newer than
   the installed one: "This app comes with psa-devices 1.27.0. Installed: 1.15.0." *Import…* opens
   the usual import review for that package and *Dismiss* hides it until another version comes

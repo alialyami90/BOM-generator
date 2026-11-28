@@ -214,6 +214,21 @@ replaced entry "superseded by …".
   harness that only fires `focus` sees nothing happen; fire `blur`, wait for `file_stamps`,
   change the file, fire `focus`.
 
+- **Look at a rewritten screen in Edge before its PR, with a broken input.** M133's 4,870 tests
+  passed and the Checks row for a mistyped key read "Input files: unknown key", with no key, file
+  or line. The rule "no key or path on a screen" holds where a field has a name in words; a
+  problem with no field keeps its key and its file and line. Send such a finding back to the
+  agent that built it (`SendMessage` to its id resumes it with its context) with what was seen,
+  the exact text before and after, and the tests to add.
+- **The harness must not write into the real app folder.** Start `serve.py` with
+  `BOMGEN_APP_HOME` set to a scratch folder as well as the workspace and library homes: the theme
+  and a dismissed banner are saved there since M129 and M137.
+- **A shell change that moves the focus meets three others:** G5 keeps the focus across a redraw
+  by the element's id, G2's failure block takes it on a page just opened, and a dialog gives it
+  back on closing. M137's heading focus needed an id on the heading (`page-title`) for the first
+  and one condition in `settleFailure` for the second; the node page of the tests needed the
+  heading to be one object.
+
 ### Reviewing a PR
 
 1. `git fetch -q origin main refs/pull/N/head:refs/remotes/pr/N` (wrap in `timeout 90` with retries;
