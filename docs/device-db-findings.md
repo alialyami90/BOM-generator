@@ -263,3 +263,19 @@ height, ports) and the MCB brand sets. Ali chose to keep the iC60N as the defaul
     operating temperature; none is invented. (i) The fibre count of the 20 loaded Hubbell FEUR
     shelves comes from the catalogue extract (VD-EL0009-007 p. 341, via the contractor CSV), not a
     re-read of the catalogue.
+36. **New device classes (plan M104, researched 2026-11-28).** Fifteen new records in
+    `new-class-parts.yaml` (Q112 (a), Q113 (a), M94). Things that disagree with the plan or the
+    library: (a) Advantech's console drawers (96KVM-R17V1C) take 100-240 V AC only; the 125 V DC
+    option is Austin Hughes' (F1417, F1417-801K), listed as "DC power 12/24/48/125/250 V" with no
+    ordering suffix, input range or power figure, so those two records are `partial`. (b) The SEL-3610
+    ordering sheet's part number grid could not be decoded, so no full code is recorded. (c) The Moxa
+    NPort 6650-16-HV-T power (17.6 W) is computed from a series-level current row, not a figure for the
+    model. (d) The Siemens IPC847E (6AG4114-3GQ02-0XX0) data sheet gives no power consumption, so it is
+    not recorded; the SEL-3360E (48 W typical, 157 W cold start) is. (e) The Cisco IR8340 data sheet gives
+    "67.5 base watts" for the chassis only and no maximum. (f) The Panduit patch cord pages
+    (UTP28SP2MBU, UTP28SP5MBU) did not render their data fields in the fetch tool; the cords are
+    `partial`. (g) The Advantech FPM-3171G has two datasheet figures: 23 W (2013 catalogue) and
+    35 W + 20 % (2015 sheet, recorded). (h) Not recorded: a second substation gateway or RTU family
+    (class 3; Hitachi Energy RTU500 and Siemens SICAM A8000 datasheets gave no usable power and mounting
+    figures), RedBox and media converter of a second and third make (class 7; Siemens RSG907R power not
+    found), and the DC/DC converter and inverter of class 10.

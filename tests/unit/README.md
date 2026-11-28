@@ -13,7 +13,7 @@ A milestone with several modules may group them in a subfolder,
 | `test_schema.py` | M1 | JSON Schema export, and that `schemas/` matches the models |
 | `test_build.py` | M7 | the shared build sequence `bomgen build` and the app call: workbook name, the workbook and its check report, `--no-checks`, comparison with a previous issue |
 | `test_cli.py` | M1, M7 | `bomgen validate`, `bomgen build` (input problems, unknown substation), `bomgen schema`, `--version`, UTF-8 output on a Windows console |
-| `test_device_db.py` | device DB | `data/device-db/` covers every example-library part both ways, cites sources, gives two alternative brands with low/mid/high parts, repeats no library fields |
+| `test_device_db.py` | device DB | `data/device-db/` covers every example-library part both ways, cites sources, gives two alternative brands with low/mid/high parts, repeats no library fields; the plan M102 and M104 records follow their own looser rules (Q112) |
 | `library_store/test_library_manifest.py`, `test_library_package.py` | M8 | `.bomlib` manifest and versions; packing, checksums, tampered or mismatched packages rejected |
 | `library_store/test_library_store.py`, `test_library_diff.py` | M8 | per-user store: install, activate, downgrade refusal, rollback, safe failed imports; part diff |
 | `library_store/test_library_service.py`, `test_library_cli.py`, `test_library_wiring.py` | M8 | `bomgen library` commands and their wiring into `bomgen`, schema validation on pack and import |
