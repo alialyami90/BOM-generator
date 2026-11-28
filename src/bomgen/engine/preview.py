@@ -8,7 +8,15 @@ from dataclasses import replace
 
 from bomgen.checks import check_report
 from bomgen.engine.errors import EngineError
-from bomgen.engine.layout import LayoutRules, PanelFill, Unit, layout_preview, runs, waist_u
+from bomgen.engine.layout import (
+    LayoutRules,
+    PanelFill,
+    Unit,
+    layout_preview,
+    make_model,
+    runs,
+    waist_u,
+)
 from bomgen.engine.pipeline import build
 from bomgen.engine.terminals import unit_strips
 from bomgen.engine.units import DeviceRow, expand_devices
@@ -163,6 +171,7 @@ def _unit(
         tag=tag,
         part_id=unit.part_id,
         library_part_id=device.derived_from or unit.part_id,
+        part_name=make_model(device),
         n=unit.n,
         side=None if unit.side is Side.NONE else unit.side.value,
         bom_code=device.ordering_code,
@@ -215,10 +224,12 @@ def _ordered(
 
 def _away_issue(unit: PreviewUnit, number: int, rules: LayoutRules) -> PreviewIssue:
     label = f"{unit.device}#{unit.n}" + (f"/{unit.side}" if unit.side else "")
+    name = unit.part_name + (f" ({unit.tag})" if unit.tag else "")
     return PreviewIssue(
         severity="warning",
         kind="pinned-away-from-waist",
-        message=f"{label} is pinned at U{unit.top_u}, away from waist height (U{rules.waist_u})",
+        message=f"{name} is pinned at U{unit.top_u}, away from waist height "
+        f"(U{rules.waist_u}). Unpin it to place it at waist height.",
         subject=label,
         device=unit.device,
         panel=number,

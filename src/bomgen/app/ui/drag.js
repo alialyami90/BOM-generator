@@ -7,6 +7,16 @@
   const views = [];
   let press = null, drag = null, swallowClick = false;  // press: { o, el, x, y, pointer }; drag: { o, el, pointer }
   App.pointerDrag = (o) => { views.push(o); };
+  /* The words a drag shows in its screen's live region (polish L1.6), so a drop is not told by colour
+     alone: kind 'ok' or 'bad' adds the check or error icon. Only a change is written, so a screen reader
+     hears each place once. */
+  App.dragSay = (id, kind, text) => {
+    const el = document.getElementById(id), said = `${kind}|${text}`;
+    if (!el || el.dataset.said === said) return;
+    el.dataset.said = said;
+    el.className = `drag-say${kind ? ' is-' + kind : ''}`;
+    el.innerHTML = text ? `${kind ? icon(kind === 'ok' ? 'check' : 'error') : ''}<span>${App.esc(text)}</span>` : '';
+  };
   function end(cancelled) {
     const d = drag; drag = null; press = null; swallowClick = true;
     try { if (d.el.hasPointerCapture(d.pointer)) d.el.releasePointerCapture(d.pointer); } catch (_) { /* already released */ }
