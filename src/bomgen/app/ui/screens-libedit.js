@@ -48,16 +48,16 @@
     const crumbs = `<a href="#/library">Library</a>${icon('chevr')}<span>Review changes</span>`;
     if (!p) return `<div class="page">${pageHead('Review library changes', 'Reading the pending changes…', '', crumbs)}</div>`;
     const head = pageHead('Review library changes', `These edits become a new local version of ${esc(p.name)}. Nothing changes in any project until you apply them and a project records the new version.`, '', crumbs);
-    if (!p.count) return `<div class="page">${head}<div class="empty" style="max-width:640px"><b>Nothing to review</b><div class="muted small" style="margin:4px 0 12px">Device edits you save appear here before they are applied.</div><a class="btn btn--secondary" href="#/library">Back to the library</a></div></div>`;
+    if (!p.count) return `<div class="page">${head}<div class="empty lib-mw-640"><b>Nothing to review</b><div class="muted small lib-empty-sub">Device edits you save appear here before they are applied.</div><a class="btn btn--secondary" href="#/library">Back to the library</a></div></div>`;
     const of = (k) => p.entries.filter((e) => e.kind === k);
     const line = (e) => `<div><span class="mono">${esc(e.label)}</span><span class="muted">${e.kind === 'changed' && !e.from && !e.to ? esc(e.area) : e.kind === 'changed' ? `${e.field ? `${esc(labelOf(e.field))}: ` : ''}${esc(withUnit(e.field, e.from))} → ${esc(withUnit(e.field, e.to))}` : esc(e.to || e.from)}</span></div>`;
     const group = (title, items, tone) => (items.length ? `<details open><summary>${icon('chevr', 'chev')}${esc(title)} ${badge(tone, items.length)}</summary><div class="items">${items.map(line).join('')}</div></details>` : '');
-    const moved = p.active && p.active !== p.base ? `<div style="margin-bottom:var(--space-4)">${banner('warn', `<b>Started from ${esc(p.base)}; ${esc(p.active)} is now active.</b> Applying builds on ${esc(p.base)}, the version these edits started from.`)}</div>` : '';
-    return `<div class="page">${head}${moved}<div class="stack" style="max-width:920px">
-      <section><h3>What changes</h3><div class="row" style="margin:var(--space-2) 0 var(--space-3)">${badge('ok', `${of('added').length} added`)}${badge('info', `${of('changed').length} changed`)}${badge('bad', `${of('removed').length} removed`)}</div>
-        <div class="diff-list table-wrap" style="padding:0 var(--space-4)">${group('Added', of('added'), 'ok')}${group('Changed', of('changed'), 'info')}${group('Removed', of('removed'), 'bad')}</div></section>
-      <section><h3>New version</h3><dl class="kv" style="margin-top:var(--space-2);grid-template-columns:150px 1fr"><dt>Now active</dt><dd class="mono">${esc(p.name)} ${esc(p.active || '—')}</dd><dt>Will become</dt><dd class="mono">${esc(p.name)} ${esc(p.next_version)}</dd><dt>Kept</dt><dd>${esc(p.base)} stays installed under Installed versions, so you can go back.</dd></dl>
-        <div class="form" style="margin-top:var(--space-3);max-width:520px">${field('Note', input('rv-note', 'Local edits'), 'Shown next to the version.')}</div></section>
+    const moved = p.active && p.active !== p.base ? `<div class="lib-mb-4">${banner('warn', `<b>Started from ${esc(p.base)}; ${esc(p.active)} is now active.</b> Applying builds on ${esc(p.base)}, the version these edits started from.`)}</div>` : '';
+    return `<div class="page">${head}${moved}<div class="stack lib-mw-920">
+      <section><h3>What changes</h3><div class="row lib-badges">${badge('ok', `${of('added').length} added`)}${badge('info', `${of('changed').length} changed`)}${badge('bad', `${of('removed').length} removed`)}</div>
+        <div class="diff-list table-wrap lib-px-4">${group('Added', of('added'), 'ok')}${group('Changed', of('changed'), 'info')}${group('Removed', of('removed'), 'bad')}</div></section>
+      <section><h3>New version</h3><dl class="kv lib-kv-150"><dt>Now active</dt><dd class="mono">${esc(p.name)} ${esc(p.active || '—')}</dd><dt>Will become</dt><dd class="mono">${esc(p.name)} ${esc(p.next_version)}</dd><dt>Kept</dt><dd>${esc(p.base)} stays installed under Installed versions, so you can go back.</dd></dl>
+        <div class="form lib-form-520">${field('Note', input('rv-note', 'Local edits'), 'Shown next to the version.')}</div></section>
       <div class="actionbar"><button class="btn btn--primary" data-action="apply-pending">${icon('check')}Apply and activate ${esc(p.next_version)}</button><a class="btn btn--secondary" href="#/library">Back to the library</a></div></div></div>`;
   }
   ACTIONS['apply-pending'] = (el) => {
@@ -84,7 +84,7 @@
       ['state', 'State', 'choice', 'Released parts are ready for projects; draft and reviewed parts are still being checked.'], ['successor', 'Successor', 'part', 'The part that replaces this one. Only for an obsolete part.']]],
     electrical: ['Electrical', [['supply_type', 'Supply type', 'choice'], ['voltage_v', 'Voltage', 'int', '', 0, 'V'], ['power_supplies', 'Power supplies', 'feeds'],
       ['unit_power_w', 'Rated power', 'num', 'What the power sheet uses.', 0, 'W'], ['inrush_a', 'Inrush current', 'num', 'The branch MCB is sized to clear it.', 0, 'A'], ['load_type', 'Load type', 'choice'],
-      ['min_branch_mcb_a', 'Minimum branch MCB (deprecated)', 'fixed', 'Kept from older libraries; it no longer sets a rating. Branch MCBs are sized from the rated power and the inrush current (ADR 0019).', 0, 'A'], ['hwio_points', 'HWIO points', 'int', 'Hardwired points one unit gives.'], ['di_inputs', 'Digital inputs', 'int'],
+      ['min_branch_mcb_a', 'Minimum branch MCB (deprecated)', 'fixed', 'Kept from older libraries; it no longer sets a rating. Branch MCBs are sized from the rated power and the inrush current.', 0, 'A'], ['hwio_points', 'HWIO points', 'int', 'Hardwired points one unit gives.'], ['di_inputs', 'Digital inputs', 'int'],
       ['operating_temp_c__min', 'Lowest operating temperature', 'snum', 'The rated range. Give both ends, or leave both empty.', 0, '°C'], ['operating_temp_c__max', 'Highest operating temperature', 'snum', '', 0, '°C'],
       ['alarm_on_branch_mcb', 'Alarm on the branch MCB', 'bool'], ['excluded_from_power', 'Leave out of the power total', 'bool']]],
     ports: ['Ports and mounting', [['height_u', 'Height', 'int', '0 for a DIN-rail part; empty if not known yet.', 0, 'U'], ['cores', 'Fibre cores', 'int', 'For patch panels.']]],
@@ -169,7 +169,7 @@
     else if (kind === 'choice') html = select(id, [['', 'Not set'], ...choices.map((c) => [c, choiceName(key, c)])], v == null ? '' : String(v), o);
     else if (kind === 'part') html = input(id, v == null ? '' : String(v), { ...o, mono: true }).replace('<input', '<input list="dl-parts"');
     else if (kind === 'feeds') html = select(id, [['0', 'None'], ['1', 'Single feed'], ['2', 'Dual feed (2 supplies)']], String(v || 0), o);
-    else if (kind === 'area' || kind === 'lines' || kind === 'tags') html = `<textarea class="input input--mono" id="${id}" rows="3" ${err ? 'aria-invalid="true"' : ''} style="height:auto;padding:8px 10px">${esc(v == null ? '' : v)}</textarea>`;
+    else if (kind === 'area' || kind === 'lines' || kind === 'tags') html = `<textarea class="input input--mono lib-textarea" id="${id}" rows="3" ${err ? 'aria-invalid="true"' : ''}>${esc(v == null ? '' : v)}</textarea>`;
     else html = input(id, v == null ? '' : String(v), { ...o, mono: kind !== 'text' && kind !== 'csv', num: kind === 'int' || kind === 'num' || kind === 'snum' });
     if (unit) html = `<div class="input-affix">${html}<span class="affix">${unit}</span></div>`;
     const out = field(esc(label), html, help, err ? esc(err) : '');
@@ -187,11 +187,11 @@
     const lists = Object.entries(LISTS).filter(([, l]) => l[1] === t).map(([key]) => listTable(key)).join('') + (t === 'alternatives' ? altTable(d) : '') + sourcesTable(t);
     const ledeText = { parts: 'Parts that come with each unit of this device. They appear as extra rows in the BOM.',
       datasheet: noRecord ? 'This part has no record in the library\'s device database, so there are no datasheet figures to edit.' : 'What the datasheet confirms. These figures are for reference; the BOM uses the Electrical and Ports values.' }[t];
-    const lede = ledeText ? `<p class="muted small" style="max-width:68ch;margin-bottom:var(--space-3)">${ledeText}</p>` : '';
-    const pend = ED.reply.pending_fields.length && ED.reply.saved ? `<div style="margin-bottom:var(--space-4)">${banner('info', `<b>This device has pending changes</b> (${ED.reply.pending_fields.map(esc).join(', ')}). The fields show them; the library keeps the saved values until you apply.`)}</div>` : '';
+    const lede = ledeText ? `<p class="muted small lib-note-mb">${ledeText}</p>` : '';
+    const pend = ED.reply.pending_fields.length && ED.reply.saved ? `<div class="lib-mb-4">${banner('info', `<b>This device has pending changes</b> (${ED.reply.pending_fields.map(esc).join(', ')}). The fields show them; the library keeps the saved values until you apply.`)}</div>` : '';
     const inUse = usesText();
-    const used = inUse ? `<div style="margin-bottom:var(--space-4)">${banner('info', `<b>This device is in use.</b> ${inUse} Projects keep the library version they record, so an edit reaches a project only when it records the version you apply.`)}</div>` : '';
-    const notice = ED.refusal ? `<div style="margin-bottom:var(--space-4)">${banner('bad', `<b>Not saved.</b> ${esc(ED.refusal)}`)}</div>` : '';
+    const used = inUse ? `<div class="lib-mb-4">${banner('info', `<b>This device is in use.</b> ${inUse} Projects keep the library version they record, so an edit reaches a project only when it records the version you apply.`)}</div>` : '';
+    const notice = ED.refusal ? `<div class="lib-mb-4">${banner('bad', `<b>Not saved.</b> ${esc(ED.refusal)}`)}</div>` : '';
     const isNew = !ED.reply.saved;
     return `<div class="page">${pageHead(esc(d.part_id), esc([d.make, d.model, isNew ? 'new device, not applied yet' : ''].filter(Boolean).join(' · ')), `<button class="btn btn--danger" data-action="delete-device" data-id="${esc(d.part_id)}" data-new="${isNew ? 1 : ''}">${icon('trash')}Delete…</button>`, crumbs)}${notice}${used}${pend}
       ${tabs('devEdit', Object.entries(TABS).map(([k, [label]]) => [k, label]), t, 'Device sections')}
@@ -205,11 +205,11 @@
   function altTable(d) {
     const a = ED.alts;
     if (!a) return '<p class="muted">Reading the alternatives…</p>';
-    const head = `<div class="row" style="justify-content:space-between;margin:var(--space-5) 0 var(--space-2)"><h3>Comparison</h3>${a.group ? `<button class="btn btn--secondary btn--sm" data-action="add-alternative" data-id="${esc(d.part_id)}" data-group="${esc(a.group)}">${icon('plus')}Add alternative…</button>` : ''}</div>`;
+    const head = `<div class="row lib-spread-head"><h3>Comparison</h3>${a.group ? `<button class="btn btn--secondary btn--sm" data-action="add-alternative" data-id="${esc(d.part_id)}" data-group="${esc(a.group)}">${icon('plus')}Add alternative…</button>` : ''}</div>`;
     if (!a.group) return `${head}<p class="muted">Not in a group. Give it an alternative group, save, and add parts to the same group to compare them here.</p>`;
     const tier = (t) => (t ? t[0].toUpperCase() + t.slice(1) : '—');
     const num = (v, u) => (v == null ? '—' : `${v} ${u}`);
-    return `${head}<div class="table-wrap"><table class="table"><thead><tr><th style="width:64px">Tier</th><th>Part</th><th>Make</th><th class="num">Power</th><th class="num">Inrush</th><th>Ports</th><th class="num">Height</th><th>Data</th><th><span class="sr-only">Use</span></th></tr></thead><tbody>
+    return `${head}<div class="table-wrap"><table class="table"><thead><tr><th class="lib-w-64">Tier</th><th>Part</th><th>Make</th><th class="num">Power</th><th class="num">Inrush</th><th>Ports</th><th class="num">Height</th><th>Data</th><th><span class="sr-only">Use</span></th></tr></thead><tbody>
       ${a.rows.map((r) => `<tr${r.is_self ? ' class="is-self"' : ''}><td>${r.is_self ? '<b>This</b>' : esc(tier(r.tier))}</td><td>${r.is_self ? `<span class="mono">${esc(r.part_id)}</span>` : `<a class="mono" href="#/library/device/${encodeURIComponent(r.part_id)}">${esc(r.part_id)}</a>`}<span class="cell-sub">${esc(r.model || '')}</span></td><td>${esc(r.make || '')}</td>
         <td class="num nowrap">${num(r.unit_power_w, 'W')}${r.is_self ? '' : chip(r.power_delta_w, 'W')}</td><td class="num nowrap">${num(r.inrush_a, 'A')}${r.is_self ? '' : chip(r.inrush_delta_a, 'A')}</td>
         <td class="nowrap">${esc(portText(r.first_port_group))}</td><td class="num nowrap">${num(r.height_u, 'U')}${r.is_self ? '' : chip(r.height_delta_u, 'U')}</td><td>${r.data_quality ? verified(r.data_quality) : '<span class="muted">—</span>'}</td><td>${r.is_self ? '' : App.useButton(d.part_id, r.part_id)}</td></tr>`).join('')}
@@ -230,7 +230,7 @@
       const body = u.uses === null ? `<p>${esc(u.substation)} cannot be read, so its rows are not known. Its problems are on Checks.</p>`
         : !rows.length ? `<p>No equipment row of ${esc(u.substation)} uses <span class="mono">${esc(from)}</span>.</p>`
         : `<p>Equipment rows of ${esc(u.substation)} that use <span class="mono">${esc(from)}</span>:</p>
-          <div class="stack" style="margin:var(--space-3) 0">${rows.map((x) => `<label class="check"><input type="checkbox" data-use-row="${x.index}" checked><span class="mono">${esc(x.name)}</span></label>`).join('')}</div>
+          <div class="stack lib-my-3">${rows.map((x) => `<label class="check"><input type="checkbox" data-use-row="${x.index}" checked><span class="mono">${esc(x.name)}</span></label>`).join('')}</div>
           <p class="small muted">Only the part changes. The layout, MCB sizes and BOM are worked out again, and pins stay put. The change waits on Parts for you to review and save.</p>`;
       dialog({ title, body, actions: cancel + `<button class="btn btn--primary" data-action="use-instead-do" data-to="${esc(to)}" ${rows.length ? '' : 'disabled'}>Use on these rows</button>` });
     }).catch((err) => toast(err.message, 'error'));
@@ -274,11 +274,11 @@
       const kind = select(`src-${f}-kind`, [['', 'Not given'], ...kinds.map((k) => [k, choiceName('source_kind', k)])], src.kind || '', { cls: 'ctl', invalid: need }).replace('<select', `<select aria-label="Source of ${esc(label.toLowerCase())}"`);
       const ref = input(`src-${f}-ref`, src.ref || '', { placeholder: src.kind === 'assumed' ? 'Why: e.g. no datasheet figure' : 'Document, page or link' }).replace('class="input', 'class="ctl input').replace('<input', `<input aria-label="Reference for ${esc(label.toLowerCase())}"`);
       const date = input(`src-${f}-date`, src.date || '', { mono: true, placeholder: 'YYYY-MM-DD' }).replace('class="input', 'class="ctl input').replace('<input', `<input aria-label="Date of the source for ${esc(label.toLowerCase())}"`);
-      return `<tr><td>${esc(label)}<span class="cell-sub">${esc(shown(f, unit))}</span></td><td>${kind}</td><td>${ref}</td><td style="width:130px">${date}</td></tr>`;
+      return `<tr><td>${esc(label)}<span class="cell-sub">${esc(shown(f, unit))}</span></td><td>${kind}</td><td>${ref}</td><td class="lib-w-130">${date}</td></tr>`;
     }).join('');
-    return `<section class="section${changed ? ' changed' : ''}" style="padding-top:var(--space-3)"><h3>Sources${changed ? ` ${badge('warn', 'Changed')}` : ''}</h3>
-      <p class="muted small" style="max-width:68ch;margin:4px 0 0">Where each figure comes from. A changed figure needs its source; <i>Assumed</i> is a source, with the reason.</p>
-      <div class="table-wrap" style="max-width:920px;margin-top:6px"><table class="table"><thead><tr><th style="width:190px">Figure</th><th style="width:150px">Source</th><th>Reference</th><th style="width:130px">Date</th></tr></thead><tbody>${body}</tbody></table></div>
+    return `<section class="section${changed ? ' changed' : ''} lib-pt-3"><h3>Sources${changed ? ` ${badge('warn', 'Changed')}` : ''}</h3>
+      <p class="muted small lib-note-tight">Where each figure comes from. A changed figure needs its source; <i>Assumed</i> is a source, with the reason.</p>
+      <div class="table-wrap lib-wrap-920"><table class="table"><thead><tr><th class="lib-w-190">Figure</th><th class="lib-w-150">Source</th><th>Reference</th><th class="lib-w-130">Date</th></tr></thead><tbody>${body}</tbody></table></div>
       ${err ? `<span class="err" id="de-sources-err">${icon('error')}<span>${esc(err)}</span></span>` : ''}</section>`;
   }
   /* A sized figure changed in the form while its source stayed as saved: Save waits for the source (ADR 0037 item 4). */
@@ -319,8 +319,8 @@
     };
     const body = rows.length ? rows.map((r, i) => `<tr>${cols.map((c) => cell(i, c)).join('')}<td><button class="btn btn--ghost btn--icon btn--sm btn--del" data-action="dl-remove" data-key="${key}" data-i="${i}" aria-label="Remove ${esc(title.toLowerCase())} row ${i + 1}">${icon('trash')}</button></td></tr>`).join('')
       : `<tr class="empty-row"><td colspan="${cols.length + 1}" class="muted">None. Add one if each unit brings it.</td></tr>`;
-    return `<section class="section${changed ? ' changed' : ''}" style="padding-top:var(--space-3)"><div class="row" style="justify-content:space-between;max-width:760px"><h3>${esc(title)}${changed ? ` ${badge('warn', 'Changed')}` : ''}</h3><button class="btn btn--ghost btn--sm" data-action="dl-add" data-key="${key}">${icon('plus')}Add</button></div>
-      <div class="table-wrap" style="max-width:760px;margin-top:6px"><table class="table"><thead><tr>${cols.map(([, label, kind]) => `<th${kind === 'choice' ? ' style="min-width:130px"' : ''}>${esc(label)}</th>`).join('')}<th style="width:40px"><span class="sr-only">Actions</span></th></tr></thead><tbody>${body}</tbody></table></div>
+    return `<section class="section${changed ? ' changed' : ''} lib-pt-3"><div class="row lib-spread-760"><h3>${esc(title)}${changed ? ` ${badge('warn', 'Changed')}` : ''}</h3><button class="btn btn--ghost btn--sm" data-action="dl-add" data-key="${key}">${icon('plus')}Add</button></div>
+      <div class="table-wrap lib-wrap-760"><table class="table"><thead><tr>${cols.map(([, label, kind]) => `<th${kind === 'choice' ? ' class="lib-minw-130"' : ''}>${esc(label)}</th>`).join('')}<th class="lib-w-40"><span class="sr-only">Actions</span></th></tr></thead><tbody>${body}</tbody></table></div>
       ${err ? `<span class="err" id="dl-${key}-err">${icon('error')}<span>${esc(err)}</span></span>` : ''}</section>`;
   }
   /* A list edit replaces the whole list; the model checks it, and setting it back to the saved list drops the change.
@@ -466,7 +466,7 @@
     if (!id) { $('#ad-id').setAttribute('aria-invalid', 'true'); $('#ad-id').focus(); return; }
     Bridge.call('add_library_device', id, $('#ad-cat').value, $('#ad-make').value.trim(), $('#ad-model').value.trim(), $('#ad-from').value || null, $('#ad-group').value || null).then((p) => {
       PEND.page = p; PEND.state = 'loaded'; closeDialog(); S.tab.devEdit = 'identity'; ED.key = '';
-      toast(`${id} added to pending changes. It joins the library when you apply them.`, 'plus'); go('#/library/device/' + encodeURIComponent(id));
+      toast(`${id} added to pending changes as a draft. It joins the library when you apply them.`, 'plus'); go('#/library/device/' + encodeURIComponent(id));
     }).catch((e) => { $('#ad-err').innerHTML = banner('bad', esc(e.message)); });
   };
   ACTIONS['delete-device'] = (el) => {
@@ -492,7 +492,7 @@
     const to = location.hash;
     history.replaceState(null, '', was); here = was; App.render();
     const bad = invalid(), why = bad ? `${plural(bad, 'field')} ${bad === 1 ? 'needs' : 'need'} fixing before you can save.` : '';
-    dialog({ title: 'Save the device first?', body: `<p>You have ${plural(changes(), 'unsaved change')} on this device.</p>${bad ? `<p class="small" id="de-leave-why" style="color:var(--color-danger-text);display:flex;gap:6px">${icon('error')}${esc(why)}</p>` : ''}`,
+    dialog({ title: 'Save the device first?', body: `<p>You have ${plural(changes(), 'unsaved change')} on this device.</p>${bad ? `<p class="small lib-why" id="de-leave-why">${icon('error')}${esc(why)}</p>` : ''}`,
       actions: `<button class="btn btn--secondary" data-action="close">Keep editing</button><button class="btn btn--secondary" data-action="de-leave-discard" data-to="${esc(to)}">Discard changes</button><button class="btn btn--primary" data-action="de-leave-save" data-to="${esc(to)}" ${bad ? `disabled aria-describedby="de-leave-why" title="${esc(why)}"` : ''}>${icon('save')}Save and leave</button>` });
   });
   ACTIONS['de-leave-discard'] = (el) => { closeDialog(); ED.draft = {}; ED.errors = {}; go(el.dataset.to); };

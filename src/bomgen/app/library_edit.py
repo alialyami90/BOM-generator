@@ -26,7 +26,7 @@ from bomgen.library_store.device_db import DeviceRecord, MountingKind, load_devi
 from bomgen.library_store.edit import apply_edits, check_field, parse_edits
 from bomgen.library_store.errors import LibraryPackageError, RefusalKind
 from bomgen.library_store.health import library_health, missing_sources
-from bomgen.library_store.local import next_local_version, save_edits
+from bomgen.library_store.local import CHANGE_FIELDS, next_local_version, save_edits
 from bomgen.library_store.records import apply_record_edits, check_record_field
 from bomgen.library_store.store import LibraryStore
 from bomgen.library_store.versions import Version
@@ -65,8 +65,9 @@ CHOICES = {
     "verified": list(get_args(DeviceRecord.model_fields["verified"].annotation)),
     "mounting_kind": list(get_args(MountingKind)),
 }
-# What a copy leaves behind: it is a new part, not a member of the source's alternative group.
-_NOT_COPIED = ("alt_group", "tier")
+# What a copy leaves behind: it is a new part, not a member of the source's alternative group,
+# and a draft with no successor and no last change yet (plan N13).
+_NOT_COPIED = ("alt_group", "tier", "successor", *CHANGE_FIELDS)
 _MISSING = object()
 
 
@@ -360,7 +361,7 @@ class LibraryEditor:
         alt_group: str | None = None,
     ) -> dict[str, Any]:
         """Add a device to the pending set: blank, or a copy of `copy_of` under a new identity;
-        with `alt_group`, as an alternative in that group."""
+        with `alt_group`, as an alternative in that group. It starts as a draft (plan N13)."""
         pending = self._ready()
         body: dict[str, Any] = {}
         edited = self._edited(pending)
@@ -372,6 +373,7 @@ class LibraryEditor:
         name = " ".join(filter(None, (make.strip(), model.strip()))) or part_id
         body.update(part_id=part_id, category=category, make=make or None, model=model or None)
         body["alt_group"] = alt_group
+        body["state"] = "draft"
         body.setdefault("description_template", name)
         body = {k: v for k, v in body.items() if v is not None}
         if any(d.part_id == part_id for d in edited.devices):

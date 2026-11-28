@@ -14,7 +14,7 @@
   /* Under its original an alternative says its tier; on a row of its own it also says what it is for. */
   const rowSub = (r) => (r.depth ? TIER[r.d.tier] : [role(r.d), TIER[r.d.tier]].filter(Boolean).join(' · '));
   /* The detail pane's function tags (plan M81), read-only; a part without tags has no row. */
-  const tagRow = (d) => (d.tags.length ? `<dt>Function tags</dt><dd class="row" style="gap:4px">${d.tags.map((t) => badge('plain', t)).join('')}</dd>` : '');
+  const tagRow = (d) => (d.tags.length ? `<dt>Function tags</dt><dd class="row lib-gap-4px">${d.tags.map((t) => badge('plain', t)).join('')}</dd>` : '');
   /* Originals, each with its alternatives (`of`, from the API) folded under it and opened when in
      `toggled`. An original shows when it or one of its alternatives matches; one shown only for its
      alternatives (`hit` false) is open on those, by make and then tier. `flat` lists every matching part as a row. */
@@ -47,7 +47,7 @@
   }
   const loadError = (key, what) => {
     const err = LIB.errors[key];
-    return err ? `<div style="margin-bottom:var(--space-4)">${banner('bad', `<b>${what}</b> ${esc(err.message)}`, key === 'overview' && LIB.versions && LIB.versions.versions.length ? '<button class="btn btn--primary btn--sm" data-action="show-versions">Installed versions…</button>' : '')}</div>` : '';
+    return err ? `<div class="lib-mb-4">${banner('bad', `<b>${what}</b> ${esc(err.message)}`, key === 'overview' && LIB.versions && LIB.versions.versions.length ? '<button class="btn btn--primary btn--sm" data-action="show-versions">Installed versions…</button>' : '')}</div>` : '';
   };
   const reloadLibrary = () => { LIB.state = 'idle'; return Bridge.call('app_info').then(App.setAppInfo).catch(() => {}).then(loadLibrary); };
   App.reloadLibrary = reloadLibrary;  // after a library edit is applied (screens-libedit.js)
@@ -105,8 +105,8 @@
     return `<div class="page">${pageHead('Device library', lede,
       `${L ? `<button class="btn btn--secondary" data-action="lib-export">${icon('download')}Export…</button><button class="btn btn--secondary" data-action="lib-import">${icon('upload')}Import…</button><button class="btn btn--primary" data-action="add-device">${icon('plus')}Add device…</button>` : `<button class="btn btn--secondary" data-action="goto" data-to="#/library/import">${icon('upload')}Import update…</button>`}`)}
       ${loadError('overview', 'The active library could not be read.')}
-      ${LIB.overview && LIB.overview.library && LIB.overview.library.problem ? `<div style="margin-bottom:var(--space-4)">${banner('warn', `<b>Part of the active library is damaged.</b> ${esc(LIB.overview.library.problem)}`)}</div>` : ''}
-      ${LIB.overview && LIB.overview.records_problem ? `<div style="margin-bottom:var(--space-4)">${banner('warn', `<b>Datasheets and alternatives could not be read.</b> ${esc(LIB.overview.records_problem)}`)}</div>` : ''}
+      ${LIB.overview && LIB.overview.library && LIB.overview.library.problem ? `<div class="lib-mb-4">${banner('warn', `<b>Part of the active library is damaged.</b> ${esc(LIB.overview.library.problem)}`)}</div>` : ''}
+      ${LIB.overview && LIB.overview.records_problem ? `<div class="lib-mb-4">${banner('warn', `<b>Datasheets and alternatives could not be read.</b> ${esc(LIB.overview.records_problem)}`)}</div>` : ''}
       ${L ? contents() : LIB.errors.overview ? '' : versions().length
         ? banner('warn', '<b>No library version is active.</b> Make an installed version active, or import a package.', '<button class="btn btn--primary btn--sm" data-action="show-versions">Installed versions…</button>')
         : banner('warn', '<b>No library is installed.</b> Import a <span class="mono">.bomlib</span> file to see devices here.', '<a class="btn btn--primary btn--sm" href="#/library/import">Import…</a>')}</div>`;
@@ -131,8 +131,8 @@
       Bridge.call('library_health').then((d) => { HEALTH.data = d; HEALTH.state = 'loaded'; App.render(); })
         .catch((e) => { HEALTH.state = 'failed'; HEALTH.failed = e.message; App.render(); });
     }
-    if (HEALTH.state === 'failed') return { html: `<div style="margin-top:var(--space-4)">${banner('bad', `<b>The library could not be checked.</b> ${esc(HEALTH.failed)}`)}</div>` };
-    if (!HEALTH.data) return { html: '<p class="muted" style="margin-top:var(--space-4)">Checking the library…</p>' };
+    if (HEALTH.state === 'failed') return { html: `<div class="lib-mt-4">${banner('bad', `<b>The library check could not run.</b> ${esc(HEALTH.failed)}`)}</div>` };
+    if (!HEALTH.data) return { html: '<p class="muted lib-mt-4">Checking the library…</p>' };
     return { data: HEALTH.data };
   }
   const SIZED = { unit_power_w: 'Power', inrush_a: 'Inrush', height_u: 'Height', input_v_max: 'Maximum input voltage', ports: 'Ports' };
@@ -142,10 +142,10 @@
     const h = health(); if (!h.data) return h.html;
     const rows = h.data.review;
     const lastChange = (r) => (r.changed_on || r.note ? `${r.changed_on ? `${esc(day(r.changed_on))}${r.changed_by ? ` · ${esc(r.changed_by)}` : ''}` : ''}${r.note ? `<span class="cell-sub">${esc(r.note)}</span>` : ''}` : '<span class="muted">—</span>');
-    const actions = (r) => `<div class="row" style="gap:var(--space-2);flex-wrap:nowrap;justify-content:flex-end">${r.state === 'draft'
+    const actions = (r) => `<div class="row lib-review-actions">${r.state === 'draft'
       ? `<button class="btn btn--secondary btn--sm" data-action="review-state" data-id="${esc(r.part_id)}" data-to="reviewed">Mark reviewed</button>`
       : `<button class="btn btn--secondary btn--sm" data-action="review-send-back" data-id="${esc(r.part_id)}">Send back…</button>`}<button class="btn btn--secondary btn--sm" data-action="review-state" data-id="${esc(r.part_id)}" data-to="released">Release</button></div>`;
-    return `<p class="muted" style="margin:var(--space-4) 0 var(--space-3)">Parts in draft or reviewed, with the pending changes applied. Each action is a pending change; nothing reaches projects until you apply the set.</p>
+    return `<p class="muted lib-lede">Parts in draft or reviewed, with the pending changes applied. Each action is a pending change; nothing reaches projects until you apply the set.</p>
       <div class="table-wrap"><table class="table"><thead><tr><th>Part</th><th>State</th><th>Missing sources</th><th>Last change</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
       ${rows.map((r) => `<tr><td class="nowrap">${partCell(r)}</td><td>${badge(...STATE[r.state])}</td><td>${r.missing.length ? badge('warn', sized(r.missing)) : '<span class="muted">None</span>'}</td><td>${lastChange(r)}</td><td>${actions(r)}</td></tr>`).join('')
         || '<tr class="empty-row"><td colspan="5">Nothing to review: every part is released or obsolete.</td></tr>'}</tbody></table></div>`;
@@ -155,7 +155,7 @@
   ACTIONS['review-state'] = (el) => setState(el.dataset.id, [stateEdit(el.dataset.id, el.dataset.to)], `${el.dataset.id} ${el.dataset.to === 'released' ? 'released' : 'marked reviewed'}, pending`);
   ACTIONS['review-send-back'] = (el) => {
     const id = el.dataset.id;
-    dialog({ title: `Send ${esc(id)} back to draft?`, body: `<div class="form">${field('What needs doing', `<textarea class="input" id="review-note" rows="3" style="height:auto;padding:8px 10px" data-id="${esc(id)}"></textarea>`, 'Saved on the part, so whoever picks it up sees why.')}<p class="err small" id="review-note-err" hidden></p></div>`,
+    dialog({ title: `Send ${esc(id)} back to draft?`, body: `<div class="form">${field('What needs doing', `<textarea class="input lib-textarea" id="review-note" rows="3" data-id="${esc(id)}"></textarea>`, 'Saved on the part, so whoever picks it up sees why.')}<p class="err small" id="review-note-err" hidden></p></div>`,
       actions: '<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="review-send-back-do">Send back</button>' });
   };
   ACTIONS['review-send-back-do'] = () => {
@@ -166,12 +166,12 @@
   function healthView() {
     const h = health(); if (!h.data) return h.html;
     const d = h.data, s = d.states;
-    const card = (title, count, lede, items, level = 'warn') => `<section class="card health-card" style="padding:var(--space-4)"><div class="row" style="justify-content:space-between;align-items:baseline"><h3>${title}</h3>${badge(count ? level : 'ok', String(count))}</div><p class="muted small" style="margin:var(--space-1) 0 var(--space-2)">${lede}</p>
+    const card = (title, count, lede, items, level = 'warn') => `<section class="card health-card lib-pad-4"><div class="row lib-spread-baseline"><h3>${title}</h3>${badge(count ? level : 'ok', String(count))}</div><p class="muted small lib-lede-tight">${lede}</p>
       ${count ? `<details><summary>Show ${count === 1 ? 'it' : `all ${count}`}</summary><ul class="health-list">${items}</ul></details>` : '<p class="small">None.</p>'}</section>`;
     const go = (r, extra) => `<li><a class="mono" href="#/library/device/${encodeURIComponent(r.part_id)}">${esc(r.part_id)}</a> <span class="muted">${esc(r.name)}</span>${extra ? `<span class="cell-sub">${extra}</span>` : ''}</li>`;
-    return `<p class="muted" style="margin:var(--space-4) 0 var(--space-3)">Where the library is weak, with the pending changes applied. Open a part to fix it; the fix waits as a pending change like any other edit.</p>
+    return `<p class="muted lib-lede">Where the library is weak, with the pending changes applied. Open a part to fix it; the fix waits as a pending change like any other edit.</p>
       <div class="health-grid">
-        <section class="card health-card" style="padding:var(--space-4)"><h3>Parts by state</h3><dl class="kv" style="margin-top:var(--space-2)"><dt>Draft</dt><dd>${s.draft}</dd><dt>Reviewed</dt><dd>${s.reviewed}</dd><dt>Released</dt><dd>${s.released}</dd><dt>Obsolete</dt><dd>${s.obsolete}</dd></dl>${s.draft + s.reviewed ? '<button class="btn btn--secondary btn--sm" style="margin-top:var(--space-3)" data-action="tab" data-group="libview" data-value="review">Open Review</button>' : ''}</section>
+        <section class="card health-card lib-pad-4"><h3>Parts by state</h3><dl class="kv lib-mt-2"><dt>Draft</dt><dd>${s.draft}</dd><dt>Reviewed</dt><dd>${s.reviewed}</dd><dt>Released</dt><dd>${s.released}</dd><dt>Obsolete</dt><dd>${s.obsolete}</dd></dl>${s.draft + s.reviewed ? '<button class="btn btn--secondary btn--sm lib-mt-3" data-action="tab" data-group="libview" data-value="review">Open Review</button>' : ''}</section>
         ${card('Obsolete and still used', d.obsolete_in_use.length, 'Obsolete parts that projects on this PC still pick. Point them at the successor.', d.obsolete_in_use.map((r) => go(r, esc(r.where.join('; ')))).join(''), 'bad')}
         ${card('Assumed values', d.assumed.length, 'Parts with a figure that no datasheet, contractor or measurement backs.', d.assumed.map((r) => go(r, esc(sized(r.fields)))).join(''))}
         ${card('No alternative', d.alone.length, 'Parts with nothing to swap to if they cannot be bought.', d.alone.map((r) => go(r)).join(''), 'info')}
@@ -188,23 +188,23 @@
   /* The first cell: name, state and what the part is for; an original that is a match opens and shuts its alternatives. */
   const nameCell = (r) => {
     const d = r.d, toggle = r.kids && r.hit ? ` · <button class="link-btn" data-action="lib-open" data-id="${esc(d.id)}" aria-expanded="${r.open}">${icon(r.open ? 'chevd' : 'chevr')}${r.kids} alternative${r.kids === 1 ? '' : 's'}</button>` : '';
-    return `<td${r.depth ? ' style="padding-left:var(--space-6)"' : ''}>${partName(d)}${stateBadge(d.state)}<span class="cell-sub">${esc(rowSub(r))}${toggle}</span></td>`;
+    return `<td${r.depth ? ' class="lib-indent"' : ''}>${partName(d)}${stateBadge(d.state)}<span class="cell-sub">${esc(rowSub(r))}${toggle}</span></td>`;
   };
   function devicesView() {
     const all = devices(), rows = libraryRows(all, matches, { flat: F.flat, toggled: F.open }), cats = [...new Set(all.map((d) => d.cat))], quality = hasDeviceDb();
     const sel = all.find((d) => d.id === S.selectedDevice) || (rows[0] && rows[0].d);
     const count = F.flat ? `${rows.length} of ${all.length} parts` : `${rows.filter((r) => !r.depth).length} of ${all.filter((d) => !d.of).length} devices`;
     return `<div class="toolbar" role="search">
-        <div class="input-wrap" style="width:280px"><label class="sr-only" for="lib-q">Search library</label>${icon('search')}<input class="input" id="lib-q" type="search" placeholder="Search part, make, model, tag" value="${esc(F.q)}"></div>
-        <label class="sr-only" for="lib-cat">Category</label>${select('lib-cat', [['', 'All categories'], ...cats.map((c) => [c, catName(c)])], F.cat, { cls: 'ctl' }).replace('data-dirty="1"', 'data-action="lib-cat"').replace('class="select ctl"', 'class="select" style="width:190px"')}
-        ${quality ? `<label class="sr-only" for="lib-ver">Data quality</label>${select('lib-ver', [['', 'Any data quality'], ['confirmed', 'Confirmed'], ['partial', 'Partial'], ['unverified', 'Unverified']], F.ver, {}).replace('data-dirty="1"', 'data-action="lib-ver"').replace('class="select "', 'class="select" style="width:190px"')}
+        <div class="input-wrap lib-w-280"><label class="sr-only" for="lib-q">Search library</label>${icon('search')}<input class="input" id="lib-q" type="search" placeholder="Search part, make, model, tag" value="${esc(F.q)}"></div>
+        <label class="sr-only" for="lib-cat">Category</label>${select('lib-cat', [['', 'All categories'], ...cats.map((c) => [c, catName(c)])], F.cat, { cls: 'ctl' }).replace('data-dirty="1"', 'data-action="lib-cat"').replace('class="select ctl"', 'class="select lib-w-190"')}
+        ${quality ? `<label class="sr-only" for="lib-ver">Data quality</label>${select('lib-ver', [['', 'Any data quality'], ['confirmed', 'Confirmed'], ['partial', 'Partial'], ['unverified', 'Unverified']], F.ver, {}).replace('data-dirty="1"', 'data-action="lib-ver"').replace('class="select "', 'class="select lib-w-190"')}
         <label class="check"><input type="checkbox" data-action="lib-alt" ${F.alt ? 'checked' : ''}> Has alternatives</label>` : ''}
         <label class="check"><input type="checkbox" data-action="lib-assumed" ${F.assumed ? 'checked' : ''}> Assumed values</label>
         <label class="check"><input type="checkbox" data-action="lib-flat" ${F.flat ? 'checked' : ''}> List every part</label>
         <span class="sp"></span><span class="muted small">${count}</span></div>
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,400px);gap:var(--space-5);align-items:start">
+      <div class="lib-split">
         <div><div class="table-wrap"><table class="table"><thead><tr><th>Device</th><th>Supply</th>${quality ? '<th>Data</th>' : ''}</tr></thead><tbody>
-          ${rows.map((r) => { const d = r.d; return `<tr class="clickable" tabindex="0" data-action="lib-select" data-id="${esc(d.id)}" aria-selected="${sel && sel.id === d.id}">${nameCell(r)}<td class="nowrap">${esc(d.supply)}${d.w ? `<span class="cell-sub">${d.w} W</span>` : ''}</td>${quality ? `<td style="white-space:nowrap">${d.verified ? verified(d.verified) : ''}</td>` : ''}</tr>`; }).join('') || `<tr class="empty-row"><td colspan="${quality ? 3 : 2}">No device matches these filters. Clear a filter or search for a different part.</td></tr>`}
+          ${rows.map((r) => { const d = r.d; return `<tr class="clickable" tabindex="0" data-action="lib-select" data-id="${esc(d.id)}" aria-selected="${sel && sel.id === d.id}">${nameCell(r)}<td class="nowrap">${esc(d.supply)}${d.w ? `<span class="cell-sub">${d.w} W</span>` : ''}</td>${quality ? `<td class="nowrap">${d.verified ? verified(d.verified) : ''}</td>` : ''}</tr>`; }).join('') || `<tr class="empty-row"><td colspan="${quality ? 3 : 2}">No device matches these filters. Clear a filter or search for a different part.</td></tr>`}
         </tbody></table><div class="table-foot"><span>Select a row to see its details</span></div></div></div>
         ${sel ? detail(sel, all) : ''}
       </div>`;
@@ -229,14 +229,14 @@
     const t = S.tab.libdetail, original = d.of && all.find((x) => x.id === d.of);
     const tabsList = [['overview', 'Overview'], ['datasheet', 'Datasheet'], ['alternatives', 'Alternatives']];
     let body = '';
-    if (t === 'overview') body = `<dl class="kv"><dt>Part ID</dt><dd class="mono">${esc(d.id)}</dd><dt>Make</dt><dd>${esc(d.make)}</dd><dt>Model</dt><dd>${esc(d.model)}</dd><dt>Ordering code</dt><dd class="mono">${esc(d.code || '—')}</dd><dt>Category</dt><dd>${esc(catName(d.cat))}</dd>${tagRow(d)}<dt>Tag</dt><dd class="mono">${d.tagType ? esc(d.tagType) + (d.level ? ' · ' + esc(d.level) : '') : '—'}</dd><dt>Supply</dt><dd>${esc(d.supply)}</dd><dt>Power</dt><dd>${esc(d.power || '—')}</dd><dt>Rated power</dt><dd class="num" style="text-align:left">${d.w != null ? d.w + ' W' : '—'}</dd><dt>Branch MCB</dt><dd>Sized by the engine${d.mcb ? ` <span class="muted">(the library's ${esc(d.mcb)} is deprecated, ADR 0019)</span>` : ''}</dd></dl>`;
-    else if (t === 'datasheet') body = d.ds ? `${d.ds.summary ? `<p style="margin-bottom:var(--space-3)">${esc(d.ds.summary)}</p>` : ''}<dl class="kv"><dt>Supply range</dt><dd>${esc(d.ds.supply)}</dd><dt>Typical power</dt><dd>${esc(d.ds.typical)}</dd><dt>Maximum power</dt><dd>${esc(d.ds.max)}</dd><dt>Ports</dt><dd>${esc(d.ds.ports)}</dd><dt>Dimensions</dt><dd>${esc(d.ds.dims)}</dd><dt>Weight</dt><dd>${esc(d.ds.weight)}</dd><dt>Operating temperature</dt><dd>${esc(d.ds.temp)}</dd><dt>Certifications</dt><dd>${esc(d.ds.certs)}</dd>${d.ds.url ? `<dt>Datasheet</dt><dd class="row" style="gap:4px;flex-wrap:nowrap"><span class="mono small" style="overflow-wrap:anywhere">${esc(d.ds.url)}</span><button class="btn btn--ghost btn--icon btn--sm" data-action="copy" data-v="${esc(d.ds.url)}" aria-label="Copy the datasheet link">${icon('copy')}</button></dd>` : ''}</dl>
-      ${(d.src || []).length ? `<div class="section" style="margin-top:var(--space-4);padding-bottom:0"><h3>Sources</h3><ul style="margin:var(--space-2) 0 0;padding-left:18px">${d.src.map((x) => `<li style="overflow-wrap:anywhere">${esc(x)}</li>`).join('')}</ul></div>` : ''}` : `<p class="muted">No datasheet recorded for this device.</p>`;
-    else body = `${altCompact(d.id)}${d.alt ? `<details class="section" style="margin-top:var(--space-4)"><summary>Researched brands <span class="muted small">(device database)</span></summary>
-      ${d.alt.map((a) => `<h3 style="margin-top:var(--space-4)">${esc(a.brand)}</h3><div class="table-wrap" style="margin-top:6px"><table class="table"><thead><tr><th style="width:56px">Tier</th><th>Model</th><th>Data</th><th style="width:40px"><span class="sr-only">Copy</span></th></tr></thead><tbody>${a.rows.map((r) => `<tr><td>${esc(r.tier)}</td><td><span class="mono nowrap">${esc(r.model)}</span><span class="cell-sub">${r.same_as ? `Same as ${esc(r.same_as)}` : esc(r.sub || '')}</span></td><td>${verified(r.verified)}</td><td style="width:40px"><button class="btn btn--ghost btn--icon btn--sm" data-action="copy" data-v="${esc(r.model)}" aria-label="Copy ${esc(r.model)}">${icon('copy')}</button></td></tr>`).join('')}</tbody></table></div>`).join('')}</details>` : ''}`;
+    if (t === 'overview') body = `<dl class="kv"><dt>Part ID</dt><dd class="mono">${esc(d.id)}</dd><dt>Make</dt><dd>${esc(d.make)}</dd><dt>Model</dt><dd>${esc(d.model)}</dd><dt>Ordering code</dt><dd class="mono">${esc(d.code || '—')}</dd><dt>Category</dt><dd>${esc(catName(d.cat))}</dd>${tagRow(d)}<dt>Tag</dt><dd class="mono">${d.tagType ? esc(d.tagType) + (d.level ? ' · ' + esc(d.level) : '') : '—'}</dd><dt>Supply</dt><dd>${esc(d.supply)}</dd><dt>Power</dt><dd>${esc(d.power || '—')}</dd><dt>Rated power</dt><dd class="num lib-left">${d.w != null ? d.w + ' W' : '—'}</dd><dt>Branch MCB</dt><dd>Sized by the engine${d.mcb ? ` <span class="muted">(the library's ${esc(d.mcb)} is deprecated)</span>` : ''}</dd></dl>`;
+    else if (t === 'datasheet') body = d.ds ? `${d.ds.summary ? `<p class="lib-mb-3">${esc(d.ds.summary)}</p>` : ''}<dl class="kv"><dt>Supply range</dt><dd>${esc(d.ds.supply)}</dd><dt>Typical power</dt><dd>${esc(d.ds.typical)}</dd><dt>Maximum power</dt><dd>${esc(d.ds.max)}</dd><dt>Ports</dt><dd>${esc(d.ds.ports)}</dd><dt>Dimensions</dt><dd>${esc(d.ds.dims)}</dd><dt>Weight</dt><dd>${esc(d.ds.weight)}</dd><dt>Operating temperature</dt><dd>${esc(d.ds.temp)}</dd><dt>Certifications</dt><dd>${esc(d.ds.certs)}</dd>${d.ds.url ? `<dt>Datasheet</dt><dd class="row lib-copy-row"><span class="mono small lib-wrap">${esc(d.ds.url)}</span><button class="btn btn--ghost btn--icon btn--sm" data-action="copy" data-v="${esc(d.ds.url)}" aria-label="Copy the datasheet link">${icon('copy')}</button></dd>` : ''}</dl>
+      ${(d.src || []).length ? `<div class="section lib-sources-section"><h3>Sources</h3><ul class="lib-sources">${d.src.map((x) => `<li class="lib-wrap">${esc(x)}</li>`).join('')}</ul></div>` : ''}` : `<p class="muted">No datasheet recorded for this device.</p>`;
+    else body = `${altCompact(d.id)}${d.alt ? `<details class="section lib-mt-4"><summary>Researched brands <span class="muted small">(device database)</span></summary>
+      ${d.alt.map((a) => `<h3 class="lib-mt-4">${esc(a.brand)}</h3><div class="table-wrap lib-mt-6px"><table class="table"><thead><tr><th class="lib-w-56">Tier</th><th>Model</th><th>Data</th><th class="lib-w-40"><span class="sr-only">Copy</span></th></tr></thead><tbody>${a.rows.map((r) => `<tr><td>${esc(r.tier)}</td><td><span class="mono nowrap">${esc(r.model)}</span><span class="cell-sub">${r.same_as ? `Same as ${esc(r.same_as)}` : esc(r.sub || '')}</span></td><td>${verified(r.verified)}</td><td class="lib-w-40"><button class="btn btn--ghost btn--icon btn--sm" data-action="copy" data-v="${esc(r.model)}" aria-label="Copy ${esc(r.model)}">${icon('copy')}</button></td></tr>`).join('')}</tbody></table></div>`).join('')}</details>` : ''}`;
     const what = 'Device detail';
     /* plan M84: named by make and model; the library id, the key links and projects use, comes after what the part is for */
-    return `<aside class="detail" aria-label="${what}"><h2 style="font-size:18px">${partName(d)}</h2><p class="muted" style="margin-bottom:var(--space-3)">${esc(role(d))}${original ? ` · ${esc(TIER[d.tier])} alternative to ${partName(original)}` : ''} · <span class="mono nowrap">${esc(d.id)}</span></p><a class="btn btn--secondary btn--sm" style="margin-bottom:var(--space-3)" href="#/library/device/${encodeURIComponent(d.id)}">${icon('edit')}Edit device</a>
+    return `<aside class="detail" aria-label="${what}"><h2 class="lib-h2-18">${partName(d)}</h2><p class="muted lib-mb-3">${esc(role(d))}${original ? ` · ${esc(TIER[d.tier])} alternative to ${partName(original)}` : ''} · <span class="mono nowrap">${esc(d.id)}</span></p><a class="btn btn--secondary btn--sm lib-mb-3" href="#/library/device/${encodeURIComponent(d.id)}">${icon('edit')}Edit device</a>
       ${tabs('libdetail', tabsList, t, what)}<div role="tabpanel" aria-labelledby="tab-libdetail-${t}">${body}</div></aside>`;
   }
 
@@ -278,8 +278,8 @@
       Bridge.call('library_catalogues').then((d) => { CAT.data = d; CAT.state = 'loaded'; App.render(); })
         .catch((e) => { CAT.state = 'failed'; CAT.failed = e.message; App.render(); });
     }
-    if (CAT.state === 'failed') return `<div style="margin-top:var(--space-4)">${banner('bad', `<b>The catalogues could not be read.</b> ${esc(CAT.failed)}`)}</div>`;
-    if (!CAT.data) return '<p class="muted" style="margin-top:var(--space-4)">Reading the catalogues…</p>';
+    if (CAT.state === 'failed') return `<div class="lib-mt-4">${banner('bad', `<b>The catalogues could not be read.</b> ${esc(CAT.failed)}`)}</div>`;
+    if (!CAT.data) return '<p class="muted lib-mt-4">Reading the catalogues…</p>';
     const kind = catKind(), b = catBrand(kind), key = draftKey(kind, b), v = valueOf(kind, b);
     const quality = b.default && !b.changed && hasDeviceDb();  // the records describe the installed default
     const switcher = `<div class="segmented" role="group" aria-label="Catalogue">${KINDS.map(([k, t]) => `<button data-action="cat-kind" data-kind="${k}" aria-pressed="${k === kind}">${t}${brandsOf(k).some((x) => x.changed) ? ' <span class="chg" aria-hidden="true"></span>' : ''}</button>`).join('')}</div>`;
@@ -287,7 +287,7 @@
     const actions = `<div class="row cat-actions">${b.default ? '<span class="muted small">Projects use the default unless they pick another brand.</span>' : `<button class="btn btn--secondary btn--sm" data-action="cat-default" ${CAT.draft[key] ? 'disabled title="Finish or undo the row first"' : ''}>Make ${esc(b.label)} the default</button>`}<span class="sp"></span><button class="btn btn--secondary btn--sm" data-action="cat-add-brand">${icon('plus')}Add brand…</button></div>`;
     const name = b.default ? '' : `<div class="cat-name">${field('Brand name', input('cat-name', v.name || '', { placeholder: b.label }).replace('<input ', '<input data-cat="name" '), 'Shown on the brand tab and in the project\'s brand selects.')}</div>`;
     const err = CAT.error[key] ? `<div class="cat-err" role="alert">${banner('bad', `<b>Not added to the pending changes.</b> ${esc(CAT.error[key])}`, `<button class="btn btn--secondary btn--sm" data-action="cat-revert">Undo my edit</button>`)}</div>` : '';
-    return `<div class="cat" style="margin-top:var(--space-4)">${switcher}${brandTabs}<div role="tabpanel" aria-labelledby="tab-cb_${kind}-${b.id}">${actions}${err}${name}${catTable(kind, b, v, quality)}</div>
+    return `<div class="cat lib-mt-4">${switcher}${brandTabs}<div role="tabpanel" aria-labelledby="tab-cb_${kind}-${b.id}">${actions}${err}${name}${catTable(kind, b, v, quality)}</div>
       ${kind === 'mcb' ? `<p class="muted small">${esc(b.label)}${b.ac_rated === false ? ', DC only: a substation can pick it for the DC branches' : ''}. The engine sizes each MCB and takes the code for its rating from here. Standard enclosure: ${CAT.data.enclosure_u || (LIB.overview.catalogues || {}).enclosure_u || 42} U.</p>` : ''}</div>`;
   }
   const cell = (kind, i, f, val, o = {}) => {
@@ -404,15 +404,15 @@
 
   function importFlow() {
     const L = lib();
-    if (IMP.step === 'choose') return `<div class="drop" data-action="pick-file" id="drop" tabindex="0" role="button" aria-label="Choose a library package">${icon('pkg', 'i--lg')}<h3 style="margin:8px 0 2px">Choose a .bomlib file</h3><p>The package is checked before anything is installed.</p><button class="btn btn--primary" data-action="pick-file">${icon('folder')}Choose package…</button></div>
-      <p class="muted small" style="margin-top:var(--space-3)">You can also double-click a .bomlib file in Windows to import it. ${L ? `Currently installed: ${esc(L.name)} ${esc(L.version)}.` : LIB.errors.overview ? 'The active library could not be read; see Installed versions.' : 'No library is installed yet.'}</p>`;
-    if (IMP.step === 'checking') return `<div class="stack" style="max-width:520px"><h3>Checking ${esc(IMP.path.split(/[\\/]/).pop())}</h3><div class="progress" role="progressbar" aria-label="Checking"><i style="width:40%"></i></div><p class="muted">Verifying checksums, the library and its version. Nothing is installed.</p></div>`;
+    if (IMP.step === 'choose') return `<div class="drop" data-action="pick-file" id="drop" tabindex="0" role="button" aria-label="Choose a library package">${icon('pkg', 'i--lg')}<h3 class="lib-drop-title">Choose a .bomlib file</h3><p>The package is checked before anything is installed.</p><button class="btn btn--primary" data-action="pick-file">${icon('folder')}Choose package…</button></div>
+      <p class="muted small lib-mt-3">You can also double-click a .bomlib file in Windows to import it. ${L ? `Currently installed: ${esc(L.name)} ${esc(L.version)}.` : LIB.errors.overview ? 'The active library could not be read; see Installed versions.' : 'No library is installed yet.'}</p>`;
+    if (IMP.step === 'checking') return `<div class="stack lib-mw-520"><h3>Checking ${esc(IMP.path.split(/[\\/]/).pop())}</h3><div class="progress" role="progressbar" aria-label="Checking"><i class="lib-progress-40"></i></div><p class="muted">Verifying checksums, the library and its version. Nothing is installed.</p></div>`;
     const p = IMP.preview, m = p.manifest;
-    if (IMP.step === 'importing') return `<div class="stack" style="max-width:520px"><h3>Installing ${esc(m.name)} ${esc(m.version)}</h3><div class="progress" role="progressbar" aria-label="Installing"><i style="width:60%"></i></div><p class="muted">Copying files and keeping the previous version for rollback…</p></div>`;
+    if (IMP.step === 'importing') return `<div class="stack lib-mw-520"><h3>Installing ${esc(m.name)} ${esc(m.version)}</h3><div class="progress" role="progressbar" aria-label="Installing"><i class="lib-progress-60"></i></div><p class="muted">Copying files and keeping the previous version for rollback…</p></div>`;
     if (IMP.step === 'done') {
       const r = IMP.result;
       return `${banner('ok', `<b>${esc(r.manifest.name)} ${esc(r.manifest.version)} is now active.</b> ${r.previous ? `Version ${esc(r.previous)} is kept, so you can go back under Installed versions.` : ''}`, '<button class="btn btn--secondary btn--sm" data-action="import-cancel">Import another…</button><button class="btn btn--secondary btn--sm" data-action="goto" data-to="#/library">View library</button>')}
-      ${r.previous ? `<div style="margin-top:var(--space-3)">${banner('info', `Projects built with ${esc(r.previous)} show a warning in Checks until they are built again with ${esc(r.manifest.version)}.`)}</div>` : ''}`;
+      ${r.previous ? `<div class="lib-mt-3">${banner('info', `Projects built with ${esc(r.previous)} show a warning in Checks until they are built again with ${esc(r.manifest.version)}.`)}</div>` : ''}`;
     }
     const failed = p.checks.find((c) => c.status === 'failed');
     const active = p.previous || (m && S.library && S.library.name === m.name ? S.library.version : '');
@@ -421,18 +421,18 @@
     const d = p.diff;
     const n = d ? { a: d.added.length, c: Object.keys(d.changed).length, r: d.removed.length, f: d.files_added.length + d.files_changed.length + d.files_removed.length } : null;
     const kb = (b) => (b == null ? '—' : b < 1024 ? `${b} bytes` : `${Math.round(b / 1024)} KB`);
-    return `<div class="stack" style="max-width:920px">
-      ${refusal ? banner('bad', `<b>${esc(refusal.title)}</b><div>${esc(failed.detail)}</div>${refusal.body ? `<div>${esc(refusal.body)}</div>` : ''}${refusal.force ? `<label class="check" style="margin-top:8px"><input type="checkbox" data-action="force-toggle"> ${esc(refusal.force)}</label>` : ''}`) : ''}
+    return `<div class="stack lib-mw-920">
+      ${refusal ? banner('bad', `<b>${esc(refusal.title)}</b><div>${esc(failed.detail)}</div>${refusal.body ? `<div>${esc(refusal.body)}</div>` : ''}${refusal.force ? `<label class="check lib-mt-8px"><input type="checkbox" data-action="force-toggle"> ${esc(refusal.force)}</label>` : ''}`) : ''}
       ${forced ? banner('warn', `<b>Forced.</b> ${esc((p.checks.find((c) => c.status === 'warning') || {}).detail || '')}`, '<button class="btn btn--secondary btn--sm" data-action="force-off">Undo</button>') : ''}
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--space-6)">
-        <section><h3>Package</h3><dl class="kv" style="margin-top:var(--space-2);grid-template-columns:130px 1fr"><dt>File</dt><dd class="mono">${esc(p.file_name)}</dd><dt>Size</dt><dd>${kb(p.package_size)}</dd>
+      <div class="lib-halves">
+        <section><h3>Package</h3><dl class="kv lib-kv-130"><dt>File</dt><dd class="mono">${esc(p.file_name)}</dd><dt>Size</dt><dd>${kb(p.package_size)}</dd>
           ${m ? `<dt>Library</dt><dd>${esc(m.name)}</dd><dt>Version</dt><dd><b>${esc(m.version)}</b> <span class="muted">(${active ? `active ${esc(active)}` : 'first install'})</span></dd><dt>Library schema</dt><dd>${esc(m.schema_version)}</dd><dt>Needs app</dt><dd>${esc(m.min_app_version)} or later</dd><dt>Built</dt><dd>${esc(String(m.created).replace('T', ' ').slice(0, 16))}</dd>` : ''}</dl>
-        ${m && m.release_notes ? `<h3 style="margin-top:var(--space-4)">Release notes</h3><p style="margin-top:6px">${esc(m.release_notes)}</p>` : ''}</section>
-        <section><h3>Verification</h3><ul class="checklist" style="margin-top:var(--space-2)">${App.checkList(p.checks)}</ul></section></div>
+        ${m && m.release_notes ? `<h3 class="lib-mt-4">Release notes</h3><p class="lib-mt-6px">${esc(m.release_notes)}</p>` : ''}</section>
+        <section><h3>Verification</h3><ul class="checklist lib-mt-2">${App.checkList(p.checks)}</ul></section></div>
       ${d ? `<section><h3>What changes</h3>
-        ${n.a + n.c + n.r + d.catalogues_changed.length + n.f === 0 ? '<p class="muted" style="margin-top:6px">No changes.</p>' : `
-        <div class="row" style="margin:var(--space-2) 0 var(--space-3)">${badge('ok', `${n.a} added`)}${badge('info', `${n.c} changed`)}${badge('bad', `${n.r} removed`)}${d.catalogues_changed.length ? badge('plain', `${d.catalogues_changed.length} catalogues changed`) : ''}${n.f ? badge('plain', `${n.f} data files`) : ''}</div>
-        <div class="diff-list table-wrap" style="padding:0 var(--space-4)">
+        ${n.a + n.c + n.r + d.catalogues_changed.length + n.f === 0 ? '<p class="muted lib-mt-6px">No changes.</p>' : `
+        <div class="row lib-badges">${badge('ok', `${n.a} added`)}${badge('info', `${n.c} changed`)}${badge('bad', `${n.r} removed`)}${d.catalogues_changed.length ? badge('plain', `${d.catalogues_changed.length} catalogues changed`) : ''}${n.f ? badge('plain', `${n.f} data files`) : ''}</div>
+        <div class="diff-list table-wrap lib-px-4">
           ${group('Added parts', d.added.map((x) => [x, '']), 'ok')}${group('Changed parts', Object.entries(d.changed).map(([k, v]) => [k, v.join(', ')]), 'info', true)}${group('Removed parts', d.removed.map((x) => [x, '']), 'bad')}
           ${group('Changed catalogues', d.catalogues_changed.map((c) => [c, '']), 'plain')}
           ${group('Device-database files', [...d.files_added.map((f) => [f, 'added']), ...d.files_changed.map((f) => [f, 'changed']), ...d.files_removed.map((f) => [f, 'removed'])], 'plain')}
@@ -478,9 +478,9 @@
     const L = lib(), list = versions();
     if (LIB.errors.versions) return loadError('versions', 'The installed versions could not be read.');
     if (!L && !list.length) return `<p class="muted">No library is installed yet.</p>`;
-    return `<div class="table-wrap" style="max-width:980px"><table class="table table--comfort"><thead><tr><th>Version</th><th>Released</th><th>Notes</th><th class="num">Projects</th><th>State</th><th style="width:130px"><span class="sr-only">Actions</span></th></tr></thead><tbody>
+    return `<div class="table-wrap lib-mw-980"><table class="table table--comfort"><thead><tr><th>Version</th><th>Released</th><th>Notes</th><th class="num">Projects</th><th>State</th><th class="lib-w-130"><span class="sr-only">Actions</span></th></tr></thead><tbody>
       ${list.map((v) => `<tr><td class="mono">${esc(v.version)}${localOf(v.version) ? ` ${badge('info', 'Local')}` : ''}</td><td class="nowrap">${localOf(v.version) ? `Applied ${esc(day(v.released))}` : esc(day(v.released))}</td><td class="wrap">${esc(v.notes || '')}</td><td class="num">${v.projects}</td><td>${v.active ? badge('ok', 'Active', 'check') : ''} ${v.problem ? `${badge('bad', 'Problem', 'error')}<span class="cell-sub">${esc(v.problem)}</span>` : v.active ? '' : badge('plain', 'Installed')}</td><td>${v.active ? '' : `<button class="btn btn--secondary btn--sm" data-action="rollback" data-v="${esc(v.version)}" ${v.problem ? 'disabled' : ''}>Make active</button>`}</td></tr>`).join('')}</tbody></table></div>
-      <p class="muted small" style="margin-top:var(--space-3);max-width:68ch">Making an older version active does not change any project file. Projects keep the version they record, and the check report tells you when it differs from the active one.</p>`;
+      <p class="muted small lib-note">Making an older version active does not change any project file. Projects keep the version they record, and the check report tells you when it differs from the active one.</p>`;
   }
   ACTIONS.rollback = (el) => { const L = lib(); dialog({ title: `Make ${esc(el.dataset.v)} active?`, body: `<p>The library switches to ${esc(el.dataset.v)} for every project on this PC. ${L ? `Version ${esc(L.version)} stays installed.` : ''}</p>`, actions: `<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="activate-version" data-v="${esc(el.dataset.v)}">Make ${esc(el.dataset.v)} active</button>` }); };
   ACTIONS['activate-version'] = (el) => {
