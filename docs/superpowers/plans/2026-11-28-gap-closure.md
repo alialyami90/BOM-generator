@@ -202,8 +202,8 @@ No decision needed for any of these.
 
 ### Step 2. The engineer can trust what the app says
 
-- [ ] **G8. One set of words for a check and for readiness.** (UI 12, UI 33, W2; enables G9 to
-      G16)
+- [x] **G8. One set of words for a check and for readiness.** (UI 12, UI 33, W2; enables G9 to
+      G16) *M113, #447: [`docs/ui/states.md`](../../ui/states.md). Ali still has to read it.*
   - **Fix:** `docs/ui` states the states and what each screen shows for them: Error (an input
     stops the build), Failed, Warning, Passed, Skipped, Not checked. One column for the item on
     Checks.

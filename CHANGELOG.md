@@ -9,6 +9,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A monitor or keyboard row (on the workstation desk) is no longer placed as a 0 U unit in a
+  generated PSA cabinet, and Parts offers it no panel or rack priority; the layout warns when no
+  console panel lists it (M94, Q81 (a), ADR 0013 R5 amended).
 - Suggest cables lists an external link that lands on the external switch from that side's EXT
   switch, not the L2 switch, and an L2-landing link once per side even when the side's L2
   switches are in two panels (M100).
@@ -55,6 +58,10 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- A firewall in a hand-written panel takes a cable manager, as it already did in a generated
+  panel: one rule for every panel (M92, Q101 (a), ADR 0013 amended). Set *Cable manager* off
+  on the firewall row to keep a panel without one, as the example project now does; its 9 per
+  network cabinet are unchanged.
 - A Cisco or Moxa switch with no SFP choice takes its make's extended-temperature SFP (M97,
   Q83): the mid tier, e.g. Moxa SFP-1GSXLC-T rather than the 0 to 60 °C SFP-1GSXLC. Where the
   make has no such part for a link it picks as before. *Automatic* on Parts names the same
