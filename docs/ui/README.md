@@ -11,6 +11,10 @@ differs, `screens.md` "Departures in the built app" says so, and the prototype i
 to match. M22 adds the **Parts** page (replacing Network) and **Panel layout** (was Device preview) from the part picking
 design (`docs/superpowers/specs/2026-10-31-part-picking-design.md`) to the specs and the prototype;
 the app builds them in M23 and M24.
+M154 (2026-11-29) brought the written pages in line with what was built after M140 (G9 to G11, M133 to M150): the buttons of a blocked
+build and Build's two groups of switches, the engine stop and a label that carries its subject (`states.md` 5.5, 7.1, 7.2), one name for a row, the shell (theme, rail,
+window title, no help button), a part added in the app starting as a draft, and the new departures. What is still **proposed, not approved** stays marked so: N8, N9, N10 (M125 to M127), N19 (M135)
+and N2, N12 and the keys and words dialog (M140). The prototype is not changed.
 
 ## Read in this order
 
