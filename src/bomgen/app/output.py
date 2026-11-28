@@ -18,8 +18,19 @@ from typing import Any
 import openpyxl
 
 from bomgen import pdf
-from bomgen.app.projects import library_note
-from bomgen.app.substations import Resolved, _library, described, places, resolve
+from bomgen.app.parts import row_label
+from bomgen.app.projects import library_note, project_only
+from bomgen.app.substations import (
+    ProjectInvalidError,
+    Resolved,
+    SubstationNotFoundError,
+    _laid_out,
+    _library,
+    _substation_file,
+    described,
+    places,
+    resolve,
+)
 from bomgen.build import build_substation, issue_refusal, record_issue, workbook_name
 from bomgen.checks import check_report, unused_acceptances
 from bomgen.engine.errors import EngineError
@@ -27,8 +38,8 @@ from bomgen.engine.network import unserved_links
 from bomgen.engine.overrides import risky_notes
 from bomgen.engine.pipeline import build as build_bom
 from bomgen.engine.summary import summarize
-from bomgen.io.errors import InputError
-from bomgen.io.loader import LoadedSubstation
+from bomgen.io.errors import InputError, Issue
+from bomgen.io.loader import LoadedProject, LoadedSubstation
 from bomgen.io.yaml_source import read_yaml
 from bomgen.library_store.store import LibraryStore
 from bomgen.models.bom import BuildResult
@@ -109,6 +120,9 @@ def _unserved_links(file: Path, loaded: LoadedSubstation) -> list[dict[str, Any]
     for index in unserved_links(loaded.substation.equipment, loaded.library):
         entry = loaded.substation.equipment[index]
         link = f"{entry.l2_speed.value} {entry.l2_media.value}"
+        part = loaded.library.get(entry.part_id) if entry.part_id else None
+        made = f"{part.make or ''} {part.model or part.part_id}".strip() if part else None
+        row = row_label(entry, loaded.library) + (f" ({made})" if made else "")  # N11.14
         problems.append(
             {
                 "level": "error",
@@ -116,7 +130,7 @@ def _unserved_links(file: Path, loaded: LoadedSubstation) -> list[dict[str, Any]
                 "location": f"equipment[{index}].l2_speed",
                 "line": source.line_for(("equipment", index, "l2_speed")),
                 "message": f"no SFP in the library for {link}, so the L2 switch cannot take "
-                f"{entry.id}'s link: pick another speed or media, or add a {link} SFP.",
+                f"the link of {row}: pick another speed or media, or add a {link} SFP.",
             }
         )
     return problems
@@ -124,7 +138,49 @@ def _unserved_links(file: Path, loaded: LoadedSubstation) -> list[dict[str, Any]
 
 def checks_page(project_file: Path, substation_id: str, store: LibraryStore) -> dict[str, Any]:
     """The located problems, then the engine checks; these run only when the files load."""
-    found = resolve(project_file, substation_id, store)
+    return _checks(project_file, resolve(project_file, substation_id, store), store)
+
+
+def loaded_readiness(
+    project_file: Path,
+    substation_id: str,
+    store: LibraryStore,
+    loaded: LoadedProject | None,
+    issues: Sequence[Issue],
+) -> dict[str, Any]:
+    """``checks_page``'s readiness from the project as ``load_with_issues`` gave it, so a
+    list that has loaded the project does not load it again for each substation (Q149)."""
+    found = _found_in(project_file, substation_id, loaded, issues)
+    readiness: dict[str, Any] = _checks(project_file, found, store)["readiness"]
+    return readiness
+
+
+def _found_in(
+    project_file: Path,
+    substation_id: str,
+    loaded: LoadedProject | None,
+    issues: Sequence[Issue],
+) -> Resolved:
+    """``resolve`` on a project already loaded: the same answer, read from ``loaded``."""
+    if loaded is not None:
+        for substation in loaded.substations:
+            if substation.substation.substation.id == substation_id:
+                return _laid_out(Resolved(substation.project, substation.file, substation, []))
+        raise SubstationNotFoundError(substation_id)
+    project = project_only(project_file)
+    if project is None:
+        at = places(project_file, project_file, None, None)
+        located = [described({"level": "error", **dataclasses.asdict(i)}, at) for i in issues]
+        raise ProjectInvalidError(list(issues), located)
+    file = _substation_file(project_file, project, substation_id)
+    others = {(project_file.parent / p).parent.resolve() for p in project.substations} - {
+        file.parent.resolve()
+    }
+    problems = [i for i in issues if not others & set(i.file.resolve().parents)]
+    return Resolved(project, file, None, problems)
+
+
+def _checks(project_file: Path, found: Resolved, store: LibraryStore) -> dict[str, Any]:
     engine: dict[str, Any] = {"run": False, "reason": None, "failed": False, "items": []}
     unused: list[dict[str, Any]] = []
     report: CheckReport | None = None
@@ -139,8 +195,9 @@ def checks_page(project_file: Path, substation_id: str, store: LibraryStore) -> 
     else:
         try:
             report = check_report(found.loaded, build_bom(found.loaded))
-        except EngineError as exc:
-            engine["reason"] = f"The engine stopped: {exc}"
+        except EngineError as exc:  # polish-v07 N11.14: the engine's text is for Copy details
+            engine["reason"] = "The checks stopped inside the app. Nothing was changed."
+            engine["detail"] = str(exc)
         else:
             engine = {"run": True, "reason": None, "failed": report.failed, "items": report.items}
             unused = _unused(found.loaded, report)
