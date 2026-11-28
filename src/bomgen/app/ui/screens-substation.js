@@ -16,12 +16,12 @@
       SUB.state = 'loading';
       const current = () => SUB.key === key;  // the user may have moved on while it loaded
       Bridge.call('parts_page', S.project.file, S.sub)
-        .then((p) => { if (current()) SUB.page = p; }).catch((err) => { if (current()) { SUB.error = err; toast(err.message, 'error'); } })
+        .then((p) => { if (current()) { SUB.page = p; SUB.error = null; } }).catch((err) => { if (current()) { SUB.error = err; if (SUB.page) toast(err.message, 'error'); } })  // with no page, the failure block says it (plan G2)
         .then(() => { if (current()) { SUB.state = 'loaded'; App.render(); } });
     }
     return SUB.state === 'loaded' ? SUB.page : null;
   }
-  const waiting = (title) => `<div class="page">${pageHead(title, SUB.error ? esc(SUB.error.message) : 'Reading substation.yaml…')}</div>`;
+  const waiting = (title) => `<div class="page">${SUB.error ? pageHead(title) + App.failure({ title: 'Could not read the substation', doing: 'reading the substation', error: SUB.error, cache: SUB }) : pageHead(title, 'Reading the substation…')}</div>`;
   const problems = (p) => (p.problems.length ? `<div style="margin-bottom:var(--space-4)">${banner('bad', `<b>${plural(p.problems.length, 'problem')} in this substation's files.</b> <ul style="margin:6px 0 0;padding-left:18px">${p.problems.slice(0, 8).map((x) => `<li><span class="mono small">${esc(x.file.split(/[\\/]/).slice(-2).join('/'))}${x.line ? ':' + x.line : ''}</span>${x.location ? ` <span class="mono small">${esc(x.location)}</span>` : ''}: ${esc(x.message)}</li>`).join('')}</ul>`, jump(p))}</div>` : '');
   /* On the YAML tab the button scrolls to the first marked line; elsewhere it opens the tab. */
   const jump = (p) => {
