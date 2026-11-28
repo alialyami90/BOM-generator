@@ -17,7 +17,14 @@ from bomgen.app.loose import _records
 from bomgen.app.substations import _library, resolve, substation_page
 from bomgen.checks import duplicate_tag_checks
 from bomgen.engine.errors import EngineError
-from bomgen.engine.layout import CABLE_MANAGED, PRIORITY, LayoutResult, layout_preview, runs
+from bomgen.engine.layout import (
+    CABLE_MANAGED,
+    DESK,
+    PRIORITY,
+    LayoutResult,
+    layout_preview,
+    runs,
+)
 from bomgen.engine.mcb import has_branch_mcb
 from bomgen.engine.network import automatic_sfp, port_plan, unserved_links
 from bomgen.engine.rules_text import sfp_rule, sfp_spare_rule, sfp_total_rule
@@ -531,8 +538,8 @@ def _row(
     default = category in CABLE_MANAGED  # the layout's rule (ADR 0013, amended)
     host = part or sized_part  # the switch whose ports take the SFPs
     # M90: the layout racks no annunciator and gives a 0 U part no cable manager; the
-    # engine takes the supply from the derived part
-    racked = entry.role is not EquipmentRole.ANNUNCIATOR
+    # engine takes the supply from the derived part; M94: nor a desk part
+    racked = entry.role is not EquipmentRole.ANNUNCIATOR and category not in DESK
     effective = _effective(host, entry)
     zero_u = effective is not None and not effective.height_u
     supplied = _effective(part, entry)

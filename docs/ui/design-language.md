@@ -19,7 +19,8 @@ brief is [`brief.md`](brief.md).
    what the engine returned and where it came from (generated tags, engine
    results beside inputs).
 5. **Readiness is always visible.** The user should know at any moment whether
-   the project can be built, and what blocks it.
+   the project can be built, and what blocks it. The words are one set,
+   [`states.md`](states.md); a screen never says "Ready" for a substation whose checks have not run.
 
 ## Signature move: the readiness rail
 
@@ -29,8 +30,8 @@ Library are global. **Project** is one item that opens the project page. A
 then Settings, Network and Panels and a **Verify and issue** group. Each step
 carries its own status at the right edge: the project's status on Project, ticks
 on Settings and Network, a panel count on Panels, the active library version,
-`2 errors` in red on Checks, `Blocked` or `Ready` on Build. The status bar repeats
-the error and warning counts and jumps to Checks. This is the one place the world
+`2 errors` in red on Checks, `Blocked`, `Do not issue` or `Ready` on Build (the words of [`states.md`](states.md)). The status bar repeats
+the counts and jumps to Checks. This is the one place the world
 of configurators and relay-setting tools lends something specific: a visible
 "selections to complete" counter that follows you everywhere.
 
