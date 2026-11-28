@@ -306,12 +306,13 @@
     return `<td${cls}>${dot}<label class="sr-only" for="rg-${key}">${label}, ${esc(docName(d))}</label>${input('rg-' + key, v == null ? '' : String(v), { mono: !o.plain, invalid: !!RG.errors[key], placeholder: o.placeholder || '' })}${RG.errors[key] ? `<span class="err small">${icon('error')}<span>${RG.err(key)}</span></span>` : ''}${o.after || ''}</td>`;
   };
   function rgRow(p, d) {
-    const used = d.used_by, why = used === null ? 'Fix the project\'s problems first: what uses it is not known.' : used.length ? `Used by ${used.join(', ')}. Pick another document there first.` : '';
+    const used = d.used_by_names, why = used === null ? 'Fix the project\'s problems first: what uses it is not known.' : used.length ? `Used by ${used.join(', ')}. Pick another document there first.` : '';
+    const sub = p.substations.find((s) => s.id === d.substation), own = `${sub ? sub.name : d.substation}: `;  // M150: its group names the substation
     const assumed = d.assumed.includes('issue_date') && !(`d${d.index}_issue_date` in RG.draft);
     return `<tr>${rgCell(d, 'title', 'Name', { plain: true, placeholder: 'e.g. BOM sheets' })}${rgCell(d, 'doc_no', 'Document no.')}${rgCell(d, 'rev', 'Revision')}
       ${rgCell(d, 'issue_date', 'Issue date', { after: assumed ? `<span class="row" style="gap:var(--space-2);margin-top:4px;flex-wrap:nowrap">${badge('warn', 'Assumed date', 'warn')}<button class="btn btn--ghost btn--sm" data-action="rg-confirm" data-i="${d.index}">Confirm</button></span>` : '' })}
       ${['prepared', 'checked', 'approved'].map((f) => rgCell(d, f, f[0].toUpperCase() + f.slice(1), { plain: true })).join('')}
-      <td class="small">${used && used.length ? esc(used.map((u) => u.replace(`${d.substation}: `, '')).join(', ')) : '<span class="muted">Not used</span>'}</td>
+      <td class="small">${used === null ? '<span class="muted">Not known</span>' : used.length ? esc(used.map((u) => (u.startsWith(own) ? u.slice(own.length) : u)).join(', ')) : '<span class="muted">Not used</span>'}</td>
       <td><button class="btn btn--ghost btn--sm btn--icon btn--del" data-action="rg-remove" data-i="${d.index}" aria-label="Remove ${esc(docName(d))}" title="${esc(why || (RG.dirty() ? 'Save or discard the changes first' : 'Remove'))}" ${why || RG.dirty() ? 'disabled' : ''}>${icon('trash')}</button></td></tr>`;
   }
   const projectDocs = (p) => {
