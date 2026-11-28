@@ -3,6 +3,7 @@
 import json
 import os
 import shutil
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -10,6 +11,7 @@ import pytest
 
 from bomgen.app import api
 from bomgen.io.yaml_source import read_yaml
+from bomgen.library_store.package import pack
 
 EXAMPLES = Path(__file__).parents[3] / "examples"
 LIBRARY = read_yaml(EXAMPLES / "project.yaml").data["library"]  # what the example asks for
@@ -132,6 +134,181 @@ def test_a_remembered_project_that_was_deleted_is_dropped(app: api.Api, tmp_path
     shutil.rmtree(elsewhere.parent)
 
     assert ok(app.list_projects()) == []
+
+
+# -- Home: the library the installed app ships (plan M129) --
+
+SHIPPED_NAME = LIBRARY["name"]
+
+
+@pytest.fixture
+def ships(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
+    """Put a package of ``version`` where the installed app keeps it: ``library\\default.bomlib``
+    beside the exe (``launcher.BUNDLED_LIBRARY``). Without a call the app ships nothing."""
+    app_dir = tmp_path / "installed-app"
+    monkeypatch.setattr(sys, "executable", str(app_dir / "BOM Generator.exe"))
+
+    def put(version: str) -> Path:
+        shipped = app_dir / "library" / "default.bomlib"
+        shipped.parent.mkdir(parents=True, exist_ok=True)
+        pack(EXAMPLES / "library.yaml", shipped, name=SHIPPED_NAME, version=version)
+        return shipped
+
+    return put
+
+
+def install_version(app: api.Api, tmp_path: Path, version: str) -> None:
+    package = tmp_path / f"installed-{version}.bomlib"
+    pack(EXAMPLES / "library.yaml", package, name=SHIPPED_NAME, version=version)
+    ok(app.import_library(str(package)))
+
+
+def test_the_banner_names_the_shipped_library_when_it_is_newer_than_the_installed_one(
+    app: api.Api, ships: Any, tmp_path: Path
+) -> None:
+    shipped = ships("1.26.0")
+    install_version(app, tmp_path, "1.15.0")
+
+    assert ok(app.library_update()) == {
+        "name": SHIPPED_NAME,
+        "version": "1.26.0",
+        "installed": "1.15.0",
+        "file": str(shipped),
+    }
+
+
+def test_no_banner_when_the_app_ships_no_library(app: api.Api, ships: Any, tmp_path: Path) -> None:
+    install_version(app, tmp_path, "1.15.0")  # a development run: no package beside the exe
+
+    assert ok(app.library_update()) is None
+
+
+@pytest.mark.parametrize("installed", ["1.26.0", "1.27.0", "1.26.0+local.1"])
+def test_no_banner_when_the_same_release_or_a_newer_one_is_installed(
+    app: api.Api, ships: Any, tmp_path: Path, installed: str
+) -> None:
+    ships("1.26.0")
+    install_version(app, tmp_path, installed)
+
+    assert ok(app.library_update()) is None
+
+
+def test_the_banner_names_an_older_local_version_as_installed(
+    app: api.Api, ships: Any, tmp_path: Path
+) -> None:
+    ships("1.26.0")
+    install_version(app, tmp_path, "1.25.0+local.2")
+
+    assert ok(app.library_update())["installed"] == "1.25.0+local.2"
+
+
+def test_no_banner_when_the_shipped_library_is_not_installed(
+    app: api.Api, ships: Any, tmp_path: Path
+) -> None:
+    """Importing it would add a second library next to the one in use; the first start
+    installs the shipped package only into an empty store."""
+    ships("1.26.0")
+    other = tmp_path / "other.bomlib"
+    pack(EXAMPLES / "library.yaml", other, name="other-devices", version="1.0.0")
+    ok(app.import_library(str(other)))
+
+    assert ok(app.library_update()) is None
+
+
+def test_the_banner_is_gone_once_the_shipped_package_is_imported(
+    app: api.Api, ships: Any, tmp_path: Path
+) -> None:
+    shipped = ships("1.26.0")
+    install_version(app, tmp_path, "1.15.0")
+
+    ok(app.import_library(ok(app.library_update())["file"]))
+
+    assert ok(app.library_update()) is None
+    assert shipped.is_file()  # the installed app's package stays where it was
+
+
+def test_a_dismissed_banner_stays_away_until_another_version_ships(
+    app: api.Api, ships: Any, tmp_path: Path
+) -> None:
+    ships("1.26.0")
+    install_version(app, tmp_path, "1.15.0")
+
+    assert ok(app.dismiss_library_update(SHIPPED_NAME, "1.26.0")) is None
+
+    assert ok(app.library_update()) is None
+    restarted = api.Api(env=app._env)
+    assert ok(restarted.library_update()) is None
+    settings = json.loads((tmp_path / "app" / "settings.json").read_text("utf-8"))
+    assert settings == {"dismissed_library_updates": {SHIPPED_NAME: "1.26.0"}}
+
+    ships("1.27.0")
+    assert ok(restarted.library_update())["version"] == "1.27.0"
+
+
+def test_a_damaged_settings_file_does_not_hide_the_banner(
+    app: api.Api, ships: Any, tmp_path: Path
+) -> None:
+    ships("1.26.0")
+    install_version(app, tmp_path, "1.15.0")
+    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "settings.json").write_text("{not json", "utf-8")
+
+    assert ok(app.library_update())["version"] == "1.26.0"
+
+
+def named_library(example: Path) -> Path:
+    """The example project on the installed library it names, not its own copy."""
+    text = example.read_text("utf-8")
+    example.write_text(text.replace("  file: library.yaml\n", ""), "utf-8")
+    return example
+
+
+def test_a_project_row_says_which_library_it_uses_when_another_version_is_active(
+    app: api.Api, example: Path, tmp_path: Path
+) -> None:
+    named_library(example)
+    before = example.read_bytes()
+    install_version(app, tmp_path, "1.99.0")
+
+    (row,) = ok(app.list_projects())
+    page = ok(app.open_project(str(example)))
+
+    uses = f"Uses {SHIPPED_NAME} {LIBRARY['version']}; 1.99.0 is installed"
+    assert row["library"]["uses"] == uses
+    assert page["library"]["uses"] == uses
+    assert row["library"]["version"] == LIBRARY["version"]  # the build still uses this one
+    assert example.read_bytes() == before
+
+
+def test_a_project_row_says_nothing_more_when_its_library_is_the_active_one(
+    app: api.Api, example: Path, tmp_path: Path
+) -> None:
+    named_library(example)
+    install_version(app, tmp_path, LIBRARY["version"])
+
+    (row,) = ok(app.list_projects())
+
+    assert row["library"]["uses"] is None
+
+
+def test_a_project_row_says_when_its_library_is_not_installed(app: api.Api, example: Path) -> None:
+    named_library(example)
+
+    (row,) = ok(app.list_projects())
+
+    assert row["library"]["uses"] == (
+        f"Uses {SHIPPED_NAME} {LIBRARY['version']}, which is not installed"
+    )
+
+
+def test_a_project_on_its_own_library_file_names_no_installed_version(
+    app: api.Api, example: Path, tmp_path: Path
+) -> None:
+    install_version(app, tmp_path, "1.99.0")
+
+    (row,) = ok(app.list_projects())
+
+    assert row["library"]["uses"] is None
 
 
 # -- Project page --

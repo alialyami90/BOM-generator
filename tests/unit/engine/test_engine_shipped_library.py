@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from bomgen.checks import check_report
+from bomgen.engine.cables import suggest_cables
 from bomgen.engine.network import automatic_sfp
 from bomgen.engine.pipeline import build
 from bomgen.io.loader import load_library, load_substation
@@ -249,3 +250,119 @@ def test_the_example_against_a_design_basis(tmp_path: Path, dc: int, failed: set
     assert {i.subject for i in items if i.status is CheckStatus.FAIL} == failed
     assert not [i for i in items if i.status is CheckStatus.WARN]
     assert all((i.subject or "") in i.message for i in items if i.status is CheckStatus.FAIL)
+
+
+# plan M103: the parts M102 researched complete the features that asked for them
+
+
+def _gis01(tmp: Path) -> Path:
+    """gis01 of a copy of examples/ with the shipped library as its library.yaml."""
+    project = tmp / "examples"
+    shutil.copytree(REPO / "examples", project)
+    shutil.copyfile(SHIPPED, project / "library.yaml")
+    return project / "substations" / "gis01"
+
+
+def _edit(file: Path, *changes: tuple[str, str]) -> None:
+    text = file.read_text(encoding="utf-8")
+    for old, new in changes:
+        assert old in text, old
+        text = text.replace(old, new)
+    file.write_text(text, encoding="utf-8")
+
+
+def test_m103_the_cable_suggestions_find_a_library_cord_for_every_multimode_link(
+    tmp_path: Path,
+) -> None:
+    loaded = load_substation(_gis01(tmp_path) / "substation.yaml")
+
+    suggestions = suggest_cables(loaded)
+
+    assert not [w for w in suggestions.warnings if "MM" in w]
+    found = {(r.length_m, r.part_id) for r in suggestions.rows if r.media is Media.MM}
+    assert found == {(2, "PATCH-LC-MM-2M"), (5, "PATCH-LC-MM-5M")}
+
+
+def test_m103_a_single_mode_link_of_a_cord_length_takes_the_library_cord(
+    tmp_path: Path,
+) -> None:
+    # gis01's single-mode links leave the substation, and an external link has no length
+    # until the design basis gives one (M65, Q66): no 2 m or 5 m cord stands for it then
+    substation = _gis01(tmp_path) / "substation.yaml"
+    with substation.open("a", encoding="utf-8") as f:
+        f.write("design_basis: { cables: { external_m: 5 } }\n")
+
+    suggestions = suggest_cables(load_substation(substation))
+
+    assert suggestions.warnings == ()
+    assert {r.part_id for r in suggestions.rows if r.media is Media.SM} == {"PATCH-LC-SM-5M"}
+
+
+def test_m103_psa3_builds_with_a_heater_and_a_hygrostat_sized_from_their_parts(
+    tmp_path: Path,
+) -> None:
+    gis01 = _gis01(tmp_path)
+    options = "  housekeeping: { heater: true, hygrostat: true }\n  ventilation: forced"
+    _edit(gis01 / "panels" / "psa3.yaml", ("  ventilation: forced", options))
+    loaded = load_substation(gis01 / "substation.yaml")
+
+    result = build(loaded)
+
+    psa3 = next(p for p in result.panels if p.panel_id == "psa3")
+    group_d = {line.part_id for line in psa3.lines if line.group is Group.D}
+    assert {"SK3105-HEATER", "SK3118-HYGROSTAT"} <= group_d
+    branches = {b.load: b for b in result.housekeeping if b.panel_id == "psa3"}
+    assert "from the part's watts" in branches["Heater"].rule  # 100 W at 230 V AC (ADR 0032)
+    assert branches["Hygrostat"].rule == "1 A: the spec's thermostat rating"
+    assert result.power is not None
+    cabinet = next(c for c in result.power.cabinets if c.panel_id == "psa3")
+    assert cabinet.ac is not None
+    watts = {psa3.lines[line.source.line].part_id: line.unit_w for line in cabinet.ac.lines}
+    assert (watts["SK3105-HEATER"], watts["SK3118-HYGROSTAT"]) == (100, 0)
+
+
+def test_m103_an_sel_2743_l1_switch_takes_a_sel_sfp_on_its_mm_row(tmp_path: Path) -> None:
+    gis01 = _gis01(tmp_path)
+    _edit(gis01 / "panels" / "psa1.yaml", ("RST2228-L1-24MM", "SEL-2743"))
+
+    lines = _sfp_lines(build(load_substation(gis01 / "substation.yaml")))
+
+    l1 = {part for panel, tag, part in lines if panel == "psa1" and tag and "L1-ESW" in tag}
+    assert l1 == {"SEL-8131-01"}
+
+
+def test_m103_a_10g_single_mode_uplink_on_the_rst2228_28sfp_hv_takes_a_ruggedcom_sfp(
+    tmp_path: Path,
+) -> None:
+    gis01 = _gis01(tmp_path)
+    _edit(
+        gis01 / "panels" / "psa1.yaml",
+        ("RST2228-L2", "RST2228-28SFP-HV"),
+        ("- { count: 2, speed: 1G, media: SM }", "- { count: 2, speed: 10G, media: SM }"),
+    )
+    loaded = load_substation(gis01 / "substation.yaml")
+
+    lines = _sfp_lines(build(loaded))
+
+    sm = {part for panel, tag, part in lines if panel == "psa1" and tag and "(SM)" in tag}
+    assert sm == {"SFP-10G-LR-SM"}
+    part = loaded.library.get("SFP-10G-LR-SM")
+    assert part is not None
+    assert (part.make, part.model) == ("Siemens", "RUGGEDCOM SFP2133-1LR10")  # ADR 0043
+
+
+def test_m103_psa1_builds_with_a_13a_socket_alternative(tmp_path: Path) -> None:
+    # a 13 A socket takes a 16 A branch and CINC the rating above it: 20 A, which the
+    # shipped MCB set has since M103 (the example's stops at 16 A)
+    gis01 = _gis01(tmp_path)
+    socket = "SOCKET-730076.SCHNEIDER-ELECTRIC-MID"
+    spare = "  ac_spare_branches: 1  # PSA1-C5"
+    own = f"{spare}\n  aux_socket_a: 13\n  housekeeping: {{ socket: {socket} }}"
+    _edit(gis01 / "panels" / "psa1.yaml", (spare, own))
+
+    result = build(load_substation(gis01 / "substation.yaml"))
+
+    psa1 = next(p for p in result.panels if p.panel_id == "psa1")
+    assert socket in {line.part_id for line in psa1.lines if line.group is Group.D}
+    group_e = [line.description for line in psa1.lines if line.group is Group.E]
+    assert "20A, 2P MCB For Main Auxiliary AC Supply" in group_e

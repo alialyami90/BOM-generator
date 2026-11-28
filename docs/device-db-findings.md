@@ -22,6 +22,12 @@ matching record in `data/device-db/`.
    *Resolved 2026-10-28:* Ali: the example keeps 716 m³/h; library defaults for new
    projects use the with-filter 60 Hz figure, 460 m³/h per fan-and-filter unit, and do not
    add an inlet/exhaust pair together (future plan fix).
+   *Pfannenberg alternative, 2026-11-28:* the low tier's 65 W is the 50 Hz figure of an older PF 65.000
+   catalogue sheet (Farnell copy 1443624, articles 11665102055/103055). Pfannenberg's page for 11665104055
+   gives 80 W at 50 Hz and 100 W at 60 Hz, so the tier now carries 100 W (60 Hz, as the mid tier) with that
+   page as `power_source`; the shipped library still has 65 W until `library-parts` rebuilds it. The same
+   page gives 380 m³/h with the PFA 60.000 outlet filter and 480 / 505 m³/h unimpeded (50 / 60 Hz); the
+   tier's `airflow_m3h: 505` is the unimpeded figure, left unchanged. The two distributor pages refuse download.
 3. **Several device wattages are not published.** SEL gives no typical power for the
    SEL-3555 (62 W and 73 W in the workbook) or the Axion system (31 W). For the SEL-2488
    it gives under 45 W per power supply, not 50 W total. For the SEL-3355 it gives only the
@@ -158,6 +164,16 @@ height, ports) and the MCB brand sets. Ali chose to keep the iC60N as the defaul
     Hitachi names as the RTU540's successor, and the 560CMR02 on two 560PSU01. No figure was found for
     either: Hitachi gives the 560CMR02 about 2.5 W alone (CMU only, release 12 page) and the
     560PSU01 only a 44 W output. The second PR adds the tiers with a figure to the library.
+    *Sources re-read 2026-11-28:* (a) `SEL-3355.SIEMENS-LOW`: the standardelectricsupply
+    `...BB020DA0_Manual.pdf` is the SIMATIC IPC427E Operating Instructions 09/2017, A5E37454814-AB; p. 105
+    gives "Max. power consumption 64.8 W (at 24 V)"; confirmed, no change. (b) `SEL-2730M-EXT.SIEMENS-LOW`:
+    both mouser copies refuse download (bot block). The 42 W and 0.7 A of 6GK5324-4GG10-4JR2 are confirmed
+    in its 12/01/2020 data sheet (mercateo copy, now the `power_source`), which lists supply 1 only
+    (230 V AC, 80-276 V); the 60-250 V DC supply 2 appears in the sibling 4ER2 sheet (11/15/2023), not in
+    the 2020 sheet, and the 5/29/2025 sheet could not be read, so the DC range of the 4JR2 itself is
+    unconfirmed. (c) `SEL-2730M-EXT.SIEMENS-HIGH`: manualslib refuses; the figure is in Siemens' own
+    installation manual C79000-G8976-1359-16 (01/2022), section 5.2 (not 5.1), p. 35: HI AC/DC 77 W / 76 W
+    at 60 W output load; key and note corrected to that PDF.
 31. **DI-module alternatives carry no `di_inputs`.** Their input counts differ from the
     original's and were not researched per module, so the library leaves the field out.
     A project that swaps in one of them needs the count added first. (`SEL-2244-2`)
@@ -238,6 +254,12 @@ height, ports) and the MCB brand sets. Ali chose to keep the iC60N as the defaul
     RLMCSFP-HV; an inrush figure for any part; a Hirschmann RedBox with 125 VDC and -40 C (the
     RED25 takes 12-48 VDC and 0 to 60 C). The RMC30, named in the task, is a serial device
     server, not a media converter; Moxa IMC-21GA takes 12-48 VDC only, so it was not recorded.
+    *Re-sourced 2026-11-28:* the RSPE35 alternative took 18 W and 0 to 60 C from a distributor. The
+    maker's RSPE brochure (Belden, 2020-07) gives maximum 36 W plus PoE for RSPE35/37 (34 W for
+    RSPE30/32), so 18 W became 36 W (this code has no PoE). `RBX-PT-G503-PHR-PTP-HV.HIRSCHMANN-LOW` in
+    psa-devices still carries 18 W until `library-parts` rebuilds the library. The -40 to +70 C range is the extended (EEC)
+    models'; the brochure says the standard model is 0 to +60 C and this code's `S` reads as standard
+    (from a search summary of the RSP order-code key; the RSPE35 manual was refused), so 0 to +60 C stays.
 35. **Parts that complete features (plan M102, researched 2026-11-28).** New records in
     `fibre-feature-parts.yaml`, `housekeeping-feature-parts.yaml` and `mcb-ratings.yaml`
     (Q111 (a), Q112 (a)). Things that disagree with the plan or the library: (a) The shipped
@@ -254,6 +276,11 @@ height, ports) and the MCB brand sets. Ali chose to keep the iC60N as the defaul
     only), so the multimode 10G record is Cisco's SFP-10G-SR-X with a Fortinet alternative. (e)
     SEL's SFP page gives no operating temperature per part (only +50 C for CWDM) and the SEL
     data sheets could not be fetched, so the six SEL SFP records leave `operating_temp_c` out.
+    *Looked again 2026-11-28, still not found:* SEL's SFP page, the SEL-2730M specifications page, data
+    sheet and ordering sheet (selinc.com/api/download/10000 and 100440) and the accessories catalogue
+    (api/download/129976) give no per-SFP temperature, only the switch's -40 to +85 C and +50 C for
+    CWDM parts; the application guide (api/download/103403) returns a web page, not a PDF. The six
+    records still leave `operating_temp_c` out.
     (f) Fortinet's current transceiver data sheet no longer lists the FR-series; FN-TRAN-LX has the
     same rating as FR-TRAN-LX. (g) DigiKey shows the Panduit cord FX2ELLNLNSNM005 as 13.1 ft
     (4.0 m) although the code's M005 and the riser sibling at Element14 say 5 m; treated as a

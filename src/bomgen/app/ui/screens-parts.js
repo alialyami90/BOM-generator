@@ -13,7 +13,7 @@
   const VALUES = [['height_u', 'Height', 'int'], ['unit_power_w', 'Power', 'num'], ['supply_type', 'Supply', 'choice'], ['voltage_v', 'Voltage', 'int'], ['power_supplies', 'Supplies', 'int'], ['inrush_a', 'Inrush', 'num'], ['load_type', 'Load', 'choice']];
   const EQ = { part_id: 'choice', ordering_code: 'text', qty: 'int', redundant: 'bool', cable_manager: 'bool', alarm_on_branch_mcb: 'bool', purpose: 'text', tag: 'text', tag_type: 'text', first_nn: 'int', hwio_points: 'int', panel_hint: 'int', priority: 'int', note: 'text' };
   /* M59: the row's BOM text, [field, label, placeholder when unset] */
-  const BOM_TEXT = [['purpose', 'Purpose', () => 'None'], ['tag', 'Tag', (r) => r.tags.join(', ') || 'Generated'], ['tag_type', 'Type code', () => 'From the library'], ['first_nn', 'First number', () => 'Automatic'], ['hwio_points', 'HWIO points', () => 'From the library'], ['note', 'Note (not printed)', () => 'None']];  // note: plan M71
+  const BOM_TEXT = [['purpose', 'Purpose', () => 'None'], ['tag', 'Tag', (r) => (r.tags.length ? `Automatic: ${r.tags.join(', ')}` : 'Automatic')], ['tag_type', 'Type code', () => 'From the library'], ['first_nn', 'First number', () => 'Automatic'], ['hwio_points', 'HWIO points', () => 'From the library'], ['note', 'Note (not printed)', () => 'None']];  // note: plan M71
   /* M60: one IED schedule row (ADR 0034); ports is text such as "2x100M MM + 1x1G RJ45" */
   const IED = { bay: 'text', name: 'text', qty: 'int', ports: 'text', attachment: 'choice', lands_on: 'choice', notes: 'text' };
   const ATTACH = [['dual', 'Both'], ['single_a', 'A only'], ['single_b', 'B only']], LANDS = [['l1', 'L1'], ['l2', 'L2']];
@@ -78,7 +78,7 @@
     if (path[0] === 'equipment' && path[2] === 'sfp') return Bridge.call('set_sfp_choice', f, sid, path[1], path[3], path[4], value || null);
     if (path[0] === 'equipment' && path[2] === 'part_id' && value) {
       return Bridge.call('set_equipment_part', f, sid, path[1], value).then((r) => {
-        if (r.cleared.length) cleared = `Changed to ${value}. Its ${r.cleared.map((k) => ({ overrides: 'overrides', sfp: 'SFP choices', ordering_code: 'part number' })[k]).join(', ').replace(/, ([^,]*)$/, ' and $1')} ${r.cleared.length === 1 ? 'was' : 'were'} cleared, so the BOM prints the library's code.`;
+        if (r.cleared.length) cleared = `Changed to ${rowPart(sub().page(), { ...rowAt(path[1]), part_id: value })}. Its ${r.cleared.map((k) => ({ overrides: 'overrides', sfp: 'SFP choices', ordering_code: 'part number' })[k]).join(', ').replace(/, ([^,]*)$/, ' and $1')} ${r.cleared.length === 1 ? 'was' : 'were'} cleared, so the BOM prints the library's code.`;
         return r.page;
       });
     }
@@ -247,15 +247,17 @@
     const errs = [...Object.keys(LINK).map(k), com].map(err).join('') + (r.link.no_sfp ? noSfp(r.link.l2_speed, r.link.l2_media) : '');
     return `<div class="prow-sub prow-link"><span class="prow-sub-what">Link to the L2 switch</span>${mark(k('l2_ports'), ports)}<span class="muted" aria-hidden="true">×</span>${mark(k('l2_speed'), speed)}${mark(k('l2_media'), media)}${serial}</div>${errs ? `<div class="prow-err">${errs}</div>` : ''}`;
   }
+  /* polish-v07 N11.34: an accessory by the make and model the API names it with; the id is only the value */
+  const accName = (a, id) => (a.names[id] ? nameOf(a.names[id]) : id);
   function accessories(p, r) {
     const a = r.accessories; if (!a) return '';
-    const own = a.library.length ? `<div class="prow-sub prow-sub--foot"><span class="muted small">Comes with ${esc(rowPart(p, r))}: ${a.library.map((x) => `<span class="mono">${esc(x.part_id)}</span> × ${x.qty}`).join(', ')}. They go to loose material.</span></div>` : '';
-    const added = a.added.map((x) => `<div class="prow-sub"><span class="prow-sub-what">Accessory <span class="mono">${esc(x.part_id)}</span></span><span></span>
-        <div class="prow-qty"><input class="input input--num input--mono" id="pp-accq-${x.index}" data-acc="${x.index}" value="${esc(x.item.qty)}" aria-label="Quantity of ${esc(x.part_id)}"></div>
-        <button class="btn btn--ghost btn--icon btn--sm btn--del" data-action="pp-acc-remove" data-index="${x.index}" aria-label="Remove ${esc(x.part_id)}">${icon('trash')}</button></div>`).join('');
+    const own = a.library.length ? `<div class="prow-sub prow-sub--foot"><span class="muted small">Comes with ${esc(rowPart(p, r))}: ${a.library.map((x) => `${esc(accName(a, x.part_id))} × ${x.qty}`).join(', ')}. They go to loose material.</span></div>` : '';
+    const added = a.added.map((x) => `<div class="prow-sub"><span class="prow-sub-what">Accessory ${esc(accName(a, x.part_id))}</span><span></span>
+        <div class="prow-qty"><input class="input input--num input--mono" id="pp-accq-${x.index}" data-acc="${x.index}" value="${esc(x.item.qty)}" aria-label="Quantity of ${esc(accName(a, x.part_id))}"></div>
+        <button class="btn btn--ghost btn--icon btn--sm btn--del" data-action="pp-acc-remove" data-index="${x.index}" aria-label="Remove ${esc(accName(a, x.part_id))}">${icon('trash')}</button></div>`).join('');
     const foot = !a.parts.length ? '' : a.host_panel == null
       ? `<div class="prow-sub prow-sub--foot"><span class="muted small">To add accessories, set the loose material's host panel first.</span><a class="btn btn--ghost btn--sm" href="#/loose">Open Loose material</a></div>`
-      : `<div class="prow-sub prow-sub--foot"><label class="sr-only" for="pp-acc-part">Accessory to add</label><select class="select" id="pp-acc-part">${a.parts.map((x) => `<option value="${esc(x)}">${esc(x)}</option>`).join('')}</select><button class="btn btn--ghost btn--sm" data-action="pp-acc-add" ${PF.dirty() ? 'disabled title="Save or discard the changes first"' : ''}>${icon('plus')}Add accessory</button><span class="muted small">Accessories go to loose material.</span></div>`;
+      : `<div class="prow-sub prow-sub--foot"><label class="sr-only" for="pp-acc-part">Accessory to add</label><select class="select" id="pp-acc-part">${a.parts.map((x) => `<option value="${esc(x)}">${esc(a.names[x] ? partText(a.names[x]) : x)}</option>`).join('')}</select><button class="btn btn--ghost btn--sm" data-action="pp-acc-add" ${PF.dirty() ? 'disabled title="Save or discard the changes first"' : ''}>${icon('plus')}Add accessory</button><span class="muted small">Accessories go to loose material.</span></div>`;
     return own + added + foot;
   }
   /* M59: purpose, tag, type code, first number and HWIO points the layout copies onto the row; the
@@ -289,13 +291,13 @@
     const pn = `e.${r.index}.ordering_code`, qty = `e.${r.index}.qty`, ab = `e.${r.index}.redundant`, cm = `e.${r.index}.cable_manager`, al = `e.${r.index}.alarm_on_branch_mcb`;
     return `<div class="prow" role="group" aria-label="${esc(r.label)}${r.part_id ? ', ' + esc(rowPart(p, r)) : ', no part yet'}">
       <div class="prow-top">
-        <span class="prow-role">${changed ? '<span class="chg-dot" aria-hidden="true"></span><span class="sr-only">changed, </span>' : ''}${esc(r.label)} <span class="muted small mono">${esc(r.id)}</span></span>
+        <span class="prow-role">${changed ? '<span class="chg-dot" aria-hidden="true"></span><span class="sr-only">changed, </span>' : ''}${esc(r.label)}</span>
         <span class="sp"></span>
         ${r.cable_manager ? `<label class="switch prow-cm" title="${r.cable_manager.zero_u ? 'This part is 0 U, so the BOM has no cable manager for it.' : r.cable_manager.default ? 'On by default for this part' : 'Off by default for this part'}"><input type="checkbox" id="p-${cm}" ${shown(cm) === 'true' ? 'checked' : ''} data-dirty="1">Cable manager</label>${r.cable_manager.zero_u ? '<span class="muted small">0 U: none in the BOM</span>' : ''}` : ''}
         ${r.alarm ? `<label class="switch prow-cm" title="The library says ${r.alarm.default ? 'on' : 'off'}. An alarm adds an auxiliary contact on the device's branch MCBs; on an AC branch it is also one HWIO point."><input type="checkbox" id="p-${al}" ${shown(al) === 'true' ? 'checked' : ''} data-dirty="1">Alarm on branch MCB trip</label>` : ''}
         ${empty || !r.ab ? '' : `<label class="check prow-ab"><input type="checkbox" id="p-${ab}" ${shown(ab) === 'true' ? 'checked' : ''} data-dirty="1"> A and B</label>`}
         <div class="prow-menu-wrap"><button class="btn btn--ghost btn--icon btn--sm" data-action="pp-menu" data-i="${r.index}" aria-haspopup="menu" aria-expanded="${UI.menu === r.index}" aria-label="More for ${esc(r.label)}" ${dirty ? 'disabled title="Save or discard the changes first"' : ''}>${icon('dots')}</button>
-          ${UI.menu === r.index ? `<div class="menu" role="menu" style="right:0;top:34px"><button role="menuitem" data-action="pp-move" data-i="${r.index}" data-d="-1" ${r.index === 0 ? 'disabled' : ''}>Move up</button><button role="menuitem" data-action="pp-move" data-i="${r.index}" data-d="1" ${last ? 'disabled' : ''}>Move down</button>${fixed ? '' : `<hr><button role="menuitem" class="danger" data-action="pp-remove" data-i="${r.index}">${icon('trash')}Remove</button>`}</div>` : ''}</div>
+          ${UI.menu === r.index ? `<div class="menu prow-menu" role="menu"><button role="menuitem" data-action="pp-move" data-i="${r.index}" data-d="-1" ${r.index === 0 ? 'disabled' : ''}>Move up</button><button role="menuitem" data-action="pp-move" data-i="${r.index}" data-d="1" ${last ? 'disabled' : ''}>Move down</button>${fixed ? '' : `<hr><button role="menuitem" class="danger" data-action="pp-remove" data-i="${r.index}">${icon('trash')}Remove</button>`}</div>` : ''}</div>
       </div>
       <div class="prow-fields">
         ${partSelect(p, r)}
@@ -399,7 +401,7 @@
   function setupCard(p, rows) {
     const hasIed = !!((+shown('n.ied_count') && !PF.errors['n.ied_count']) || p.parts.ieds.length), picked = rows.filter((d) => d.part_id).length;
     const step = (done, now, title, text) => `<li class="${done ? 'done' : now ? 'now' : ''}">${icon(done ? 'check' : 'info')}<div><b>${title}</b><div class="muted small">${text}</div></div></li>`;
-    return `<div class="setup" style="margin-bottom:var(--space-5)"><h3>Set up ${esc(p.name)}</h3><p class="muted small" style="margin-top:var(--space-1)">Pick a part for each device. The panels are laid out from the picks.</p>
+    return `<div class="setup pp-setup"><h3>Set up ${esc(p.name)}</h3><p class="muted small pp-setup-lede">Pick a part for each device. The panels are laid out from the picks.</p>
       <ol>${step(hasIed, !hasIed, 'Enter the number of field IEDs', 'It sizes the L1 switches. It is never listed in the BOM.')}
       ${step(false, hasIed, 'Pick a part for each device', `${picked} of ${rows.length} picked. L1 can be left to the sizing; the L2 switch is needed.`)}
       ${step(false, false, 'Look at the panels', 'Check the layout, then run Checks and build.')}</ol></div>`;
@@ -429,7 +431,7 @@
   function iedMode(p, schedule) {
     const rows = p.parts.ieds.length, dirty = PF.dirty();
     const why = rows ? `Remove the ${plural(rows, 'row')} of the schedule to size from a count again.` : '';
-    return `<div class="row" style="margin-top:var(--space-3);gap:var(--space-3)"><div class="segmented" role="radiogroup" aria-label="How the L1 switches are sized">
+    return `<div class="row pp-spaced"><div class="segmented" role="radiogroup" aria-label="How the L1 switches are sized">
         <button role="radio" data-action="pp-ied-mode" data-m="count" aria-checked="${!schedule}" aria-pressed="${!schedule}" ${rows || dirty ? `disabled title="${esc(why || 'Save or discard the changes first')}"` : ''}>Quick count</button>
         <button role="radio" data-action="pp-ied-mode" data-m="schedule" aria-checked="${schedule}" aria-pressed="${schedule}" ${dirty && !schedule ? 'disabled title="Save or discard the changes first"' : ''}>IED schedule</button></div>
       <span class="muted small">${schedule ? 'Each IED row sizes the L1 switches by port speed and media.' : 'One number: every IED port of an L1 switch counts.'}</span></div>`;
@@ -440,13 +442,13 @@
       const ctl = f === 'attachment' ? select(id, ATTACH, v) : f === 'lands_on' ? select(id, LANDS, v)
         : input(id, v, { mono: f === 'qty' || f === 'ports', num: f === 'qty', invalid: !!PF.errors[key], ...(opts || {}) });
       return `<td>${mark(key, ctl.replace(/<(input|select) /, `<$1 aria-label="${esc(IED_LABEL[f])}, row ${i + 1}" `))}${err(key)}</td>`; };
-    const body = rows.map((r, i) => `<tr>${cell(i, 'bay')}${cell(i, 'name')}${cell(i, 'qty')}${cell(i, 'ports', { placeholder: '1x100M MM' })}${cell(i, 'attachment')}${cell(i, 'lands_on')}${cell(i, 'notes')}
-        <td><button class="btn btn--ghost btn--sm btn--icon" data-action="pp-ied-rm" data-i="${i}" aria-label="Remove ${esc(r.bay)} ${esc(r.name)}" ${dirty ? 'disabled title="Save or discard the changes first"' : ''}>${icon('trash')}</button></td></tr>`).join('');
-    return `<div style="margin-top:var(--space-4)"><h4 id="h-ied">IED schedule</h4>
-      <p class="muted small" style="margin:var(--space-1) 0 var(--space-3)">Ports are per side: write count x speed media, for example <span class="mono">2x100M MM + 1x1G RJ45</span>. A row landing on L2 adds to the L2 ports. Never listed in the BOM.</p>
+    const body = rows.map((r, i) => `<tr>${cell(i, 'bay')}${cell(i, 'name')}${cell(i, 'qty')}${cell(i, 'ports', { placeholder: 'e.g. 1x100M MM' })}${cell(i, 'attachment')}${cell(i, 'lands_on')}${cell(i, 'notes')}
+        <td><button class="btn btn--ghost btn--icon btn--sm btn--del" data-action="pp-ied-rm" data-i="${i}" aria-label="Remove ${esc(r.bay)} ${esc(r.name)}" ${dirty ? 'disabled title="Save or discard the changes first"' : ''}>${icon('trash')}</button></td></tr>`).join('');
+    return `<div class="pp-block"><h4 id="h-ied">IED schedule</h4>
+      <p class="muted small pp-lede">Ports are per side: write count x speed media, for example <span class="mono">2x100M MM + 1x1G RJ45</span>. A row landing on L2 adds to the L2 ports. Never listed in the BOM.</p>
       ${rows.length ? `<div class="table-wrap"><table class="table ied-table" aria-labelledby="h-ied"><thead><tr><th>Bay</th><th>IED</th><th class="num">Qty</th><th>Ports per side</th><th>Attached to</th><th>Lands on</th><th>Notes</th><th><span class="sr-only">Remove</span></th></tr></thead><tbody>${body}</tbody></table></div>`
         : '<div class="empty small"><b>No IED rows yet.</b> Add the IEDs by bay, or import the protection design\'s CSV.</div>'}
-      <div class="row" style="margin-top:var(--space-3)"><button class="btn btn--secondary btn--sm" data-action="pp-ied-add" ${dirty ? 'disabled title="Save or discard the changes first"' : ''}>${icon('plus')}Add a row</button>
+      <div class="row pp-spaced"><button class="btn btn--secondary btn--sm" data-action="pp-ied-add" ${dirty ? 'disabled title="Save or discard the changes first"' : ''}>${icon('plus')}Add a row</button>
         <button class="btn btn--secondary btn--sm" data-action="pp-ied-csv" ${dirty ? 'disabled title="Save or discard the changes first"' : ''}>Import CSV…</button></div></div>`;
   }
   /* ---------- external links (M61) ---------- */
@@ -457,22 +459,22 @@
       const ctl = f === 'speed' ? select(id, ['10M', '100M', '1G', '10G'], v) : f === 'media' ? select(id, ['SM', 'MM', 'RJ45'], v)
         : f === 'lands_on' ? select(id, [['l2', 'L2'], ['ext', 'EXT']], v) : f === 'through_firewall' ? select(id, [['false', 'No'], ['true', 'Yes']], v)
         : f === 'redundant' ? select(id, [['true', 'Both'], ['false', 'A only']], v)
-        : input(id, v, { mono: f !== 'name', num: f === 'count' || f === 'cable_length_m', invalid: !!PF.errors[key], placeholder: f === 'cable_length_m' ? '—' : '' });
+        : input(id, v, { mono: f !== 'name', num: f === 'count' || f === 'cable_length_m', invalid: !!PF.errors[key], placeholder: f === 'cable_length_m' ? 'Length in m' : '' });
       return `<td>${mark(key, ctl.replace(/<(input|select) /, `<$1 aria-label="${esc(XL_LABEL[f])}, link ${i + 1}" `))}${err(key)}</td>`; };
     const body = rows.map((r, i) => `<tr>${Object.keys(XL).map((f) => cell(i, f)).join('')}
-        <td><button class="btn btn--ghost btn--sm btn--icon" data-action="pp-xl-rm" data-i="${i}" aria-label="Remove ${esc(r.name)}" ${dirty ? 'disabled title="Save or discard the changes first"' : ''}>${icon('trash')}</button></td></tr>`).join('');
-    return `<div style="margin-top:var(--space-4)"><h4 id="h-xl">External links</h4>
-      <p class="muted small" style="margin:var(--space-1) 0 var(--space-3)">Links that leave the substation, to the control centre, a PCC or a third party. Each takes a port and an SFP of its speed and media on the L2 or external switch, on each side it is on.</p>
+        <td><button class="btn btn--ghost btn--icon btn--sm btn--del" data-action="pp-xl-rm" data-i="${i}" aria-label="Remove ${esc(r.name)}" ${dirty ? 'disabled title="Save or discard the changes first"' : ''}>${icon('trash')}</button></td></tr>`).join('');
+    return `<div class="pp-block"><h4 id="h-xl">External links</h4>
+      <p class="muted small pp-lede">Links that leave the substation, to the control centre, a PCC or a third party. Each takes a port and an SFP of its speed and media on the L2 or external switch, on each side it is on.</p>
       ${rows.length ? `<div class="table-wrap"><table class="table ied-table xl-table" aria-labelledby="h-xl"><thead><tr><th>Name</th><th class="num">Links</th><th>Speed</th><th>Media</th><th>Lands on</th><th>Firewall</th><th>Sides</th><th class="num">Cable m</th><th><span class="sr-only">Remove</span></th></tr></thead><tbody>${body}</tbody></table></div>`
         : '<p class="muted small">No external links. Devices in the cabinets keep their own link to the L2 switch on their row.</p>'}
-      <div class="row" style="margin-top:var(--space-3)"><button class="btn btn--secondary btn--sm" data-action="pp-xl-add" ${dirty ? 'disabled title="Save or discard the changes first"' : ''}>${icon('plus')}Add a link</button></div></div>`;
+      <div class="row pp-spaced"><button class="btn btn--secondary btn--sm" data-action="pp-xl-add" ${dirty ? 'disabled title="Save or discard the changes first"' : ''}>${icon('plus')}Add a link</button></div></div>`;
   }
   const IED_LABEL = { bay: 'Bay', name: 'IED', qty: 'Quantity', ports: 'Ports per side', attachment: 'Attached to', lands_on: 'Lands on', notes: 'Notes' };
   function brands(p) {
     if (!Object.keys(p.brands).length) return '';
     const name = (kind, id) => ((p.brands[kind] || []).find((b) => b.id === id) || { name: id }).name;
     return `<section aria-labelledby="h-br"><h3 id="h-br">Catalogue brands</h3>
-      <p class="muted small" style="margin:var(--space-1) 0 var(--space-3)">The engine sizes each MCB and terminal strip and takes the ordering codes from these brands. The other catalogues are on Settings.</p>
+      <p class="muted small pp-lede">The engine sizes each MCB and terminal strip and takes the ordering codes from these brands. The other catalogues are on Settings.</p>
       <div class="form form--3">${BRANDS.map(([kind, label]) => {
         const own = p.project_choice[kind], lib = (p.brands[kind] || [])[0] || {};
         const same = !own && kind === 'mcb_dc' ? 'Same as AC branches' : `Same as the project (${own ? name(kind, own) : lib.product || 'Library default'})`;
@@ -492,21 +494,21 @@
     return `<div class="page">${pageHead('Parts', 'Pick a library part for each device. The panels, MCBs, power and heat follow from these picks.', gen)}
       ${sub().problems(p)}${fresh ? setupCard(p, rows) : ''}
       <div class="net-grid">
-        <div class="stack" style="gap:var(--space-6)">
+        <div class="stack pp-sections">
           <section aria-labelledby="h-fn"><h3 id="h-fn">Field network</h3>
             ${fresh ? '' : iedMode(p, schedule)}
-            <div class="form form--2" style="margin-top:var(--space-3)">
-              ${schedule ? field('Field IEDs', `<p class="small" style="margin:6px 0 0">${plural(p.parts.ieds.reduce((n, r) => n + r.qty, 0), 'IED')} in the schedule below.</p>`, 'Counted from the schedule. Never listed in the BOM.') : mark('n.ied_count', field('Field IEDs', `<div class="input-affix">${input('p-n.ied_count', shown('n.ied_count'), { num: true, mono: true, invalid: !!PF.errors['n.ied_count'] || unset, placeholder: unset ? 'Required' : '' })}<span class="affix">IEDs</span></div>`, 'Never listed in the BOM. Only used to size the L1 switches. Every IED port of an L1 switch counts.', PF.errors['n.ied_count'] ? PF.err('n.ied_count') : unset ? 'Enter the number of field IEDs, for example 40.' : ''))}
+            <div class="form form--2 pp-spaced">
+              ${schedule ? field('Field IEDs', `<p class="small pp-ied-total">${plural(p.parts.ieds.reduce((n, r) => n + r.qty, 0), 'IED')} in the schedule below.</p>`, 'Counted from the schedule. Never listed in the BOM.') : mark('n.ied_count', field('Field IEDs', `<div class="input-affix">${input('p-n.ied_count', shown('n.ied_count'), { num: true, mono: true, invalid: !!PF.errors['n.ied_count'] || unset })}<span class="affix">IEDs</span></div>`, 'Required. Never listed in the BOM. Only used to size the L1 switches. Every IED port of an L1 switch counts.', PF.errors['n.ied_count'] ? PF.err('n.ied_count') : unset ? 'Enter the number of field IEDs, for example 40.' : ''))}
               ${mark('n.topology', field('Topology', select('p-n.topology', [['star', 'Star'], ['ring', 'Ring']], topo), topo === 'ring' ? 'L1 switches are joined in rings. Two ports close each ring.' : 'Each L1 switch has one uplink to its L2 switch plus an A–B interlink.'))}
             </div>
             ${schedule ? iedTable(p) : ''}
             ${fresh ? '' : linksTable(p)}
             ${tuning(p)}</section>
           <section aria-labelledby="h-dev"><h3 id="h-dev">Devices</h3>
-            <p class="muted small" style="margin:var(--space-1) 0 var(--space-3)">The layout fills the panels in this order. The part number is printed on the BOM; leave it empty to print the library's code. Click a value under a part to change it for this design only.</p>
+            <p class="muted small pp-lede">The layout fills the panels in this order. The part number is printed on the BOM; leave it empty to print the library's code. Click a value under a part to change it for this design only.</p>
             <div class="prow-head" aria-hidden="true"><span>Library part</span><span>${fresh ? '' : 'Part number on the BOM'}</span><span class="num">${fresh ? '' : 'Qty'}</span></div>
             <div class="prows">${fresh ? rows.map((d, j) => freshRow(p, d, j)).join('') : rows.map((r, i) => partRow(p, r, i === rows.length - 1)).join('')}</div>
-            ${fresh ? `<div class="row" style="margin-top:var(--space-3)"><button class="btn btn--primary" data-action="pp-start" ${rows.some((d) => d.role === 'l2_switch' && d.part_id) ? '' : 'disabled aria-describedby="pp-start-why"'}>${icon('save')}Save the parts</button>${rows.some((d) => d.role === 'l2_switch' && d.part_id) ? '' : '<span id="pp-start-why" class="muted small">Pick the L2 switch first: the network is sized from it.</span>'}</div>` : addDevice(p)}
+            ${fresh ? `<div class="row pp-spaced"><button class="btn btn--primary" data-action="pp-start" ${rows.some((d) => d.role === 'l2_switch' && d.part_id) ? '' : 'disabled aria-describedby="pp-start-why"'}>${icon('save')}Save the parts</button>${rows.some((d) => d.role === 'l2_switch' && d.part_id) ? '' : '<span id="pp-start-why" class="muted small">Pick the L2 switch first: the network is sized from it.</span>'}</div>` : addDevice(p)}
           </section>
           ${brands(p)}
         </div>
@@ -522,12 +524,12 @@
   /* The saved counts the sizing refuses, each with its way back to the automatic count. */
   function heldCounts() {
     const set = [['n.l1_per_side', 'L1'], ['n.l2_per_side', 'L2']].filter(([k]) => shown(k) !== '');
-    return set.length ? `<div class="row" style="margin-top:var(--space-2);gap:var(--space-2)">${set.map(([k, l]) => `<button class="btn btn--secondary btn--sm" data-action="pp-reset" data-key="${k}">${icon('undo')}Use the automatic ${l} count</button>`).join('')}</div>` : '';
+    return set.length ? `<div class="row pp-held">${set.map(([k, l]) => `<button class="btn btn--secondary btn--sm" data-action="pp-reset" data-key="${k}">${icon('undo')}Use the automatic ${l} count</button>`).join('')}</div>` : '';
   }
   function addDevice(p) {
     const dirty = PF.dirty();
     return `<div class="popwrap prow-add"><button class="btn btn--secondary btn--sm" data-action="pp-add" aria-haspopup="menu" aria-expanded="${UI.addOpen}" ${dirty ? 'disabled title="Save or discard the changes first"' : ''}>${icon('plus')}Add a device</button>
-      ${UI.addOpen ? `<div class="menu" role="menu" style="left:0;top:34px">${p.parts.add_categories.map((c, i) => { const n = c.choices.length; return `<button role="menuitem" data-action="pp-add-cat" data-i="${i}" ${n ? '' : `disabled title="The library has no ${esc(c.label)} parts yet."`}>${esc(c.label)}${n ? '' : `<span class="muted small">The library has no ${esc(c.label)} parts yet.</span>`}</button>`; }).join('')}</div>` : ''}</div>`;
+      ${UI.addOpen ? `<div class="menu prow-add-menu" role="menu">${p.parts.add_categories.map((c, i) => { const n = c.choices.length; return `<button role="menuitem" data-action="pp-add-cat" data-i="${i}" ${n ? '' : `disabled title="The library has no ${esc(c.label)} parts yet."`}>${esc(c.label)}${n ? '' : `<span class="muted small">The library has no ${esc(c.label)} parts yet.</span>`}</button>`; }).join('')}</div>` : ''}</div>`;
   }
 
   /* "Go to the row" from Device preview: #/parts/<device> scrolls to the row and focuses its part. The page
@@ -563,9 +565,9 @@
     return `<button class="btn btn--ghost btn--sm" data-action="pp-propose" data-i="${r.index}" ${dirty ? 'disabled title="Save the overrides first"' : ''}>Propose for the library…</button>`;
   }
   ACTIONS['pp-propose'] = (el) => {
-    const r = rowAt(+el.dataset.i), fields = savedOverrides(r).map((f) => [f, `${VALUES.find((v) => v[0] === f)[1]}: ${FMT[f](String(r.overrides[f]))}`]);
-    App.dialog({ title: `Propose ${esc(r.part_id)}'s value for the library`, body: `<div class="form">
-        ${field('Value', plain(select('pp-prop-field', fields, fields[0][0])), `Every project on the library uses ${esc(r.part_id)}; once the library change is applied, they all get this value.`)}
+    const r = rowAt(+el.dataset.i), name = rowPart(sub().page(), r), fields = savedOverrides(r).map((f) => [f, `${VALUES.find((v) => v[0] === f)[1]}: ${FMT[f](String(r.overrides[f]))}`]);
+    App.dialog({ title: `Propose ${esc(name)}'s value for the library`, body: `<div class="form">
+        ${field('Value', plain(select('pp-prop-field', fields, fields[0][0])), `Every project on the library uses ${esc(name)}; once the library change is applied, they all get this value.`)}
         ${field('Where it comes from', plain(select('pp-prop-kind', [['measured', 'Measured'], ['datasheet', 'Datasheet']], 'measured')), '')}
         ${field('Reference', plain(input('pp-prop-ref', '', { placeholder: 'for example bench test 2026-11-03, or datasheet p. 4' })), 'Kept with the value, so a reviewer can check it.')}
         <label class="check"><input type="checkbox" id="pp-prop-keep"> Keep the part released</label><p class="muted small">Otherwise it goes back to draft and waits in Library › Review.</p>
@@ -578,7 +580,7 @@
     if (!ref) { say('Give a reference: the test, the datasheet page, or the document.'); $('#pp-prop-ref').setAttribute('aria-invalid', 'true'); $('#pp-prop-ref').focus(); return; }
     const r = rowAt(+el.dataset.i);
     Bridge.call('propose_library_edit', S.project.file, S.sub, r.index, $('#pp-prop-field').value, $('#pp-prop-kind').value, ref, $('#pp-prop-keep').checked)
-      .then((pending) => { App.closeDialog(); if (App.setPending) App.setPending(pending); if (App.healthStale) App.healthStale(); toast(`Proposed for ${r.part_id}, pending in the library`, 'check'); })
+      .then((pending) => { App.closeDialog(); if (App.setPending) App.setPending(pending); if (App.healthStale) App.healthStale(); toast(`Proposed for ${rowPart(sub().page(), r)}, pending in the library`, 'check'); })
       .catch((e) => say(e.message.replace(/^The library cannot take this change: /, '')));
   };
   ACTIONS['pp-reset-all'] = (el) => keep(() => VALUES.forEach(([f]) => { const key = `o.${el.dataset.i}.${f}`, r = rowAt(Number(el.dataset.i)); if (r.library && shown(key) !== libValue(r, f)) resetTo(key); }));
@@ -636,9 +638,9 @@
   ACTIONS['pp-ied-csv'] = () => Bridge.call('choose_file', 'csv').then((path) => {
     if (!path) return;
     return Bridge.call('import_ied_csv', S.project.file, S.sub, path, true).then((d) => {
-      const probs = d.problems.length ? `<p class="small" style="margin-top:var(--space-3)">${plural(d.problems.length, 'row')} with a problem ${d.problems.length === 1 ? 'is' : 'are'} skipped:</p><ul class="small" style="margin:4px 0 0;padding-left:18px">${d.problems.slice(0, 8).map((x) => `<li>Row ${x.row}${x.column ? `, <span class="mono">${esc(x.column)}</span>` : ''}: ${esc(x.message)}</li>`).join('')}</ul>` : '';
+      const probs = d.problems.length ? `<p class="small pp-spaced">${plural(d.problems.length, 'row')} with a problem ${d.problems.length === 1 ? 'is' : 'are'} skipped:</p><ul class="small pp-csv-problems">${d.problems.slice(0, 8).map((x) => `<li>Row ${x.row}${x.column ? `, <span class="mono">${esc(x.column)}</span>` : ''}: ${esc(x.message)}</li>`).join('')}</ul>` : '';
       const refused = d.refused.length ? banner('bad', `<b>The schedule cannot be saved.</b> ${esc(d.refused.join('; '))}`) : '';
-      const list = d.rows.length ? `<div class="table-wrap" style="margin-top:var(--space-3);max-height:240px"><table class="table table--plain"><thead><tr><th>Bay</th><th>IED</th><th class="num">Qty</th><th>Ports per side</th><th>Attached to</th><th>Lands on</th></tr></thead><tbody>${d.rows.map((r) => `<tr><td>${esc(r.bay)}</td><td>${esc(r.name)}</td><td class="num">${r.qty}</td><td class="mono">${esc(r.ports_text)}</td><td>${esc((ATTACH.find((a) => a[0] === r.attachment) || [, r.attachment])[1])}</td><td>${r.lands_on.toUpperCase()}</td></tr>`).join('')}</tbody></table></div>` : '';
+      const list = d.rows.length ? `<div class="table-wrap pp-csv-rows"><table class="table table--plain"><thead><tr><th>Bay</th><th>IED</th><th class="num">Qty</th><th>Ports per side</th><th>Attached to</th><th>Lands on</th></tr></thead><tbody>${d.rows.map((r) => `<tr><td>${esc(r.bay)}</td><td>${esc(r.name)}</td><td class="num">${r.qty}</td><td class="mono">${esc(r.ports_text)}</td><td>${esc((ATTACH.find((a) => a[0] === r.attachment) || [, r.attachment])[1])}</td><td>${r.lands_on.toUpperCase()}</td></tr>`).join('')}</tbody></table></div>` : '';
       App.dialog({ title: `Import ${esc(d.file)}`, body: `${refused}<p>${plural(d.rows.length, 'IED row')} to import.${d.replaces ? ` ${d.replaces === 1 ? 'It replaces the row' : `They replace the ${d.replaces} rows`} of the schedule.` : ' They replace the IED count.'}</p>${list}${probs}`,
         actions: `<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="pp-ied-import" data-path="${esc(path)}" ${d.can_import ? '' : 'disabled'}>Import ${plural(d.rows.length, 'row')}</button>` });
     });
@@ -672,19 +674,19 @@
     const base = c.id || part.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[^a-z0-9]+|-+$/g, '') || 'device';
     const row = { id: freeId(base, p.equipment.map((e) => e.id)), part_id: part, role: c.role };
     if (c.ab && v('pa-red').checked) row.redundant = true;
-    Bridge.call('add_equipment', S.project.file, S.sub, row, null, true).then(() => { App.closeDialog(); sub().reload(); App.network.reload(); App.devicePreview.reload(); App.render(); toast(`Added ${row.id}`, 'check'); })
+    Bridge.call('add_equipment', S.project.file, S.sub, row, null, true).then(() => { App.closeDialog(); sub().reload(); App.network.reload(); App.devicePreview.reload(); App.render(); toast(`Added ${nameOf(c.choices.find((o) => o.part_id === part) || { part_id: part })}`, 'check'); })
       .catch((e) => { v('pa-err').innerHTML = `${icon('error')}<span>${esc(e.message)}</span>`; });
   };
   /* Accessories are loose material items, written at once (decision 2 of the M23 plan). */
   const looseReply = (r) => { if (!r.written) throw new Error(r.issues.map((x) => x.message).join('; ') || 'Not written.'); sub().reload(); App.render(); return r; };
   ACTIONS['pp-acc-add'] = () => {
-    const part = document.getElementById('pp-acc-part').value;
-    Bridge.call('add_loose_item', S.project.file, S.sub, { part_id: part, qty: 1 }, null, null).then(looseReply).then(() => toast(`Added ${part} to loose material`, 'check')).catch(fail);
+    const part = document.getElementById('pp-acc-part').value, gps = sub().page().parts.rows.find((r) => r.accessories);
+    Bridge.call('add_loose_item', S.project.file, S.sub, { part_id: part, qty: 1 }, null, null).then(looseReply).then(() => toast(`Added ${accName(gps.accessories, part)} to loose material`, 'check')).catch(fail);
   };
   ACTIONS['pp-acc-remove'] = (el) => {
     const index = +el.dataset.index, gps = sub().page().parts.rows.find((r) => r.accessories), item = gps.accessories.added.find((x) => x.index === index).item;
     Bridge.call('remove_loose_item', S.project.file, S.sub, index).then(looseReply)
-      .then(() => toast(`Removed ${item.part_id}`, 'trash', () => Bridge.call('add_loose_item', S.project.file, S.sub, item, index, null).then(looseReply).catch(fail))).catch(fail);
+      .then(() => toast(`Removed ${accName(gps.accessories, item.part_id)}`, 'trash', () => Bridge.call('add_loose_item', S.project.file, S.sub, item, index, null).then(looseReply).catch(fail))).catch(fail);
   };
   document.addEventListener('change', (e) => {
     const t = e.target;

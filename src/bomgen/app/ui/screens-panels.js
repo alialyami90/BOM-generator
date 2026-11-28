@@ -21,7 +21,7 @@
       LAY.state = 'loading';
       const current = () => LAY.key === key;
       Bridge.call('substation_layout', S.project.file, S.sub)
-        .then((d) => { if (current()) { LAY.data = d; counted(d); } }).catch((err) => { if (current()) { LAY.error = err; toast(err.message, 'error'); } })
+        .then((d) => { if (current()) { LAY.data = d; LAY.error = null; counted(d); } }).catch((err) => { if (current()) { LAY.error = err; if (LAY.data) toast(err.message, 'error'); } })  // with no layout, the failure block says it (plan G2)
         .then(() => { if (current()) { LAY.state = 'loaded'; App.render(); } });
     }
     return LAY.state === 'loaded' ? LAY : null;
@@ -86,7 +86,7 @@
     const { b } = App.route();
     if (b) return App.panelEditor(b);
     const l = layout();
-    if (!l || !l.data) return `<div class="page">${pageHead('Panels', l && l.error ? esc(l.error.message) : 'Laying out the panels…')}</div>`;
+    if (!l || !l.data) return `<div class="page">${LAY.error ? pageHead('Panels') + App.failure({ title: 'Could not lay out the panels', doing: 'laying out the panels', error: LAY.error, cache: LAY }) : pageHead('Panels', 'Laying out the panels…')}</div>`;
     const d = l.data;
     if (d.reason) return `<div class="page">${pageHead('Panels', 'Laid out from the equipment and network.')}${banner('bad', `<b>No layout.</b> ${esc(d.reason)}.`, App.fixButtons(d.problems))}</div>`;
     const t = ['board', 'list'].includes(S.tab.panels) ? S.tab.panels : 'board';

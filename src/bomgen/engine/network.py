@@ -131,6 +131,27 @@ def automatic_sfp(
 _TIER_ORDER: dict[str | None, int] = {"low": 0, "mid": 1, "high": 2, None: 3}
 
 
+def other_make_sfps(
+    panel: Panel, row: DeviceRow, library: Library
+) -> list[tuple[PortSpeed, Media, DeviceType]]:
+    """The automatic SFPs of ``row``'s fibre ports whose make is not the host's, once per
+    speed and media (plan M121): the library has none of the host's make for them. An SFP
+    chosen for the row (ADR 0024) is the engineer's and is never listed."""
+    plan = port_plan(panel, row)
+    if plan is None or row.device.make is None:
+        return []
+    found: dict[tuple[PortSpeed, Media], DeviceType] = {}
+    for allocation in (*plan.uplinks_l3, *plan.uplinks, *plan.downlinks):
+        key = (allocation.speed, allocation.media)
+        choice = _choice(row, allocation)
+        if allocation.media is Media.RJ45 or key in found or (choice and choice.part_id):
+            continue
+        part = automatic_sfp(row.device, allocation.speed, allocation.media, library)
+        if part is not None and part.make != row.device.make:
+            found[key] = part
+    return [(speed, media, part) for (speed, media), part in found.items()]
+
+
 def _choice(row: DeviceRow, allocation: PortAllocation) -> SfpChoice | None:
     """The host's SFP choice for ``allocation``'s speed and media, if it has one."""
     return next(

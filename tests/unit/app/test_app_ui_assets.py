@@ -271,6 +271,22 @@ def test_substation_settings_are_edited_through_the_shared_draft_form() -> None:
     assert "Reset all to defaults" in js
 
 
+def test_g2_settings_shows_the_failure_block_when_the_substation_cannot_be_read(
+    tmp_path: Path,
+) -> None:
+    """Plan G2: the lede no longer holds the error, and no muted line stays for good."""
+    snaps = _failed_load(
+        tmp_path,
+        ("screens-substation.js",),
+        "#/settings",
+        {"parts_page": [INTERNAL]},
+        ("open", "retry"),
+    )
+    block = _shows_the_block(snaps, "parts_page", "Could not read the substation")
+    assert 'href="#/checks">Open Checks</a>' in block
+    assert "Reading substation.yaml" not in snaps["open"]["html"]
+
+
 def test_the_document_register_is_edited_with_confirm_add_and_remove_with_undo() -> None:
     js = (UI_DIR / "screens-projects.js").read_text(encoding="utf-8")
     for name in ("confirm_project_field", "add_document", "remove_document", "restore_document"):
@@ -320,6 +336,21 @@ def test_loose_material_follows_the_design_review_notes() -> None:
 
 
 # -- v0.2 polish (docs/ui/polish-v02.md) -------------------------------------------------------
+
+
+def test_g2_loose_material_shows_the_failure_block_when_its_list_cannot_be_read(
+    tmp_path: Path,
+) -> None:
+    """Plan G2."""
+    snaps = _failed_load(
+        tmp_path,
+        ("screens-loose.js",),
+        "#/loose",
+        {"loose_material": [INTERNAL]},
+        ("open", "retry"),
+    )
+    block = _shows_the_block(snaps, "loose_material", "Could not read the loose material")
+    assert 'href="#/checks">Open Checks</a>' in block
 
 
 def _ui_scripts() -> dict[str, str]:
@@ -615,6 +646,345 @@ def test_without_its_bridge_the_app_says_so_instead_of_showing_example_pages() -
     assert "err.kind === 'no_backend'" in app
 
 
+# -- G2: a failed load is never a dead end (components.md "Failure block") ----------------------
+
+# A stand-in for the page's DOM, enough for ui.js: elements are found by id in the HTML #main
+# holds, and each focus() is recorded by the element's id ("h1" for the page heading).
+_FAKE_DOM = r"""
+globalThis.window = globalThis;
+const T = { docL: {}, winL: {}, focused: [], toasts: [], calls: [], copied: [], active: null,
+  els: {} };
+const fakeNode = (id) => ({ id, innerHTML: '', textContent: '', dataset: {}, style: {},
+  inert: false, scrollTop: 0, tabIndex: 0, classList: { toggle() {}, add() {}, remove() {} },
+  setAttribute(k, v) { this[k] = v; }, addEventListener() {}, remove() {},
+  appendChild(c) {
+    if (c.id) T.els[c.id] = c;
+    if (this.id === 'toasts') T.toasts.push(c.innerHTML);
+    return c;
+  },
+  querySelector: () => fakeNode(''), querySelectorAll: () => [], contains: (x) => !!(x && x.inMain),
+  matches: () => false, getBoundingClientRect: () => ({ left: 0, right: 0 }),
+  scrollIntoView() {}, focus() {} });
+['bar', 'nav', 'status', 'main', 'overlay', 'toasts'].forEach((id) => {
+  T.els[id] = fakeNode(id);
+});
+const focusable = (id) => ({ id, inMain: true, tabIndex: 0, scrollIntoView() {},
+  focus() { T.focused.push(id); T.active = this; } });
+const find = (sel) => {
+  const html = T.els.main.innerHTML;
+  if (sel === '#main h1') return html.includes('<h1') ? focusable('h1') : null;
+  const m = /^#([\w-]+)$/.exec(sel);
+  if (!m) return null;
+  if (T.els[m[1]]) return T.els[m[1]];
+  return html.includes(`id="${m[1]}"`) ? focusable(m[1]) : null;
+};
+globalThis.document = { addEventListener: (t, f) => (T.docL[t] ||= []).push(f),
+  querySelector: find, querySelectorAll: () => [], getElementById: (id) => find('#' + id),
+  get activeElement() { return T.active; }, body: fakeNode('body'),
+  documentElement: fakeNode('html'), createElement: () => fakeNode(''), execCommand() {},
+  title: '' };
+globalThis.addEventListener = (t, f) => (T.winL[t] ||= []).push(f);
+globalThis.location = { hash: '#/home', replace(h) { this.hash = h; } };
+globalThis.history = { replaceState() {} };
+globalThis.matchMedia = () => ({ matches: false });
+Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard: {
+  writeText: (t) => { T.copied.push(t); return Promise.resolve(); } } } });
+"""
+
+# Drives the page: each step records #main's HTML and what it focused, announced, toasted,
+# called and copied.
+_DRIVER = r"""
+App.S.backend = 'yes';
+App.S.project = { file: 'C:/p/project.yaml', real: true, name: 'Demo', path: 'C:/p', status: 'ok',
+  statusText: '',
+  substations: [{ id: 'gis01', name: 'GIS 01', file: 'gis01/substation.yaml', panels: 2 }] };
+App.S.sub = 'gis01';
+if (!App.SCREENS.home) App.SCREENS.home = () => '<div class="page"><h1>Home</h1></div>';
+const snaps = [];
+const tick = async () => {
+  for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
+};
+const snap = (step) => snaps.push({ step, html: T.els.main.innerHTML, focus: T.focused.splice(0),
+  live: (T.els['failure-live'] || {}).textContent || '', toasts: T.toasts.splice(0),
+  calls: T.calls.splice(0), copied: T.copied.splice(0), hash: location.hash });
+const visit = (hash) => { location.hash = hash; (T.winL.hashchange || []).forEach((f) => f()); };
+const STEPS = {
+  open: async () => { visit(ROUTE); snap('loading'); await tick(); snap('open'); },
+  retry: async () => {
+    App.ACTIONS['failure-retry'](); snap('retrying'); await tick(); snap('retried');
+  },
+  leave: async () => { visit('#/home'); await tick(); snap('left'); },
+  copy: async () => { App.ACTIONS['failure-copy'](); await tick(); snap('copy'); },
+  go: async () => { App.ACTIONS['failure-go'](); await tick(); snap('go'); },
+};
+(async () => {
+  for (const s of STEP_LIST) await STEPS[s]();
+  console.log(JSON.stringify(snaps));
+  process.exit(0);
+})();
+"""
+
+
+def _failed_load(
+    tmp_path: Path,
+    scripts: tuple[str, ...],
+    route: str,
+    replies: dict[str, list[dict[str, Any]]],
+    steps: tuple[str, ...] = ("open",),
+) -> dict[str, dict[str, Any]]:
+    """Runs bridge.js, icons.js, ui.js and a page's `scripts` in node, with each endpoint
+    answering the envelopes in `replies` in turn (the last one repeats). Returns a snapshot per
+    step, by name: `loading` and `open` for "open", `retrying` and `retried` for "retry"."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    sources = [(UI_DIR / n).read_text(encoding="utf-8") for n in ("bridge.js", "icons.js", "ui.js")]
+    sources += [(UI_DIR / n).read_text(encoding="utf-8") for n in scripts]
+    script = tmp_path / "failed-load.js"
+    script.write_text(
+        _FAKE_DOM
+        + f"const REPLIES = {json.dumps(replies)};\n"
+        + "globalThis.pywebview = { api: new Proxy({}, { get: (_, name) => () => {\n"
+        + "  T.calls.push(name); const r = REPLIES[name] || [{ ok: true, data: null }];\n"
+        + "  return Promise.resolve(r.length > 1 ? r.shift() : r[0]); } }) };\n"
+        + "\n".join(sources)
+        + f"\nconst ROUTE = {json.dumps(route)}, STEP_LIST = {json.dumps(list(steps))};\n"
+        + _DRIVER,
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    snaps: list[dict[str, Any]] = json.loads(run.stdout)
+    named: dict[str, dict[str, Any]] = {}
+    for s in snaps:
+        named.setdefault(s["step"], s)  # the first visit's, for a step that repeats
+        named[s["step"] + "-last"] = s
+    return named
+
+
+INTERNAL: dict[str, Any] = {
+    "ok": False,
+    "error": {"kind": "internal", "message": "KeyError: 'psa9'"},
+}
+IO_ERROR: dict[str, Any] = {
+    "ok": False,
+    "error": {
+        "kind": "io",
+        "message": "[Errno 13] Permission denied: 'C:/p/gis01/substation.yaml'",
+    },
+}
+LOCATED: dict[str, Any] = {
+    "ok": False,
+    "error": {
+        "kind": "project_invalid",
+        "message": "substation.yaml:12 design_basis.dc_voltage_v: must be above 0",
+        "problems": [
+            {
+                "level": "error",
+                "file": "C:/p/gis01/substation.yaml",
+                "line": 12,
+                "location": "design_basis.dc_voltage_v",
+                "message": "Design basis: the DC supply voltage is 0 V. Enter the battery voltage.",
+            }
+        ],
+    },
+}
+CHECKS_PAGE: dict[str, Any] = {
+    "ok": True,
+    "data": {"problems": [], "engine": {"run": True, "items": [], "failed": False}, "unused": []},
+}
+
+
+def _block(html: str) -> str:
+    """The failure block's HTML, from its opening tag to the end of its actions."""
+    start = html.index('<div class="failure"')
+    return html[start : html.index("</div></div>", start) + len("</div></div>")]
+
+
+def _shows_the_block(snaps: dict[str, dict[str, Any]], endpoint: str, title: str) -> str:
+    """Plan G2: the page shows the block when its endpoint fails, and Retry calls it again."""
+    assert 'class="failure"' not in snaps["loading"]["html"]  # Loading is the page's own line
+    assert set(snaps["open"]["calls"]) == {endpoint}  # Build asks twice on arrival (plan G11)
+    block = _block(snaps["open"]["html"])
+    assert '<h2 class="failure-title" id="failure-title"><svg class="i ' in block
+    assert f"<span>{title}</span></h2>" in block
+    assert 'class="failure"' in snaps["retrying"]["html"]  # the block stays while it retries
+    assert snaps["retried"]["calls"] == [endpoint]
+    return block
+
+
+def test_g2_a_failed_load_shows_the_block_with_retry_first_and_no_technical_text(
+    tmp_path: Path,
+) -> None:
+    """components.md "Failure block": the message is the fixed sentence for an internal
+    error; the kind and the exception text never reach the screen, not even in a toast."""
+    snaps = _failed_load(
+        tmp_path, ("screens-substation.js",), "#/settings", {"parts_page": [INTERNAL]}
+    )
+    block = _block(snaps["open"]["html"])
+    assert block.startswith('<div class="failure" id="failure" role="alert" tabindex="-1">')
+    assert (
+        "Something went wrong inside the app while reading the substation. Nothing was changed."
+        " Try again, and if it happens again copy the details and send them to the person who"
+        " supports this app."
+    ) in block
+    assert 'class="btn btn--primary" id="failure-retry" data-action="failure-retry"' in block
+    assert '<a class="btn btn--secondary" href="#/checks">Open Checks</a>' in block
+    assert 'class="btn btn--ghost" id="failure-copy" data-action="failure-copy"' in block
+    assert block.index("failure-retry") < block.index("Open Checks") < block.index("Copy details")
+    assert "failure-go" not in block
+    for technical in ("KeyError", "psa9", "internal"):
+        assert technical not in snaps["open"]["html"], technical
+    assert snaps["open"]["toasts"] == []
+
+
+def test_g2_a_file_that_cannot_be_read_says_so_without_its_name(tmp_path: Path) -> None:
+    snaps = _failed_load(
+        tmp_path, ("screens-substation.js",), "#/settings", {"parts_page": [IO_ERROR]}
+    )
+    block = _block(snaps["open"]["html"])
+    assert (
+        "A file could not be read while reading the substation. Nothing was changed."
+        " Check that the project folder is still there, then try again."
+    ) in block
+    assert 'class="btn btn--primary" id="failure-retry"' in block
+    for technical in ("Errno", "substation.yaml", "Permission denied"):
+        assert technical not in snaps["open"]["html"], technical
+
+
+def test_g2_a_failure_caused_by_an_input_leads_to_its_field_before_retry(tmp_path: Path) -> None:
+    """C7: Retry cannot fix an input, so Go to the field is the primary action, found by
+    whereToFix as on Checks. The message is the problem's, never its file or key."""
+    snaps = _failed_load(
+        tmp_path,
+        ("screens-substation.js",),
+        "#/settings",
+        {"parts_page": [LOCATED]},
+        ("open", "go"),
+    )
+    block = _block(snaps["open"]["html"])
+    assert (
+        '<button class="btn btn--primary" id="failure-go" data-action="failure-go"'
+        ' aria-describedby="failure-msg">Go to the field</button>'
+    ) in block
+    assert 'class="btn btn--secondary" id="failure-retry"' in block
+    assert block.index("failure-go") < block.index("failure-retry")
+    assert (
+        '<p class="failure-msg" id="failure-msg">Design basis: the DC supply voltage is 0 V.'
+        " Enter the battery voltage.</p>"
+    ) in block
+    for technical in ("dc_voltage_v", "substation.yaml", "project_invalid", ":12"):
+        assert technical not in snaps["open"]["html"], technical
+    assert snaps["go"]["hash"] == "#/settings/basis"
+
+
+def test_g2_copy_details_copies_the_technical_text_and_says_copied(tmp_path: Path) -> None:
+    snaps = _failed_load(
+        tmp_path,
+        ("screens-substation.js",),
+        "#/settings",
+        {"parts_page": [LOCATED]},
+        ("open", "copy"),
+    )
+    [details] = snaps["copy"]["copied"]
+    assert details.startswith("Could not read the substation\n")
+    assert "kind: project_invalid" in details
+    assert "substation.yaml:12 design_basis.dc_voltage_v: must be above 0" in details
+    assert "C:/p/gis01/substation.yaml:12 design_basis.dc_voltage_v: Design basis:" in details
+    assert any("<span>Copied</span>" in t for t in snaps["copy"]["toasts"])
+
+
+def test_g2_the_block_takes_the_focus_when_the_page_was_just_opened(tmp_path: Path) -> None:
+    snaps = _failed_load(
+        tmp_path, ("screens-substation.js",), "#/settings", {"parts_page": [INTERNAL]}
+    )
+    assert snaps["open"]["focus"] == ["failure"]
+
+
+def test_g2_retrying_keeps_the_block_and_failing_again_returns_the_focus_to_retry(
+    tmp_path: Path,
+) -> None:
+    """The states Retrying and Failed again: the button is busy, the block stays, and a polite
+    live region says what happened. The block never counts attempts."""
+    snaps = _failed_load(
+        tmp_path,
+        ("screens-substation.js",),
+        "#/settings",
+        {"parts_page": [INTERNAL, IO_ERROR]},
+        ("open", "retry"),
+    )
+    busy = _block(snaps["retrying"]["html"])
+    assert (
+        '<button class="btn btn--primary" id="failure-retry" data-action="failure-retry"'
+        ' aria-busy="true" aria-disabled="true"><span class="spinner"></span>Trying again…</button>'
+    ) in busy
+    assert "Something went wrong inside the app" in busy  # the message stays while it retries
+    assert 'role="alert"' not in busy  # each redraw inserts the block again; it is announced once
+    # the redraw first gives the focus back where it was (G5), then the block moves it to Retry
+    assert snaps["retrying"]["focus"][-1] == "failure-retry"
+    assert snaps["retrying"]["live"] == "Trying again."
+    again = _block(snaps["retried"]["html"])
+    assert "A file could not be read while reading the substation." in again
+    assert 'aria-busy="true"' not in again
+    assert snaps["retried"]["focus"][-1] == "failure-retry"
+    assert snaps["retried"]["live"] == "Still could not read the substation."
+    assert snaps["retried"]["toasts"] == []
+
+
+def test_g2_once_recovered_the_page_replaces_the_block_and_focus_goes_to_its_heading(
+    tmp_path: Path,
+) -> None:
+    snaps = _failed_load(
+        tmp_path,
+        ("screens-verify.js",),
+        "#/checks",
+        {"run_checks": [INTERNAL, CHECKS_PAGE]},
+        ("open", "retry"),
+    )
+    assert 'class="failure"' not in snaps["retried"]["html"]
+    assert "<h1>Checks</h1>" in snaps["retried"]["html"]
+    assert snaps["retried"]["focus"] == ["h1"]
+    assert all("Checks finished" not in t for t in snaps["retried"]["toasts"])
+
+
+def test_g2_leaving_the_page_and_coming_back_loads_again(tmp_path: Path) -> None:
+    """The block is never remembered across visits: coming back shows Loading, then asks."""
+    snaps = _failed_load(
+        tmp_path,
+        ("screens-substation.js",),
+        "#/settings",
+        {"parts_page": [INTERNAL, IO_ERROR]},
+        ("open", "leave", "open"),
+    )
+    back = snaps["loading-last"]
+    assert snaps["open-last"]["calls"] == ["parts_page"]
+    assert 'class="failure"' not in back["html"]
+    assert "A file could not be read" in _block(snaps["open-last"]["html"])
+
+
+def test_g2_the_offline_engine_page_keeps_its_own_page() -> None:
+    ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    offline = ui[ui.index("  const noBackend = ") : ui.index("  function renderMain()")]
+    assert "could not reach its engine" in offline
+    assert "failure" not in offline
+
+
+def test_g2_the_block_is_styled_with_the_danger_tokens_and_no_small_text() -> None:
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    rules = "\n".join(line for line in css.splitlines() if line.startswith(".failure"))
+    assert (
+        ".failure { max-width: 640px; display: flex; flex-direction: column;"
+        " gap: var(--space-3); padding: var(--space-4); background: var(--color-danger-soft);"
+        " border: 1px solid var(--color-danger); border-radius: var(--radius-sm); }"
+    ) in rules
+    assert ".failure-title > svg { color: var(--color-danger-text); }" in rules
+    assert "font-size: var(--type-heading-size)" in rules  # 15 px
+    assert ".failure-msg { max-width: 70ch; }" in rules
+    assert not re.search(r"font-size:\s*(?:[0-9]|1[01])(?:\.\d+)?px", rules)
+    ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    block = ui[ui.index("  function failure(o) {") : ui.index("  function settleFailure()")]
+    assert "style=" not in block
+
+
 def test_the_deprecated_minimum_branch_mcb_is_shown_read_only_with_why() -> None:
     """Audit 2026-10-30, finding 3: ADR 0019 point 4 deprecates ``min_branch_mcb_a``; it no
     longer sets a rating, so the editor must not invite an engineer to type one."""
@@ -701,6 +1071,129 @@ def test_time_accessories_on_parts_write_loose_material_items() -> None:
     for name in ("add_loose_item", "remove_loose_item", "set_loose_item"):
         assert f"Bridge.call('{name}'" in js
     assert "To add accessories, set the loose material's host panel first." in js
+
+
+def _parts_accessories_html(row: dict[str, Any], page: dict[str, Any], tmp_path: Path) -> str:
+    """Draws a Parts row's accessory lines in node: `accessories(p, r)` of screens-parts.js."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    js = PARTS.read_text(encoding="utf-8")
+    names = js[js.index("  const TIER = ") : js.index("  /* The row offers its own choices")]
+    draw = js[js.index("  const accName = ") : js.index("  /* M59: purpose")]
+    script = tmp_path / "parts-accessories.js"
+    script.write_text(
+        'const icon = (n) => `<i data-icon="${n}"></i>`, PF = { dirty: () => false };\n'
+        "const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')"
+        ".replace(/\"/g, '&quot;');\n"
+        f"{names}\n{draw}\n"
+        f"console.log(JSON.stringify(accessories({json.dumps(page)}, {json.dumps(row)})));\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    return json.loads(run.stdout)  # type: ignore[no-any-return]
+
+
+def test_time_accessories_on_parts_are_named_by_make_and_model_and_the_id_is_the_value(
+    tmp_path: Path,
+) -> None:
+    """polish-v07 N11.34: "Comes with", "Accessory", the add list and Remove name the part."""
+    named = {
+        "ACC-1": {"part_id": "ACC-1", "make": "Acme", "model": "Antenna 5"},
+        "ACC-2": {"part_id": "ACC-2", "make": "Acme", "model": "Cable 25 m"},
+    }
+    clock = {"part_id": "CLK-1", "make": "Acme", "model": "Clock 9"}
+    row = {
+        "part_id": "CLK-1",
+        "category": "gps_clock",
+        "accessories": {
+            "library": [{"part_id": "ACC-1", "qty": 1}],
+            "added": [{"index": 0, "part_id": "ACC-2", "item": {"part_id": "ACC-2", "qty": 2}}],
+            "parts": ["ACC-1", "ACC-2"],
+            "host_panel": "ws",
+            "names": named,
+        },
+    }
+    page = {"parts": {"options": {"gps_clock": [clock]}}}
+
+    html = _parts_accessories_html(row, page, tmp_path)
+
+    assert "Comes with Acme Clock 9: Acme Antenna 5 \u00d7 1." in html
+    assert "Accessory Acme Cable 25 m" in html
+    assert 'aria-label="Quantity of Acme Cable 25 m"' in html
+    assert 'aria-label="Remove Acme Cable 25 m"' in html
+    assert '<option value="ACC-1">Acme Antenna 5</option>' in html
+    assert re.findall(r"ACC-\d", html) == ["ACC-1", "ACC-2"]  # the add list's values only
+    js = PARTS.read_text(encoding="utf-8")
+    assert "toast(`Added ${accName(gps.accessories, part)} to loose material`, 'check')" in js
+    assert "toast(`Removed ${accName(gps.accessories, item.part_id)}`, 'trash'," in js
+
+
+def test_a_parts_row_is_titled_by_its_label_without_its_row_id() -> None:
+    """polish-v07 N11.32: the API numbers rows that share a label (test_app_parts_api)."""
+    js = PARTS.read_text(encoding="utf-8")
+    row = js[js.index("  function partRow(p, r, last) {") : js.index("  /* ---------- the Device")]
+    assert "r.id" not in row
+    assert "<span class=\"sr-only\">changed, </span>' : ''}${esc(r.label)}</span>" in row
+
+
+def test_a_part_change_and_a_proposal_name_the_part_by_make_and_model() -> None:
+    """polish-v07 N11.33 and N11.35: the toasts, the propose dialog and Add a device."""
+    js = PARTS.read_text(encoding="utf-8")
+    assert (
+        "cleared = `Changed to ${rowPart(sub().page(), { ...rowAt(path[1]), part_id: value })}."
+        in js
+    )
+    assert "title: `Propose ${esc(name)}'s value for the library`" in js
+    assert "`Every project on the library uses ${esc(name)}; once the library change" in js
+    assert "toast(`Proposed for ${rowPart(sub().page(), r)}, pending in the library`" in js
+    assert (
+        "toast(`Added ${nameOf(c.choices.find((o) => o.part_id === part) || { part_id: part })}`"
+        in js
+    )
+    for raw in ("Changed to ${value}", "Proposed for ${r.part_id}", "toast(`Added ${row.id}`"):
+        assert raw not in js
+
+
+def test_parts_placeholders_say_automatic_e_g_and_length_in_m() -> None:
+    """polish-v07 N17.4: a placeholder is an example or a hint; "Required" is help text."""
+    js = PARTS.read_text(encoding="utf-8")
+    assert "(r) => (r.tags.length ? `Automatic: ${r.tags.join(', ')}` : 'Automatic')" in js
+    assert "cell(i, 'ports', { placeholder: 'e.g. 1x100M MM' })" in js
+    assert "placeholder: f === 'cable_length_m' ? 'Length in m' : ''" in js
+    assert "placeholder: unset ? 'Required' : ''" not in js
+    assert "'Required. Never listed in the BOM. Only used to size the L1 switches." in js
+
+
+def test_ied_and_external_link_rows_are_removed_with_the_muted_row_delete_button() -> None:
+    """polish-v07 L1.2: style A of the row delete, as Loose material and Documents have."""
+    js = PARTS.read_text(encoding="utf-8")
+    for action, name in (
+        ("pp-ied-rm", "${esc(r.bay)} ${esc(r.name)}"),
+        ("pp-xl-rm", "${esc(r.name)}"),
+    ):
+        assert (
+            f'<button class="btn btn--ghost btn--icon btn--sm btn--del" data-action="{action}"'
+            f' data-i="${{i}}" aria-label="Remove {name}"'
+        ) in js
+
+
+def test_the_parts_screen_has_no_inline_style() -> None:
+    """polish-v07 L1.29: its 21 inline styles are classes at the end of the Parts styles."""
+    js = PARTS.read_text(encoding="utf-8")
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    parts_css = css[
+        css.index("/* ---------- Parts (M22") : css.index("/* ---------- Device preview")
+    ]
+    assert 'style="' not in js
+    for rule in (
+        ".prow-menu { right: 0; top: 34px; }",
+        ".prow-add-menu { left: 0; top: 34px; }",
+        ".pp-lede { margin: var(--space-1) 0 var(--space-3); }",
+        ".pp-spaced { margin-top: var(--space-3); }",
+        ".stack.pp-sections { gap: var(--space-6); }",
+    ):
+        assert rule in parts_css, rule
 
 
 def test_network_rows_have_a_cable_manager_switch_written_through_its_endpoint() -> None:
@@ -913,6 +1406,37 @@ def test_g17_the_box_feeds_nothing_into_the_rail_or_the_status_bar() -> None:
         assert "Bridge.call('device_preview'" not in js, name
 
 
+def test_g2_panel_layout_shows_the_failure_block_when_the_layout_cannot_be_drawn(
+    tmp_path: Path,
+) -> None:
+    """Plan G2: the busy line no longer stays for good after a failed call."""
+    snaps = _failed_load(
+        tmp_path,
+        ("drag.js", "screens-device-preview.js"),
+        "#/device-preview",
+        {"device_preview": [INTERNAL]},
+        ("open", "retry"),
+    )
+    block = _shows_the_block(snaps, "device_preview", "Could not draw the panel layout")
+    assert 'href="#/checks">Open Checks</a>' in block
+    assert 'aria-busy="true">Laying out' not in snaps["open"]["html"]
+
+
+def test_g2_an_expected_no_keeps_its_own_banner_not_the_failure_block(tmp_path: Path) -> None:
+    """components.md "Failure block": "No panel layout: 2 errors block it" is an answer, not
+    a failed call."""
+    page = _layout_page(False, []) | {"reason": "2 errors block it"}
+    snaps = _failed_load(
+        tmp_path,
+        ("drag.js", "screens-device-preview.js"),
+        "#/device-preview",
+        {"device_preview": [{"ok": True, "data": page}]},
+    )
+    html = snaps["open"]["html"]
+    assert "<b>No panel layout.</b> 2 errors block it. Checks lists them." in html
+    assert 'class="failure"' not in html
+
+
 def test_g17_the_trial_box_is_a_hairline_section_on_surface() -> None:
     """states.md 6.4: surface, hairline border, 4 px radius, no fill colour; text 12 px or more."""
     css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
@@ -978,6 +1502,21 @@ def test_preview_shows_the_nameplates_sheet_after_loose_material() -> None:
 
 
 # -- M29: unsaved changes and app polish (audit 2026-10-31) --
+
+
+def test_g2_workbook_preview_shows_the_failure_block_when_the_preview_cannot_be_built(
+    tmp_path: Path,
+) -> None:
+    """Plan G2."""
+    snaps = _failed_load(
+        tmp_path,
+        ("screens-preview.js",),
+        "#/preview",
+        {"preview_substation": [INTERNAL]},
+        ("open", "retry"),
+    )
+    block = _shows_the_block(snaps, "preview_substation", "Could not build the workbook preview")
+    assert 'href="#/checks">Open Checks</a>' in block
 
 
 def test_leaving_a_form_page_with_unsaved_changes_asks_first() -> None:
@@ -1184,6 +1723,21 @@ def test_panels_header_has_undo_and_reset_and_rows_open_the_editor() -> None:
     assert "The panel editor comes with the substation writers." not in panels
 
 
+def test_g2_panels_shows_the_failure_block_when_the_panels_cannot_be_laid_out(
+    tmp_path: Path,
+) -> None:
+    """Plan G2."""
+    snaps = _failed_load(
+        tmp_path,
+        ("drag.js", "screens-panels.js"),
+        "#/panels",
+        {"substation_layout": [INTERNAL]},
+        ("open", "retry"),
+    )
+    block = _shows_the_block(snaps, "substation_layout", "Could not lay out the panels")
+    assert 'href="#/checks">Open Checks</a>' in block
+
+
 def test_the_panel_editor_writes_generated_panels_through_the_save_bar() -> None:
     """APP-3: enclosure, document, options (all or one panel) and port plans are drafted and
     saved to substation.yaml; Devices and YAML stay read-only."""
@@ -1310,6 +1864,43 @@ def test_home_restores_deleted_projects_and_overview_records_the_library() -> No
     assert "Restore deleted project…" in js
     assert "Record ${esc(p.library.active)} in this project" in js
     assert "['library', 'version']" in js
+
+
+def _home_update_banner_line() -> str:
+    js = (UI_DIR / "screens-projects.js").read_text(encoding="utf-8")
+    return next(line for line in js.splitlines() if "const updateBanner = " in line)
+
+
+def test_home_offers_the_shipped_library_only_when_python_says_it_is_newer() -> None:
+    """M129: the banner says both versions, imports through the usual review and can be
+    dismissed for that version; the comparison is Python's (``library_update``)."""
+    js = (UI_DIR / "screens-projects.js").read_text(encoding="utf-8")
+    lib = (UI_DIR / "screens-library.js").read_text(encoding="utf-8")
+    line = _home_update_banner_line()
+
+    assert "Got a device library update?" not in js  # the fixed banner is gone
+    assert "Bridge.call('library_update')" in js
+    assert "u ? " in line
+    assert "This app comes with ${esc(u.name)} ${esc(u.version)}." in line
+    assert "Installed: ${esc(u.installed)}." in line
+    assert 'data-action="lib-review-package" data-path="${esc(u.file)}">Import…</button>' in line
+    assert 'data-action="lib-update-dismiss"' in line
+    assert "style=" not in line
+    assert "Bridge.call('dismiss_library_update', u.name, u.version)" in js
+    assert "ACTIONS['lib-review-package'] = (el) => { IMP.path = el.dataset.path;" in lib
+    assert "go('#/library/import'); review(false); };" in lib
+
+
+def test_home_and_project_say_which_library_a_project_uses_in_words() -> None:
+    """M129: Python words the difference (``library.uses``); the screens only show it."""
+    js = (UI_DIR / "screens-projects.js").read_text(encoding="utf-8")
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+
+    assert "uses: row.library.uses" in js
+    assert "<td>${esc(r.library.uses || `${r.library.name} ${r.library.builtWith}`)}</td>" in js
+    assert '<p class="small lib-uses">${esc(p.library.uses || p.library.note)}</p>' in js
+    assert ".lib-uses {" in css
+    assert ".home-banner {" in css
 
 
 def test_a_link_with_no_library_sfp_is_flagged_on_its_parts_row() -> None:
@@ -1476,6 +2067,15 @@ def test_checks_leads_a_design_basis_item_to_its_field() -> None:
     assert 'data-action="checks-field" data-loc="${esc(i.values.field)}">Go to the field' in verify
     ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
     assert "hash: '#/settings/basis', focus: id(`st-db_${f}`)" in ui
+
+
+def test_g2_checks_shows_the_failure_block_without_a_link_to_itself(tmp_path: Path) -> None:
+    """Plan G2: Checks leaves Open Checks out."""
+    snaps = _failed_load(
+        tmp_path, ("screens-verify.js",), "#/checks", {"run_checks": [INTERNAL]}, ("open", "retry")
+    )
+    block = _shows_the_block(snaps, "run_checks", "Checks could not run")
+    assert "Open Checks" not in block
 
 
 def test_spares_page_and_preview_tab() -> None:
@@ -1848,6 +2448,17 @@ def test_g11_a_save_anywhere_or_a_change_on_disk_reads_the_inputs_again() -> Non
     assert ".then(() => { B.recheck = true; reload('target');" in verify  # a sheet switch
 
 
+def test_g2_build_shows_the_failure_block_when_the_substation_cannot_be_read(
+    tmp_path: Path,
+) -> None:
+    """Plan G2: Build shares `waiting()` with Checks, so it was the seventh dead end."""
+    snaps = _failed_load(
+        tmp_path, ("screens-verify.js",), "#/build", {"build_target": [INTERNAL]}, ("open", "retry")
+    )
+    block = _shows_the_block(snaps, "build_target", "Could not read the substation for the build")
+    assert 'href="#/checks">Open Checks</a>' in block
+
+
 def _actions_run(tag: str, action: str, event: str, tmp_path: Path) -> list[str]:
     """Runs ui.js's page-wide event handlers in node: one `event` on a `tag` element that
     carries `data-action`. Returns the actions that ran."""
@@ -1973,7 +2584,7 @@ def test_the_library_table_opens_on_originals(tmp_path: Path) -> None:
 
     originals = [p["id"] for p in parts if not p["tier"]]
     assert _shown(rows) == [(i, 0) for i in originals]
-    assert len(rows) == 96  # 388 parts less 292 alternatives in psa-devices 1.22.0
+    assert len(rows) == 113  # 417 parts less 304 alternatives (plan M103)
     ext = next(r for r in rows if r["d"]["id"] == "SEL-2730M-EXT")
     assert (ext["kids"], ext["open"]) == (6, False)
 

@@ -8,6 +8,7 @@ the screen only shows it.
 
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -226,6 +227,18 @@ def _label(entry: Equipment, category: Category | None) -> str:
     if entry.role in ROLE_LABEL:
         return ROLE_LABEL[entry.role]
     return CATEGORY_LABEL.get(category, "Other") if category is not None else "Other"
+
+
+def _numbered(rows: list[dict[str, Any]]) -> None:
+    """Rows that share a label get a number in page order ("Monitor 1", "Monitor 2"): Parts
+    titles a row by its label alone (polish-v07 N11.32)."""
+    total = Counter(r["label"] for r in rows)
+    seen: Counter[str] = Counter()
+    for r in rows:
+        label = r["label"]
+        if total[label] > 1:
+            seen[label] += 1
+            r["label"] = f"{label} {seen[label]}"
 
 
 def row_label(entry: Equipment, library: Library) -> str:
@@ -587,6 +600,12 @@ def _row(
             "added": [x for x in loose if x["part_id"] in linked],
             "parts": sorted(linked),
             "host_panel": host_panel,
+            # polish-v07 N11.34: each accessory as the picker names it, by its id
+            "names": {
+                i: named[i]
+                for i in sorted(linked | {x.part_id for x in part.loose_items})
+                if i in named
+            },
         }
     return {
         "index": index,
@@ -749,7 +768,7 @@ def parts_page(project_file: Path, substation_id: str, store: LibraryStore) -> d
     has_clock = any(row_category(e) is Category.GPS_CLOCK for e in substation.equipment)
     # SFP: the names of the parts the SFP rows offer (plan M86)
     categories = {*ROLE_CATEGORY.values(), *ADD_CATEGORIES, Category.ACCESSORY, Category.SFP}
-    return page | {
+    found = page | {
         "parts": {
             "rows": [
                 _row(
@@ -815,3 +834,5 @@ def parts_page(project_file: Path, substation_id: str, store: LibraryStore) -> d
             "vendor_list": avl.name if avl is not None else None,
         }
     }
+    _numbered(found["parts"]["rows"])
+    return found

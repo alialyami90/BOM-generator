@@ -3,6 +3,27 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-11-28, evening: the gap closure's must-do list, 18 of 20 merged (Lead)
+
+- **Base:** main after #480. Ali said "Start work on NEXT.md points" and "I want everything to be
+  closed"; the lead ran the nine agents in worktrees all day and integrated their branches.
+- **Merged (#445 to #480):** step 0 but for the release (answers recorded, drafts #427, #434,
+  #430, M88, Q98 and Q99 with ADR 0043, Q101, Q106, Q107, Q109); must-do G1 to G8, G10 to G12,
+  G14 to G20 (M106 to M113, M115 to M117, M119 to M124; G19 is M102 and M103); N3, N5, N7; the
+  M104 records in two runs; the designs of N8, N9 and N10 (#470); the polish fix list (#479).
+  psa-devices went 1.22.0 to 1.26.0 and its version now lives in `data/library/VERSION`.
+- **Open:** draft #475 (G13, ADR 0044 Proposed, the golden check count: waits for Ali); #481
+  (docs batch 3 with this entry).
+- **Running when written:** G9 (`issue-outputs`), psa-devices 1.27.0 (`library-parts`), N6
+  (`setup-design-basis`), the polish rows M130 to M132 (`parts-network`, `panel-detailing`,
+  `panel-layout`).
+- **Seen on screen:** G5, G7 and G2 in Edge through a scratch harness (LESSONS section 1).
+  Nothing was seen in the installed WebView2 window; every merged PR lists its check for Ali.
+- **Went wrong and was fixed:** main was red for one test after #455 and #460 merged minutes
+  apart (#466); two pushes went out with a failing test or lint line because the result was
+  piped into `tail` (LESSONS section 1).
+- **Next:** NEXT.md "Start here".
+
 ## 2026-11-28: the gap-closure list, audit and UI critique folded into one (Lead)
 
 - **Base:** main at `685f891`. Ali asked to read the UI critique made with the impeccable skill,

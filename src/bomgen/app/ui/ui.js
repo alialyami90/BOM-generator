@@ -231,6 +231,7 @@
       if (r.left < s.left) strip.scrollLeft -= s.left - r.left;
       else if (r.right > s.right) strip.scrollLeft += r.right - s.right;
     });
+    settleFailure();
     document.title = 'BOM Generator';
   }
   function render() {
@@ -337,6 +338,59 @@
     if (f.hash.startsWith('#/settings/')) S.tab.settings = f.hash.split('/')[2];
     if (location.hash === f.hash) render(); else go(f.hash);
   }
+
+  /* ---------- a page whose data could not be read (components.md "Failure block", plan G2) ----------
+     A page draws the block while its cache holds an error. o: { title, doing ("reading the substation"), error,
+     cache: the page's { key, state, error }, checks: false on Checks }. Retry sets the cache back to idle and
+     renders; leaving the page forgets the failure. The screen shows words only: a located problem's message
+     with Go to the field, or a fixed sentence; the error's kind and text go to Copy details. */
+  let failing = null, drawn = null;  // the block on screen, and the one the render in progress draws
+  function failure(o) {
+    const err = o.error || {}, problem = (err.problems || []).find((p) => p.level !== 'warning') || null;
+    const to = problem && whereToFix(problem), busy = o.cache.state === 'loading', at = document.activeElement;
+    const message = problem ? problem.message
+      : err.kind === 'io' ? `A file could not be read while ${o.doing}. Nothing was changed. Check that the project folder is still there, then try again.`
+        : `Something went wrong inside the app while ${o.doing}. Nothing was changed. Try again, and if it happens again copy the details and send them to the person who supports this app.`;
+    const details = [o.title, `kind: ${err.kind || 'unknown'}`, `message: ${err.message || ''}`,
+      ...(err.problems || []).map((p) => `${p.file || ''}${p.line ? `:${p.line}` : ''} ${p.location || ''}: ${p.message}`)].join('\n');
+    drawn = { screen: route().a, key: o.cache.key, cache: o.cache, title: o.title, problem, details, busy, held: at && /^failure/.test(at.id || '') ? at.id : null };
+    const fresh = !failing || failing.screen !== drawn.screen || failing.key !== drawn.key;  // a redraw re-inserts the block: announce it once
+    return `<div class="failure" id="failure"${fresh ? ' role="alert"' : ''} tabindex="-1">
+      <h2 class="failure-title" id="failure-title">${icon('error')}<span>${esc(o.title)}</span></h2>
+      <p class="failure-msg" id="failure-msg">${esc(message)}</p>
+      <div class="failure-actions">${to ? `<button class="btn btn--primary" id="failure-go" data-action="failure-go" aria-describedby="failure-msg">${esc(to.label)}</button>` : ''}<button class="btn ${to ? 'btn--secondary' : 'btn--primary'}" id="failure-retry" data-action="failure-retry"${busy ? ' aria-busy="true" aria-disabled="true"><span class="spinner"></span>Trying again…' : `>${icon('refresh')}Retry`}</button>${o.checks === false ? '' : '<a class="btn btn--secondary" href="#/checks">Open Checks</a>'}<button class="btn btn--ghost" id="failure-copy" data-action="failure-copy">${icon('copy')}Copy details</button></div></div>`;
+  }
+  const say = (text) => {  // a polite live region that outlives the page's redraws
+    let n = $('#failure-live');
+    if (!n) { n = document.createElement('div'); n.id = 'failure-live'; n.className = 'sr-only'; n.setAttribute('aria-live', 'polite'); document.body.appendChild(n); }
+    n.textContent = text;
+  };
+  const focusOn = (id) => { const el = $(`#${id}`); if (el) el.focus(); };
+  const still = (title) => (/^Could not/.test(title) ? title.replace('Could not', 'Still could not') : title.replace(' could not', ' still could not'));  // "Checks still could not run"
+  /* After each render: the focus and the announcements of the block's states. */
+  function settleFailure() {
+    const was = failing, now = drawn; failing = now; drawn = null;
+    if (!now) {  // Recovered: the page replaces the block, and its heading takes the focus
+      if (was && was.screen === route().a && was.key === was.cache.key && !was.cache.error) { const h = $('#main h1'); if (h) { h.tabIndex = -1; h.focus(); } }
+      return;
+    }
+    if (!was || was.screen !== now.screen || was.key !== now.key) { if (!$('#main').contains(document.activeElement)) focusOn('failure'); return; }  // Failed, on a page just opened
+    if (now.busy !== was.busy) { focusOn('failure-retry'); say(now.busy ? 'Trying again.' : `${still(now.title)}.`); return; }  // Retrying, Failed again
+    if (now.held) focusOn(now.held);  // any other redraw keeps the focus in the block
+  }
+  window.addEventListener('hashchange', () => {  // before the render's listener: leaving forgets the failure
+    if (!failing || route().a === failing.screen) return;
+    const { cache: c, key } = failing; failing = null;
+    if (c.key !== key) return;  // the cache already holds another substation's answer
+    c.error = null; if (c.state === 'loaded') c.state = 'idle';
+  });
+  ACTIONS['failure-retry'] = () => { if (failing && failing.cache.state !== 'loading') { failing.cache.state = 'idle'; render(); } };
+  ACTIONS['failure-go'] = () => { if (failing && failing.problem) fix(failing.problem); };
+  ACTIONS['failure-copy'] = () => {
+    const text = failing ? failing.details : '';
+    const fallback = () => { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); };
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(fallback).then(() => toast('Copied'));
+  };
   const switchTo = (id) => { S.sub = id || null; S.dirty = false; const { a } = route(); go(['settings', 'parts', 'device-preview', 'panels', 'loose', 'spares', 'checks', 'preview', 'build'].includes(a) ? '#/' + a : '#/panels'); };
   ACTIONS['sub-switch'] = (el) => {
     const value = el.value;
@@ -513,5 +567,5 @@
     return D;
   }
 
-  window.App = { onDiskChange, $, $$, esc, S, ACTIONS, SCREENS, badge, verified, banner, tabs, field, input, select, pageHead, dialog, closeDialog, toast, go, render, setAppInfo, checkList, route, hasProject, hasSub, curProject, curSub, renderStatus, draftForm, derived, changedField, changedCell, fixLine, whereToFix, fix, fixButtons };
+  window.App = { onDiskChange, $, $$, esc, S, ACTIONS, SCREENS, badge, verified, banner, tabs, field, input, select, pageHead, dialog, closeDialog, toast, go, render, setAppInfo, checkList, route, hasProject, hasSub, curProject, curSub, renderStatus, draftForm, derived, changedField, changedCell, fixLine, whereToFix, fix, fixButtons, failure };
 })();

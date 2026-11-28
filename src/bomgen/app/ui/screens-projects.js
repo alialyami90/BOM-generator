@@ -16,7 +16,7 @@
     const active = S.library && row.library && S.library.name === row.library.name ? S.library.version : '';
     return {
       id: row.id, name: row.name, client: row.client || '', path: row.folder, file: row.file, logo: row.project && row.project.logo ? row.project.logo : '',
-      library: row.library ? { name: row.library.name, builtWith: row.library.version, active: row.library.local_file ? row.library.version : active || '—', note: row.library.note, local: row.library.local_file } : { name: '—', builtWith: '—', active: '—' },
+      library: row.library ? { name: row.library.name, builtWith: row.library.version, active: row.library.local_file ? row.library.version : active || '—', note: row.library.note, uses: row.library.uses, local: row.library.local_file } : { name: '—', builtWith: '—', active: '—' },
       opened: day(row.changed), status: row.status.level, statusText: row.status.text,
       substations: row.substations.map((s) => ({ id: s.id, name: s.name, folder: inside(s.file, row.folder), file: s.file, panels: s.panels == null ? '—' : s.panels, changed: day(s.changed), status: s.errors ? 'bad' : 'ok', statusText: s.errors ? `${s.errors} error${s.errors === 1 ? '' : 's'}` : row.status.level === 'bad' ? 'Not checked' : 'Ready', from: '' })),
       documents: (row.documents || []).map((d) => ({ key: d.key, sub: d.substation, label: d.title || d.key, docNo: d.doc_no, rev: d.rev, issue: d.issue_date || '', assumed: false, usedBy: '' })),
@@ -37,7 +37,9 @@
   function loadProjects() {
     PROJECTS.state = 'loading';
     const deleted = Bridge.call('deleted_projects').then((rows) => { DELETED.rows = rows; }).catch(() => { DELETED.rows = []; });
-    return Promise.all([Bridge.call('list_projects').then((rows) => { PROJECTS.rows = rows; }).catch(fail), deleted])
+    UPDATE.info = null;  // read again on every visit, so an import or a dismissal never shows a stale banner
+    const update = Bridge.call('library_update').then((u) => { UPDATE.info = u; }).catch(() => { UPDATE.info = null; });
+    return Promise.all([Bridge.call('list_projects').then((rows) => { PROJECTS.rows = rows; }).catch(fail), deleted, update])
       .then(() => { PROJECTS.state = 'loaded'; PROJECTS.once = true; App.render(); });
   }
   App.onDiskChange(() => {
@@ -53,6 +55,14 @@
   }
 
   /* ---------- Home: all projects ---------- */
+  /* M129: the library the installed app ships, only while Python finds it newer than the active one. */
+  const UPDATE = { info: null };
+  const updateBanner = (u) => u ? `<div class="home-banner">${banner('info', `<b>This app comes with ${esc(u.name)} ${esc(u.version)}.</b> Installed: ${esc(u.installed)}.`, `<button class="btn btn--primary btn--sm" data-action="lib-review-package" data-path="${esc(u.file)}">Import…</button><button class="btn btn--ghost btn--sm" data-action="lib-update-dismiss" aria-label="Dismiss until another version of ${esc(u.name)} comes with the app">Dismiss</button>`)}</div>` : '';
+  ACTIONS['lib-update-dismiss'] = (el) => {
+    const u = UPDATE.info; el.disabled = true;
+    Bridge.call('dismiss_library_update', u.name, u.version).then(() => { UPDATE.info = null; App.render(); toast(`Hidden until another version of ${u.name} comes with the app`, 'check'); })
+      .catch((e) => { el.disabled = false; fail(e); });
+  };
   SCREENS.home = () => {
     if (S.firstRun) {
       return `<div class="page">
@@ -78,17 +88,15 @@
       ${pageHead('Projects', 'Every project on this PC. A project holds several substations, each with its own panels and workbook.',
         `${DELETED.rows.length ? `<button class="btn btn--ghost" data-action="restore-deleted">${icon('history')}Restore deleted project…</button>` : ''}<button class="btn btn--secondary" data-action="import-project">${icon('download')}Import project file…</button><button class="btn btn--secondary" data-action="open-project">${icon('folder')}Open folder…</button><button class="btn btn--primary" data-action="new-project">${icon('plus')}New project…</button>`)}
       ${S.launch === 'bomproj' ? `<div style="margin-bottom:var(--space-4)">${banner('info', `<b>You opened a project file.</b> <span class="mono">${esc(S.launchFile)}</span> is not added yet. Review what it contains before it is imported.`, `<button class="btn btn--primary btn--sm" data-action="import-launched">Review import…</button>`)}</div>` : ''}
+      ${updateBanner(UPDATE.info)}
       ${loading ? '<p class="muted">Reading the projects on this PC…</p>' : rows.length ? `<div class="table-wrap"><table class="table table--comfort">
         <thead><tr><th>Project</th><th>Client</th><th class="num">Substations</th><th>Library</th><th>Last changed</th><th>Status</th></tr></thead>
         <tbody>${rows.map((r) => `<tr class="clickable" data-action="open-proj" data-id="${esc(r.id)}" data-file="${esc(r.file || '')}" tabindex="0">
           <td><b style="font-weight:500">${esc(r.name)}</b><span class="cell-sub mono">${esc(r.path)}</span></td>
-          <td>${esc(r.client || '—')}</td><td class="num">${r.substations.length}</td><td>${esc(r.library.name)} ${esc(r.library.builtWith)}</td><td>${esc(r.opened)}</td>
+          <td>${esc(r.client || '—')}</td><td class="num">${r.substations.length}</td><td>${esc(r.library.uses || `${r.library.name} ${r.library.builtWith}`)}</td><td>${esc(r.opened)}</td>
           <td>${badge(r.status, r.statusText, statusIcon[r.status])}</td></tr>`).join('')}</tbody></table>
         <div class="table-foot table-foot--plain"><span>Select a project to open it</span></div></div>`
         : `<div class="empty"><h3>No projects yet</h3><p class="muted">Import a project file from a colleague, or open a folder that holds a <span class="mono">project.yaml</span>.${S.app ? ` New projects go in <span class="mono">${esc(S.app.workspace)}</span>.` : ''}</p></div>`}
-      <div class="section" style="margin-top:var(--space-5);border:0;padding-top:0">
-        <div class="banner banner--info">${icon('info')}<div class="grow"><b>Got a device library update?</b><div class="small">Update packages are .bomlib files. Import one to review what it changes before it is installed.</div></div><a class="btn btn--secondary" href="#/library/import">Import update…</a></div>
-      </div>
     </div>`;
   };
   /* APP-28: the project builds with the version it records; this records the active one. */
@@ -196,7 +204,7 @@
       <h3>Device library</h3>
       <p class="lede">The project records which library version it was built with, so a colleague can reproduce the workbook. All its substations use the same version.</p>
       <dl class="kv"><dt>Library</dt><dd>${esc(p.library.name)}</dd><dt>Built with</dt><dd>${esc(p.library.builtWith)} ${p.library.local ? badge('plain', "The project's own library file") : p.library.note ? badge('warn', 'Differs from active', 'warn') : badge('ok', 'Matches active', 'check')}</dd><dt>Active on this PC</dt><dd>${esc(p.library.active)}</dd></dl>
-      ${p.library.note ? `<p class="small" style="margin-top:var(--space-2);color:var(--color-warning)">${esc(p.library.note)}</p>` : ''}
+      ${p.library.note ? `<p class="small lib-uses">${esc(p.library.uses || p.library.note)}</p>` : ''}
       <div class="row" style="margin-top:var(--space-3)">${p.real && p.library.note && !p.library.local && p.library.active !== '—' && p.library.active !== p.library.builtWith ? `<button class="btn btn--primary" data-action="po-record-lib">Record ${esc(p.library.active)} in this project</button>` : ''}<button class="btn btn--secondary" data-action="goto" data-to="#/library">Open library</button></div>
     </div>
     ${p.real && Object.keys(p.brands).length ? `<div class="span-2 section" style="margin:0">

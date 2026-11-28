@@ -104,6 +104,16 @@ line. "Apply to form" is available only when the YAML is valid.
   for a substation whose checks have not run.
 - **States:** first run (steps list, "Install a library…" primary, the project
   actions disabled with an explanation); no projects yet; opened from a file.
+- **Library update (plan M129).** The info banner shows only while the library package the
+  installed app ships (`{app}\library\default.bomlib`) is newer than the active version of that
+  library: "This app comes with psa-devices 1.26.0. Installed: 1.15.0." *Import…* opens Library ›
+  Import update on that package with its usual review and result; *Dismiss* hides it for that
+  shipped version (kept in the app's `settings.json`) until another version comes with the app.
+  No banner in a development run, with the same or a newer version active (a local
+  `1.26.0+local.1` counts as 1.26.0 or newer), with no version of that library active, or after
+  the import. A row whose project names another version than the active one says so in the
+  Library column ("Uses psa-devices 1.24.0; 1.26.0 is installed"), and so does the Project
+  Overview's Device library section; the build is unchanged.
 
 ### Project
 - **Layout:** breadcrumb (Projects), title, client and folder, tab list, one
