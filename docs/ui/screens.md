@@ -39,7 +39,8 @@ The rail has three groups. Top: Home and Library, always reachable. **Project**:
 one item that opens the project page, with its status. **Substation**: a
 switcher (a select that lists the project's substations) over Settings, Parts, Panel layout,
 Panels and Loose material, then **Verify and issue** (Checks, Workbook preview, Build). The substation
-items are disabled until a substation is open.
+items are disabled until a substation is open, and a line under the switcher says so ("Choose a substation to
+open these pages."; M137). With no project open the Project and Substation groups are not drawn.
 
 ## Primary flows
 
@@ -130,17 +131,19 @@ line. "Apply to form" is available only when the YAML is valid.
 - **Documents:** the **register**, one per project, grouped by substation with a
   band row and an "Add" button for each. Columns: document, document number,
   revision, issue date, used by, state (assumed dates are flagged, with a Confirm button),
-  and a remove button that is disabled while the document is used. All cells are editable.
+  and a remove button that is disabled while the document is used. All cells are editable. *Used by* names panels by their names, reads "Not used" when
+  nothing picks the document and **"Not known"** while the project has errors (`editing.md` "Project › Documents (the register)").
 - **Backup and share:** Export and Import actions, and a Backups table (file,
   saved, size, library, Restore…, Show in folder) with "Back up now".
 - **Delete project:** a danger section at the foot of Overview; the project name must be typed.
 - **States:** unsaved; invalid field; library older than active.
 
 ### Substation settings
-Only what belongs to this substation: *Design basis* (voltages, time sync, Purdue scope, vendor list, tag side
+Only what belongs to this substation. The tabs run *General*, *Design basis*, *Documents*, *Output*, *Design constants*, *YAML*, and
+**the page opens on General** (M141, polish L1.18: the name and the catalogue brands are what an engineer sets first; Design basis is second). *Design basis* (voltages, time sync, Purdue scope, vendor list, tag side
 letters and first numbers, nameplate text per category (M75), notes: defaults only, ADR 0031; the first five
 carry an **Assumed** badge and a **Confirm** button while the app filled them in and nobody has confirmed them, with
-**Confirm all** in a banner at the top of the tab: plan N8, `editing.md` "New substation: two steps"), *General* (name, which is also the BOM title line, and a
+**Confirm all** in a banner at the top of the tab: plan N8, `editing.md` "New substation: two steps"; the tab reads Notes first and the tags last), *General* (name, which is also the BOM title line, and a
 read-only "From the project" block with a link to the project page), *Documents*
 (which register entry each calculation sheet prints; cabinet BOMs choose theirs on
 each panel), *Output* (main document, file-name pattern with the resulting name,
@@ -334,6 +337,8 @@ with the save bar; everything on it is saved together.
 - **Review tab (M68):** the draft and reviewed parts, pending edits applied: part, state badge, missing
   sources, last change (date, who, note) and actions *Mark reviewed* (draft), *Send back…* (reviewed; a
   dialog asks what needs doing, saved as the part's note) and *Release*. Each action is a pending edit.
+  A part added in the app (a new device, a copy or an alternative) or from a CSV row for a part the library does not have **arrives here as a draft** (plan N13, M149):
+  it cannot reach a project as released until someone marks it reviewed and releases it. `editing.md` "Device editor" says what a copy leaves behind.
   Empty: "Nothing to review: every part is released or obsolete."
 - **Health tab (M68):** a card per measure with its count and a disclosure listing the parts, each a link
   to the device editor: parts by state (with *Open Review*), obsolete and still used (where, from the
@@ -611,7 +616,13 @@ Per substation, under Loose material in the rail.
 - **Behaviour:** each edit writes one field at once (`spares_list.items`, `excluded`, `extra`), so
   there is no save bar. Typing a spare quantity sets it by hand ("Set by hand", basis "set to n (rule
   gives m)"); *Reset* gives the policy's back. *Add item…* takes a library part or a description and
-  a quantity.
+  a quantity. A line *left out* is listed under the table **by name** (make and model, else its description), never by its ordering code
+  or key, and the library part select names a part by make and model (M143, N11.30 and N11.31). *Remove* and *Leave out* use the
+  row-delete button style of the other tables.
+- **States:** reading ("Reading the spares list…"); **could not read** (the failure block, title "Could not read the spares list", with
+  Retry and Open Checks; `components.md` "Failure block"; M148); **the engine stopped** (a `bad` banner "Nothing to show. The spares list stopped
+  inside the app. Nothing was changed." with the engine's own sentence under it and *Open checks* and *Copy details*; the rule and its reason are in
+  `states.md` section 7.1); errors in the input files (the page says how many and sends to Checks); no spares yet.
 
 ### Checks
 Per substation. Problems in the project files (register, defaults) appear here
@@ -628,7 +639,9 @@ colours and icons are in [`states.md`](states.md); this section says what is on 
 - **Behaviour:** the checks run when the substation opens, after every successful save and on "Run
   checks again" (a busy button, then a toast "Checks finished"). While errors exist the checks that
   cannot run are one Not checked row with the reason. A run that fails shows the failure block
-  ("Checks could not run", `components.md`).
+  ("Checks could not run", `components.md`). **A run the engine stopped** (the call worked, the engine said no) is one Not checked row, Item
+  "Engine checks": "The checks stopped inside the app. Nothing was changed.", the engine's own sentence under it as a muted line (it often names
+  what to fix) and *Copy details* in the Action cell (`states.md` section 7.1). The Item's first line is medium weight, the second muted.
 - **Accepted warnings (ADR 0036):** a Warning has **Accept…**, a dialog
   with a reason and an optional name, saved to `checks.accepted:`. The row then
   shows **Accepted** with its reason and no longer counts as open. Failures
@@ -698,15 +711,16 @@ front view. The Workbook preview (above) is unchanged.
 
 ### Build
 - **Layout:** two columns. Left: file name (from the pattern), save folder,
-  options (highlight changes since the previous issue with a file picker, add a
-  Summary BOM sheet, saved to `output.include` at once (ADR 0035), open when written), the Build button and the result area. Right: what the
+  **two groups of switches** (`states.md` section 5.5, polish N17.8): *Optional sheets*, "Saved with this substation: every build includes these" (Summary BOM,
+  Notes, IED Schedule; each writes `output.include` at once (ADR 0035) and a toast says so), and *This build*, "This build only: not remembered" (highlight changes since the previous issue with a file picker; open when written),
+  the two Build buttons, each with a note that says what it does, and the result area. Right: what the
   workbook contains (the Loose Material sheet only when it will be written), library, project revision and warning count.
 - **Status lines (`states.md` sections 5.5 and 6.1):** a **readiness line** (red "N errors block the
   build", red "N checks failed. Do not issue", info "N checks skipped", info "Not checked yet") and an
   **issue line** (the register's rev, the last issue and whether the substation was edited since).
   The buttons read **Build a draft** and **Build as issued…** (G11; with decision D2 (a) the draft is
   primary); the last result clears when an input changes.
-- **States:** blocked (errors: red banner, disabled buttons with a reason);
+- **States:** blocked (errors: red banner; both buttons disabled and described by that banner, no second sentence beside them: `states.md` section 5.5);
   ready; building (button busy, four named steps with a progress bar);
   success ("Draft written." or "Rev B issued.": path, size, sheet count, Open workbook primary, Show in
   folder, Export PDF…, Export summary as CSV, and a short check report); a **build with failed checks**
@@ -828,8 +842,9 @@ reviewed by the design owner and is the intended behaviour; the prototype in
   Workbook preview, for cells revised since the previous issue.
 - **Panels board of hand-written panels (v0.2).** When the substation's panels are
   hand-written files the board is read-only: no grips, no pins, no delete, and a
-  one-line banner says why ("Hand-written panels. The board shows what `bomgen
-  layout` would write; Build uses your panel files."). See `editing.md`, "Panels
+  banner says why ("Hand-written panels. The board shows what the automatic layout
+  would write. Build uses your panel files as they are, so the board cannot move, pin
+  or delete devices."; the words no longer name a command, M131 and M132). See `editing.md`, "Panels
   board: drag, drop, pin, delete".
 - **Move… dialog (v0.2, #129).** Position is a choice of "Where the layout puts
   it", "At the top" or "At the bottom", not a numbered select; the destination
@@ -879,19 +894,18 @@ reviewed by the design owner and is the intended behaviour; the prototype in
 - **Settings › General (v0.2.1, #207).** The catalogue brands sit in a two-column
   form; the first option of each select names the resolved brand, "Same as the
   project (Schneider Acti9 2P)", and for the DC MCB set "Same as AC branches".
-- **Settings › Documents.** The register select shows the document key only; the
-  number, revision and date of the chosen document appear in the row's cells.
+- **Settings › Documents.** The register select names a document by its number, then its title (its key only
+  when both are empty: M141, N11.20); the revision and date of the chosen document appear in the row's cells.
 - **Settings › Design constants.** The Default column reads a muted "Default" on
   unchanged rows and "Changed from X" on rows that differ from the project.
 - **Project › Documents (v0.2, #192).** Register rows are editable in place; an
   assumed issue date gets an "Assumed date" badge with a Confirm action on the
-  same line, and Used by lists the panels and sheets without repeating the
-  substation prefix inside its group.
+  same line, and Used by lists the panels by their names and the sheets without repeating the
+  substation prefix inside its group; it reads "Not known" while the project has errors (M150).
 - **Network pin.** "Use this one" and "Unpin" are not offered; the pin is written
   in `substation.yaml`. The ranking table's last column is "Use".
-- **Panels board.** The banner for hand-written panels is one line ("Hand-written
-  panels. The board shows what `bomgen layout` would write; Build uses your panel
-  files.") with a "Show N problem(s)" button; the expanded list starts with
+- **Panels board.** The banner for hand-written panels (words above) carries
+  a "Show N problem(s)" button; the expanded list starts with
   "Running it would report N problems:". The line under it is one sentence
   ("Select a device to see its part and size.") with a ? help icon whose tooltip
   explains blank plates and the cable manager. Both columns of a pair have the
@@ -901,9 +915,11 @@ reviewed by the design owner and is the intended behaviour; the prototype in
   id. The decision banner sits at the top and says that Replace backs up the
   existing project first. Restoring a backup uses the same dialog with a
   "Restore" action.
-- **Workbook preview (was Preview).** Sheet tabs use short labels (Sheet 1 to Sheet 4, Power, Heat
-  dissipation, Heat calculations) so they fit one row; the cabinet name is the
-  tooltip and the title block. The "Show revised cells" switch is removed. An
+- **Workbook preview (was Preview).** The calculation tabs use short labels (Power, Heat
+  dissipation, Heat calculations). A cabinet's tab is its sheet number, muted, then the
+  panel's name cut at 24 characters, with the full name as its title (M143, N17.13); a cabinet
+  with no name keeps "Sheet 1". The strip scrolls when the tabs do not fit. The "Show revised cells" switch is removed; the
+  row's Mark button shows on hover or focus and a marked row keeps its "Marked" badge (L1.21). An
   ordering code equal to the model reads "Same as model" (muted).
 - **Build.** The running state is an indeterminate bar (a pulsing full-width
   fill, no sliding stripe) with "This takes a few seconds." instead of four
@@ -928,6 +944,24 @@ reviewed by the design owner and is the intended behaviour; the prototype in
   "Library update" under Home): it shows **only while the library the app ships is newer than the
   installed one**, with *Import…* and *Dismiss*, and an empty Home with nothing newer shows no banner at
   all. (The prototype's banner, "Got a device library update?", is the M9 design and always shows.)
+- **Shell (M137, M145; plans N16, L1.14, L1.19).** The prototype's top bar still has a help button, the rail's Library
+  item still shows the library's version, and `components.md` described a tooltip on a disabled item ("Open a substation first"). The
+  built app has no help button until the keys and words dialog is built, shows the version only on the library chip, and
+  says why the items are grey in a line under the switcher (`components.md` "Navigation rail"). The theme follows
+  Windows until one is chosen, and is remembered; the prototype starts light and forgets.
+- **Build (G9 to G11, M143).** The prototype's Build shows one "Build workbook" button, one "Options" group of
+  switches and the sentence "Unavailable until the 2 errors are fixed." The built app follows
+  `states.md` section 5.5: two buttons, two groups of switches, and the readiness banner as the reason.
+- **A stopped engine counts as one error (M143).** `states.md` section 4 says Blocked needs an Error; for a stop of the
+  engine the app counts one error, so the rail reads **Blocked** and Checks says "1 error blocks the build", while the one
+  row below reads **Not checked** (`states.md` section 9, question 7).
+- **A key no screen names keeps its key, file and line (M133).** `states.md` section 7 says a screen shows no key and no
+  `file:line`. For a mistyped key in a hand-edited file (a key no screen has a label for) the message leads with the key as
+  written and the place is the file and its line ("substation.yaml, line 142": "not_a_field: unknown key (check spelling)"),
+  because they are the only way to find it. Every key the screens do name is shown by its label.
+- **Project and Settings still carry style attributes (L1.25).** `components.md` "No style attribute" is the rule;
+  `screens-projects.js` and `screens-substation.js` still hold about 60 static `style` attributes between them. The
+  other screens are clear except for engine-given sizes.
 
 ## Cross-cutting behaviour
 
@@ -937,6 +971,14 @@ reviewed by the design owner and is the intended behaviour; the prototype in
 - **Validation:** the checks run when a substation opens, after every successful save and on "Run checks
   again"; the counts in the rail and the status bar update after each run, without opening Checks
   (`states.md` sections 4 and 5; plan G9, decision D1 (a)).
+- **A screen change is heard** (M137, plan N16). The window title names the screen and where the engineer is:
+  "Checks · GIS Substation 01 · BOM Generator" (the screen, then the substation, or the project on the Project
+  page, then the app; Home and Library carry no place). The screen's heading takes the focus (`tabindex="-1"`,
+  no ring from the mouse) so a screen reader announces it; a redraw of the same screen keeps the focus where it
+  is, and a failure block that appears on a page just opened takes the focus from the heading
+  (`components.md` "Failure block").
+- **Theme:** Follows Windows until the engineer chooses Light or Dark; the choice is remembered (`components.md`
+  "Top bar").
 - **Library version:** opening a project whose recorded library differs from
   the active one adds a warning to Checks, never blocks.
 - **Keyboard:** Ctrl+S saves, Ctrl+O opens a project, F6 moves between the

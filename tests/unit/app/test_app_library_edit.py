@@ -175,7 +175,7 @@ def test_check_field_reports_the_models_message(app: api.Api) -> None:
     assert ok(app.check_library_field(PART, "unit_power_w", 30)) is None
     message = ok(app.check_library_field(PART, "voltage_v", -5))
     assert message
-    assert "greater than 0" in message
+    assert "Enter a number above 0." in message
 
 
 def test_an_edit_that_breaks_the_library_is_refused_and_not_kept(app: api.Api) -> None:

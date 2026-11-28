@@ -39,7 +39,7 @@ def test_validate_library_reports_located_problems(tmp_path: Path) -> None:
         validate_library(bad)
 
     assert caught.value.kind is RefusalKind.VALIDATION_FAILED
-    assert "library.yaml:3: devices[0].bogus: unknown key" in str(caught.value)
+    assert "library.yaml:3: devices[0].bogus: This setting is not known" in str(caught.value)
     assert str(tmp_path) not in str(caught.value)
 
 

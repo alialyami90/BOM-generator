@@ -11,20 +11,38 @@ implementation. General rules for all components:
 - **Targets:** at least 24 × 24 px (`size.targetMin`); default controls are 32 px
   high, compact in-table controls 26 px.
 - **Disabled** never hides an action. It is shown disabled and the reason is
-  stated next to it ("Unavailable until the 2 errors are fixed").
+  on the page: stated next to it, or, when a banner above already says it, in that
+  banner, which the control names with `aria-describedby` ("2 errors block the build."
+  above Build's two buttons: no second sentence beside them, `states.md` section 5.5).
 - **Reduced motion:** all transitions drop to zero.
 - **Text:** at least 4.5:1 against its background, in both themes.
+- **No style attribute** (polish L1.22 to L1.28). A screen draws with the shared classes in
+  `styles.css`, or with classes of its own that carry its prefix (`lib-`, `vf-`, `pv-`, `pe-`,
+  `spr-`), never with a `style="…"` attribute. The shared ones are the margins `.mt-2` to `.mt-6`
+  and `.mb-3` and `.mb-4` (4 px grid steps from `space.2` to `space.6`), `.lede-block` (a lede
+  under a title: at most 68 characters wide, `space.4` below) and `.table-wrap--tall` (a table
+  that scrolls inside the page, at most the window's height less 320 px). A size that only the
+  engine knows (a rack's height in U, a meter's percentage) is the one allowed `style`, and it
+  carries only that value. A test counts `style="` per screen file and the count may only go
+  down. The prototype keeps its inline styles: it shows the design, not the build.
 
 ## Shell
 
 ### Top bar
 Navy (`color.bar`), 48 px. Left to right: app mark and name, divider, current
-project (name, with the open substation's name under it), spacer, library chip, theme button,
-help button. The library chip is a link to the Library screen: a status dot
-(green installed, red none) plus `name version`. The theme button cycles light,
-dark and system, announces the new theme, and has the current mode in its
-accessible name. **Plan D7 (M140, proposed):** the help button is the **Keys and words** button (below): until that dialog is built the button is not shown (plan L1.14); then it keeps its place and icon, takes the name
-"Keys and words" and `aria-keyshortcuts="?"`.
+project (name, with the open substation's name under it), spacer, library chip, theme button.
+The library chip is a link to the Library screen: a status dot
+(green installed, red none) plus `name version`; it is the one place the library's version is
+shown in the shell (the rail's Library item has none). The theme button cycles light,
+dark and **Follows Windows**, announces the new theme, and has the current mode in its
+accessible name ("Theme: Follows Windows. Change theme"). **The theme follows Windows until the
+engineer chooses one, and the choice is remembered** across starts (M137, plan N16: kept in the
+app's own settings file, never in a project; a change of the Windows setting is followed at once
+while "Follows Windows" is the mode; with no engine behind the page it lasts the session).
+**There is no help button** (M145, plan L1.14): the "?" dialog that said "The user guide is not
+written yet." is gone, and nothing in the product claims a guide. **Plan D7 (M140, proposed):** the
+**Keys and words** button (below) takes its place on the right of the theme button, with the name
+"Keys and words" and `aria-keyshortcuts="?"`, when that dialog is built.
 
 | State | Behaviour |
 | --- | --- |
@@ -38,17 +56,25 @@ accessible name. **Plan D7 (M140, proposed):** the help button is the **Keys and
 ellipsis when long), optional tail status at the right edge. Under the Substation
 label sits the **substation switcher**, a full-width select listing the project's
 substations; choosing one keeps the current screen when it exists for every
-substation, otherwise opens Panels.
+substation, otherwise opens Panels. **While no substation is open** a line of muted 12 px
+text sits under the switcher, "Choose a substation to open these pages." (M137, plan N16): it
+says in words why the items below are grey, where a tooltip on a disabled item could not
+(a disabled item takes no hover or focus), and it is the description of each of them. **A long
+label is cut with an ellipsis and its full text is its tooltip** (the project's name, which can
+run to 70 characters; M145, L1.19). **Panel layout** shows the tail "Needs parts" and is disabled while the substation has no
+parts, because it has nothing to lay out (it says so in words, not by greying alone).
+**The Library item has no tail** (M145, L1.19): the version is on the bar's library chip, and
+the same fact in two places was one too many.
 
 | State | Appearance |
 | --- | --- |
 | Default | Text colour, no fill. |
 | Hover | `surfaceSunken` fill. |
 | Current | `actionSoft` fill, semibold heading colour, cobalt icon; `aria-current="page"`. |
-| Disabled (no project, or no substation) | 45% opacity, not focusable, tooltip "Open a project first" or "Open a substation first". |
+| Disabled (no substation open) | 45% opacity, `aria-disabled`, not focusable, `aria-describedby` the line under the switcher (below). With no project open the Project and Substation groups are not drawn at all (M137), so there is nothing to disable and no "Open a project first" tooltip. |
 
-Tail status types: tick (complete), count (neutral), version (neutral), error
-count (red with icon), `Not set up` (amber with icon), and on Checks and Build the words of
+Tail status types: tick (complete, with its meaning as a hidden "No errors"), count (neutral), error
+count (red with icon, in words: "2 errors", "1 warning"), `Not set up` (amber with icon), and on Checks and Build the words of
 [`states.md`](states.md) (`2 errors`, `3 failed`, `4 warnings`, `5 skipped`, `Passed`, `Blocked`, `Do not
 issue`, `Partly checked`, `Ready`, `Not checked`, `Checking…`, `Could not run`). The status is text, so it does not
 rely on colour. Items are named **Panel layout** (was Device preview) and **Workbook preview** (was
@@ -536,6 +562,7 @@ a link.
 | Loose material | Could not read the loose material |
 | Panel layout | Could not draw the panel layout |
 | Build (also; `waiting()` is shared with Checks) | Could not read the substation for the build |
+| Spares (M148) | Could not read the spares list |
 
 **States**
 
@@ -549,6 +576,7 @@ a link.
 | Left and came back | Leaving the page forgets the failure: coming back loads again. The block is never remembered across visits |
 | Offline engine | Not this component. "BOM Generator could not reach its engine" keeps its own page |
 | An expected "no" | Not this component. An answer such as "No panel layout: 2 errors block it" is a banner with its own text; the block is for a call that failed |
+| An engine stop | Not this component either: the call succeeded and its answer is "the engine stopped". Checks shows one Not checked row and Spares a `bad` banner "Nothing to show.", each with "The checks stopped inside the app. Nothing was changed." (or "The spares list …"), the engine's own sentence under it as a muted line, and *Copy details* (`states.md` section 7.1: the engine's sentence stays on the screen because it often names what to fix). The failure block's rule "the technical text is never shown" is for an exception, not for a sentence the engine wrote to be read |
 
 **Focus order** inside the block: the title is not focusable; Tab goes Go to the field, Retry, Open Checks,
 Copy details, then on to the page behind the block (the rail and bar come before it as usual). The
@@ -566,6 +594,7 @@ buttons are 32 px).
 | Loose material (`screens-loose.js`) | Lede "Reading the list…" is replaced by the error text | Block |
 | Panel layout (`screens-device-preview.js`) | "Generating the preview…" stays for good; the failed call marks the page loaded with nothing to show | Block |
 | Build (`screens-verify.js`, shared `waiting()`) | Same as Checks | Block |
+| Spares (`screens-spares.js`, M148, #512) | "Reading the spares list…" stayed for good when the call failed | Block under the page head, title "Could not read the spares list", doing "reading the spares list", with Open Checks. A stop of the engine is not this block: see the state table above |
 
 **For the owners.** `ui.js` holds one `App.failure({ title, message, field, retry, checks })` that
 returns the block; each page asks it when its cache holds an error, and its Retry sets the cache back to
@@ -1041,6 +1070,15 @@ without numbers, so the same two monitors were "Monitor 1" and "Monitor 2" on on
 
 Built by `parts-network` (a `numbered_labels` function in `app/parts.py` that the page and `app/device_preview.py` and `app/network.py` both call, so there is one numbering) and `panel-layout` (units named from it, "(1 of 2)").
 
+**As built (M139 #500, M146 #509).**
+- **One place for the name.** The role and category labels, the row's label and `numbered_labels` live in `engine/names.py`, below the app, so the engine's own
+  sentences and the command line name a row as every screen does: the layout's ("L1 switch (2 of 3, side A) cannot go in …"), the waist warning ("KVM (PSA1-L2-GPS-A01) is
+  pinned …"), a Parts override's label on Checks ("Unit power, I/O rack (SEL SEL-2240)") and an equipment problem's place ("Parts, Fibre patch panel (Hubbell FEUR96LCSM)").
+  `app/parts.py` and `app/device_preview.py` call it; nothing builds a row's name a second way.
+- **"(2 of 3)" is counted per side.** A row with units on both sides numbers each side's units on their own ("L1 switch (1 of 2)" on A, "(1 of 2)" on B); a row with one unit on a side
+  adds nothing, and the side stays in its badge. In the layout's sentences the side follows the count, "(2 of 3, side A)", which replaced "(unit 2, side A)".
+- **A delete does not renumber.** The count includes the units a person deleted, so the other units keep their names; a unit the row no longer has reads "(unit 3)" in a sentence about it.
+
 ### Detail value
 One library value in the Data group of a row's details: a 24 px button with the label in muted text and the value in mono
 ("Height **1 U**", "Power **15 W**", "Supply **VDC**", "Voltage **125 V**", "Supplies **2**", "Inrush
@@ -1056,7 +1094,9 @@ supply and load type) with Enter to keep and Esc to cancel.
 
 ### Derived value
 A detail value whose automatic value comes from an engine rule rather than the library (plan M48): the
-same 24 px button, then the rule in muted 12 px on its own line ("10 A: next standard size above 7.1 A,
+same 24 px button, with the same **dotted 1 px `borderControl` underline at rest** as a detail value so a value that can be pressed
+reads as one (built in M145, polish N17.10; on hover the underline turns solid and the sunken fill shows),
+then the rule in muted 12 px on its own line ("10 A: next standard size above 7.1 A,
 minimum 6 A"), returned by the engine with the value, never worked out in the UI. Overridden, it shows
 the dot, "Automatic 10 A" and a reset icon button ("Use the automatic 10 A"); resetting removes the
 override on save. `App.derived()` in `ui.js` renders both this and the detail value (`autoLabel:

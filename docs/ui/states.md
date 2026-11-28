@@ -5,6 +5,11 @@ critique items 11, 12 and 33 and conflicts C5, C6 and C7. One set of words, writ
 Checks, the rail, the status bar, Home, Project, Build and every check added later say the same
 thing. The design is a proposal until Ali has read it; the built app follows it from G9 on.
 
+**Status, 2026-11-29 (M154).** The app follows this page from G9 (M114), M133, M143 and M148 on. Section 5.5 and
+sections 7.1 and 7.2 were written after the build, to say what it does and why (the buttons of a blocked build,
+the engine's stop and a label that carries its subject); section 9 question 7 is new. Everything else stays a
+proposal until Ali has read it, as above.
+
 Where this page and an older sentence in `screens.md`, `components.md` or the code differ, this page
 wins. Colours are the existing tokens in [`tokens.json`](tokens.json); nothing here adds one.
 
@@ -83,6 +88,7 @@ colour (the `checklist` pattern). A row's state never changes the row's own fill
 
 Inventory of the built app on `main` at `676998e` (`src/bomgen/app/ui/`, `src/bomgen/app/projects.py`).
 Every word in the left column is replaced by the word in the middle.
+(The inventory is as of that commit; since G9 and M133 the built screens use the middle column.)
 
 | Where | Today's word or sentence | The word to use |
 | --- | --- | --- |
@@ -244,6 +250,10 @@ The label is 12 px and one line; the button never wraps and is the last item bef
   checks for the rows it shows, one at a time and in the background, or leave them Not checked until
   the substation is opened. Either way the list never shows Ready for a substation it has not
   checked.
+  **Built (M150, #513):** the list's call loads each project once for all its substations and takes each
+  substation's readiness from that load, inside the same "could not run" guard as Checks, so a row's
+  word is the one the rail would give and the list costs one load, not one per substation. A project with
+  errors reads **Blocked** on each of its rows (section 4, "Project files").
 
 ### 5.5 The Build screen
 
@@ -276,13 +286,28 @@ still assumed.", and the *Build as issued…* dialog repeats it above its descri
 
 **Buttons.** "Build a draft" and "Build as issued…". With decision D2 (a) *Build a draft* is primary
 and *Build as issued…* secondary; with D2 (b) they swap variants and the labels stay. A button that
-cannot be used is shown disabled with the reason beside it:
+cannot be used is shown disabled, and the reason is on the page, not repeated beside the button:
 
 | Disabled | Reason |
 | --- | --- |
-| Both, Blocked | "Unavailable until the 2 errors are fixed." |
+| Both, Blocked | **No sentence beside the buttons.** The readiness line above the form already says it ("2 errors block the build. Fix them under Checks, then come back."), and each button's `aria-describedby` names its own line and the line's container (`#b-readiness`), so the reason is read when the button is focused. A second sentence ("Unavailable until the 2 errors are fixed.") said the same thing twice and went stale when the count changed (built in M143, polish L1.11) |
 | Both, building | The busy label "Building…" |
-| Build as issued…, already issued | "Rev B is already issued. Change the revision in the register to issue again." |
+| Build as issued…, already issued | "Rev B is already issued. Change the revision in the register to issue again." The one-line note under each button (what it does) becomes this sentence for *Build as issued…*; it is the button's `aria-describedby` |
+
+Each button has a muted note beside it that says what it does and is its description: "Writes the workbook to
+check or share. Nothing is recorded." and "Writes the workbook, then records Rev B as issued." (the second reads
+"the register's revision" when the register has none).
+
+**The switches are two groups** (polish N17.8), each a `role="group"` named by its label and described by its note,
+so a screen reader says what a switch does to later builds.
+
+| Group | Note under its label | Switches | What a change does |
+| --- | --- | --- | --- |
+| **Optional sheets** | "Saved with this substation: every build includes these" | Add a Summary BOM sheet, Add a Notes sheet, Add an IED Schedule sheet (each with its one-line meaning) | Writes `output.include` at once, and a toast says what every build now does: "Summary BOM sheet added to every build" or "…left out of every build". A refused write puts the switch back and says why |
+| **This build** | "This build only: not remembered" | Highlight cells changed since the previous issue (with the previous-issue file and the line that says which issue is compared), Open the workbook when it is written | Nothing is written. The choices go when the substation changes |
+
+The two notes are the whole rule: a switch that is saved says so, and one that is not says so. No switch
+sits in a group under a note that is untrue of it.
 
 **The last result clears when an input changes** and the issue line takes its place; the result area
 never says "written" about a file the inputs no longer match. The result banners are in section 6.1.
@@ -386,7 +411,7 @@ engineer's words, no codes.
 
 | Part | Rule |
 | --- | --- |
-| Where | The panel by its name, a device by make and model then BOM tag in brackets ("SEL SEL-2488 (PSA1-GPS-01)"; the tag alone when no make and model is known), a loose line by "Loose material, item 3 (Cable manager)". Never the panel id (`psa1`), never a list index. A row that shares its label with another is named as Parts names it, all numbered ("Monitor 2"; `components.md` "Part row", "Names of rows"). The Item column carries the same thing, so the message does not repeat it when the Item says it |
+| Where | The panel by its name, a device by make and model then BOM tag in brackets ("SEL SEL-2488 (PSA1-GPS-01)"; the tag alone when no make and model is known), a loose line by "Loose material, item 3 (Cable manager)". Never the panel id (`psa1`), never a list index. A row that shares its label with another is named as Parts names it, all numbered ("Monitor 2"; `components.md` "Part row", "Names of rows"), and a unit of a row with several adds "(2 of 3)", counted per side, "(2 of 3, side A)" when the side is named. The Item column carries the same thing, so the message does not repeat it when the Item says it. **One name for a row, written once** (`engine/names.py`, M146): the engine's sentences (the layout's, the waist warning), a Parts override's label on Checks ("Unit power, I/O rack (SEL SEL-2240)") and a problem's place ("Parts, Fibre patch panel (Hubbell FEUR96LCSM)") take the row's name from the same function the Parts page calls, so a row is never "L1 switch" on one screen and "unit 2" on another |
 | What is wrong | The field by the label on its screen ("Main MCB rating", "Fed from"), the value as typed, the rule in a clause. Units with numbers (7 A, 35 U) |
 | What to do | One imperative sentence, with the choices when they are few ("Choose one of them"; "Pick a panel from the list") |
 | Never | YAML keys, file names, `file:line`, Python or engine exception text, "internal", error codes, a stack |
@@ -404,6 +429,57 @@ Before and after, from the plan's examples.
 name, device make and model with the BOM tag, field label), not the id or key; the screen puts them
 together and never looks a name up from a key itself. A message that arrives with only a key is a bug
 to report, and the failure block's Copy details (`components.md` "Failure block") carries the raw text for the log.
+
+### 7.1 When the engine stops: the sentence in words, the engine's own sentence under it
+
+The engine can stop on a substation it was handed (a part it cannot find, a rule it cannot satisfy). Built in
+M143 (Checks) and M148 (Spares), from one function (`output.stopped` in `src/bomgen/app/output.py`) so both say
+it the same way. The rule, for every screen that shows an engine's answer and may get a stop instead:
+
+1. **The first sentence is fixed and in words:** "**The checks stopped inside the app. Nothing was changed.**"
+   On Spares "The spares list stopped inside the app. Nothing was changed." The pattern is "The *what* stopped
+   inside the app. Nothing was changed." It never says "engine", "exception", "internal" or "error" (section 7
+   "Never"), and it says that nothing was written, because that is what the engineer fears.
+2. **The engine's own sentence stays on the screen, under it, as a muted 12 px line** ("busbar 'x' is not in the
+   library catalogue"), **and goes with the Copy details button.** The reason is practical: the engine's sentence
+   very often *names what to fix* (the part, the busbar, the rule), and a screen that hid it behind the fixed
+   sentence would leave the engineer with "something went wrong" and no next step. This is the one place a raw
+   engine sentence is shown. It is allowed because it is a sentence the engine wrote to be read, not a key, a
+   path or a stack; section 7 "Never" still holds for everything else (no file name, `file:line` or exception
+   class). If the engine's text is such a thing, it is a bug in the engine's message, reported through Copy
+   details, not a reason to hide the rest.
+3. **Copy details copies both lines** (the fixed sentence, then the engine's), says "Copied" in a toast, and is
+   shown only when the engine gave a sentence.
+4. **Where it sits.** On Checks: one row of the table, Item "Engine checks", State **Not checked**, the fixed
+   sentence in "What it found" with the engine's line under it, and Copy details in the Action cell (accessible
+   name "Copy details: Engine checks"). On Spares: a `bad` banner "**Nothing to show.**" with the same two lines
+   and the actions Open checks and Copy details. A screen with its own page-level block uses the failure block
+   instead ([`components.md`](components.md) "Failure block"): the block is for a *call* that failed; a stop is
+   an answer ("the engine says no"), and the page around it still loads.
+5. **Readiness counts a stop as one error.** `output.readiness` counts a stop as an error, because a build cannot
+   run without the engine; the rail and the Checks banner therefore read **Blocked**, "1 error blocks the
+   build". The row itself reads **Not checked**, since no check was made. See the open question in section 9
+   (7) and "Departures" in `screens.md`.
+
+### 7.2 A label stands for its subject: a row that prints a label does not print the subject
+
+A check item has a *subject* (the thing it is about) and may have a *label* (the words the engine gives it). The
+Checks table prints the label when there is one and the subject only when there is none (`itemName`,
+`itemWhere` in `screens-verify.js`). So **a label the engine writes must carry everything the subject
+carried**, or the row loses it. This is the trap that sent M133 and M142 back in review:
+a mistyped key lost its key, file and line; a branch MCB's label lost the breaker's tag.
+
+The rule for every new label (a check, a problem, an override, a summary line):
+
+- **Put the subject's identity in the label**, in the engineer's words: the tag of the breaker, the device by
+  make and model, the field's label on its screen.
+- **Built example (M142, #503).** A branch MCB's check has the subject `PSA1-MCB-04` and the label "Branch MCB
+  PSA1-MCB-04 for power supply 1 of SEL SEL-2488 (PSA1-GPS-01)": the breaker's own tag first, then its load by make
+  and model, the supply and the unit's tag. The BOM description and the check message are unchanged.
+- **When the engine has no label** the screen falls back to the check's own name and prints the subject on
+  the second line, so a new check with no label still reads; it never reads blank.
+- **Test it on the screen that prints it**: open Checks, read the Item column alone, and ask "could I find the
+  row from this line?" If the answer needs the subject, the label is not finished.
 
 ## 8. The new screen names
 
@@ -483,6 +559,14 @@ names they were written with.
    values the engineer can see and change, and (b) and (c) make a quick substation look broken for the
    whole time between creating it and reading its design basis. If a wrong supply voltage is the risk
    Ali worries about, (b) is the next step up, not (c): an issue must stay possible.
+
+7. **A stopped engine: Blocked with a Not checked row?** (section 7.1 rule 5) Built: the banner says "1 error blocks
+   the build. Fix it below" and the one row below says **Not checked** with the stop sentence, and has no field
+   to go to. (a) State the stop as its own **Error** row ("Engine checks", "The checks stopped inside the app.
+   Nothing was changed."), so the count, the banner and the row agree. (b) Keep the row Not checked and change
+   the banner for this case to "The checks stopped. The build cannot run." **Recommended: (a)**: the count already
+   treats the stop as an error, the build is blocked, and a row in a different state from the banner above it is
+   the contradiction this page exists to remove. Neither changes the engine.
 
 ## 10. Where this page is used
 

@@ -30,6 +30,7 @@ from bomgen.engine.housekeeping import (
 )
 from bomgen.engine.layout import PanelFill, layout_preview, runs
 from bomgen.engine.mcb import has_branch_mcb
+from bomgen.engine.names import row_names
 from bomgen.engine.network import cable_managers, port_plan
 from bomgen.engine.pipeline import build
 from bomgen.engine.rules_text import cable_manager_rule, grounding_rule
@@ -77,6 +78,7 @@ def _ports(
     A device is offered an allocation only when it has a link to the L2 switch or a port plan
     written (plan M89): a monitor or a plain KVM has neither."""
     equipment = loaded.substation.equipment
+    names = row_names(equipment, loaded.library)  # a section is a row: no "(1 of 3)" (M147)
     try:
         tagged: Sequence[DeviceRow] = expand_devices(panel, loaded.library, tagging=loaded.tagging)
     except EngineError:  # a first number that cannot be used: the build says so
@@ -94,6 +96,7 @@ def _ports(
         rows.append(
             {
                 "device": device,
+                "name": names[device],
                 "role": entry.role.value,
                 "part_id": part_id,
                 "tag": tag,  # the row's BOM tag, which tells two rows of a device apart
@@ -370,6 +373,7 @@ def panel_page(
             [
                 {
                     **{k: u[k] for k in ("device", "part_id", "label", "role", "side", "n")},
+                    "name": u["name"],  # as Panel layout names the unit (plan M147)
                     **{k: u[k] for k in ("height_u", "position")},
                     "part_label": _part_label(loaded, u["part_id"]),  # make and model
                     "origin": "pinned" if u["pinned"] else "layout",
