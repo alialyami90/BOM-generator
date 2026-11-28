@@ -7,6 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from bomgen.app.output import stopped
 from bomgen.app.substations import resolve
 from bomgen.engine.errors import EngineError
 from bomgen.engine.pipeline import build
@@ -19,10 +20,12 @@ from bomgen.models.bom import SummaryLine
 
 def spares_page(project_file: Path, substation_id: str, store: LibraryStore) -> dict[str, Any]:
     """The lines with the key an override names, the policy, the codes left out and the
-    library parts an extra can name; ``reason`` says why there are none to show."""
+    library parts an extra can name; ``reason`` says why there are none to show and, for an
+    engine stop, ``detail`` holds the engine's own text."""
     found = resolve(project_file, substation_id, store)
     page: dict[str, Any] = {
         "reason": None,
+        "detail": None,
         "sheet_name": None,
         "policy": None,
         "lines": [],
@@ -58,7 +61,8 @@ def spares_page(project_file: Path, substation_id: str, store: LibraryStore) -> 
         result = build(loaded)
         table = spares(loaded, result)
     except EngineError as exc:
-        page["reason"] = f"The engine stopped: {exc}"
+        page["reason"] = stopped("spares list")  # M148: as on Checks
+        page["detail"] = str(exc)
         return page
     names = {line.ordering_code or line.model: _name(line) for line in summarize(result).lines}
     page["left_out"] = [{"key": k, "name": names.get(k) or k} for k in page["excluded"]]  # N11.30

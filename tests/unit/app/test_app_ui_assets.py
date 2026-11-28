@@ -4243,6 +4243,93 @@ def test_l1_5_spares_remove_is_the_one_row_delete_style(tmp_path: Path) -> None:
     )
 
 
+def test_g2_spares_shows_the_failure_block_when_its_list_cannot_be_read(tmp_path: Path) -> None:
+    """Plan G2, M148: a failed ``spares`` call was a toast and "Reading the spares list…" for
+    good. Now it is the block; Retry while still broken keeps it and returns the focus."""
+    snaps = _failed_load(
+        tmp_path, ("screens-spares.js",), "#/spares", {"spares": [INTERNAL]}, ("open", "retry")
+    )
+    block = _shows_the_block(snaps, "spares", "Could not read the spares list")
+    assert "Something went wrong inside the app while reading the spares list." in block
+    assert 'href="#/checks">Open Checks</a>' in block
+    assert 'id="failure-copy"' in block
+    assert "Reading the spares list" not in snaps["open"]["html"]
+    assert "psa9" not in snaps["open"]["html"]
+    assert snaps["open"]["toasts"] == []  # the block says it; no toast beside it
+    assert snaps["open"]["focus"] == ["failure"]
+    assert snaps["retried"]["focus"][-1] == "failure-retry"
+    assert snaps["retried"]["live"] == "Still could not read the spares list."
+    assert snaps["retried"]["toasts"] == []
+
+
+def test_g2_spares_once_recovered_shows_the_page_with_the_focus_on_its_heading(
+    tmp_path: Path,
+) -> None:
+    snaps = _failed_load(
+        tmp_path,
+        ("screens-spares.js",),
+        "#/spares",
+        {"spares": [INTERNAL, _M143_SPARES]},
+        ("open", "retry"),
+    )
+    html = snaps["retried"]["html"]
+    assert 'class="failure"' not in html
+    assert "<h1>Spares</h1>" in html
+    assert "The Spare Parts sheet." in html
+    assert snaps["retried"]["focus"] == ["h1"]
+
+
+def test_g2_a_spares_failure_caused_by_an_input_leads_to_its_field(tmp_path: Path) -> None:
+    snaps = _failed_load(tmp_path, ("screens-spares.js",), "#/spares", {"spares": [LOCATED]})
+    block = _block(snaps["open"]["html"])
+    assert 'id="failure-go" data-action="failure-go"' in block
+    assert "Design basis: the DC supply voltage is 0 V. Enter the battery voltage." in block
+
+
+_M148_STOPPED = "The spares list stopped inside the app. Nothing was changed."
+_M148_DETAIL = "psa1: busbar 'x' is not in the library catalogue"
+
+
+def _m148_spares(reason: str, detail: str | None) -> dict[str, Any]:
+    """The ``spares`` reply of a substation with nothing to show, and why."""
+    data = {**_M143_SPARES["data"], "reason": reason, "detail": detail, "lines": []}
+    return {"ok": True, "data": data}
+
+
+def test_an_engine_stop_on_spares_says_so_in_words_and_keeps_the_engines_text(
+    tmp_path: Path,
+) -> None:
+    """M148: as on Checks (polish-v07 N11.14), the sentence in words, then the engine's own
+    text under it, as it often names what to fix; Copy details copies both."""
+    snaps = _m143_load(
+        tmp_path,
+        ("screens-spares.js",),
+        "#/spares",
+        {"spares": [_m148_spares(_M148_STOPPED, _M148_DETAIL)]},
+        ("open", "call:act=sp-copy"),
+    )
+    html = snaps["open"]["html"]
+
+    assert f"<b>Nothing to show.</b> {_M148_STOPPED}<" in html
+    assert "Nothing was changed.." not in html
+    assert f'<div class="small muted">{_M148_DETAIL}</div>' in html
+    assert "The engine stopped" not in html
+    assert '<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>' in html
+    assert 'data-action="sp-copy">Copy details</button>' in html
+    assert snaps["call"]["copied"] == [f"{_M148_STOPPED}\n{_M148_DETAIL}"]
+    assert any("Copied" in t for t in snaps["call"]["toasts"])
+
+
+def test_spares_with_input_errors_still_says_how_many_and_offers_no_copy(tmp_path: Path) -> None:
+    reply = _m148_spares("2 errors in the input files", None)
+    snaps = _failed_load(tmp_path, ("screens-spares.js",), "#/spares", {"spares": [reply]})
+    html = snaps["open"]["html"]
+
+    assert "<b>Nothing to show.</b> 2 errors in the input files.</div>" in html
+    assert "sp-copy" not in html
+    assert 'href="#/checks">Open checks</a>' in html
+
+
 def test_l1_26_checks_build_preview_and_spares_have_no_inline_style() -> None:
     """polish-v07 L1.26: the screens' ``style="..."`` attributes became classes in their own
     section of styles.css (``vf-`` Checks and Build, ``wp-`` Workbook preview, ``spr-``
