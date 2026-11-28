@@ -2,7 +2,6 @@
    on bomgen.app.api (plan M10b). */
 (function () {
   const { esc, S, ACTIONS, SCREENS, badge, banner, tabs, field, input, select, pageHead, dialog, closeDialog, toast, go, $, curProject } = App;
-  const statusIcon = { ok: 'check', bad: 'error', warn: 'warn' };
   const ro = (html) => html.replace('data-dirty="1"', 'readonly').replace('class="input', 'class="ctl input');
   const fail = (err) => toast(err.kind === 'no_backend' ? 'This works in the app, not in a browser.' : err.message, 'error');
   const day = (iso) => (iso ? String(iso).replace('T', ' ').slice(0, 16) : '—');
@@ -11,14 +10,15 @@
   const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 
   /* ---------- the screens' view of a project (the prototype's shape) ---------- */
-  const PROJECTS = { state: 'idle', rows: [], once: false };  // once: the list has been read at least once
+  const PROJECTS = { state: 'idle', rows: [], once: false, n: 0, slow: false };  // once: the list has been read at least once
   function view(row) {
     const active = S.library && row.library && S.library.name === row.library.name ? S.library.version : '';
     return {
       id: row.id, name: row.name, client: row.client || '', path: row.folder, file: row.file, logo: row.project && row.project.logo ? row.project.logo : '',
       library: row.library ? { name: row.library.name, builtWith: row.library.version, active: row.library.local_file ? row.library.version : active || '—', note: row.library.note, uses: row.library.uses, local: row.library.local_file } : { name: '—', builtWith: '—', active: '—' },
-      opened: day(row.changed), status: row.status.level, statusText: row.status.text,
-      substations: row.substations.map((s) => ({ id: s.id, name: s.name, folder: inside(s.file, row.folder), file: s.file, panels: s.panels == null ? '—' : s.panels, changed: day(s.changed), status: s.errors ? 'bad' : 'ok', statusText: s.errors ? `${s.errors} error${s.errors === 1 ? '' : 's'}` : row.status.level === 'bad' ? 'Not checked' : 'Ready', from: '' })),
+      opened: day(row.changed), status: row.status.level, statusText: row.status.text, readiness: row.readiness,
+      substations: row.substations.map((s) => ({ id: s.id, name: s.name, folder: inside(s.file, row.folder), file: s.file, panels: s.panels == null ? '—' : s.panels, changed: day(s.changed), readiness: s.readiness,
+        why: !s.errors && row.status.errors && s.readiness && s.readiness.state === 'blocked' ? `The project has ${count(row.status.errors, 'error')}` : '', from: '' })),
       documents: (row.documents || []).map((d) => ({ key: d.key, sub: d.substation, label: d.title || d.key, docNo: d.doc_no, rev: d.rev, issue: d.issue_date || '', assumed: false, usedBy: '' })),
       defaults: row.defaults ? defaultsRows(row.defaults) : [], raw: row.defaults || null, brands: row.brands || {}, register: row.register || [], layoutAssumed: row.layout_assumed || {},
       vendorLists: row.vendor_lists || [], makes: row.makes || [],
@@ -33,15 +33,38 @@
     { label: 'Spare DC branches per feed', value: d.spares.dc_branches_per_feed, unit: 'per feed' },
     { label: 'Spare AC branches', value: d.spares.ac_branches, unit: '' }
   ];
+  /* plan G9: a list's Status is the readiness Checks gives (docs/ui/states.md 4 and 5.4), in the words of the rail's
+     Build tail: [badge, icon, word]. The count line is the sub-line; a project blocked by its own files says so. */
+  const READY = { blocked: ['bad', 'error', 'Blocked'], do_not_issue: ['bad', 'error', 'Do not issue'], could_not_run: ['bad', 'error', 'Checks could not run'],
+    not_checked: ['plain', 'help', 'Not checked'], partly_checked: ['plain', 'info', 'Partly checked'], ready: ['ok', 'check', 'Ready'], no_substations: ['plain', '', 'No substations'] };
+  const COUNTED = [['errors', 'error', 'errors'], ['failed', 'failed', 'failed'], ['warnings', 'warning', 'warnings'], ['skipped', 'skipped', 'skipped']];
+  const countLine = (c) => COUNTED.filter(([k]) => c && c[k]).map(([k, one, many]) => count(c[k], one, many)).join(' · ');
+  function readyCell(rd, slow, why = '') {
+    if (slow) return '<span class="badge badge--plain"><span class="spinner" aria-hidden="true"></span>Checking…</span>';
+    const [kind, ic, word] = READY[(rd && rd.state) || 'not_checked'], line = why || countLine(rd && rd.counts);
+    return `${badge(kind, word, ic)}${line ? `<span class="cell-sub">${esc(line)}</span>` : ''}`;
+  }
+  /* states.md 4: a list read again shows its old answer, and Checking… once the new one takes more than 300 ms */
+  const slowly = (box) => { const n = ++box.n; box.slow = false; setTimeout(() => { if (n === box.n && box.state === 'loading') { box.slow = true; App.render(); } }, 300); return n; };
   const projects = () => PROJECTS.rows.map(view);
   function loadProjects() {
-    PROJECTS.state = 'loading';
+    PROJECTS.state = 'loading'; slowly(PROJECTS);
     const deleted = Bridge.call('deleted_projects').then((rows) => { DELETED.rows = rows; }).catch(() => { DELETED.rows = []; });
     UPDATE.info = null;  // read again on every visit, so an import or a dismissal never shows a stale banner
     const update = Bridge.call('library_update').then((u) => { UPDATE.info = u; }).catch(() => { UPDATE.info = null; });
     return Promise.all([Bridge.call('list_projects').then((rows) => { PROJECTS.rows = rows; }).catch(fail), deleted, update])
-      .then(() => { PROJECTS.state = 'loaded'; PROJECTS.once = true; App.render(); });
+      .then(() => { PROJECTS.state = 'loaded'; PROJECTS.slow = false; PROJECTS.once = true; App.render(); });
   }
+  /* The Project page reads its substations' readiness again on each visit, as Home does: a save elsewhere changed it. */
+  const PAGE = { state: 'idle', n: 0, slow: false };
+  function rereadProject() {
+    const p = S.project; PAGE.state = 'loading';
+    const n = slowly(PAGE);
+    Bridge.call('open_project', p.file).then((page) => { if (n !== PAGE.n || S.project !== p) return; const sub = S.sub, tab = S.tab.project; S.project = view(page); S.sub = sub; S.tab.project = tab; })
+      .catch(() => { if (n === PAGE.n && S.project === p) p.substations.forEach((s) => { s.readiness = { state: 'could_not_run' }; }); })
+      .then(() => { if (n !== PAGE.n) return; if (PAGE.state === 'loading') PAGE.state = 'loaded'; PAGE.slow = false; App.render(); });
+  }
+  window.addEventListener('hashchange', () => { if (App.route().a !== 'project') PAGE.state = 'idle'; });
   App.onDiskChange(() => {
     if (!S.project || !S.project.file) return null;
     const sub = S.sub;
@@ -49,7 +72,7 @@
   });
   function openProject(file, tab = 'substations') {
     return Bridge.call('open_project', file).then((page) => {
-      S.project = view(page); S.proj = S.project.id; S.sub = null; S.dirty = false;
+      S.project = view(page); S.proj = S.project.id; S.sub = null; S.dirty = false; Object.assign(PAGE, { state: 'loaded', slow: false }); PAGE.n += 1;
       S.tab.project = tab; PROJECTS.state = 'idle'; go(`#/project/${tab}`);
     }).catch(fail);
   }
@@ -94,7 +117,7 @@
         <tbody>${rows.map((r) => `<tr class="clickable" data-action="open-proj" data-id="${esc(r.id)}" data-file="${esc(r.file || '')}" tabindex="0">
           <td><b style="font-weight:500">${esc(r.name)}</b><span class="cell-sub mono">${esc(r.path)}</span></td>
           <td>${esc(r.client || '—')}</td><td class="num">${r.substations.length}</td><td>${esc(r.library.uses || `${r.library.name} ${r.library.builtWith}`)}</td><td>${esc(r.opened)}</td>
-          <td>${badge(r.status, r.statusText, statusIcon[r.status])}</td></tr>`).join('')}</tbody></table>
+          <td>${readyCell(r.readiness, PROJECTS.slow)}</td></tr>`).join('')}</tbody></table>
         <div class="table-foot table-foot--plain"><span>Select a project to open it</span></div></div>`
         : `<div class="empty"><h3>No projects yet</h3><p class="muted">Import a project file from a colleague, or open a folder that holds a <span class="mono">project.yaml</span>.${S.app ? ` New projects go in <span class="mono">${esc(S.app.workspace)}</span>.` : ''}</p></div>`}
     </div>`;
@@ -129,6 +152,7 @@
   /* ---------- Project page ---------- */
   SCREENS.project = () => {
     const p = curProject();
+    if (S.backend === 'yes' && p.real && PAGE.state === 'idle') rereadProject();
     const tabList = [['info', 'Overview'], ['substations', 'Substations', `<span class="count">${p.substations.length}</span>`], ['documents', 'Documents'], ['vendors', 'Vendor lists'], ['share', 'Backup and share']];
     const rb = App.route().b; if (tabList.some(([k]) => k === rb)) S.tab.project = rb;
     const t = S.tab.project;
@@ -229,7 +253,7 @@
     <div class="table-wrap"><table class="table table--comfort"><thead><tr><th>Substation</th><th class="num">Panels</th><th>Last changed</th><th>Status</th><th style="width:430px"><span class="sr-only">Actions</span></th></tr></thead>
       <tbody>${p.substations.map((s) => `<tr class="clickable" tabindex="0" data-action="open-sub" data-id="${esc(s.id)}">
         <td><b style="font-weight:500">${esc(s.name)}</b><span class="cell-sub mono">${esc(s.folder)}</span>${s.from ? `<span class="cell-sub">Created from ${esc(s.from)}</span>` : ''}</td>
-        <td class="num">${esc(s.panels)}</td><td>${esc(s.changed)}</td><td>${badge(s.status, s.statusText, statusIcon[s.status])}</td>
+        <td class="num">${esc(s.panels)}</td><td>${esc(s.changed)}</td><td>${readyCell(s.readiness, PAGE.slow, s.why)}</td>
         <td><div class="row-actions"><button class="btn btn--secondary btn--sm" data-action="open-sub" data-id="${esc(s.id)}">Open</button><button class="btn btn--ghost btn--sm" data-action="new-substation" data-from="${esc(s.id)}">${icon('copy')}Create from this…</button><button class="btn btn--ghost btn--sm" data-action="rename-substation" data-id="${esc(s.id)}">Rename…</button><button class="btn btn--ghost btn--sm" data-action="delete-substation" data-id="${esc(s.id)}">${icon('trash')}Delete…</button></div></td></tr>`).join('')}</tbody></table>
       <div class="table-foot"><span>${count(p.substations.length, 'substation')}</span></div></div>`;
   ACTIONS['open-sub'] = (el, e) => { if (e && e.target.closest('button') && e.target.closest('button') !== el) return; S.sub = el.dataset.id; S.dirty = false; go('#/panels'); };

@@ -2534,6 +2534,158 @@ def test_home_and_project_say_which_library_a_project_uses_in_words() -> None:
     assert ".home-banner {" in css
 
 
+# -- plan G9: the Home and Project lists say the readiness Checks gives (states.md 4, 5.4) --
+
+
+def _g9l_ready(state: str, **counts: int) -> dict[str, Any]:
+    zero = {"errors": 0, "failed": 0, "warnings": 0, "skipped": 0}
+    return {"state": state, "counts": {**zero, **counts}}
+
+
+def _g9l_sub(sid: str, readiness: dict[str, Any] | None, errors: int = 0) -> dict[str, Any]:
+    return {
+        "id": sid,
+        "name": sid.upper(),
+        "file": f"C:/p/substations/{sid}/substation.yaml",
+        "panels": 2,
+        "changed": None,
+        "errors": errors,
+        "readiness": readiness,
+    }
+
+
+def _g9l_project(
+    name: str, readiness: dict[str, Any], subs: list[dict[str, Any]], errors: int = 0
+) -> dict[str, Any]:
+    """A list_projects row, or the open_project page (with `subs`), as Python sends it."""
+    level, text = ("bad", f"{errors} errors") if errors else ("ok", "No errors")
+    return {
+        "id": name,
+        "name": name,
+        "client": None,
+        "folder": "C:/p",
+        "file": "C:/p/project.yaml",
+        "changed": None,
+        "library": {
+            "name": "psa-devices",
+            "version": "1.27.0",
+            "local_file": False,
+            "note": None,
+            "uses": None,
+        },
+        "status": {"level": level, "text": text, "errors": errors},
+        "substations": subs,
+        "readiness": readiness,
+    }
+
+
+def _g9l_status_cells(html: str, column: int) -> list[dict[str, str]]:
+    """Each table row's Status cell (the `column`th cell): badge kind, word, icon, sub-line."""
+    cells = []
+    for row in re.findall(r'<tr class="clickable"[^>]*>(.*?)</tr>', html, re.S):
+        cell = re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)[column]
+        badge = re.search(
+            r'<span class="badge badge--(\w+)">(.*?)</span>(?=<span class="cell-sub">|$)',
+            cell,
+            re.S,
+        )
+        assert badge, cell
+        sub = re.search(r'<span class="cell-sub">(.*?)</span>', cell)
+        cells.append(
+            {
+                "kind": badge.group(1),
+                "word": re.sub(r"<[^>]+>", "", badge.group(2)),
+                "html": badge.group(2),
+                "sub": sub.group(1) if sub else "",
+            }
+        )
+    return cells
+
+
+def test_g9_home_shows_each_projects_readiness_and_its_count_line(tmp_path: Path) -> None:
+    """States.md 5.4: the project's readiness as a state badge, the count line as the sub-line;
+    "Library out of date" is no longer a status."""
+    rows = [
+        _g9l_project("A", _g9l_ready("blocked", errors=2, warnings=1), []),
+        _g9l_project("B", _g9l_ready("do_not_issue", failed=3), []),
+        _g9l_project("C", {"state": "could_not_run", "counts": None}, []),
+        _g9l_project("D", _g9l_ready("partly_checked", skipped=1), []),
+        _g9l_project("E", _g9l_ready("ready", warnings=2), []),
+        _g9l_project("F", {"state": "no_substations", "counts": None}, []),
+    ]
+    snaps = _failed_load(
+        tmp_path,
+        ("screens-projects.js",),
+        "#/home",
+        {
+            "list_projects": [{"ok": True, "data": rows}],
+            "deleted_projects": [{"ok": True, "data": []}],
+        },
+    )
+
+    cells = _g9l_status_cells(snaps["open"]["html"], 5)
+
+    assert [(c["kind"], c["word"], c["sub"]) for c in cells] == [
+        ("bad", "Blocked", "2 errors · 1 warning"),
+        ("bad", "Do not issue", "3 failed"),
+        ("bad", "Checks could not run", ""),
+        ("plain", "Partly checked", "1 skipped"),
+        ("ok", "Ready", "2 warnings"),
+        ("plain", "No substations", ""),
+    ]
+    icons = [_g9_icon(i) for i in ("error", "error", "error", "info", "check")]
+    assert all(i in c["html"] for i, c in zip(icons, cells, strict=False))
+    assert "Library out of date" not in (UI_DIR / "screens-projects.js").read_text("utf-8")
+
+
+def test_g9_project_substations_show_their_readiness_read_again_on_each_visit(
+    tmp_path: Path,
+) -> None:
+    """States.md 5.4: each substation's readiness; one Checks has not answered reads Not checked;
+    a substation blocked by the project's files says so. Visiting the page reads them again, and
+    an answer that takes more than 300 ms shows Checking… (states.md 4)."""
+    subs = [  # the project has 3 errors: 1 in gis01's files, 2 in its own
+        _g9l_sub("gis01", _g9l_ready("blocked", errors=3), errors=1),
+        _g9l_sub("gis02", _g9l_ready("blocked", errors=2)),
+    ]
+    page = _g9l_project("Demo", _g9l_ready("blocked", errors=3), subs, errors=3)
+    snaps = _failed_load(
+        tmp_path,
+        ("screens-projects.js",),
+        "#/project/substations",
+        {"open_project": [{"ok": True, "data": page, "delay": 1500}]},
+        ("open", "wait:400", "wait:1500"),  # a tick can take 150 ms on Windows
+    )
+
+    before = _g9l_status_cells(snaps["open"]["html"], 3)
+    slow = _g9l_status_cells(snaps["wait"]["html"], 3)
+    after = _g9l_status_cells(snaps["wait-last"]["html"], 3)
+
+    assert [(c["word"], c["sub"]) for c in before] == [("Not checked", "")]
+    assert _g9_icon("help") in before[0]["html"]
+    assert [c["word"] for c in slow] == ["Checking…"]
+    assert '<span class="spinner" aria-hidden="true"></span>' in slow[0]["html"]
+    assert [(c["kind"], c["word"], c["sub"]) for c in after] == [
+        ("bad", "Blocked", "3 errors"),
+        ("bad", "Blocked", "The project has 3 errors"),
+    ]
+
+
+def test_g9_a_list_says_a_state_in_the_rails_words() -> None:
+    """States.md 5.4: "Both lists use the same badge as the rail's Build tail"."""
+    ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    js = (UI_DIR / "screens-projects.js").read_text(encoding="utf-8")
+    rail = dict(re.findall(r"(\w+): \['(?:\w*)', '([^']+)', '\w*'\]", ui))
+    lists = dict(re.findall(r"(\w+): \['\w+', '\w*', '([^']+)'\]", js))
+
+    assert rail.keys() - {"checking"} <= lists.keys()
+    assert all(lists[state] == word for state, word in rail.items() if state != "checking")
+    assert lists["no_substations"] == "No substations"
+    assert "slowly(PROJECTS)" in js  # Home's re-read on each visit says Checking… as well
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    assert ".badge .spinner { width: 12px; height: 12px; }" in css  # the badge's icon size
+
+
 def test_a_link_with_no_library_sfp_is_flagged_on_its_parts_row() -> None:
     """M46: the Parts row warns, and Where to fix lands on the link field."""
     js = PARTS.read_text(encoding="utf-8")
