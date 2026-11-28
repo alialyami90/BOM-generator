@@ -13,7 +13,7 @@ A milestone with several modules may group them in a subfolder,
 | `test_schema.py` | M1 | JSON Schema export, and that `schemas/` matches the models |
 | `test_build.py` | M7 | the shared build sequence `bomgen build` and the app call: workbook name, the workbook and its check report, `--no-checks`, comparison with a previous issue |
 | `test_cli.py` | M1, M7 | `bomgen validate`, `bomgen build` (input problems, unknown substation), `bomgen schema`, `--version`, UTF-8 output on a Windows console |
-| `test_device_db.py` | device DB | `data/device-db/` covers every example-library part both ways, cites sources, gives two alternative brands with low/mid/high parts, repeats no library fields |
+| `test_device_db.py` | device DB | `data/device-db/` covers every example-library part both ways, cites sources, gives two alternative brands with low/mid/high parts, repeats no library fields; the plan M102 and M104 records follow their own looser rules (Q112) |
 | `library_store/test_library_manifest.py`, `test_library_package.py` | M8 | `.bomlib` manifest and versions; packing, checksums, tampered or mismatched packages rejected |
 | `library_store/test_library_store.py`, `test_library_diff.py` | M8 | per-user store: install, activate, downgrade refusal, rollback, safe failed imports; part diff |
 | `library_store/test_library_service.py`, `test_library_cli.py`, `test_library_wiring.py` | M8 | `bomgen library` commands and their wiring into `bomgen`, schema validation on pack and import |
@@ -118,6 +118,7 @@ A milestone with several modules may group them in a subfolder,
 | `app/test_app_add_a_device.py` | M91 | Add a device offers each default row's role (time server while there is none, workstations, KVM, console, annunciator), then the categories, never a sized switch; an added row is the set-up card's row in the file; an added workstation's tag takes its role's OWS, EWS or SRV; A and B only where the row offers it |
 | `test_mcb_rating_not_in_set.py` | M106 | an MCB rating the catalogue set lacks (main MCB, DC and AC spares, a housekeeping branch), in a panel file or the generated panels' shared or own options: refused by `bomgen validate` and the panel editor's field check, one located line from `bomgen build`, and a file that holds one still opens in the panel editor with the message on the field |
 | `app/test_app_design_basis_fields.py` | M123 | the spares policy and the cord lengths on Settings › Design basis (G18): each field set, changed and cleared back to the default byte for byte; the defaults an empty field shows; a bad percentage or length refused in words before anything is written |
+| `test_housekeeping_role_not_in_library.py` | M124 | a heater, hygrostat or supplied smoke detector the library has no part for, asked for in a panel file, a mirror or the generated panels' shared or own options: refused by `bomgen validate` and the panel editor's field check with "This library has no … part", one located line from `bomgen build`, a file that asks still opens in the panel editor with the message on the field; with a library that has the parts, each can be chosen and builds |
 
 `builders.py`, `engine/engine_factories.py`, `project_store/project_builders.py`
 and `writer/writer_helpers.py` hold the small builders those tests share.
