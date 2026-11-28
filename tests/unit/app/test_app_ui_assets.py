@@ -1318,9 +1318,119 @@ def test_checks_leads_a_design_basis_item_to_its_field() -> None:
     """Plan M54: the Design basis group and its Go to the field button."""
     verify = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
     assert "design_basis: 'Design basis'" in verify
-    assert 'data-action="checks-field" data-loc="${esc(i.values.field)}">Go to the field' in verify
+    label = "${i.status === 'skipped' ? 'Go to Design basis' : 'Go to the field'}</button>"
+    assert f'data-loc="${{esc(i.values.field)}}">{label}' in verify
     ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
     assert "hash: '#/settings/basis', focus: id(`st-db_${f}`)" in ui
+
+
+def _rail_tails(verify: dict[str, Any] | None) -> dict[str, str]:
+    """Runs ui.js's Checks and Build rail tails in node on the last checks ``verify``."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    lines = (UI_DIR / "ui.js").read_text(encoding="utf-8").splitlines()
+    tails = [
+        line for line in lines if line.lstrip().startswith(("const buildTail", "const checksTail"))
+    ]
+    script = (
+        "const icon = (n) => `[${n}]`;\n"
+        f"const v = {json.dumps(verify)};\n" + "\n".join(tails) + "\n"
+        "console.log(JSON.stringify({ build: buildTail, checks: checksTail }));"
+    )
+    run = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True)
+    return json.loads(run.stdout)  # type: ignore[no-any-return]
+
+
+def test_g13_a_skipped_check_makes_the_rail_read_partly_checked_not_ready() -> None:
+    """docs/ui/states.md 5.2: Build reads Partly checked and Checks "N skipped", not Clear."""
+    skipped = {"errors": 0, "warnings": 0, "failed": False, "skipped": 1}
+    assert _rail_tails(skipped) == {"build": "[info]Partly checked", "checks": "[info]1 skipped"}
+    clear = {"errors": 0, "warnings": 0, "failed": False, "skipped": 0}
+    assert _rail_tails(clear) == {"build": "[check]Ready", "checks": "[check]Clear"}
+    blocked = {"errors": 2, "warnings": 0, "failed": False, "skipped": 1}
+    assert _rail_tails(blocked) == {"build": "[error]Blocked", "checks": "[error]2 errors"}
+
+
+def test_g13_checks_draws_a_skipped_check_with_the_skipped_badge() -> None:
+    """docs/ui/states.md 2: Skipped is the plain badge with the info icon."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    ui = (UI_DIR / "ui.js").read_text(encoding="utf-8").splitlines()
+    js = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8").splitlines()
+    wanted = (
+        "  const esc = ",
+        "  const badge = ",
+        "  const STATUS = ",
+        "  STATUS.",
+        "  const status = ",
+    )
+    script = (
+        "const icon = (n) => `[${n}]`;\n"
+        + "\n".join(line for line in (*ui, *js) if line.startswith(wanted))
+        + "\nconsole.log(status('skipped'));"
+    )
+    run = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True)
+    assert run.stdout.strip() == '<span class="badge badge--plain">[info]Skipped</span>'
+
+
+SKIPPED_ITEM = {
+    "check": "design_basis",
+    "status": "skipped",
+    "panel_id": None,
+    "subject": "Design basis",
+    "message": "Design basis not stated: 4 checks skipped",
+    "values": {"field": "design_basis.dc_voltage_v", "skipped": 4},
+}
+
+
+def _verify_js(call: str) -> Any:
+    """Runs Checks' helpers, ``engineTable`` and ``summarize`` from screens-verify.js in node
+    and prints ``call``."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    ui = (UI_DIR / "ui.js").read_text(encoding="utf-8").splitlines()
+    js = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
+    names = ("esc", "badge", "plural", "STATUS", "status", "open", "reasonable", "goto")
+    starts = (*(f"  const {name} = " for name in names), "  STATUS.")
+    helpers = [line for line in (*ui, *js.splitlines()) if line.startswith(starts)]
+    table = js[js.index("  function engineTable(") : js.index("  /* ADR 0036: an acceptance")]
+    summarize = js[js.index("  function summarize() {") : js.index("  const waiting = ")]
+    script = (
+        "const icon = (n) => `[${n}]`, CHECKS = { design_basis: 'Design basis' };\n"
+        + "\n".join(helpers)
+        + f"\n{table}\n{summarize}\n"
+        + f"console.log(JSON.stringify({call}));"
+    )
+    run = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True)
+    return json.loads(run.stdout)
+
+
+def test_g13_a_skipped_only_group_is_listed_as_skipped_with_go_to_design_basis() -> None:
+    """docs/ui/states.md 5.1 and 6.3: not folded under a Pass band."""
+    html = _verify_js(f"engineTable([{json.dumps(SKIPPED_ITEM)}])")
+    assert "Pass" not in html
+    assert html.count('<span class="badge badge--plain">[info]Skipped</span>') == 2  # band, row
+    assert 'data-loc="design_basis.dc_voltage_v">Go to Design basis</button>' in html
+
+
+def test_g13_the_rail_counts_the_skipped_checks() -> None:
+    passed = {**SKIPPED_ITEM, "status": "pass", "check": "dc_main"}
+    data = {"problems": [], "engine": {"failed": False, "items": [SKIPPED_ITEM, passed]}}
+    verify = _verify_js(
+        f"(cache = {{ checks: {{ data: {json.dumps(data)} }} }}, "
+        "S = { project: { file: 'p' }, sub: 's' }, summarize(), S.verify)"
+    )
+    assert verify == {"key": "p#s", "errors": 0, "warnings": 0, "failed": False, "skipped": 1}
+
+
+def test_g13_builds_result_list_draws_a_skipped_check_with_the_info_icon(tmp_path: Path) -> None:
+    result = _built(0)
+    result["checks"]["items"] = [SKIPPED_ITEM]
+    html = _build_js(result, tmp_path)["html"]
+    assert '<li class=""><i data-icon="info"></i><span>design_basis · Design basis:' in html
 
 
 def test_spares_page_and_preview_tab() -> None:

@@ -80,8 +80,7 @@ def check_report(loaded: LoadedSubstation, result: BuildResult) -> CheckReport:
     on_bom = bom_parts(tables)
     items += part_state_checks(on_bom, loaded.library)
     basis = loaded.substation.design_basis
-    if basis is not None:
-        items += design_basis_checks(picked_parts(loaded), loaded.library, basis)
+    items += design_basis_checks(picked_parts(loaded), loaded.library, basis)
     avl = loaded.project.vendor_list(basis.vendor_list) if basis is not None else None
     if avl is not None:
         choice = merge_defaults(
@@ -739,12 +738,60 @@ def _basis_item(status: CheckStatus, subject: str, message: str, field: str) -> 
     )
 
 
+# The design basis checks a field not stated skips (plan G13): each check's name as
+# docs/ui/states.md 6.3 writes it, the fields it needs, and their label on Design basis.
+SKIPPABLE = (
+    ("Purdue scope", ("purdue_scope",), "Purdue scope"),
+    ("time sync", ("time_sync",), "time synchronisation"),
+    ("vendor list", ("vendor_list",), "vendor list"),
+    ("supply voltage", ("dc_voltage_v", "ac_voltage_v"), "DC and AC supply voltage"),
+)
+BASIS_FIELD_ORDER = ("dc_voltage_v", "ac_voltage_v", "time_sync", "purdue_scope", "vendor_list")
+
+
+def _and(words: Sequence[str]) -> str:
+    return " and ".join((", ".join(words[:-1]), words[-1])) if len(words) > 1 else words[0]
+
+
+def _skipped_item(basis: DesignBasis | None) -> CheckItem | None:
+    """One Skipped item for the design basis checks that cannot run, or None."""
+    stated = basis or DesignBasis()
+    missing = [s for s in SKIPPABLE if all(getattr(stated, f) is None for f in s[1])]
+    if not missing:
+        return None
+    n = len(missing)
+    names = ", ".join(name for name, _, _ in missing)
+    if basis is None:
+        message = (
+            f"Design basis not stated: {n} checks skipped ({names}). "
+            "State the design basis to run them"
+        )
+    else:
+        labels = _and([label for _, _, label in missing])
+        them = "them" if n > 1 else "it"
+        message = (
+            f"{labels[0].upper()}{labels[1:]} not stated: {n} check{'s' if n > 1 else ''} "
+            f"skipped. State {them} under Design basis to run {them}"
+        )
+    first = next(f for f in BASIS_FIELD_ORDER if any(f in s[1] for s in missing))
+    return CheckItem(
+        check="design_basis",
+        status=CheckStatus.SKIPPED,
+        subject="Design basis",
+        message=message,
+        values={"field": f"design_basis.{first}", "skipped": n, "checks": names},
+    )
+
+
 def design_basis_checks(
-    part_ids: Iterable[str], library: Library, basis: DesignBasis
+    part_ids: Iterable[str], library: Library, basis: DesignBasis | None
 ) -> list[CheckItem]:
     """The picked parts against the design basis (ADR 0031, plan M54): a DC part rated
     outside its voltage fails; an AC part at another voltage, a level out of the Purdue
-    scope, a GPS clock without time sync, and EXT devices without a firewall warn."""
+    scope, a GPS clock without time sync, and EXT devices without a firewall warn. The
+    checks a field not stated leaves out are one Skipped item (plan G13)."""
+    skipped = _skipped_item(basis)
+    basis = basis or DesignBasis()
     parts = [p for i in sorted(set(part_ids)) if (p := library.get(i)) is not None]
     items = []
     dc = basis.dc_voltage_v
@@ -780,10 +827,11 @@ def design_basis_checks(
             if part.category is Category.GPS_CLOCK:
                 message = f"{part.part_id} is a GPS clock, but the design basis has no time sync"
                 items.append(_basis_item(CheckStatus.WARN, part.part_id, message, "time_sync"))
-    if not items:
+    ran = skipped is None or skipped.values["skipped"] != len(SKIPPABLE)
+    if not items and ran:
         message = "the parts match the design basis"
         items.append(_basis_item(CheckStatus.PASS, "Design basis", message, "dc_voltage_v"))
-    return items
+    return [*items, *([skipped] if skipped else [])]
 
 
 def picked_parts(loaded: LoadedSubstation) -> set[str]:
@@ -829,9 +877,10 @@ def render_text(report: CheckReport) -> str:
         if accepted
         else f"{warnings} warnings"
     )
+    skipped = report.count(CheckStatus.SKIPPED)  # plan G13; left out at 0, as before
     lines.append(
         f"{report.count(CheckStatus.FAIL)} failed, {warned}, "
-        f"{report.count(CheckStatus.PASS)} passed"
+        f"{f'{skipped} skipped, ' if skipped else ''}{report.count(CheckStatus.PASS)} passed"
     )
     return "\n".join(lines) + "\n"
 

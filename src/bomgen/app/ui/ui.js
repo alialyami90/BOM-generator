@@ -149,8 +149,8 @@
     const unknown = () => { const sp = App.sub && App.sub.peek(); return sp && sp.parts ? sp.parts.rows.filter((x) => x.part_id && !x.known).length : 0; };
     const partsTail = !ns ? '' : noParts() ? `${icon('warn')}Not set up` : unknown() ? `${icon('error')}${unknown()} ${unknown() === 1 ? 'error' : 'errors'}` : '';
     const v = ns && S.verify && S.verify.key === `${S.project.file}#${S.sub}` ? S.verify : null;  // the last checks of the open substation
-    const buildTail = v ? (v.errors ? `${icon('error')}Blocked` : `${icon('check')}Ready`) : '';
-    const checksTail = v ? (v.errors ? `${icon('error')}${v.errors} ${v.errors === 1 ? 'error' : 'errors'}` : v.failed ? `${icon('error')}Failed` : `${icon('check')}Clear`) : '';
+    const buildTail = v ? (v.errors ? `${icon('error')}Blocked` : v.skipped ? `${icon('info')}Partly checked` : `${icon('check')}Ready`) : '';  // plan G13: a skipped check is never Ready
+    const checksTail = v ? (v.errors ? `${icon('error')}${v.errors} ${v.errors === 1 ? 'error' : 'errors'}` : v.failed ? `${icon('error')}Failed` : v.skipped ? `${icon('info')}${v.skipped} skipped` : `${icon('check')}Clear`) : '';
     const bad = !!v && (v.errors > 0 || v.failed);
     const projTail = !np ? '' : p.status === 'bad' ? `${icon('error')}${p.statusText}` : p.status === 'warn' ? `${icon('warn')}1` : `${icon('check')}`;
     const switcher = np ? `<div class="nav-switch"><label class="sr-only" for="sub-switch">Substation</label><select class="select" id="sub-switch" data-action="sub-switch">${S.sub ? '' : '<option value="">Choose a substation…</option>'}${p.substations.map((x) => `<option value="${x.id}" ${x.id === S.sub ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : '';
@@ -167,9 +167,9 @@
       ${navItem('#/loose', 'pkg', 'Loose material', App.looseCount && App.looseCount() != null ? String(App.looseCount()) : '', '', !ns, r === 'loose')}
       ${navItem('#/spares', 'shield', 'Spares', '', '', !ns, r === 'spares')}
       <div class="nav-group">Verify and issue</div>
-      ${navItem('#/checks', 'checks', 'Checks', checksTail, bad ? 'bad' : 'ok', !ns, r === 'checks')}
+      ${navItem('#/checks', 'checks', 'Checks', checksTail, bad ? 'bad' : v && v.skipped ? '' : 'ok', !ns, r === 'checks')}
       ${navItem('#/preview', 'preview', 'Workbook preview', '', '', !ns, r === 'preview')}
-      ${navItem('#/build', 'build', 'Build', buildTail, v && v.errors ? 'bad' : 'ok', !ns, r === 'build')}` : ''}
+      ${navItem('#/build', 'build', 'Build', buildTail, v && v.errors ? 'bad' : v && v.skipped ? '' : 'ok', !ns, r === 'build')}` : ''}
       <div class="nav-foot">App ${S.app ? esc(S.app.version) : ''}<br>Works offline. Nothing leaves this PC.</div>`;
   }
   const saveState = () => (unsaved() ? `<span class="warn">${icon('warn')} Unsaved changes</span>` : '');

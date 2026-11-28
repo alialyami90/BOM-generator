@@ -93,7 +93,7 @@ def _preview(
             )
         )
     for item in check_report(target, result).items:
-        if item.status is CheckStatus.PASS:
+        if item.status in (CheckStatus.PASS, CheckStatus.SKIPPED):  # ADR 0044
             continue
         issues.append(
             PreviewIssue(

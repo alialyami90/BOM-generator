@@ -21,6 +21,7 @@
     sfp_choice: 'SFP choices in use'
   };
   const STATUS = { pass: ['ok', 'Pass', 'check'], warn: ['warn', 'Flag', 'warn'], fail: ['bad', 'Fail', 'error'] };
+  STATUS.skipped = ['plain', 'Skipped', 'info'];  // plan G13, docs/ui/states.md 2: a check that could not run
   const status = (s) => badge(...STATUS[s]);
   const open = (i) => i.status === 'warn' && !i.accepted;  // ADR 0036: an accepted warning is not open
   /* ADR 0040: a risky override warns until it has a reason; the reason is edited where the override is listed. */
@@ -48,7 +49,7 @@
     if (!problems) return;
     S.verify = { key: `${S.project.file}#${S.sub}`, errors: problems.filter((p) => p.level === 'error').length,
       warnings: problems.filter((p) => p.level === 'warning').length + (c ? c.engine.items.filter(open).length : 0),
-      failed: !!(c && c.engine.failed) };
+      failed: !!(c && c.engine.failed), skipped: c ? c.engine.items.filter((i) => i.status === 'skipped').length : 0 };
   }
   const waiting = (title, c, lede) => `<div class="page">${pageHead(title, c && c.error ? esc(c.error.message) : lede)}</div>`;
 
@@ -85,7 +86,7 @@
   function engineTable(items) {
     if (!items.length) return '<p class="muted">The engine has nothing to check in this substation yet.</p>';
     const groups = [...new Set(items.map((i) => i.check))];
-    const worst = (list) => (list.some((i) => i.status === 'fail') ? 'fail' : list.some((i) => i.status === 'warn') ? 'warn' : 'pass');
+    const worst = (list) => (list.some((i) => i.status === 'fail') ? 'fail' : list.some((i) => i.status === 'warn') ? 'warn' : list.some((i) => i.status === 'skipped') ? 'skipped' : 'pass');
     return `<div class="table-wrap" style="margin-top:var(--space-3)"><table class="table"><thead><tr><th>Check</th><th style="width:110px">Panel</th><th style="width:110px">Result</th><th>Detail</th><th style="width:110px"><span class="sr-only">Action</span></th></tr></thead><tbody>
       ${groups.map((g) => { const list = items.filter((i) => i.check === g), all = worst(list) === 'pass';  // groups that all pass stay folded into their header
         return `<tr class="band"><td colspan="2">${esc(CHECKS[g] || g)}</td><td>${status(worst(list))}</td><td class="muted small" colspan="2">${plural(list.length, 'item')}${all ? '' : ` · ${list.filter((i) => i.status === 'fail' || open(i)).length} to read`}</td></tr>
@@ -128,7 +129,7 @@
   ACTIONS['checks-unaccept'] = (el) => Bridge.call('remove_acceptance', S.project.file, S.sub, +el.dataset.i)
     .then((page) => { rechecked(page); toast('Acceptance removed', 'trash'); }).catch((e) => toast(e.message, 'error'));
   /* Plan M54: a design basis item leads to its field on Settings › Design basis. */
-  const goto = (i) => (i.values && i.values.field ? ` <button class="btn btn--secondary btn--sm" data-action="checks-field" data-loc="${esc(i.values.field)}">Go to the field</button>` : '');
+  const goto = (i) => (i.values && i.values.field ? ` <button class="btn btn--secondary btn--sm" data-action="checks-field" data-loc="${esc(i.values.field)}">${i.status === 'skipped' ? 'Go to Design basis' : 'Go to the field'}</button>` : '');
   ACTIONS['checks-field'] = (el) => { App.fix({ file: 'substation.yaml', location: el.dataset.loc }); };
   ACTIONS['checks-level'] = (el) => { level = el.dataset.v; App.render(); };
   ACTIONS['checks-rerun'] = () => { running = true; reload('checks'); reload('target'); App.render(); };
@@ -180,7 +181,7 @@
     const toRead = failed ? notPass.filter((i) => i.status !== 'fail') : notPass;  // the failures are listed under the banner
     const changes = r.revisions ? r.revisions.changes.length : null;
     const facts = `<div class="small muted">${kb(r.size)} · ${plural(r.sheets.length, 'sheet')}${changes !== null ? ` · ${plural(changes, 'change')} marked since the previous issue` : ''}</div>`;
-    const line = (i) => `<li class="${i.status === 'fail' ? 'bad' : ''}">${icon(i.status === 'fail' ? 'error' : 'warn')}<span>${esc(CHECKS[i.check] || i.check)}${i.subject ? ` · ${esc(i.subject)}` : ''}${i.panel_id ? ` · <span class="mono">${esc(i.panel_id)}</span>` : ''}: ${esc(i.message)}</span></li>`;
+    const line = (i) => `<li class="${i.status === 'fail' ? 'bad' : ''}">${icon(i.status === 'fail' ? 'error' : i.status === 'skipped' ? 'info' : 'warn')}<span>${esc(CHECKS[i.check] || i.check)}${i.subject ? ` · ${esc(i.subject)}` : ''}${i.panel_id ? ` · <span class="mono">${esc(i.panel_id)}</span>` : ''}: ${esc(i.message)}</span></li>`;
     const head = failed
       ? `${banner('bad', `<b>Written with ${plural(failed, 'failed check')}. Do not issue.</b>${r.not_issued ? ` ${esc(r.not_issued)}` : ''} It was not opened because checks failed.${facts}`,
         '<div class="row row--nowrap"><button class="btn btn--secondary btn--sm" data-action="build-show">Show in folder</button><button class="btn btn--secondary btn--sm" data-action="build-open">Open workbook</button></div>')}

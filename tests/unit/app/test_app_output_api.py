@@ -69,7 +69,7 @@ def test_checks_on_a_clean_substation_run_the_engine_checks(app: api.Api, projec
     items = page["engine"]["items"]
     assert items
     assert {"check", "status", "panel_id", "subject", "message", "values"} <= set(items[0])
-    assert {i["status"] for i in items} <= {"pass", "warn", "fail"}
+    assert {i["status"] for i in items} <= {"pass", "warn", "fail", "skipped"}
     assert page["engine"]["failed"] is any(i["status"] == "fail" for i in items)
 
 

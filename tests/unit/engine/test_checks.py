@@ -827,6 +827,12 @@ def _basis(**fields: Any) -> Any:
     return DesignBasis.model_validate(fields)
 
 
+def ran(items: list[CheckItem]) -> list[CheckItem]:
+    """The design basis items of the checks that ran; the fields a test leaves unstated
+    add a Skipped item (plan G13)."""
+    return [i for i in items if i.status is not CheckStatus.SKIPPED]
+
+
 def _basis_lib() -> Any:
     return library(
         switch("L2", "L2", input_v_min=88, input_v_max=150),
@@ -848,7 +854,7 @@ def _basis_lib() -> Any:
 def test_dc_part_whose_input_range_excludes_the_design_basis_voltage_fails() -> None:
     from bomgen.checks import design_basis_checks
 
-    items = design_basis_checks({"L2", "L1"}, _basis_lib(), _basis(dc_voltage_v=220))
+    items = ran(design_basis_checks({"L2", "L1"}, _basis_lib(), _basis(dc_voltage_v=220)))
     assert [(i.check, i.status, i.subject) for i in items] == [
         ("design_basis", CheckStatus.FAIL, "L2")
     ]
@@ -859,7 +865,7 @@ def test_dc_part_whose_input_range_excludes_the_design_basis_voltage_fails() -> 
 def test_ac_part_at_another_voltage_than_the_design_basis_warns() -> None:
     from bomgen.checks import design_basis_checks
 
-    items = design_basis_checks({"WS"}, _basis_lib(), _basis(ac_voltage_v=120))
+    items = ran(design_basis_checks({"WS"}, _basis_lib(), _basis(ac_voltage_v=120)))
     assert [(i.status, i.subject) for i in items] == [(CheckStatus.WARN, "WS")]
     assert items[0].values["field"] == "design_basis.ac_voltage_v"
 
@@ -867,7 +873,7 @@ def test_ac_part_at_another_voltage_than_the_design_basis_warns() -> None:
 def test_purdue_level_out_of_the_scope_warns() -> None:
     from bomgen.checks import design_basis_checks
 
-    items = design_basis_checks({"L2", "L1"}, _basis_lib(), _basis(purdue_scope=["L2"]))
+    items = ran(design_basis_checks({"L2", "L1"}, _basis_lib(), _basis(purdue_scope=["L2"])))
     assert [(i.status, i.subject) for i in items] == [(CheckStatus.WARN, "L1")]
     assert "L1" in items[0].message
     assert items[0].values["field"] == "design_basis.purdue_scope"
@@ -876,7 +882,7 @@ def test_purdue_level_out_of_the_scope_warns() -> None:
 def test_gps_clock_with_no_time_sync_warns() -> None:
     from bomgen.checks import design_basis_checks
 
-    items = design_basis_checks({"GPS"}, _basis_lib(), _basis(time_sync="none"))
+    items = ran(design_basis_checks({"GPS"}, _basis_lib(), _basis(time_sync="none")))
     assert [(i.status, i.subject) for i in items] == [(CheckStatus.WARN, "GPS")]
     assert items[0].values["field"] == "design_basis.time_sync"
 
@@ -885,12 +891,12 @@ def test_ext_devices_without_a_firewall_warn() -> None:
     from bomgen.checks import design_basis_checks
 
     scope = ["L1", "L2", "EXT"]
-    items = design_basis_checks({"EXT"}, _basis_lib(), _basis(purdue_scope=scope))
+    items = ran(design_basis_checks({"EXT"}, _basis_lib(), _basis(purdue_scope=scope)))
     assert [(i.status, i.subject) for i in items] == [(CheckStatus.WARN, "EXT")]
     assert "firewall" in items[0].message
     assert not [
         i
-        for i in design_basis_checks({"EXT", "FW"}, _basis_lib(), _basis(purdue_scope=scope))
+        for i in ran(design_basis_checks({"EXT", "FW"}, _basis_lib(), _basis(purdue_scope=scope)))
         if i.status is not CheckStatus.PASS
     ]
 
@@ -900,7 +906,91 @@ def test_a_substation_matching_its_design_basis_passes_once() -> None:
 
     basis = _basis(dc_voltage_v=125, ac_voltage_v=230, purdue_scope=["L1", "L2", "EXT"])
     items = design_basis_checks({"L2", "L1", "EXT", "FW", "WS"}, _basis_lib(), basis)
-    assert [(i.check, i.status) for i in items] == [("design_basis", CheckStatus.PASS)]
+    assert [(i.check, i.status) for i in items] == [
+        ("design_basis", CheckStatus.PASS),
+        ("design_basis", CheckStatus.SKIPPED),  # no time sync, no vendor list
+    ]
+
+
+# Plan G13, docs/ui/states.md 6.3: a check that cannot run says so; it is not a pass.
+
+
+def test_g13_with_no_design_basis_one_item_says_its_4_checks_were_skipped() -> None:
+    from bomgen.checks import design_basis_checks
+
+    (item,) = design_basis_checks({"L2", "GPS", "WS"}, _basis_lib(), None)
+    assert (item.check, item.status, item.subject) == (
+        "design_basis",
+        CheckStatus.SKIPPED,
+        "Design basis",
+    )
+    assert item.message == (
+        "Design basis not stated: 4 checks skipped (Purdue scope, time sync, vendor list, "
+        "supply voltage). State the design basis to run them"
+    )
+    assert item.values == {
+        "field": "design_basis.dc_voltage_v",  # Go to Design basis: its first empty field
+        "skipped": 4,
+        "checks": "Purdue scope, time sync, vendor list, supply voltage",
+    }
+
+
+def test_g13_a_stated_design_basis_skips_each_check_whose_field_is_not_stated() -> None:
+    from bomgen.checks import design_basis_checks
+
+    items = design_basis_checks({"L2"}, _basis_lib(), _basis(dc_voltage_v=125))
+    assert [i.status for i in items] == [CheckStatus.PASS, CheckStatus.SKIPPED]
+    assert items[1].message == (
+        "Purdue scope, time synchronisation and vendor list not stated: 3 checks skipped. "
+        "State them under Design basis to run them"
+    )
+    assert items[1].values == {
+        "field": "design_basis.time_sync",
+        "skipped": 3,
+        "checks": "Purdue scope, time sync, vendor list",
+    }
+
+
+def test_g13_one_stated_supply_voltage_runs_the_supply_voltage_check() -> None:
+    from bomgen.checks import design_basis_checks
+
+    basis = _basis(ac_voltage_v=230, time_sync="none", purdue_scope=["L2"], vendor_list="avl")
+    items = design_basis_checks({"WS"}, _basis_lib(), basis)
+    assert [(i.status, i.subject) for i in items] == [(CheckStatus.PASS, "Design basis")]
+
+
+def test_g13_a_design_basis_with_every_check_field_empty_passes_nothing() -> None:
+    from bomgen.checks import design_basis_checks
+
+    items = design_basis_checks({"L2"}, _basis_lib(), _basis(notes="client spec rev 3"))
+    assert [(i.status, i.values["skipped"]) for i in items] == [(CheckStatus.SKIPPED, 4)]
+
+
+def test_g13_a_check_report_without_a_design_basis_holds_one_skipped_item() -> None:
+    from bomgen.checks import check_report
+    from bomgen.engine.pipeline import build
+
+    loaded = _example()
+    assert loaded.substation.design_basis is None
+    report = check_report(loaded, build(loaded))
+    (item,) = [i for i in report.items if i.status is CheckStatus.SKIPPED]
+    assert item.message.startswith("Design basis not stated: 4 checks skipped")
+    assert report.count(CheckStatus.SKIPPED) == 1
+    assert not report.failed
+
+
+def test_g13_a_skipped_item_is_counted_on_its_own_in_text_and_json() -> None:
+    skipped = CheckItem(check="design_basis", status=CheckStatus.SKIPPED, message="not stated")
+    ok = CheckItem(check="dc_main", status=CheckStatus.PASS, message="6 A")
+    report = CheckReport(items=(ok, skipped))
+    assert not report.failed
+    assert report.open_warnings == 0
+    text = render_text(report)
+    assert "SKIPPED  design_basis  not stated" in text
+    assert text.rstrip().endswith("0 failed, 0 warnings, 1 skipped, 1 passed")
+    assert render_text(CheckReport(items=(ok,))).rstrip().endswith("0 failed, 0 warnings, 1 passed")
+    data = json.loads(render_json(report))
+    assert (data["failed"], data["items"][1]["status"]) == (False, "skipped")
 
 
 # ADR 0041 (i) (a): an SFP choice no port of its row uses is kept, and Checks warns.
