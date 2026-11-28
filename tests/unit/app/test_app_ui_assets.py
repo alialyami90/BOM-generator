@@ -4476,7 +4476,7 @@ def test_n11_14_a_stopped_run_says_so_in_words_and_keeps_the_engines_text(
 def test_spares_page_and_preview_tab() -> None:
     # plan M64: a Spares page under Loose material and a Spare Parts Preview tab.
     ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
-    assert "navItem('#/spares', 'shield', 'Spares'" in ui
+    assert "navItem('#/spares', 'spares', 'Spares'" in ui
     assert '<script src="screens-spares.js"></script>' in (UI_DIR / "index.html").read_text(
         encoding="utf-8"
     )
@@ -5489,6 +5489,7 @@ def _toast_run(steps: str, tmp_path: Path) -> Any:
         "};\n"
         "const document = { createElement: element, get activeElement() { return focused; } };\n"
         "const $ = () => ({ appendChild: (el) => shown.push(el) });\n"
+        "let laned = 0; const toastLane = () => { laned += 1; };\n"
         f"{source}\n"
         "const fire = (type, event = {}) =>\n"
         "  (shown[0].listeners[type] || []).forEach((f) => f({ type, ...event }));\n"
@@ -5538,6 +5539,108 @@ def test_a_toast_timer_pauses_while_the_pointer_or_the_focus_is_on_it(tmp_path: 
         "out([hovered, kept, running, shown.length]);"
     )
     assert _toast_run(steps, tmp_path) == [1, 1, 1, 0]
+
+
+def _m161_lane(steps: str, tmp_path: Path) -> Any:
+    """Runs ui.js's ``toastLane`` in node. ``kids`` is the stack, oldest first; ``toastOf(role)``
+    makes one (role "alert" for an error); each is 48 px of a stack that ends at 600, and the
+    page ends at 692."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    js = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    start = js.index("  function toastLane(")
+    source = js[start : js.index("\n  }\n", start) + 5]
+    script = tmp_path / "lane.js"
+    script.write_text(
+        "let kids = [];\n"
+        "const toastOf = (role, name) => ({ name,\n"
+        "  getAttribute: (k) => (k === 'role' ? role : null),\n"
+        "  remove() { kids = kids.filter((k) => k !== this); } });\n"
+        "const box = { querySelectorAll: () => kids,\n"
+        "  getBoundingClientRect: () => ({ top: 600 - 48 * kids.length }) };\n"
+        "const main = { style: {}, getBoundingClientRect: () => ({ bottom: 692 }) };\n"
+        "const $ = (sel) => (sel === '#toasts' ? box : main);\n"
+        f"{source}\n"
+        "const out = (value) => console.log(JSON.stringify(value));\n"
+        f"{steps}\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, text=True, check=True)
+    return json.loads(run.stdout)
+
+
+def test_l1_13_a_fourth_toast_sends_the_oldest_that_is_not_an_error_away(tmp_path: Path) -> None:
+    """polish-v07 L1.13 (M161): at most three toasts; an error stays until it is dismissed, so
+    the oldest other one goes first, and the oldest error only when all four are errors."""
+    steps = """
+      kids = [toastOf('alert', 'e1'), toastOf(null, 'a'), toastOf(null, 'b'), toastOf(null, 'c')];
+      toastLane(); const mixed = kids.map((k) => k.name);
+      kids = ['e1', 'e2', 'e3', 'e4'].map((n) => toastOf('alert', n));
+      toastLane(); out([mixed, kids.map((k) => k.name)]);
+    """
+
+    assert _m161_lane(steps, tmp_path) == [["e1", "b", "c"], ["e2", "e3", "e4"]]
+
+
+def test_l1_13_the_page_is_padded_by_what_the_toasts_cover_of_it(tmp_path: Path) -> None:
+    """polish-v07 L1.13 (M161): the end of the page scrolls clear of the stack, and the padding
+    goes with the last toast."""
+    steps = """
+      kids = [toastOf(null, 'a'), toastOf('alert', 'e')];
+      toastLane(); const two = main.style.paddingBottom;
+      kids = []; toastLane(); out([two, main.style.paddingBottom]);
+    """
+
+    # two toasts start at 504; the page ends at 692: 188 covered, and 24 of air
+    assert _m161_lane(steps, tmp_path) == ["212px", ""]
+
+
+def test_l1_13_a_toast_joins_the_lane_and_leaves_it(tmp_path: Path) -> None:
+    steps = (
+        "toast('Could not save', 'error'); const came = laned;"
+        "toast('Saved'); click('data-toast-close');"
+        "tick(3600); out([came, laned, shown.length]);"
+    )
+
+    # one call when each comes, one when the error is dismissed, one when the other times out
+    assert _toast_run(steps, tmp_path) == [1, 4, 0]
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    lane = next(line for line in css.splitlines() if line.startswith(".toasts {"))
+    assert "max-width: 560px;" in lane
+
+
+def test_l1_16_l1_17_spares_and_settings_have_icons_of_their_own() -> None:
+    """polish-v07 L1.16, L1.17 (M161): Spares showed a shield with a tick ("verified"), and
+    Settings the same sheet as Project."""
+    icons = (UI_DIR / "icons.js").read_text(encoding="utf-8")
+    ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+
+    assert (
+        'spares: \'<rect x="4.5" y="4" width="15" height="7.5" rx="1"/>'
+        '<rect x="4.5" y="14" width="15" height="6" rx="1" stroke-dasharray="2.5 2"/>\','
+    ) in icons
+    assert (
+        'sliders: \'<path d="M4 7h3M11 7h9M4 12h9M17 12h3M4 17h2M10 17h10"/>'
+        '<circle cx="9" cy="7" r="2"/><circle cx="15" cy="12" r="2"/>'
+        '<circle cx="8" cy="17" r="2"/>\','
+    ) in icons
+    assert "navItem('#/settings', 'sliders', 'Settings'" in ui
+    assert "navItem('#/spares', 'spares', 'Spares'" in ui
+
+
+def test_l1_15_the_logo_is_parts_on_a_board_not_a_menu_button() -> None:
+    """polish-v07 L1.15 (M161): three bars in a square read as a menu button on a mark that
+    does nothing; the mark is six parts in two rows."""
+    ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+
+    assert '<span class="brand-mark" aria-hidden="true">${"<i></i>".repeat(6)}</span>' in ui
+    mark = next(line for line in css.splitlines() if line.startswith(".brand-mark {"))
+    assert "grid-template-columns: repeat(3, 4px);" in mark
+    part = next(line for line in css.splitlines() if line.startswith(".brand-mark i {"))
+    assert "width: 4px; height: 4px;" in part
+    assert ".brand-mark i:nth-child(2)" not in css
 
 
 def test_the_toasts_come_first_in_the_tab_order() -> None:
