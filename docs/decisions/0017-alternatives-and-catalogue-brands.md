@@ -60,3 +60,12 @@ is Q35. ADR 0018 carries the same fields in the library CSV.
 - `LoadedSubstation.library` may differ from `LoadedProject.library`. Code that looks up
   catalogues must use the substation's.
 - The library CSV (ADR 0018), the Library screen and the M14 data follow these names.
+
+## Proposed amendment (N14, 2026-11-28)
+
+Status: Proposed; only Ali accepts it.
+
+`housekeeping` gains two optional roles, `cable_manager` and `serial_cable`, and group C's
+cable manager and serial cable rows take the part the role names, so the library's file order
+no longer chooses them. A library that names no role takes its first part of the category, as
+before.

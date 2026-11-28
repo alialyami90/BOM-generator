@@ -349,6 +349,25 @@ def test_a_dc_only_brand_stays_dc_only_through_the_round_trip(
     ]
 
 
+def test_n14_the_cable_manager_and_serial_cable_roles_survive_the_round_trip(
+    tmp_path: Path, store: LibraryStore, base: Library
+) -> None:
+    roles = {"cable_manager": "PL1U12NEBK.PANDUIT-MID", "serial_cable": "SEL-C607"}
+    edits = [
+        SetValue(path=["catalogues", "housekeeping", role], value={"part_id": part_id})
+        for role, part_id in roles.items()
+    ]
+    edited = apply_edits(base, edits).library
+    assert edited is not None
+    out = tmp_path / "roles.zip"
+    export_csv(edited, out, name="psa", based_on="1.0.0")
+
+    preview = _preview(store, out)
+
+    assert preview.problems == []
+    assert preview.library == edited
+
+
 def test_a_file_without_the_ac_rated_column_keeps_the_installed_flag(
     tmp_path: Path, store: LibraryStore, base: Library
 ) -> None:

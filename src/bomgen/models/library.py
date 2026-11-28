@@ -482,6 +482,9 @@ class Housekeeping(InputModel):
     heater: HousekeepingRef | None = None  # ADR 0032; a panel option adds it
     hygrostat: HousekeepingRef | None = None
     smoke_detector: HousekeepingRef | None = None  # when the panel supplies its detector
+    # group C's commodity rows (N14); unset: the library's first part of the category
+    cable_manager: HousekeepingRef | None = None
+    serial_cable: HousekeepingRef | None = None
 
 
 class Catalogues(InputModel):

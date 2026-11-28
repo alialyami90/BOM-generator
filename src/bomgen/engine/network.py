@@ -10,7 +10,15 @@ from bomgen.engine.layout import CABLE_MANAGED
 from bomgen.engine.tags import without_prefix
 from bomgen.engine.units import DeviceRow, describe, expand_devices
 from bomgen.models.bom import BomLine, Group, Qty, QtySum
-from bomgen.models.library import Category, DeviceType, Library, Media, PortSpeed, SfpChoice
+from bomgen.models.library import (
+    Category,
+    DeviceType,
+    HousekeepingRef,
+    Library,
+    Media,
+    PortSpeed,
+    SfpChoice,
+)
 from bomgen.models.panel import DeviceInstance, Panel, PortAllocation, PortPlan
 from bomgen.models.substation import Equipment
 
@@ -18,13 +26,26 @@ from bomgen.models.substation import Equipment
 def accessories(panel: Panel, rows: Sequence[DeviceRow], library: Library) -> list[BomItem]:
     """SFPs per host in group B order, then cable managers, then serial cables."""
     items = [item for row in rows for item in _sfp_items(panel, row, library)]
-    managed = cable_managers(rows)
-    if managed:
-        items.append(_commodity(panel, library, Category.CABLE_MANAGER, managed))
-    serial_ports = sum(plan.serial_ports for row in rows if (plan := port_plan(panel, row)))
-    if serial_ports:
-        items.append(_commodity(panel, library, Category.SERIAL_CABLE, serial_ports))
+    for category, qty in commodity_counts(panel, rows).items():
+        if qty:
+            items.append(_commodity(panel, library, category, qty))
     return items
+
+
+def commodity_counts(panel: Panel, rows: Sequence[DeviceRow]) -> dict[Category, int]:
+    """The cable managers and serial cables (one per used serial port) a panel's rows take."""
+    serial_ports = sum(plan.serial_ports for row in rows if (plan := port_plan(panel, row)))
+    return {Category.CABLE_MANAGER: cable_managers(rows), Category.SERIAL_CABLE: serial_ports}
+
+
+def commodity_part(library: Library, category: Category) -> DeviceType | None:
+    """The part of the cable manager or serial cable role (N14): the one the library's
+    housekeeping catalogue names, else the library's first part of the category, so a library
+    that names no role builds as before."""
+    ref: HousekeepingRef | None = getattr(library.catalogues.housekeeping, category.value)
+    if ref is not None:
+        return library.get(ref.part_id)
+    return next((d for d in library.devices if d.category is category), None)
 
 
 def cable_managers(rows: Sequence[DeviceRow]) -> int:
@@ -187,9 +208,10 @@ def unserved_links(equipment: Sequence[Equipment], library: Library) -> list[int
 
 
 def _commodity(panel: Panel, library: Library, category: Category, qty: int) -> BomItem:
-    """One row of the first library part in ``category``."""
-    part = next((d for d in library.devices if d.category is category), None)
+    """One row of the part of the ``category`` role (``commodity_part``)."""
+    part = commodity_part(library, category)
     if part is None:
-        raise EngineError(f"{panel.id}: the library has no {category.value} part")
+        words = category.value.replace("_", " ")
+        raise EngineError(f"{panel.id}: the library has no {words} part")
     (row,) = expand_devices(panel, library, [DeviceInstance(part_id=part.part_id, qty=qty)])
     return device_item(row, library, Group.C)

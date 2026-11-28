@@ -788,6 +788,17 @@
       "additionalProperties": false,
       "description": "Housekeeping kit roles (spec: Inputs, commodity catalogues).",
       "properties": {
+        "cable_manager": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HousekeepingRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "change_over_diodes": {
           "$ref": "#/$defs/ChangeOverDiodes"
         },
@@ -851,6 +862,17 @@
           ],
           "default": null
         },
+        "serial_cable": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HousekeepingRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "smoke_detector": {
           "anyOf": [
             {
@@ -887,6 +909,17 @@
     "HousekeepingBrand": {
       "additionalProperties": false,
       "properties": {
+        "cable_manager": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HousekeepingRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "change_over_diodes": {
           "$ref": "#/$defs/ChangeOverDiodes"
         },
@@ -957,6 +990,17 @@
           "title": "Name"
         },
         "nameplate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HousekeepingRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "serial_cable": {
           "anyOf": [
             {
               "$ref": "#/$defs/HousekeepingRef"
