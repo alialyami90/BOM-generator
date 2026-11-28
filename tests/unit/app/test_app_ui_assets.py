@@ -3532,7 +3532,7 @@ def test_suggest_cables_dialog_cable_columns_and_preview_tab() -> None:
     assert "Bridge.call('accept_cables'" in loose
     assert "'fed_from', 'cable', 'note']" in loose  # Save keeps a row's cable data
     assert "<th>From</th><th>To</th><th>Cord</th>" in loose
-    assert '<th style="min-width:150px">From</th>' in loose
+    assert '<th class="lm-col-end">From</th>' in loose
     assert 'title="Save or discard your changes first"' in loose
     preview = (UI_DIR / "screens-preview.js").read_text(encoding="utf-8")
     assert "cablesView(d.cables)" in preview
