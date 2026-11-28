@@ -497,7 +497,19 @@ def described(problem: dict[str, Any], at: Places) -> dict[str, Any]:
         tokens = _tokens(location)
         label = _field_label(tokens)
         where, panel = _substation_place(at, tokens)
+    if label is None:  # a key no screen names (a typo in a hand-edited file): its file and line
+        where = ", ".join(filter(None, (panel, _file_line(file, problem.get("line"), at))))
     return {**problem, "label": label, "where": where, "panel_name": panel}
+
+
+def _file_line(file: Path, line: object, at: Places) -> str:
+    """``file`` as the engineer finds it: from the open substation's folder for its own
+    files, else with its folder (``gis02/substation.yaml``), then the line when known."""
+    own = at.file.resolve().parent
+    name = (
+        file.relative_to(own).as_posix() if file.is_relative_to(own) else "/".join(file.parts[-2:])
+    )
+    return f"{name}, line {line}" if line else name
 
 
 def layout_message(issue: LayoutIssue) -> str:

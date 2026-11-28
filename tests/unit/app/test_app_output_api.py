@@ -172,6 +172,45 @@ def test_n11_13_an_equipment_problem_names_the_parts_row(app: api.Api, project: 
     assert (found["label"], found["where"]) == ("Qty", "Parts, Hubbell FEUR96LCSM")
 
 
+def _m133_line(file: Path, text: str) -> int:
+    lines = file.read_text(encoding="utf-8").splitlines()
+    return next(n for n, line in enumerate(lines, start=1) if line.startswith(text))
+
+
+def test_n11_13_a_problem_with_no_field_names_its_key_and_its_file_and_line(
+    app: api.Api, project: Path
+) -> None:
+    """A typo in a hand-edited file has no field in words: the key and the file are its
+    subject, so where it is reads as the file and its line (the key goes in the message)."""
+    file = project.parent / SUBSTATION
+    file.write_text(file.read_text(encoding="utf-8") + "not_a_field: 1\n", encoding="utf-8")
+
+    found = _m133_problem(app, project, "not_a_field")
+
+    line = _m133_line(file, "not_a_field: 1")
+    assert (found["label"], found["where"], found["panel_name"]) == (
+        None,
+        f"substation.yaml, line {line}",
+        None,
+    )
+
+
+def test_n11_13_an_unknown_key_in_a_panel_file_names_the_panel_and_its_file(
+    app: api.Api, project: Path
+) -> None:
+    psa1 = project.parent / "substations" / "gis01" / "panels" / "psa1.yaml"
+    edit(psa1, "  inter_panel_terminals: 40", "  inter_panel_terminals: 40\n  not_a_field: 1")
+
+    found = _m133_problem(app, project, "options.not_a_field")
+
+    line = _m133_line(psa1, "  not_a_field: 1")
+    assert (found["label"], found["where"], found["panel_name"]) == (
+        None,
+        f"PSA Cabinet - 001, panels/psa1.yaml, line {line}",
+        "PSA Cabinet - 001",
+    )
+
+
 def test_checks_of_an_unknown_substation_are_refused(app: api.Api, project: Path) -> None:
     assert refused(app.run_checks(str(project), "nope")) == "not_found"
 

@@ -87,9 +87,9 @@
   const itemLine = (i) => [i.panel_name, itemName(i), i.label ? '' : i.subject].filter(Boolean).join(' · ');
   function checkRows(d) {
     const rows = d.problems.map((p, n) => {
-      const to = App.whereToFix(p).label;
-      return { state: p.level === 'error' ? 'error' : 'warn', item: p.label || p.where || 'Input files', where: p.label ? p.where : '', message: p.message,
-        action: `<button class="btn btn--secondary btn--sm" data-action="checks-goto" data-i="${n}" aria-label="${esc(`${to}: ${named(p.label, p.where)}`)}">${esc(to)}</button>` };
+      const to = App.whereToFix(p).label, what = named(p.label, p.where);  // no accessible name that names nothing
+      return { state: p.level === 'error' ? 'error' : 'warn', item: p.label || p.where || 'Input files', where: p.label ? p.where : '', message: App.problemText(p),
+        action: `<button class="btn btn--secondary btn--sm" data-action="checks-goto" data-i="${n}"${what ? ` aria-label="${esc(`${to}: ${what}`)}"` : ''}>${esc(to)}</button>` };
     });
     if (!d.engine.run) rows.push({ state: 'not_checked', item: 'Engine checks', where: '', message: d.engine.reason, action: '' });
     else d.engine.items.forEach((i, n) => rows.push({ state: i.accepted ? 'accepted' : i.status, item: itemName(i), where: itemWhere(i), message: i.message, sub: i.accepted ? `Accepted: ${i.accepted}` : '', action: itemActions(i, n) }));

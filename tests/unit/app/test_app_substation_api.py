@@ -149,6 +149,21 @@ def test_n11_13_settings_and_parts_get_each_problem_s_label_and_place(
         assert (found["label"], found["where"]) == ("Field IEDs", "Parts")
 
 
+def test_n11_13_settings_and_parts_name_an_unknown_key_by_its_file_and_line(
+    app: api.Api, project: Path
+) -> None:
+    file = project.parent / SUBSTATION
+    file.write_text(file.read_text(encoding="utf-8") + "not_a_field: 1\n", encoding="utf-8")
+    line = len(file.read_text(encoding="utf-8").splitlines())
+
+    for page in (
+        ok(app.open_substation(str(project), "gis01")),
+        ok(app.parts_page(str(project), "gis01")),
+    ):
+        (found,) = [p for p in page["problems"] if p["location"] == "not_a_field"]
+        assert (found["label"], found["where"]) == (None, f"substation.yaml, line {line}")
+
+
 @pytest.mark.parametrize(
     ("location", "label", "where", "panel"),
     [
@@ -239,7 +254,8 @@ def test_q140_a_page_that_fails_on_the_project_s_problems_carries_them_located(
     assert problem["file"].endswith("project.yaml")
     assert problem["message"]
     assert problem["line"]
-    assert problem["where"] == "Project"
+    # an unknown key has no field in words: its file and line say where (polish-v07 N11.13)
+    assert (problem["label"], problem["where"]) == (None, f"project.yaml, line {problem['line']}")
     json.dumps(envelope)
 
 

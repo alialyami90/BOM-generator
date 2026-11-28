@@ -939,7 +939,7 @@ _M133_LOCATED: dict[str, Any] = {
                 "location": "libary",
                 "message": "This setting is not known. Check the spelling.",
                 "label": None,
-                "where": "Project",
+                "where": "project.yaml, line 3",
                 "panel_name": None,
             },
             {
@@ -961,18 +961,18 @@ def test_q140_the_failure_block_goes_to_the_first_located_problem_named_in_words
     tmp_path: Path,
 ) -> None:
     """Plan Q140 (1), polish-v07 C10: the API now sends the located problems; Go to the
-    field's accessible name says which field and where, never the key or the file."""
+    field's accessible name says where; an unknown key is named as written, with its file."""
     snaps = _failed_load(
         tmp_path, ("screens-substation.js",), "#/settings", {"parts_page": [_M133_LOCATED]}
     )
     block = _block(snaps["open"]["html"])
     assert (
         '<button class="btn btn--primary" id="failure-go" data-action="failure-go"'
-        ' aria-label="Open the project: Project" aria-describedby="failure-msg">'
+        ' aria-label="Open the project: project.yaml, line 3" aria-describedby="failure-msg">'
         "Open the project</button>"
     ) in block
-    assert "This setting is not known. Check the spelling." in block
-    for technical in ("libary", "project.yaml", "project_invalid"):
+    assert "libary: This setting is not known. Check the spelling." in block  # its key as written
+    for technical in ("project_invalid", "C:/p"):
         assert technical not in snaps["open"]["html"], technical
 
 
@@ -3064,6 +3064,64 @@ def test_c10_every_action_names_the_field_and_where_for_a_screen_reader(tmp_path
 
     assert 'aria-label="Go to the field: DC supply voltage, Settings, Design basis"' in html
     assert 'aria-label="Give a reason…: Main MCB rating, PSA Cabinet - 001"' in html
+
+
+_M133_UNNAMED = {
+    "level": "error",
+    "file": "C:/p/gis01/substation.yaml",
+    "line": 142,
+    "location": "not_a_field",
+    "message": "unknown key (check spelling)",
+    "label": None,
+    "where": "substation.yaml, line 142",
+    "panel_name": None,
+}
+
+
+def test_n11_13_a_problem_with_no_field_names_its_key_and_its_file_and_line(
+    tmp_path: Path,
+) -> None:
+    """A typo in a hand-edited file: the key as written is what is wrong, the file and its
+    line are where; the row and Show the line say both."""
+    reply = _m133_checks([_M133_UNNAMED], {"run": False, "reason": "x", "items": []})
+    snaps = _failed_load(tmp_path, ("screens-verify.js",), "#/checks", {"run_checks": [reply]})
+    html = snaps["open"]["html"]
+
+    assert _m133_rows(html)[0].split(" | ")[1:3] == [
+        "substation.yaml, line 142",
+        "not_a_field: unknown key (check spelling)",
+    ]
+    assert 'aria-label="Show the line: substation.yaml, line 142"' in html
+
+
+def test_c10_no_action_on_checks_has_an_accessible_name_that_names_nothing(
+    tmp_path: Path,
+) -> None:
+    bare = {**_M133_UNNAMED, "where": None, "line": None, "location": ""}
+    problems = [_M133_PROBLEM, _M133_UNNAMED, bare]
+    reply = _m133_checks(problems, {"run": True, "failed": True, "items": _M133_ITEMS})
+    snaps = _failed_load(tmp_path, ("screens-verify.js",), "#/checks", {"run_checks": [reply]})
+    names = re.findall(r'aria-label="([^"]*)"', snaps["open"]["html"])
+
+    assert names
+    assert [n for n in names if not n.strip() or n.rstrip().endswith(":")] == []
+
+
+def test_n11_13_the_failure_block_names_an_unknown_key_and_its_file_and_line(
+    tmp_path: Path,
+) -> None:
+    failed = {"ok": False, "error": {"kind": "project_invalid", "message": "x",
+                                     "problems": [_M133_UNNAMED]}}  # fmt: skip
+    snaps = _failed_load(
+        tmp_path, ("screens-substation.js",), "#/settings", {"parts_page": [failed]}
+    )
+    block = _block(snaps["open"]["html"])
+
+    assert (
+        '<p class="failure-msg" id="failure-msg">not_a_field: unknown key (check spelling)</p>'
+        in block
+    )
+    assert 'aria-label="Show the line: substation.yaml, line 142"' in block
 
 
 def test_c9_checks_that_did_not_run_are_one_not_checked_row(tmp_path: Path) -> None:

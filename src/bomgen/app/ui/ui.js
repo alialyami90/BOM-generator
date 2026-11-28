@@ -351,10 +351,12 @@
      renders; leaving the page forgets the failure. The screen shows words only: a located problem's message
      with Go to the field, or a fixed sentence; the error's kind and text go to Copy details. */
   let failing = null, drawn = null;  // the block on screen, and the one the render in progress draws
+  /* A located problem's message; one no screen names by a label (a typo in a hand-edited file) leads with its key as written. */
+  const problemText = (p) => (p.label === null && p.location ? `${p.location}: ${p.message}` : p.message);
   function failure(o) {
     const err = o.error || {}, problem = (err.problems || []).find((p) => p.level !== 'warning') || null;
     const to = problem && whereToFix(problem), busy = o.cache.state === 'loading', at = document.activeElement;
-    const message = problem ? problem.message
+    const message = problem ? problemText(problem)
       : err.kind === 'io' ? `A file could not be read while ${o.doing}. Nothing was changed. Check that the project folder is still there, then try again.`
         : `Something went wrong inside the app while ${o.doing}. Nothing was changed. Try again, and if it happens again copy the details and send them to the person who supports this app.`;
     const details = [o.title, `kind: ${err.kind || 'unknown'}`, `message: ${err.message || ''}`, ...(err.details ? [`details: ${err.details}`] : []),  // N11.16: the exception's text
@@ -639,5 +641,5 @@
     return D;
   }
 
-  window.App = { onDiskChange, $, $$, esc, S, ACTIONS, SCREENS, badge, verified, banner, tabs, field, input, select, pageHead, dialog, closeDialog, toast, go, render, setAppInfo, checkList, route, hasProject, hasSub, curProject, curSub, renderStatus, draftForm, derived, changedField, changedCell, fixLine, whereToFix, fix, fixButtons, failure, checks, readiness, recheck, checked };
+  window.App = { onDiskChange, $, $$, esc, S, ACTIONS, SCREENS, badge, verified, banner, tabs, field, input, select, pageHead, dialog, closeDialog, toast, go, render, setAppInfo, checkList, route, hasProject, hasSub, curProject, curSub, renderStatus, draftForm, derived, changedField, changedCell, fixLine, whereToFix, fix, fixButtons, failure, checks, readiness, recheck, checked, problemText };
 })();
