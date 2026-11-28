@@ -507,9 +507,14 @@ records:
         supply_option: 230 VAC 1~
         supply_ok: true
         power_supplies: 1
-        unit_power_w: 65.0
+        unit_power_w: 100.0
         power_basis: datasheet_max
-        power_note: 'Distributor: 65 W, 0.3 A (frequency not stated)'
+        power_note: 'Pfannenberg product page for 11665104055 (PF 65000 230V T12 7035): rated power
+          consumption 80 W at 50 Hz and 100 W at 60 Hz; 60 Hz value used (KSA), as for the mid tier.
+          The earlier 65 W (0.3 A) is the 50 Hz figure of the older Pfannenberg PF 65.000 catalogue
+          sheet (Farnell copy 1443624, articles 11665102055 and 11665103055; 80 W / 0.36 A at 60 Hz),
+          not the current figure for this code.'
+        power_source: https://www.pfannenberg.com/en/PF-65000-230V-T12-7035/11665104055
         inrush_basis: not_given
         airflow_m3h: 505
         ratings:
@@ -519,6 +524,7 @@ records:
         sources:
         - https://www.motorsandcontrol.com/11665104055-pfannenberg.html
         - https://twen.rs-online.com/web/p/filter-fans/0251071
+        - https://www.pfannenberg.com/en/PF-65000-230V-T12-7035/11665104055
       mid:
         model: PF 66.000 230 V
         ordering_code: '11666102055'
