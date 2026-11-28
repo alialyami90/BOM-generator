@@ -92,7 +92,7 @@ A milestone with several modules may group them in a subfolder,
 | `engine/test_layout_write.py` | M19 | `write_generated_panels`: the panel files `bomgen layout` and the app's Lay out panels button write |
 | `test_derived_parts.py` | M20 | derived parts: an equipment entry's part number, overrides and SFP choice (ADR 0024) |
 | `test_parts_edit.py`, `app/test_app_parts_api.py` | M23 | the Parts page: its writers and its API (ADR 0024) |
-| `engine/test_preview.py`, `app/test_app_device_preview_api.py` | M24 | the device preview: every generated unit with its U, MCBs and strips, and the page's API |
+| `engine/test_preview.py`, `app/test_app_device_preview_api.py` | M24 | the panel layout: every generated unit with its U, MCBs and strips, and the page's API |
 | `engine/test_engine_nameplates.py`, `sheets/test_nameplate_sheet.py` | M26 | device nameplates: one BOM row per panel, the plates' text and the Nameplates sheet (ADR 0026) |
 | `test_ci_workflow.py` | CI | the CI workflow's docs-only gating keeps `docs/ui/` and `data/` out of the skip (ADR 0006) |
 | `app/test_app_panel_page.py` | M32a | the panel editor's page: header facts, enclosure, document, options, devices and their source, port plans, YAML |
