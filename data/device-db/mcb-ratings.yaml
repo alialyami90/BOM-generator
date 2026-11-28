@@ -365,8 +365,9 @@ records:
         source: https://au.rs-online.com/web/p/mcbs/7721533
       hager_mcn:
         ordering_code: MCN225
-        verified: false
-        source: Hager distributor price list in a search result; no page opened
+        verified: true
+        source: https://hager.com/middle-east/catalogue/information/mcn225-mcb-2p-6ka-c-25a-2m
+        notes: 'Maker page read 2026-11-28: MCN225, 2P, curve C, 25 A, 6 kA at 400 V AC (10 kA at 230 V AC), IEC 60898-1.'
       hager_ncn:
         ordering_code: NCN225A
         verified: true
@@ -655,12 +656,14 @@ records:
           rated_current_a: 30
       hager_mcn:
         ordering_code: MCN232
-        verified: false
-        source: Hager distributor price list in a search result; no page opened
+        verified: true
+        source: https://hager.com/middle-east/catalogue/information/mcn232-mcb-2p-6ka-c-32a-2m
+        notes: 'Maker page read 2026-11-28: MCN232, 2P, curve C, 32 A, 6 kA at 400 V AC (10 kA at 230 V AC), IEC 60898-1.'
       hager_ncn:
         ordering_code: NCN232A
-        verified: false
-        source: no Hager page for this exact code was found
+        verified: true
+        source: https://hager.com/uk/products/?artnr=NCN232A
+        notes: 'Maker page read 2026-11-28: NCN232A, 2P, curve C, 32 A, Icn 10 kA at 400 V AC (20 kA at 230 V AC), IEC 60898-1; Icu 15 kA at 400 V AC, IEC 60947-2.'
     mounting: DIN rail 35 mm (clip-on)
     operating_temp_c:
       min: -35
@@ -700,10 +703,11 @@ records:
         model: S202M-C32UC
         ordering_code: 2CDS272061R0324
         description: S200M UC (AC/DC), 2P C, 10 kA, rated 440 V DC (2P), 32 A
-        notes: 'NOT seen: built from the S200M UC pattern (2CDS272061R0 + rating + 4). ABB''s catalogue
-          excerpt shows the 1-pole S201M-C32UC as 2CDS271061R0324 only; the 2-pole 32 A UC code was not
-          found. Range figures as the 16 A tier.'
-        verified: false
+        notes: 'Confirmed 2026-11-28 in ABB catalogue 1SXU400144L0201 (S 200 M UC), page 9 ordering
+          table, curve C: 2 poles, 32 A, type S202M-C32UC, US/Canada number S202MUC-C32, order code
+          2CDS272061R0324, EAN 4433047. Page 2: 2P rated 400 V AC / 440 V DC, Icn 10 kA. Range figures
+          as the 16 A tier.'
+        verified: true
         ratings:
           range: System pro M compact S200M UC 2P C
           standard: IEC/EN 60898-1 (AC), IEC/EN 60898-2 (DC), IEC/EN 60947-2
@@ -732,7 +736,7 @@ records:
         model: S202M-C32UC
         ordering_code: 2CDS272061R0324
         description: same part as low; no other distinct part researched for this rating
-        verified: false
+        verified: true
         ratings:
           range: System pro M compact S200M UC 2P C
           standard: IEC/EN 60898-1 (AC), IEC/EN 60898-2 (DC), IEC/EN 60947-2
@@ -762,7 +766,7 @@ records:
         model: S202M-C32UC
         ordering_code: 2CDS272061R0324
         description: same part as low; no other distinct part researched for this rating
-        verified: false
+        verified: true
         ratings:
           range: System pro M compact S200M UC 2P C
           standard: IEC/EN 60898-1 (AC), IEC/EN 60898-2 (DC), IEC/EN 60947-2
@@ -950,8 +954,9 @@ records:
         source: https://hager.com/middle-east/catalogue/information/mcn240-mcb-2p-6ka-c-40a-2m
       hager_ncn:
         ordering_code: NCN240A
-        verified: false
-        source: no Hager page for this exact code was found
+        verified: true
+        source: https://hager.com/uk/products/?artnr=NCN240A
+        notes: 'Maker page read 2026-11-28: NCN240A, 2P, curve C, 40 A, Icn 10 kA at 400 V AC (20 kA at 230 V AC), IEC 60898-1; Icu 15 kA at 400 V AC, IEC 60947-2.'
     mounting: DIN rail 35 mm (clip-on)
     operating_temp_c:
       min: -35
