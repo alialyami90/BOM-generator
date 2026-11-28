@@ -1277,6 +1277,100 @@ def test_an_original_lists_its_alternatives_by_tier(tmp_path: Path) -> None:
     assert rows[at + 7]["depth"] == 0
 
 
+def _toast_run(steps: str, tmp_path: Path) -> Any:
+    """Runs ui.js's ``toast`` in node on a small stand-in page with a clock the test moves.
+    ``steps`` is JavaScript that calls ``toast``, ``tick(ms)``, ``fire(type)`` and ``click(sel)``
+    and ends with ``out(value)``."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    js = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    start = js.index("  function toast(")
+    source = js[start : js.index("\n  }\n", start) + 5]
+    script = tmp_path / "toast.js"
+    script.write_text(
+        "let now = 0, timers = [], shown = [], hover = false, focused = null;\n"
+        "const setTimeout = (f, ms) => {\n"
+        "  const t = { f, at: now + ms }; timers.push(t); return t; };\n"
+        "const clearTimeout = (t) => { timers = timers.filter((x) => x !== t); };\n"
+        "const Date = { now: () => now };\n"
+        "const tick = (ms) => { now += ms; const due = timers.filter((t) => t.at <= now);\n"
+        "  timers = timers.filter((t) => t.at > now); due.forEach((t) => t.f()); };\n"
+        "const icon = (name) => `<i>${name}</i>`, esc = (s) => s;\n"
+        "const element = () => {\n"
+        "  const el = { listeners: {}, attrs: {}, kids: {}, innerHTML: '', className: '' };\n"
+        "  el.setAttribute = (k, v) => { el.attrs[k] = v; };\n"
+        "  el.addEventListener = (type, f) => (el.listeners[type] ||= []).push(f);\n"
+        "  el.querySelector = (sel) => {\n"
+        "    const attr = sel.slice(1, -1);\n"
+        "    if (!el.innerHTML.includes(attr)) return null;\n"
+        "    return (el.kids[attr] ||= Object.assign(element(), { parent: el }));\n"
+        "  };\n"
+        "  el.remove = () => { shown = shown.filter((x) => x !== el); };\n"
+        "  el.matches = () => hover;\n"
+        "  el.contains = (other) => !!other && other.parent === el;\n"
+        "  return el;\n"
+        "};\n"
+        "const document = { createElement: element, get activeElement() { return focused; } };\n"
+        "const $ = () => ({ appendChild: (el) => shown.push(el) });\n"
+        f"{source}\n"
+        "const fire = (type, event = {}) =>\n"
+        "  (shown[0].listeners[type] || []).forEach((f) => f({ type, ...event }));\n"
+        "const click = (attr) =>\n"
+        "  shown[0].querySelector(`[${attr}]`).listeners.click.forEach((f) => f());\n"
+        "const out = (value) => console.log(JSON.stringify(value));\n"
+        f"{steps}\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, text=True, check=True)
+    return json.loads(run.stdout)
+
+
+def test_an_error_toast_stays_until_it_is_dismissed(tmp_path: Path) -> None:
+    """Gap closure G3 (M108): an error is not taken away after 3.6 s; its Dismiss button
+    closes it, and it is announced as an alert."""
+    steps = (
+        "toast('The file is locked', 'error'); tick(600000);\n"
+        "const stayed = shown.length, t = shown[0];\n"
+        "const alert = t.attrs.role, label = t.innerHTML.includes('aria-label=\"Dismiss\"');\n"
+        "click('data-toast-close');\n"
+        "out([stayed, alert, label, shown.length]);"
+    )
+    assert _toast_run(steps, tmp_path) == [1, "alert", True, 0]
+
+
+def test_a_toast_that_is_not_an_error_goes_by_itself(tmp_path: Path) -> None:
+    steps = (
+        "toast('Saved'); tick(3599); const before = shown.length; tick(1);\n"
+        "const plain = shown.length;\n"
+        "toast('Removed', 'trash', () => {}); tick(7999); const undo = shown.length; tick(1);\n"
+        "out([before, plain, undo, shown.length]);"
+    )
+    assert _toast_run(steps, tmp_path) == [1, 0, 1, 0]
+
+
+def test_a_toast_timer_pauses_while_the_pointer_or_the_focus_is_on_it(tmp_path: Path) -> None:
+    """Gap closure G3 (M108): the time left is kept while the pointer is over the toast or the
+    focus is on its Undo, and runs on when both have left."""
+    steps = (
+        "toast('Removed', 'trash', () => {}); tick(5000);\n"
+        "hover = true; fire('mouseenter'); tick(60000); const hovered = shown.length;\n"
+        "focused = shown[0].querySelector('[data-toast-undo]'); fire('focusin');\n"
+        "hover = false; fire('mouseleave'); tick(60000); const kept = shown.length;\n"
+        "focused = null; fire('focusout', { relatedTarget: null });\n"
+        "tick(2999); const running = shown.length; tick(1);\n"
+        "out([hovered, kept, running, shown.length]);"
+    )
+    assert _toast_run(steps, tmp_path) == [1, 1, 1, 0]
+
+
+def test_the_toasts_come_first_in_the_tab_order() -> None:
+    """Gap closure G3 (M108): after a removal redraws the page the focus is back at the top,
+    so the toasts must be the first stop for Undo to be the next Tab."""
+    html = (UI_DIR / "index.html").read_text(encoding="utf-8")
+    assert html.index('id="toasts"') < html.index('class="skip"') < html.index('id="bar"')
+
+
 def test_a_search_that_matches_an_alternative_shows_it(tmp_path: Path) -> None:
     parts = _shipped_library_rows()
 
@@ -1681,95 +1775,13 @@ def test_design_basis_sets_the_nameplate_text_of_a_redbox_and_a_media_converter(
     assert Tagging.model_validate({"nameplate_pattern": dict.fromkeys(keys, "{tag}")})
 
 
-def _toast_run(steps: str, tmp_path: Path) -> Any:
-    """Runs ui.js's ``toast`` in node on a small stand-in page with a clock the test moves.
-    ``steps`` is JavaScript that calls ``toast``, ``tick(ms)``, ``fire(type)`` and ``click(sel)``
-    and ends with ``out(value)``."""
-    node = shutil.which("node")
-    if node is None:
-        pytest.skip("node is not installed")
-    js = (UI_DIR / "ui.js").read_text(encoding="utf-8")
-    start = js.index("  function toast(")
-    source = js[start : js.index("\n  }\n", start) + 5]
-    script = tmp_path / "toast.js"
-    script.write_text(
-        "let now = 0, timers = [], shown = [], hover = false, focused = null;\n"
-        "const setTimeout = (f, ms) => {\n"
-        "  const t = { f, at: now + ms }; timers.push(t); return t; };\n"
-        "const clearTimeout = (t) => { timers = timers.filter((x) => x !== t); };\n"
-        "const Date = { now: () => now };\n"
-        "const tick = (ms) => { now += ms; const due = timers.filter((t) => t.at <= now);\n"
-        "  timers = timers.filter((t) => t.at > now); due.forEach((t) => t.f()); };\n"
-        "const icon = (name) => `<i>${name}</i>`, esc = (s) => s;\n"
-        "const element = () => {\n"
-        "  const el = { listeners: {}, attrs: {}, kids: {}, innerHTML: '', className: '' };\n"
-        "  el.setAttribute = (k, v) => { el.attrs[k] = v; };\n"
-        "  el.addEventListener = (type, f) => (el.listeners[type] ||= []).push(f);\n"
-        "  el.querySelector = (sel) => {\n"
-        "    const attr = sel.slice(1, -1);\n"
-        "    if (!el.innerHTML.includes(attr)) return null;\n"
-        "    return (el.kids[attr] ||= Object.assign(element(), { parent: el }));\n"
-        "  };\n"
-        "  el.remove = () => { shown = shown.filter((x) => x !== el); };\n"
-        "  el.matches = () => hover;\n"
-        "  el.contains = (other) => !!other && other.parent === el;\n"
-        "  return el;\n"
-        "};\n"
-        "const document = { createElement: element, get activeElement() { return focused; } };\n"
-        "const $ = () => ({ appendChild: (el) => shown.push(el) });\n"
-        f"{source}\n"
-        "const fire = (type, event = {}) =>\n"
-        "  (shown[0].listeners[type] || []).forEach((f) => f({ type, ...event }));\n"
-        "const click = (attr) =>\n"
-        "  shown[0].querySelector(`[${attr}]`).listeners.click.forEach((f) => f());\n"
-        "const out = (value) => console.log(JSON.stringify(value));\n"
-        f"{steps}\n",
-        encoding="utf-8",
-    )
-    run = subprocess.run([node, str(script)], capture_output=True, text=True, check=True)
-    return json.loads(run.stdout)
-
-
-def test_an_error_toast_stays_until_it_is_dismissed(tmp_path: Path) -> None:
-    """Gap closure G3 (M108): an error is not taken away after 3.6 s; its Dismiss button
-    closes it, and it is announced as an alert."""
-    steps = (
-        "toast('The file is locked', 'error'); tick(600000);\n"
-        "const stayed = shown.length, t = shown[0];\n"
-        "const alert = t.attrs.role, label = t.innerHTML.includes('aria-label=\"Dismiss\"');\n"
-        "click('data-toast-close');\n"
-        "out([stayed, alert, label, shown.length]);"
-    )
-    assert _toast_run(steps, tmp_path) == [1, "alert", True, 0]
-
-
-def test_a_toast_that_is_not_an_error_goes_by_itself(tmp_path: Path) -> None:
-    steps = (
-        "toast('Saved'); tick(3599); const before = shown.length; tick(1);\n"
-        "const plain = shown.length;\n"
-        "toast('Removed', 'trash', () => {}); tick(7999); const undo = shown.length; tick(1);\n"
-        "out([before, plain, undo, shown.length]);"
-    )
-    assert _toast_run(steps, tmp_path) == [1, 0, 1, 0]
-
-
-def test_a_toast_timer_pauses_while_the_pointer_or_the_focus_is_on_it(tmp_path: Path) -> None:
-    """Gap closure G3 (M108): the time left is kept while the pointer is over the toast or the
-    focus is on its Undo, and runs on when both have left."""
-    steps = (
-        "toast('Removed', 'trash', () => {}); tick(5000);\n"
-        "hover = true; fire('mouseenter'); tick(60000); const hovered = shown.length;\n"
-        "focused = shown[0].querySelector('[data-toast-undo]'); fire('focusin');\n"
-        "hover = false; fire('mouseleave'); tick(60000); const kept = shown.length;\n"
-        "focused = null; fire('focusout', { relatedTarget: null });\n"
-        "tick(2999); const running = shown.length; tick(1);\n"
-        "out([hovered, kept, running, shown.length]);"
-    )
-    assert _toast_run(steps, tmp_path) == [1, 1, 1, 0]
-
-
-def test_the_toasts_come_first_in_the_tab_order() -> None:
-    """Gap closure G3 (M108): after a removal redraws the page the focus is back at the top,
-    so the toasts must be the first stop for Undo to be the next Tab."""
-    html = (UI_DIR / "index.html").read_text(encoding="utf-8")
-    assert html.index('id="toasts"') < html.index('class="skip"') < html.index('id="bar"')
+def test_a_refused_mcb_rating_is_shown_on_its_field_when_the_panel_opens() -> None:
+    """Plan M106: the page's refused ratings become the field messages of the panel's form,
+    the hand-written one's or the generated panels' (scoped all or by number), keyed as the
+    form keys the option and the housekeeping branch rating."""
+    editor = (UI_DIR / "screens-panel-editor.js").read_text(encoding="utf-8")
+    assert "PE.page = p; seedRefused(p);" in editor
+    assert "D = gen ? PD : HD" in editor
+    assert "`${all ? 'all' : r.path[2]}.`" in editor
+    assert "`hk.${scope}${f.slice(1).join('.')}` : `o.${scope}${f[0]}`" in editor
+    assert "D.errors[k] = r.message" in editor
