@@ -29,6 +29,10 @@ refused until a rule for them is written. Plan M73 is this ADR's milestone.
    100M MM for a RedBox and 1 port at 1G MM for a media converter. Neither counts as an IED on the
    L1 switches, and the device behind it is not counted either: a schedule row for it says where it
    lands, as today.
+
+   *Amended (Ali, 2026-11-27, Q109 (a); built 2026-11-28):* a media converter row starts at the
+   speed and media of the first fibre port its part lists that SFPs size; 1 port at 1G MM stays
+   the default for a part that lists none. The RedBox default is unchanged.
 4. **In the panel** both stack with the network devices (priority 2) and may have a cable manager
    like a firewall, off by default. A DIN-rail record (height 0) takes no rack unit.
 5. **No new redundancy rule.** A RedBox here joins one device to the duplicated LANs A and B. PRP

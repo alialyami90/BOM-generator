@@ -234,6 +234,11 @@ def test_release_runs_on_main_and_tags_are_never_cancelled() -> None:
     assert concurrency["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}"
 
 
+def test_spec_carries_libyaml_so_the_frozen_app_parses_fast() -> None:
+    """Gap closure N3: without ``yaml._yaml`` the app falls back to the slow pure-Python loader."""
+    assert re.search(r'hiddenimports\s*=.*\["yaml\._yaml"\]', SPEC)
+
+
 # Plan N5 (audit 3.5): the shipped library's version is written once, in data/library/VERSION,
 # and its notes in data/library/NOTES.md, in place of four hand edits per library milestone.
 LIBRARY_DIR = PACKAGING.parent / "data" / "library"

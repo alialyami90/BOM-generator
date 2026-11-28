@@ -9,7 +9,10 @@
   let sevFilter = 'all'; let running = false;
   SCREENS.checks = () => {
     const c = counts();
-    const list = DB.problems.filter((p) => !(S.checks === 'clean' && p.sev === 'error')).filter((p) => sevFilter === 'all' || p.sev === (sevFilter === 'errors' ? 'error' : 'warning'));
+    /* N8 (M126): while design values are assumed Checks has one Warning for them (states.md 6.5); the engine writes it, the screen shows it */
+    const left = App.assumedLeft().filter(([k]) => !(S.dbPending && S.dbPending.has(k))), names = left.map(([, , short]) => short), said = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] || '';
+    const assumedRow = left.length ? [{ sev: 'warning', item: 'Design basis', msg: `Design basis not confirmed: ${left.length} ${left.length === 1 ? 'value is' : 'values are'} assumed.`, fix: `${said.replace(/^./, (c) => c.toUpperCase())} ${left.length === 1 ? 'was' : 'were'} filled in from ${App.designBasisFrom()}. Confirm ${left.length === 1 ? 'it' : 'them'} or change ${left.length === 1 ? 'it' : 'them'}.`, route: '#/settings/basis', action: 'Go to Design basis' }] : [];
+    const list = [...assumedRow, ...DB.problems.filter((p) => !(S.checks === 'clean' && p.sev === 'error'))].filter((p) => sevFilter === 'all' || p.sev === (sevFilter === 'errors' ? 'error' : 'warning'));
     return `<div class="page">${pageHead('Checks', 'Problems in the input files, then the engine\'s own checks on the result.',
       `<button class="btn btn--secondary" data-action="rerun" ${running ? 'aria-busy="true"' : ''}>${running ? '<span class="spinner"></span>Checking…' : icon('refresh') + 'Run checks again'}</button>`)}
       ${c.errors ? banner('bad', `<b>${c.errors} errors must be fixed before you can build.</b> Warnings do not block a build.`) : banner('ok', `<b>No errors.</b> You can build the workbook. ${c.warnings} warnings are worth reading first.`, '<a class="btn btn--primary btn--sm" href="#/build">Go to Build</a>')}
@@ -17,9 +20,9 @@
         ${[['all', `All ${c.errors + c.warnings}`], ['errors', `Errors ${c.errors}`], ['warnings', `Warnings ${c.warnings}`]].map(([k, t]) => `<button class="chip" aria-pressed="${sevFilter === k}" data-action="sev" data-v="${k}">${t}</button>`).join('')}</div>
       <div class="table-wrap"><table class="table"><thead><tr><th style="width:100px">Level</th><th>Where</th><th>What is wrong, and what to do</th><th style="width:110px"><span class="sr-only">Action</span></th></tr></thead><tbody>
         ${list.map((p) => `<tr><td style="vertical-align:top;padding-top:8px">${p.sev === 'error' ? badge('bad', 'Error', 'error') : badge('warn', 'Warning', 'warn')}</td>
-          <td class="wrap" style="vertical-align:top"><span>${esc(p.where || p.path)}</span><span class="cell-sub mono">${esc(p.file)}:${p.line} · ${esc(p.path)}</span></td>
+          <td class="wrap" style="vertical-align:top"><span>${esc(p.item || p.where || p.path)}</span>${p.file ? `<span class="cell-sub mono">${esc(p.file)}:${p.line} · ${esc(p.path)}</span>` : ''}</td>
           <td class="wrap" style="vertical-align:top"><div>${esc(p.msg)}</div><div class="muted">${esc(p.fix)}</div></td>
-          <td style="vertical-align:top;padding-top:5px"><button class="btn btn--secondary btn--sm" data-action="goto-problem" data-i="${DB.problems.indexOf(p)}">Go to field</button></td></tr>`).join('') || `<tr class="empty-row"><td colspan="4">Nothing here. ${sevFilter === 'errors' ? 'There are no errors.' : 'Nothing to show with this filter.'}</td></tr>`}</tbody></table></div>
+          <td style="vertical-align:top;padding-top:5px"><button class="btn btn--secondary btn--sm" data-action="goto-problem" data-i="${DB.problems.indexOf(p)}" ${p.route && !p.file ? `data-route="${p.route}"` : ''}>${p.action || 'Go to field'}</button></td></tr>`).join('') || `<tr class="empty-row"><td colspan="4">Nothing here. ${sevFilter === 'errors' ? 'There are no errors.' : 'Nothing to show with this filter.'}</td></tr>`}</tbody></table></div>
       <div class="toolbar" style="margin-top:var(--space-6)"><h2>Engine checks</h2></div>
       ${c.errors ? `<p class="muted">${DB.engineChecks.length} engine checks will run once the files load without errors. Fix the errors above, then run the checks again.</p>` : `<div class="table-wrap" style="margin-top:var(--space-3)"><table class="table table--comfort"><thead><tr><th>Check</th><th>Result</th><th>Detail</th></tr></thead><tbody>
         ${DB.engineChecks.map((e) => `<tr><td>${esc(e.name)}</td><td style="width:140px">${e.result === 'pass' ? badge('ok', 'Pass', 'check') : badge('warn', 'Flag', 'warn')}</td><td class="wrap">${esc(e.detail)}</td></tr>`).join('')}</tbody></table></div>`}</div>`;
@@ -27,6 +30,7 @@
   ACTIONS.sev = (el) => { sevFilter = el.dataset.v; App.render(); };
   ACTIONS.rerun = () => { running = true; App.render(); setTimeout(() => { running = false; App.render(); toast('Checks finished'); }, 900); };
   ACTIONS['goto-problem'] = (el) => {
+    if (el.dataset.route) { go(el.dataset.route); return; }
     const p = DB.problems[+el.dataset.i];
     go(p.route);
   };
@@ -40,7 +44,7 @@
     const t = S.tab.preview;
     const panel = DB.panels.find((p) => p.id === t);
     const body = panel ? bomView(panel) : { loose: App.looseSheet, power: powerView, heatdiss: heatDissView, heatcalc: heatCalcView }[t]();
-    return `<div class="page">${pageHead('Preview', 'What the workbook will contain. Values are calculated by the engine; nothing here is editable.',
+    return `<div class="page">${pageHead('Workbook preview', 'What the workbook will contain. Values are calculated by the engine; nothing here is editable.',
       S.checks === 'errors' ? `<a class="btn btn--secondary" href="#/build">${icon('build')}Build (blocked)</a>` : `<button class="btn btn--primary" data-action="goto" data-to="#/build">${icon('build')}Continue to Build</button>`)}
       ${S.checks === 'errors' ? `<div style="margin-bottom:var(--space-4)">${banner('warn', '<b>Preview is from the last successful load.</b> 2 errors in the input files mean some values may be out of date.', '<a class="btn btn--primary btn--sm" href="#/checks">Open checks</a>')}</div>` : ''}
       ${tabs('preview', sheetTabs().map(([i, l]) => [i, DB.panels.some((p) => p.id === i) ? `Sheet ${l}` : i === 'loose' ? `${l} (${(DB.sub.loose || []).length})` : l]), t, 'Workbook sheets')}
