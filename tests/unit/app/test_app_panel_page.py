@@ -776,3 +776,79 @@ def test_l1_12_the_hand_written_banner_links_to_the_board(
         "set here."
     ) in html
     assert "The layout does not touch it" not in html
+
+
+# -- M147: a generated panel's devices take the name every other screen uses --
+
+
+def _m147_preview_names(app: api.Api, project: Path, panel_id: str) -> dict[Any, str]:
+    """Panel layout's name of each unit of ``panel_id``, by device, number and side."""
+    preview = ok(app.device_preview(str(project), "gis01"))
+    panel = next(p for p in preview["panels"] if p["panel_id"] == panel_id)
+    return {(u["device"], u["n"], u["side"]): u["name"] for u in panel["units"]}
+
+
+def test_m147_a_generated_panels_devices_are_named_as_parts_and_panel_layout_name_them(
+    app: api.Api, generated: Path
+) -> None:
+    """docs/ui/components.md "Names of rows": a unit by its row's label as Parts shows it, and
+    "(2 of 3)" after it when its row has several on a side; not the editor's own role names."""
+    page = ok(app.panel_page(str(generated), "gis01", "psa1"))
+    named = {(d["device"], d["n"], d["side"]): d["name"] for d in page["devices"]}
+
+    assert named[("l1", 2, "A")] == "L1 switch (2 of 3)"
+    assert named[("gps", 1, None)] == "Time server clock"
+    assert named[("gw", 1, "A")] == "Gateway"
+    preview = _m147_preview_names(app, generated, "psa1")
+    assert {(k, n, s.lower() if s else None): v for (k, n, s), v in named.items()} == preview
+
+
+def test_m147_rows_that_share_a_label_are_numbered_in_the_panel_editor(
+    app: api.Api, project: Path
+) -> None:
+    """Number all of them, or none: the I/O rack row on the time server clock's part makes two
+    "Time server clock" rows, "Time server clock 1" and "Time server clock 2", as on Parts."""
+    old, new = "{ id: hwio, part_id: SEL-2240,", "{ id: hwio, part_id: SEL-2488,"
+    page = ok(app.panel_page(str(_layout_with(app, project, old, new)), "gis01", "psa1"))
+    devices = {d["device"]: d["name"] for d in page["devices"]}
+    ports = {r["device"]: r["name"] for r in page["ports"]}
+
+    assert devices["gps"] == ports["gps"] == "Time server clock 1"
+    assert devices["hwio"] == ports["hwio"] == "Time server clock 2"
+
+
+def test_m147_a_port_plan_section_is_named_by_its_row(app: api.Api, generated: Path) -> None:
+    """A port plan section is one generated row, told apart by its BOM tag: it takes its row's
+    name, with no unit number ("L1 switch" over "PSA1-L1-ESW-A11 to A13")."""
+    ports = ports_of(app, generated, "psa1")
+
+    assert ports["l1"]["name"] == "L1 switch"
+    assert ports["gw"]["name"] == "Gateway"
+    assert ports["fopp"]["name"] == "Fibre patch panel"
+
+
+def test_m147_the_devices_tab_and_port_headings_print_the_name_and_still_say_the_part(
+    app: api.Api, generated: Path, tmp_path: Path
+) -> None:
+    """The name leads; under it (Devices) or after the tag (Port plans) the make, model and
+    purpose the cell said before, so no row loses which part it is."""
+    page = ok(app.panel_page(str(generated), "gis01", "psa1"))
+    steps = "out([await view('psa1', 'devices'), await view('psa1', 'ports')]);"
+    devices, ports = _editor_run({"psa1": page}, steps, tmp_path)
+
+    sub = '<span class="cell-sub">'
+    assert f"<td>L1 switch (2 of 3){sub}Siemens RST-2228</span></td>" in devices
+    assert f"<td>Gateway{sub}SEL SEL-3555 for Dhahran PCC connection</span></td>" in devices
+    assert f"<td>Time server clock{sub}SEL SEL-2488</span></td>" in devices
+    assert f"<td>Fibre patch panel{sub}Hubbell FEUR96LCSM L2-L3 Interface</span></td>" in devices
+    assert (
+        '<h3>Gateway <span class="mono pe-head-sub">PSA1-L2-GW-A01</span> '
+        '<span class="muted pe-head-sub">SEL SEL-3555 for Dhahran PCC connection</span></h3>'
+    ) in ports
+    assert (
+        '<h3>L1 switch <span class="mono pe-head-sub">PSA1-L1-ESW-A11 to A13</span> '
+        '<span class="muted pe-head-sub">Siemens RST-2228</span></h3>'
+    ) in ports
+    js = (UI / "screens-panel-editor.js").read_text(encoding="utf-8")
+    assert "devName" not in js
+    assert "const ROLES" not in js

@@ -65,7 +65,7 @@ def test_import_refuses_a_library_that_fails_schema_validation(
 
     assert result.exit_code == 1
     assert "error: library.yaml fails validation" in result.output
-    assert "library.yaml:3: devices[0].bogus: unknown key" in result.output
+    assert "library.yaml:3: devices[0].bogus: This setting is not known" in result.output
     assert ".incoming" not in result.output
     assert not (tmp_path / "home").exists() or not list((tmp_path / "home").rglob("*.yaml"))
 

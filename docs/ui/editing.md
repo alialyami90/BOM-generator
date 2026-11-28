@@ -552,6 +552,7 @@ Step 2 of 2, blank substations only (five fields, each prefilled and marked Assu
 | Prepared, Checked, Approved | Text | Optional names; printed on the Revision History sheet only (ADR 0036, Q67) |
 | Name | Shown in the row; edited in the dialog | |
 | Used by | Read-only | Sheet or panel that picks the document |
+| Used by, as built (M150) | Read-only | The panels and sheets that pick the document, **named by their names** ("PSA Cabinet - 001", not `panel psa1`), the substation by its name; the substation's own name is left off inside its own band, where it would repeat the band's heading, and stays in the Remove button's reason ("Used by GIS Substation: PSA Cabinet - 001. Pick another document there first."). The workbook, the sheets and a generated panel keep the words the engine gives them. **"Not used"** (muted) when nothing picks it, **"Not known"** (muted) while the project has errors, because the users cannot be read from files that do not load (M150 #513; the Remove button is then disabled with "Fix the project's problems first: what uses it is not known.") |
 | Add / remove | **Add** per substation band; trash per row | Remove is disabled while *Used by* is set |
 
 ### Project › Vendor lists (ADR 0031, plan M53b)
@@ -770,6 +771,14 @@ record's, kept apart as with the two heights.
 - **Add device** (dialog): start from a blank device or a copy of an existing one (a copy keeps electrical
   data, ports and parts), then Part ID (unique, checked), Category, Make, Model. *Create and edit* opens the
   editor on the new device, which exists only in the pending set until saved and applied.
+  **A new part starts as a draft** (plan N13, decision D11 (a), M149 #511): a blank device, a copy and an
+  alternative (*Add alternative…* on the comparison list) are all written with State **Draft**, so a part
+  nobody has checked cannot reach a project as if it were released, and it waits in **Library › Review**
+  until someone marks it Reviewed and then Released. **A copy leaves behind** what is true of the source and not
+  of the copy: its alternative group and tier (a copy is a new part, not a member of the source's group), its
+  **successor** (an obsolete part's successor is not the copy's) and its **last change** (who, when and the
+  note: the copy has not been changed by anyone yet). It keeps the source's electrical data, ports, parts and
+  sources. The shipped library is not touched by this: only parts added in the app or from a CSV start as drafts.
 
 ### Alternatives: one comparison list per device
 
@@ -803,6 +812,10 @@ part's alternatives first under "Alternatives to X".
   shows accents and symbols. A note says to keep `part_id` and `alt_group` as they are: they link rows.
   `devices.csv` has `state`, `successor` and a `source_<field>` column per sized field, written
   `kind|ref|date` (`datasheet|RST2228 p. 12|2026-10-31`); a blank cell is no source (ADR 0037).
+  **A blank `state` cell keeps the part's state; on a row for a part the library does not have it means
+  draft** (plan N13, M149): so a spreadsheet that drops the column, or an engineer who clears a cell,
+  never releases or demotes a part by accident, and a new row never arrives released. A stated state
+  (`released`, `reviewed`, `obsolete`, `draft`) is taken as written.
   Backup writes a complete package of the active version that can be kept or handed on as an update.
 - **Import…** is a menu: *Update package (.bomlib)…* (the existing flow) and *Spreadsheet (CSV)…*.
 - **CSV import** (`#/library/csv`) has a review step before anything is added: (1) choose or drop a file;
