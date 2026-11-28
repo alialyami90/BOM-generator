@@ -1504,6 +1504,21 @@ def test_m87_hand_written_panels_show_their_sfp_rows_read_only_with_why() -> Non
     assert hand < sized.index("Pin this switch to change its SFPs")
 
 
+def test_m88_an_sfp_rows_links_say_where_they_come_from() -> None:
+    """plan M88, ADR 0041: SFP rows show on any row with fibre, edited and read-only as on
+    a switch; the Links value names its source, which the API words: the switch sizing, or
+    the row's own ports and external links."""
+    js = PARTS.read_text(encoding="utf-8")
+    sized = js[js.index("function sizedSfpRows(r)") : js.index("function sfpRows(r)")]
+    counts = js[js.index("function sfpCounts(") : js.index("function linkRow(r)")]
+    for part in (sized, counts):
+        assert '<span class="dv" title="${esc(f.links_from)}"><span class="dv-label">Links' in part
+        assert 'title="From the switch sizing"' not in part
+    # read-only (hand-written panels): a spare the row's port plan writes is the one shown
+    spare = "${f.spare.override == null ? f.spare.value : f.spare.override}"
+    assert f'<span class="dv-label">Spare</span><span class="dv-val">{spare}</span>' in sized
+
+
 def test_m87_sfp_rows_that_differ_by_cabinet_show_each_cabinets_row() -> None:
     """plan M87: when one switch entry's BOM rows differ (an L1 entry spread over two
     cabinets of a side), each cabinet's row is shown with what it prints, read-only, and the
@@ -1681,16 +1696,13 @@ def test_design_basis_sets_the_nameplate_text_of_a_redbox_and_a_media_converter(
     assert Tagging.model_validate({"nameplate_pattern": dict.fromkeys(keys, "{tag}")})
 
 
-def test_m88_an_sfp_rows_links_say_where_they_come_from() -> None:
-    """plan M88, ADR 0041: SFP rows show on any row with fibre, edited and read-only as on
-    a switch; the Links value names its source, which the API words: the switch sizing, or
-    the row's own ports and external links."""
-    js = PARTS.read_text(encoding="utf-8")
-    sized = js[js.index("function sizedSfpRows(r)") : js.index("function sfpRows(r)")]
-    counts = js[js.index("function sfpCounts(") : js.index("function linkRow(r)")]
-    for part in (sized, counts):
-        assert '<span class="dv" title="${esc(f.links_from)}"><span class="dv-label">Links' in part
-        assert 'title="From the switch sizing"' not in part
-    # read-only (hand-written panels): a spare the row's port plan writes is the one shown
-    spare = "${f.spare.override == null ? f.spare.value : f.spare.override}"
-    assert f'<span class="dv-label">Spare</span><span class="dv-val">{spare}</span>' in sized
+def test_a_refused_mcb_rating_is_shown_on_its_field_when_the_panel_opens() -> None:
+    """Plan M106: the page's refused ratings become the field messages of the panel's form,
+    the hand-written one's or the generated panels' (scoped all or by number), keyed as the
+    form keys the option and the housekeeping branch rating."""
+    editor = (UI_DIR / "screens-panel-editor.js").read_text(encoding="utf-8")
+    assert "PE.page = p; seedRefused(p);" in editor
+    assert "D = gen ? PD : HD" in editor
+    assert "`${all ? 'all' : r.path[2]}.`" in editor
+    assert "`hk.${scope}${f.slice(1).join('.')}` : `o.${scope}${f[0]}`" in editor
+    assert "D.errors[k] = r.message" in editor
