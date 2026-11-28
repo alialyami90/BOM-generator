@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from bomgen.app import api
+from bomgen.app import api, substations
 
 EXAMPLES = Path(__file__).parents[3] / "examples"
 SUBSTATION = Path("substations") / "gis01" / "substation.yaml"
@@ -355,3 +355,22 @@ def test_design_basis_page_lists_the_project_vendor_lists(app: api.Api, project:
     )
     page = ok(app.open_substation(str(project), "gis01"))
     assert page["design_basis"]["vendor_lists"] == [{"key": "avl", "name": "Client AVL"}]
+
+
+@pytest.mark.parametrize(
+    ("tokens", "label"),
+    [
+        (("options", "housekeeping", "heater"), "Heater"),
+        (("options", "housekeeping", "hygrostat"), "Hygrostat"),
+        (("options", "smoke_detector"), "Smoke detector"),
+        (("generated_panels", "options_by_panel", 1, "housekeeping", "heater"), "Heater"),
+        (("generated_panels", "options", "smoke_detector"), "Smoke detector"),
+        (("options", "housekeeping", "branch_ratings", "heater"), "Heater breaker rating"),
+    ],
+)
+def test_n11_11_a_housekeeping_part_is_labelled_as_the_panel_editor_labels_it(
+    tokens: tuple[str | int, ...], label: str
+) -> None:
+    """polish-v07 N11.11 (M158): "This library has no heater part." no longer names its field,
+    so the label in front must: the part's own, not its branch breaker's rating."""
+    assert substations._field_label(tokens) == label
