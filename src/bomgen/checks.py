@@ -16,6 +16,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from bomgen.engine.network import port_plan
 from bomgen.engine.overrides import override_checks
 from bomgen.engine.units import DeviceRow, expand_devices
+from bomgen.io.derived import derived_id
 from bomgen.io.loader import LoadedSubstation
 from bomgen.io.parts_edit import CATEGORY_LINKS
 from bomgen.library_store.store import LibraryRef, library_mismatch
@@ -74,6 +75,7 @@ def check_report(loaded: LoadedSubstation, result: BuildResult) -> CheckReport:
         loaded.substation.network.external_links, loaded.substation.equipment
     )
     items += external_ac_checks(result.loose, loaded.library)
+    items += sfp_choice_checks(loaded.substation.equipment, expanded)  # ADR 0041
     items += document_number_checks(loaded.documents)
     on_bom = bom_parts(tables)
     items += part_state_checks(on_bom, loaded.library)
@@ -573,6 +575,45 @@ def external_link_checks(
                 check="external_link", status=CheckStatus.FAIL, subject=link.name, message=message
             )
         )
+    return items
+
+
+def sfp_choice_checks(
+    equipment: Iterable[Equipment], panels: Iterable[tuple[Panel, Sequence[DeviceRow]]]
+) -> list[CheckItem]:
+    """A warning per SFP choice no port of its row uses (ADR 0041 (i) (a)): the choice is
+    kept. A row whose derived part no panel places (hand-written panels, Q87) is skipped."""
+    expanded = list(panels)
+    items = []
+    for entry in equipment:
+        if not entry.sfp or entry.part_id is None:
+            continue
+        rows = [(p, r) for p, rs in expanded for r in rs if r.device.part_id == derived_id(entry)]
+        if not rows:
+            continue
+        used = {
+            (a.speed, a.media)
+            for p, r in rows
+            if (plan := port_plan(p, r)) is not None
+            for a in (*plan.uplinks_l3, *plan.uplinks, *plan.downlinks)
+        }
+        tags = [r.tag for _p, r in rows if r.tag]
+        names = " and ".join(tags) if tags else "the row"
+        verb = "have" if len(tags) > 1 else "has"
+        for choice in entry.sfp:
+            if (choice.speed, choice.media) in used:
+                continue
+            what = f"{choice.speed.value} {choice.media.value}"
+            items.append(
+                CheckItem(
+                    check="sfp_choice",
+                    status=CheckStatus.WARN,
+                    subject=entry.id,
+                    message=f"SFP choice for {what} is not used: {names} {verb} no {what} "
+                    "ports. Clear it on Parts, or keep it for when the row has such ports again",
+                    values={"speed": choice.speed.value, "media": choice.media.value},
+                )
+            )
     return items
 
 

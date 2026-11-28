@@ -294,10 +294,23 @@
     Bridge.call('save_vendor_list', curProject().file, i, entry).then((page) => { closeDialog(); S.project = view(page); S.tab.project = 'vendors'; App.render(); toast(`Saved ${entry.name}`, 'check'); })
       .catch((e) => { el.disabled = false; document.getElementById('vl-err').innerHTML = `${icon('error')}<span>${esc(e.message)}</span>`; });
   };
-  ACTIONS['vl-remove'] = (el) => {
-    const i = Number(el.dataset.i), v = curProject().vendorLists[i];
-    Bridge.call('remove_vendor_list', curProject().file, i).then((page) => { S.project = view(page); S.tab.project = 'vendors'; App.render(); toast(`Removed ${v.name}`, 'trash'); }).catch(fail);
+  /* G6: a list a substation uses goes only from a dialog naming them; every removal offers Undo, which puts the list and its users back */
+  const andList = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs.join(''));
+  const revendor = (file, page) => { if (!curProject() || curProject().file !== file) return; S.project = view(page); S.tab.project = 'vendors'; App.render(); };
+  const removeList = (i) => {
+    const file = curProject().file, v = curProject().vendorLists[i];
+    return Bridge.call('remove_vendor_list', curProject().file, i).then((r) => {
+      revendor(file, r.page);
+      toast(`Removed ${v.name}`, 'trash', () => Bridge.call('restore_vendor_list', file, r.removed).then((page) => revendor(file, page)).catch(fail));
+    }).catch(fail);
   };
+  ACTIONS['vl-remove'] = (el) => {
+    const i = Number(el.dataset.i), v = curProject().vendorLists[i], users = v.used_by || [];
+    if (!users.length) return removeList(i);
+    dialog({ title: `Remove ${esc(v.name)}?`, body: `<p>${esc(andList(users))} ${users.length === 1 ? 'uses' : 'use'} this list on the Design basis tab. Removing it leaves ${users.length === 1 ? 'that substation' : 'them'} with no vendor list, so Parts and Checks stop comparing parts with it. You can undo it.</p>`,
+      actions: `<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--danger" data-action="vl-remove-do" data-i="${i}">${icon('trash')}Remove vendor list</button>` });
+  };
+  ACTIONS['vl-remove-do'] = (el) => { closeDialog(); removeList(Number(el.dataset.i)); };
   const reregister = (page) => { S.project = view(page); S.tab.project = 'documents'; App.render(); };
   ACTIONS['rg-confirm'] = (el) => Bridge.call('confirm_project_field', curProject().file, ['documents', Number(el.dataset.i), 'issue_date'])
     .then((page) => { reregister(page); toast('Issue date confirmed', 'check'); }).catch(fail);

@@ -235,3 +235,28 @@ height, ports) and the MCB brand sets. Ali chose to keep the iC60N as the defaul
     RLMCSFP-HV; an inrush figure for any part; a Hirschmann RedBox with 125 VDC and -40 C (the
     RED25 takes 12-48 VDC and 0 to 60 C). The RMC30, named in the task, is a serial device
     server, not a media converter; Moxa IMC-21GA takes 12-48 VDC only, so it was not recorded.
+35. **Parts that complete features (plan M102, researched 2026-11-28).** New records in
+    `fibre-feature-parts.yaml`, `housekeeping-feature-parts.yaml` and `mcb-ratings.yaml`
+    (Q111 (a), Q112 (a)). Things that disagree with the plan or the library: (a) The shipped
+    Schneider C60H-DC set cannot take a 32 A rating: the 2P C range has 20 A (A9N61532), 25 A
+    (A9N61533), 30 A (A9N61534, a Schneider eshop listing), 40 A (A9N61537) and 63 A (A9N61539),
+    no 32 A. (b) The ABB S200M UC 2P 32 A code 2CDS272061R0324 was not found (ABB's catalogue
+    shows only the 1-pole S201M-C32UC, 2CDS271061R0324); it is recorded built from the pattern,
+    `verified: false`. Hager MCN225, MCN232, NCN232A and NCN240A were not seen on a Hager page
+    either. (c) The two single-mode parts in the 100M multimode record `SFP-100M-FX-MM` (Cisco
+    GLC-FE-100LX-RGD, Moxa SFP-1FESLC-T) are copied as the alternatives of the new
+    `SFP-100M-LX-SM`; the old tiers were left in place so the shipped library stays as built, and
+    M103 should replace them with `same_as` when it moves them. (d) Siemens publishes no
+    RUGGEDCOM 10GBASE-SR SFP+ for the RST2228 (the brochure's accessories list has 10G LR, ER and ZR
+    only), so the multimode 10G record is Cisco's SFP-10G-SR-X with a Fortinet alternative. (e)
+    SEL's SFP page gives no operating temperature per part (only +50 C for CWDM) and the SEL
+    data sheets could not be fetched, so the six SEL SFP records leave `operating_temp_c` out.
+    (f) Fortinet's current transceiver data sheet no longer lists the FR-series; FN-TRAN-LX has the
+    same rating as FR-TRAN-LX. (g) DigiKey shows the Panduit cord FX2ELLNLNSNM005 as 13.1 ft
+    (4.0 m) although the code's M005 and the riser sibling at Element14 say 5 m; treated as a
+    DigiKey error. (h) No smoke detector is recorded: Rittal's only one (CMC III DK 7030.400) is
+    powered from the CAN bus of a CMC III processing unit and gives no power figure. The Rittal
+    hygrostat SK 3118.000 and door switch SZ 4127.010 sheets give no power consumption and no
+    operating temperature; none is invented. (i) The fibre count of the 20 loaded Hubbell FEUR
+    shelves comes from the catalogue extract (VD-EL0009-007 p. 341, via the contractor CSV), not a
+    re-read of the catalogue.
