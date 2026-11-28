@@ -1257,6 +1257,238 @@ devices:
     description_template: 10GBASE-SR MM SFP+ (850nm)
     alt_group: SFP-10G-SR-MM
     tier: mid
+  # Plan M105: the new device classes M104 researched (data/device-db new-class-parts.yaml,
+  # findings 36 and 37), each a record of its own with no alternative (Q112 (a)), so an
+  # original in its own group that the build sources to its record. Left out: the Austin
+  # Hughes drawers (no figure for their 125 V DC option), the copper patch panel (the FOPP's
+  # tag, ADR 0030), the SICAM A8000 CP-8031 and the IR8340 (alternatives here already, as
+  # SEL-3555-GW.SIEMENS-LOW and FGR-60F.CISCO-HIGH, with other figures) and the DC/DC
+  # converters and inverter (records only, gap-closure L8). Networked parts at L2 (ADR 0030,
+  # 0038).
+  - part_id: CONSOLE-ADV-96KVM-R17V1C  # Advantech datasheet PS-CV-751-96KVM-R17V1C-XX-0817V1 (2017)
+    category: "console"
+    alt_group: "CONSOLE-ADV-96KVM-R17V1C"
+    make: "Advantech"
+    model: "96KVM-R17V1C"
+    ordering_code: "96KVM-R17V1C-EU"
+    description_template: "1U 17\" LCD console drawer, keyboard and touchpad, one server, 230 VAC"
+    supply_type: "VAC"
+    voltage_v: 230  # auto-sensing 100-240 VAC
+    unit_power_w: 25  # datasheet maximum, screen on
+    load_type: "CONTINUOUS"
+    height_u: 1
+  - part_id: SEL-3610  # SEL-3610 Data Sheet PDS3610-01 Date Code 20221003, p. 12
+    category: "gateway"
+    alt_group: "SEL-3610"
+    make: "SEL"
+    model: "SEL-3610"  # the ordering sheet's part number grid was not decoded (finding 36 (b))
+    description_template: "Serial port server, 1U rack, 16 DB-9 and 1 isolated serial port, 2 x 10/100BASE-T, 125/250 VDC"
+    tag_type: "GW"
+    purdue_level: "L2"  # ADR 0030: station level
+    supply_type: "VDC"
+    voltage_v: 125
+    unit_power_w: 30  # datasheet: DC < 30 W
+    load_type: "CONTINUOUS"
+    power_supplies: 1
+    height_u: 1
+    input_v_min: 85
+    input_v_max: 300
+    ports:
+      - { count: 2, speed: 100M, media: RJ45, kind: fixed }
+  - part_id: NPORT-6650-16-HV-T  # Moxa NPort 6400/6600 Series datasheet v1.2 (2020)
+    category: "gateway"
+    alt_group: "NPORT-6650-16-HV-T"
+    make: "Moxa"
+    model: "NPort 6650-16-HV-T"
+    ordering_code: "NPort 6650-16-HV-T"
+    description_template: "16-port RS-232/422/485 secure terminal server, 1U rack, 10/100BASE-TX, 125 VDC"
+    tag_type: "GW"
+    purdue_level: "L2"  # ADR 0030: station level
+    supply_type: "VDC"
+    voltage_v: 125  # HV input 88-300 VDC
+    unit_power_w: 17.6  # computed in the record: 200 mA x 88 VDC, the series' figure (finding 36 (c))
+    load_type: "CONTINUOUS"
+    power_supplies: 1
+    height_u: 1
+    input_v_min: 88
+    input_v_max: 300
+    ports:
+      - { count: 1, speed: 100M, media: RJ45, kind: fixed }
+  - part_id: RMC30-HI  # Siemens RUGGEDCOM RMC30 datasheet 02/2014 rev 01
+    category: "gateway"
+    alt_group: "RMC30-HI"
+    make: "Siemens"
+    model: "RUGGEDCOM RMC30"  # the HI variant's ordering code was not found
+    description_template: "2-port serial device server, RS-232 and RS-232/422/485 to 10/100BASE-TX, DIN rail, 125 VDC"
+    tag_type: "GW"
+    purdue_level: "L2"  # ADR 0030: station level
+    supply_type: "VDC"
+    voltage_v: 125  # HI supply 88-300 VDC
+    unit_power_w: 2  # datasheet: power loss nominal value
+    load_type: "CONTINUOUS"
+    power_supplies: 1
+    height_u: 0
+    input_v_min: 88
+    input_v_max: 300
+    ports:
+      - { count: 1, speed: 100M, media: RJ45, kind: fixed }
+  - part_id: IMS-M1000S  # Meinberg IMS-LANTIME M1000S product sheet rev 2026.0930.1604
+    category: "gps_clock"
+    alt_group: "IMS-M1000S"
+    make: "Meinberg"
+    model: "LANTIME IMS-M1000S"  # modular: CPU, receiver, PTP and output modules are ordered apart
+    description_template: "Modular NTP and PTP time server, 1U rack, two AD10 supplies at 125 VDC, IRIG-B and PPS by module"
+    tag_type: "GPS"
+    purdue_level: "L2"  # ADR 0030: station level
+    supply_type: "VDC"
+    voltage_v: 125  # AD10 supply 90-250 VDC
+    unit_power_w: 100  # Pmax 50 W per supply module, two fitted
+    load_type: "CONTINUOUS"
+    power_supplies: 2
+    height_u: 1
+    input_v_min: 90
+    input_v_max: 250
+    ports:
+      - { count: 1, speed: 1G, media: RJ45, kind: fixed }
+      - { count: 1, speed: 1G, kind: sfp_slot }
+  - part_id: RMC8388-HI  # RUGGEDCOM RMC8388 Installation Guide, Table 4.1
+    category: "component"
+    alt_group: "RMC8388-HI"
+    make: "Siemens"
+    model: "RUGGEDCOM RMC8388"  # base article 6GK6083-8AC2; the HI suffix was not seen
+    description_template: "PTP to IRIG-B time protocol converter, 2 TTL and 1 AM IRIG-B outputs, DIN rail, 125 VDC"
+    supply_type: "VDC"
+    voltage_v: 125  # HI supply 88-300 VDC
+    unit_power_w: 7  # maximum power consumption
+    load_type: "CONTINUOUS"
+    power_supplies: 1
+    height_u: 0
+    input_v_min: 88
+    input_v_max: 300
+    ports:
+      - { count: 1, speed: 100M, media: RJ45, kind: fixed }
+  - part_id: SEL-3360E  # SEL-3360E Data Sheet PF00356 (20260626), specifications
+    category: "workstation"
+    alt_group: "SEL-3360E"
+    make: "SEL"
+    model: "SEL-3360E"  # configured online: the data sheet has no ordering code
+    description_template: "Substation computer, surface mount, internal SEL-9331 supply at 125 VDC"
+    tag_type: "SRV/OAS/EAS"  # as the SEL-3355 (plan Q59)
+    purdue_level: "L2"  # ADR 0030: station level
+    supply_type: "VDC"
+    voltage_v: 125
+    unit_power_w: 48  # plan Q54: typical, as the SEL computers; 157 W at cold startup
+    load_type: "CONTINUOUS"
+    power_supplies: 1
+    height_u: 0  # surface mount: no rack height
+    inrush_a: 15
+  - part_id: FPM-3171G-X0AE  # Advantech FPM-3171G datasheet (5 May 2015)
+    category: "console"  # plan M94: a rack-mount monitor is a console part
+    alt_group: "FPM-3171G-X0AE"
+    make: "Advantech"
+    model: "FPM-3171G"
+    ordering_code: "FPM-3171G-X0AE"
+    description_template: "17\" SXGA industrial monitor, 8U rack mount, VGA and DVI-D, 24 VDC"
+    supply_type: "VDC"
+    voltage_v: 24  # its AC adapter runs it from 230 VAC on a 125 VDC station
+    unit_power_w: 42  # the datasheet's 35 W + 20 %
+    load_type: "CONTINUOUS"
+    power_supplies: 1
+    height_u: 8
+  - part_id: HP-LJ-M404DN  # HP spec sheet W1A53A
+    category: "peripheral"
+    alt_group: "HP-LJ-M404DN"
+    make: "HP"  # plan Q113 (a): no library make builds a printer
+    model: "LaserJet Pro M404dn"
+    ordering_code: "W1A53A"
+    description_template: "Black and white A4 laser printer, duplex, Gigabit Ethernet, 230 VAC"
+    supply_type: "VAC"
+    voltage_v: 230
+    unit_power_w: 495  # active printing; 5.5 W ready
+    load_type: "INTERMITTENT"  # it prints in bursts
+    height_u: 0  # a desk part
+  # RJ45 cords at the suggestions' default lengths, as the LC-LC cords above
+  - part_id: PATCH-RJ45-2M  # Panduit TX6 PLUS product page UTP28SP2MBU
+    category: "cable"
+    alt_group: "PATCH-RJ45-2M"
+    make: "Panduit"
+    model: "UTP28SP2MBU"
+    ordering_code: "UTP28SP2MBU"
+    description_template: "Cat6 UTP RJ45 patch cord, 28 AWG, blue, 2 m"
+    height_u: 0
+    media: "RJ45"
+    length_m: 2
+  - part_id: PATCH-RJ45-5M  # Panduit TX6 PLUS product page UTP28SP5MBU
+    category: "cable"
+    alt_group: "PATCH-RJ45-5M"
+    make: "Panduit"
+    model: "UTP28SP5MBU"
+    ordering_code: "UTP28SP5MBU"
+    description_template: "Cat6 UTP RJ45 patch cord, 28 AWG, blue, 5 m"
+    height_u: 0
+    media: "RJ45"
+    length_m: 5
+  - part_id: RBX-RSG907R-HI  # RUGGEDCOM RSG907R equipment manual C79000-G8976-1387-21 (02/2025), section 5.2
+    category: "redbox"
+    alt_group: "RBX-RSG907R-HI"
+    make: "Siemens"
+    model: "RUGGEDCOM RSG907R"
+    ordering_code: "6GK6490-7RB00-1CN0-Z"  # built from the brochure's matrix: not seen
+    description_template: "PRP/HSR RedBox switch, 4 x 100BASE-FX LC and 3 x 1G SFP (LAN A, LAN B, coupler), DIN rail, dual 125 VDC inputs"
+    tag_type: "RBX"  # ADR 0038
+    purdue_level: "L2"
+    supply_type: "VDC"
+    voltage_v: 125  # HI supply 88-300 VDC
+    unit_power_w: 15.3  # maximum on DC input
+    load_type: "CONTINUOUS"
+    power_supplies: 2
+    height_u: 0
+    input_v_min: 88
+    input_v_max: 300
+    ports:
+      - { count: 4, speed: 100M, media: MM, kind: fixed, usable_for: ied }
+      - { count: 2, speed: 1G, kind: sfp_slot, usable_for: uplink }  # LAN A and LAN B
+      - { count: 1, speed: 1G, kind: sfp_slot, usable_for: uplink }  # the coupler port
+  - part_id: MC-RMC40-HI  # RuggedCom RMC40 data sheet
+    category: "media_converter"
+    alt_group: "MC-RMC40-HI"
+    make: "Siemens"
+    model: "RUGGEDCOM RMC40"
+    ordering_code: "RMC40-HI-MLML-XX"  # built from the data sheet's pattern: not seen
+    description_template: "4-port media and speed converter, 2 x 10/100BASE-TX and 2 x 100BASE-FX multimode LC, DIN rail, 125 VDC"
+    tag_type: "MC"  # ADR 0038
+    purdue_level: "L2"
+    supply_type: "VDC"
+    voltage_v: 125  # HI supply 88-300 VDC
+    unit_power_w: 5  # datasheet maximum
+    load_type: "CONTINUOUS"
+    power_supplies: 1
+    height_u: 0
+    input_v_min: 88
+    input_v_max: 300
+    ports:
+      - { count: 2, speed: 100M, media: RJ45, kind: fixed, usable_for: ied }
+      - { count: 2, speed: 100M, media: MM, kind: fixed }
+  - part_id: MC-PTC-101-M-SC-HV  # Moxa PTC-101 Series datasheet v1.4
+    category: "media_converter"
+    alt_group: "MC-PTC-101-M-SC-HV"
+    make: "Moxa"
+    model: "PTC-101-M-SC-HV"
+    ordering_code: "PTC-101-M-SC-HV"
+    description_template: "Copper-to-fibre media converter, 10/100BASE-TX RJ45 to 100BASE-FX multimode SC, DIN rail, 125 VDC"
+    tag_type: "MC"  # ADR 0038
+    purdue_level: "L2"
+    supply_type: "VDC"
+    voltage_v: 125  # HV supply 88-300 VDC
+    unit_power_w: 4.1  # computed in the record: 47 mA x 88 VDC, the upper bound
+    load_type: "CONTINUOUS"
+    power_supplies: 1
+    height_u: 0
+    input_v_min: 88
+    input_v_max: 300
+    ports:
+      - { count: 1, speed: 100M, media: RJ45, kind: fixed, usable_for: ied }
+      - { count: 1, speed: 100M, media: MM, kind: fixed, usable_for: uplink }
 catalogue_brands:
   mcb:
     - id: hager-mcn-2p  # AC set: Hager gives no DC rating, so no dc_rating_v

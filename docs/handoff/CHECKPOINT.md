@@ -3,6 +3,24 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-11-28, last entry of the day: M133 and N4 merged; the names on the rack screens (Lead)
+
+- **Base:** main after #503.
+- **Merged since the late-night entry:** #497 (docs batch 5), #498 (M133: a label, a place and a
+  panel name on every problem and check; Checks as one table), #499 (M138, N4: the device records
+  parsed once), #500 (M139: "(2 of 3)", the waist mark), #501 (M144: the lead's Loose material
+  rows), #502 (M140: the designs of N2, N12 and the keys and words dialog), #503 (M142: the
+  Reason dialog, a branch MCB's label, the hand-written banner).
+- **Open:** drafts #475 (G13) and #495 (N14), both waiting for Ali; the sixth docs batch with
+  this entry.
+- **Seen in Edge:** M133's Checks table before and after its fix; the Loose material page (names
+  first, the column widths of the old inline styles, no `style` attribute left).
+- **Changed on review:** M133 was sent back for the lost key, file and line of a mistyped key;
+  M142's branch label got the breaker's tag back. Both came from the same trap: a row that prints
+  a label does not print its subject.
+- **Running when written:** M141, M143 and M105 (NEXT.md "In work").
+- **Next:** NEXT.md "Start here".
+
 ## 2026-11-28, late night: G9 complete; N1, N16 and the designs of N19 merged (Lead)
 
 - **Base:** main after #496.

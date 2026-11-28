@@ -229,6 +229,17 @@ replaced entry "superseded by …".
   and one condition in `settleFailure` for the second; the node page of the tests needed the
   heading to be one object.
 
+- **A row that prints a label does not print its subject.** Since M133 Checks shows a check
+  item's `label` in place of its `subject`. A new label must therefore carry by itself what tells
+  the item apart: M142's "Branch MCB for power supply 1 of …" dropped the breaker's tag from the
+  row until the review put it into the label. Ask of every new label: what did the row show
+  before, and is each of those facts still on the screen?
+- **Run the whole `test_app_ui_assets.py` after a screen change, not a `-k` pick.** Many of its
+  tests pin a screen's source text and are named for what they protect, not for the screen:
+  moving Loose material's inline styles to classes broke
+  `test_suggest_cables_dialog_cable_columns_and_preview_tab` (#501, caught by CI). The module
+  takes about 35 s.
+
 ### Reviewing a PR
 
 1. `git fetch -q origin main refs/pull/N/head:refs/remotes/pr/N` (wrap in `timeout 90` with retries;
