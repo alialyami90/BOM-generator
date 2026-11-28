@@ -152,6 +152,7 @@ class Tier(_Electrical):
         Literal["datasheet_max", "datasheet_typical", "computed", "assumed", "not_given"] | None
     ) = None  # not_given: no figure published, what was searched in power_note (finding 30)
     power_note: str | None = None
+    power_source: str | None = None  # the `sources` entry power_note reads (plan Q106)
     port_groups: list[PortGroup] | None = None
     airflow_m3h: Number | None = None  # fans
     di_inputs: WholeNumber | None = None  # digital input modules, as ordered (finding 31)

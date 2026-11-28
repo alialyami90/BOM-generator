@@ -855,3 +855,569 @@ records:
   alternatives: []
   sources:
   - https://www.cisco.com/c/en/us/products/collateral/routers/catalyst-ir8300-rugged-series-router/nb-06-cat-ir8340-rugged-ser-rout-ds-cte-en.html
+- part_id: SICAM-A8000-CP-8031
+  kind: device
+  description: Substation gateway and automation unit, DIN rail, 2 x Ethernet and 2 x serial on board, PS-8622 supply 110-220 V DC (82.5-286 V DC)
+  make: Siemens
+  verified: partial
+  datasheet:
+    full_name: Siemens SICAM A8000 CP-8031 processor module (6MF2803-1AA00) with PS-8622 power supply module (6MF2862-2AA00)
+    manufacturer: Siemens AG
+    summary: Modular telecontrol and protocol-gateway unit of the SICAM A8000 series (IEC 61850 Ed1/Ed2 client
+      and server with GOOSE, IEC 60870-5-101/-103/-104, Modbus RTU/TCP, DNP3), 4 RJ45 interfaces on board, one local
+      I/O line of up to 8 expansion modules. A second family next to the SEL RTAC, here as a part of its own.
+    power:
+      input: 'PS-8622: DC 110 V to 220 V nominal, operating range DC 82.5 to 286 V; the PS-8642 adds AC 100 to 240 V at 45 W'
+      redundant_psu: false
+      max_w: 12
+    ratings:
+      library_category: gateway
+      supply_type: VDC
+      nominal_voltage_v: 125
+      power_supplies: 1
+      power_basis: datasheet_max
+      power_note: 'The only wattage the Siemens catalogue (Edition 5.0, table 2.2/3) and the 2021 presentation give is
+        the supply module''s rating: PS-8622 "DC 110 V to 220 V, 12 W" (PS-8642: 45 W). It is the capacity the
+        supply delivers to the CP-8031 and its I/O modules, not a measured input power; the CP-8031 alone has no
+        published figure in the documents read.'
+      supply_ok_125vdc: true
+      purpose: Protocol gateway or small RTU at station level, a second family to the RTAC (IEC 61850, IEC 60870-5-104, DNP3, Modbus).
+      standards:
+      - IEC 61850 Ed1/Ed2 client and server including GOOSE
+      - IEC 60870-5-101/-103/-104
+      - IEC 60255 (EMC stability up to 5 kV)
+      supply_options: 'PS-8620 24-60 V DC (12 W), PS-8622 110-220 V DC (12 W), PS-8640 24-60 V DC (45 W), PS-8642 110-220 V DC / AC 230 V (45 W)'
+      width_note: 'Each module (CP-8031, PS, CI, I/O) is 30 mm wide; CP-8031 plus PS-8622 take two module widths on the rail plus the bus connector CM-8813'
+    ports:
+    - 2 x Ethernet RJ45 on board
+    - 2 x serial RJ45 on board (1 x RS485, 1 x RS232)
+    dimensions_mm:
+      h: 132
+      w: 30
+      d: 124
+    mounting: DIN rail (plastic housing); 30 x 132 x 124 mm per module
+    operating_temp_c:
+      min: -25
+      max: 70
+    certifications:
+    - IEC 60870-2-1
+    - IEC 61010
+    - IEC 60255-5
+    - IEC 61000-4
+    - CE
+    ordering_code_decoded:
+      6MF2803-1AA00: CP-8031 processor module, 4 x RJ45
+      6MF2862-2AA00: PS-8622 power supply module, DC 110-220 V, 12 W
+    datasheet_url: https://assets.new.siemens.com/siemens/assets/api/uuid:b5a8a2a9-49d7-484d-9418-f5a6ca8d78f9/SICAM-A8000-Industry-Profile.pdf
+    product_url: https://www.siemens.com/en-us/products/sicam/a8000-cp8031/
+    notes: 'Sources: SICAM A8000 Industry Profile (dimensions 30 x 132 x 124 mm, interfaces, PS list); 2021 "News
+      SICAM A8000" presentation pp. 6-7 and 46-47 (PS-8622 DC 82.5-286 V, 12 W; MLFB 6MF28031AA00 and 6MF28622AA00);
+      Siemens SICAM Station Automation Catalog Edition 5.0 (SIDG-C10072-00-7600) pp. 28 and 35 (temperature -25 to
+      +70 C for CP-8031 and CP-8050, -40 C on request). The manual (DC8-027) could not be fetched, so the
+      Ethernet speed is not stated in what was read and the port group uses 100M as the floor class; no inrush
+      figure was read. The catalogue lists the 110-220 V rows of the PS-8622 under two MLFBs (6MF2862-2AA00 and
+      6MF2864-0AA00 in garbled columns); the presentation gives 6MF28622AA00, recorded here.'
+    mounting_kind: din_rail
+    height_u: 0
+    input_v_min: 82.5
+    input_v_max: 286
+    inrush_basis: not_given
+    inrush_note: No inrush figure in the catalogue, profile or presentation read.
+    port_groups:
+    - ports: Ethernet 1-2
+      count: 2
+      speed: 100M
+      media: RJ45
+      kind: fixed
+      usable_for: any
+      note: Speed class not stated in the documents read; 100M is the sizing floor
+  alternatives: []
+  sources:
+  - https://assets.new.siemens.com/siemens/assets/api/uuid:b5a8a2a9-49d7-484d-9418-f5a6ca8d78f9/SICAM-A8000-Industry-Profile.pdf
+  - http://expelprosys.com/wp-content/uploads/2025/03/SICAM-A8000-Presentation-09-2021.pdf
+  - https://cache.industry.siemens.com/dl/files/152/109801152/att_1081721/v1/SIDG-C10072-00-7600_Substation_Automation_Catalog.pdf
+  - https://assets.new.siemens.com/siemens/assets/api/uuid:9b90e7c8-e09e-49e4-ac93-9c0514bf04c0/06-var2022-krug-sicam-a8000-20220913-pub.pdf
+- part_id: RBX-RSG907R-HI
+  kind: device
+  description: PRP/HSR RedBox switch, 4 x 100BASE-FX LC fixed + 3 x 1G SFP (LAN A, LAN B, coupler), DIN rail, HI supply 88-300 V DC / 85-264 V AC, dual inputs
+  make: Siemens
+  verified: partial
+  datasheet:
+    full_name: Siemens RUGGEDCOM RSG907R, rugged managed switch with integrated HSR/PRP RedBox, HI power supply
+    manufacturer: Siemens Industry, Inc. (RUGGEDCOM)
+    summary: DIN-rail switch with an integrated HSR/PRP RedBox (IEC 62439-3), four fixed 100BASE-FX LC ports for
+      singly attached nodes and three 1000BASE-X SFP ports (LAN A, LAN B, coupler port 5), IEEE 1588 transparent
+      clock, fanless, -40 to 85 C, dual power inputs.
+    power:
+      input: 'HI: 88 to 300 VDC (nominal 125 and 250 VDC) or 85 to 264 VAC; dual power inputs for redundant sources'
+      redundant_psu: true
+      max_w: 15.3
+    ratings:
+      library_category: redbox
+      supply_type: VDC
+      nominal_voltage_v: 125
+      power_supplies: 2
+      power_basis: datasheet_max
+      power_note: 'Equipment manual C79000-G8976-1387-21 (02/2025) section 5.2: HI supply "Maximum power consumption"
+        15.3 W on DC input (15.5 W on AC; LO 13.4 W); "current consumption may vary based on configuration".
+        Internal fuse 3.15 A.'
+      supply_ok_125vdc: true
+      purpose: PRP or HSR RedBox for station IEDs, with a coupler port between an HSR ring and a PRP network (QuadBox with a second RSG907R or RSG909R).
+      standards:
+      - IEC 62439-3 (PRP, HSR)
+      - IEEE 1588-2008 transparent clock
+      - IEC 61850-3
+      - IEEE 1613
+      total_ports: 7
+      degree_of_protection: IP40
+    ports:
+    - 4 x 100BASE-FX fixed fibre ports, LC (LAN access, singly attached nodes)
+    - 3 x 1000BASE-X SFP: ports A and B (redundant network access, LAN A and LAN B) and port 5 (coupler)
+    dimensions_mm:
+      h: 176.52
+      w: 90
+      d: 162.72
+    weight_kg: 2.4
+    mounting: DIN rail (DIN rail kit) or panel (DIN rail and panel kit)
+    operating_temp_c:
+      min: -40
+      max: 85
+    certifications:
+    - IEC 61850-3
+    - IEEE 1613
+    ordering_code_decoded:
+      6GK6490-7RB00: RUGGEDCOM RSG907R
+      '1': DIN rail mounting kit ('3' is DIN rail and panel kit)
+      C: HI power supply 85-264 VAC / 88-300 VDC ('A' is 24/48 VDC, 12-60 VDC)
+      '0': standard ('1' is conformal coating)
+    datasheet_url: https://assets.new.siemens.com/siemens/assets/api/uuid:21b53003-402a-4933-af46-8b8caad21f03/di-pa-ci-rsg907r-rsg909r-brohcure-en.pdf
+    product_url: https://www.siemens.com/en-gb/products/ruggedcom/rsg900/
+    notes: 'Equipment manual C79000-G8976-1387-21 (02/2025), read in full by text: pp. 1 and 3 (ports, RedBox),
+      p. 31 (power), p. 33 (environment: -40 to 85 C, weight 2.4 kg). The brochure (Siemens, 8 pp.) gives the
+      ordering matrix and 91 x 177 x 173 mm, 2.9 kg for the family column, which does not match the manual; the
+      manual drawing (p. 34) gives 90 x 176.52 x 162.72 mm and its weight is recorded. The article number
+      6GK6490-7RB00-1CN0-Z is built from the brochure matrix (mounting 1, supply C, standard coating 0); the
+      brochure prints only 6GK6490-7RB00-3AN1-Z (DIN and panel kit, 24/48 VDC, conformal) as an example, so
+      the code is not verified as seen. The axes of the drawing are not labelled; the brochure width of
+      91 mm matches the 90 mm drawing figure. No inrush figure is published. The brochure''s HI range is 85-264 VAC / 88-300 VDC.'
+    mounting_kind: din_rail
+    height_u: 0
+    input_v_min: 88
+    input_v_max: 300
+    inrush_basis: not_given
+    inrush_note: The equipment manual (02/2025) and the brochure give no inrush current.
+    port_groups:
+    - ports: LAN ports 1-4
+      count: 4
+      speed: 100M
+      media: MM
+      kind: fixed
+      usable_for: ied
+      note: 100BASE-FX LC fixed ports
+    - ports: Ports A and B (LAN A, LAN B)
+      count: 2
+      speed: 1G
+      media: SFP
+      kind: sfp_slot
+      usable_for: uplink
+    - ports: Port 5 (coupler)
+      count: 1
+      speed: 1G
+      media: SFP
+      kind: sfp_slot
+      usable_for: uplink
+      note: Coupler port between an HSR ring and a PRP network
+  alternatives: []
+  sources:
+  - https://ipc2u.com/product-file/94140/
+  - https://assets.new.siemens.com/siemens/assets/api/uuid:21b53003-402a-4933-af46-8b8caad21f03/di-pa-ci-rsg907r-rsg909r-brohcure-en.pdf
+- part_id: MC-RMC40-HI
+  kind: device
+  description: 4-port Ethernet media and speed converter, 2 x 10/100TX + 2 x 100FX multimode LC, DIN rail, HI supply 88-300 V DC / 85-264 V AC
+  make: Siemens
+  verified: partial
+  datasheet:
+    full_name: Siemens RUGGEDCOM RMC40, 4-port Ethernet media and speed converter, HI supply (RMC40-HI-MLML-XX)
+    manufacturer: Siemens Industry, Inc. (RUGGEDCOM)
+    summary: Unmanaged 4-port Ethernet switch and media converter, 10/100TX copper and 100FX fibre, store and forward,
+      IEC 61850-3 and IEEE 1613, fanless, -40 to 85 C, one integrated supply.
+    power:
+      input: 'HI: 88 to 300 VDC or 85 to 264 VAC (one supply)'
+      redundant_psu: false
+      max_w: 5
+    ratings:
+      library_category: media_converter
+      supply_type: VDC
+      nominal_voltage_v: 125
+      power_supplies: 1
+      power_basis: datasheet_max
+      power_note: 'RMC40 data sheet (RuggedCom, "A Siemens Business") "Power Consumption: 5W (max)". The Siemens
+        installation guide prints a power table whose columns did not extract in order and shows "3 W"; the
+        data sheet figure is recorded as the higher.'
+      supply_ok_125vdc: true
+      purpose: Copper-to-fibre media and speed converter for station Ethernet, 10/100TX to 100FX, IEC 61850-3 and IEEE 1613.
+      standards:
+      - IEC 61850-3
+      - IEEE 1613
+      - IEC 61000-6-2
+      degree_of_protection: IP40
+    ports:
+    - 2 x 10/100BASE-TX RJ45 and 2 x 100BASE-FX multimode LC (port 3 and 4 order options)
+    dimensions_mm:
+      h: 109.2
+      w: 58.4
+      d: 94
+    weight_kg: 0.68
+    mounting: DIN rail standard; panel mounting with P/N 99-41-0002-001
+    operating_temp_c:
+      min: -40
+      max: 85
+    certifications:
+    - IEC 61850-3
+    - IEEE 1613
+    - CE
+    - cCSAus
+    ordering_code_decoded:
+      RMC40: 4-port Ethernet media and speed converter
+      HI: 88-300 VDC or 85-264 VAC
+      MLML: ports 3 and 4 both multimode LC (ML = multimode LC); ports 1 and 2 are 10/100TX
+      XX: no manufacturing modification (C01 is conformal coating)
+    datasheet_url: https://cdn.shopify.com/s/files/1/0455/5286/1338/files/rmc40_datasheet.pdf
+    product_url: https://directindustry.com/prod/siemens-industrial-communication/product-50160-1711986.html
+    notes: 'RMC40 data sheet (5 pp.): power, order codes, dimensions given in inches (4.3 x 2.3 x 3.7 in max,
+      converted: 109.2 x 58.4 x 94.0 mm) and weight 1.5 lb (0.68 kg). The order-code pattern is from the data
+      sheet; the published examples are RMC40-24-TXTX-XX, RMC40-48-C200-C01 and RMC40-HI-L5L9-C01 (singlemode),
+      so RMC40-HI-MLML-XX is built from the pattern and is not verified as seen. The RMC40 supports 10/100
+      TX only on ports 1 and 2; fibre is 100FX. The Siemens installation guide (cache.industry.siemens.com,
+      RMC40_Hardware-Installation-Guide_EN.pdf) was read for the supply range and temperature (-40 to 85 C).
+      No inrush figure is published.'
+    mounting_kind: din_rail
+    height_u: 0
+    input_v_min: 88
+    input_v_max: 300
+    inrush_basis: not_given
+    inrush_note: The data sheet and the installation guide give no inrush current.
+    port_groups:
+    - ports: Ports 1-2
+      count: 2
+      speed: 100M
+      media: RJ45
+      kind: fixed
+      usable_for: ied
+    - ports: Ports 3-4
+      count: 2
+      speed: 100M
+      media: MM
+      kind: fixed
+      usable_for: any
+      note: 100BASE-FX multimode LC (order option ML)
+  alternatives: []
+  sources:
+  - https://cdn.shopify.com/s/files/1/0455/5286/1338/files/rmc40_datasheet.pdf
+  - https://cache.industry.siemens.com/dl/files/612/88889612/att_892665/v1/RMC40_Hardware-Installation-Guide_EN.pdf
+  - https://assets.new.siemens.com/siemens/assets/api/uuid:8f83d876-2cf5-4c6e-9075-2a81707d2d62/di-pa-ci-rcm-its-media-converters-datasheet-en.pdf
+- part_id: MC-PTC-101-M-SC-HV
+  kind: device
+  description: Copper-to-fibre media converter, 1 x 10/100BaseT(X) + 1 x 100BaseFX multimode SC, DIN rail, HV supply 88-300 V DC / 85-264 V AC
+  make: Moxa
+  verified: confirmed
+  datasheet:
+    full_name: Moxa PTC-101-M-SC-HV, IEC 61850-3 industrial 10/100BaseT(X) to 100BaseFX media converter
+    manufacturer: Moxa Inc.
+    summary: Single-pair media converter for substations, multimode SC fibre (5 km typical), metal housing, DIN rail,
+      -40 to 85 C, power insulation and surge to IEC 61850-3 levels.
+    power:
+      input: 'HV models: 88 to 300 VDC or 100 to 240 VAC (85 to 264 VAC); LV models take 20 to 72 VDC'
+      redundant_psu: false
+      max_w: 4.1
+    ratings:
+      library_category: media_converter
+      supply_type: VDC
+      nominal_voltage_v: 125
+      power_supplies: 1
+      power_basis: computed
+      power_note: 'Datasheet v1.4 gives input current, not watts: "HV-DC models: 47 mA @ 88 VDC". 0.047 A x 88 V
+        = 4.14 W is recorded as 4.1 W; the lowest-voltage point is the highest current, so it is an upper bound
+        across the 88-300 VDC range.'
+      supply_ok_125vdc: true
+      purpose: Copper-to-fibre converter for a single IED or switch uplink in a station, IEC 61850-3.
+      standards:
+      - IEC 61850-3
+      - IEEE 1613
+    ports:
+    - 1 x 10/100BaseT(X) RJ45
+    - 1 x 100BaseFX multimode SC
+    weight_kg: 0.69
+    mounting: DIN rail
+    operating_temp_c:
+      min: -40
+      max: 85
+    certifications:
+    - IEC 61850-3
+    ordering_code_decoded:
+      PTC-101: series
+      M: multimode fibre
+      SC: SC connector
+      HV: 88-300 VDC or 85-264 VAC (LV is 20-72 VDC)
+    datasheet_url: https://www.moxa.com/getmedia/e71e8394-1fac-445d-a5d9-e799def61eec/moxa-ptc-101-series-datasheet-v1.4.pdf
+    product_url: https://www.moxa.com/product/PTC-101.htm
+    notes: 'Datasheet v1.4, pp. 1-4. The datasheet gives 152.15 x 126.46 x 66.65 mm (5.99 x 4.86 x 2.62 in) without
+      labelling the axes in the extracted text, so no dimensions_mm are recorded. Product-only weight 690 g. The datasheet
+      v1.7 repeated "VAC" in the DC row, which is why an earlier record gave no wattage; v1.4 gives the HV-DC row.
+      No inrush figure is published.'
+    mounting_kind: din_rail
+    height_u: 0
+    input_v_min: 88
+    input_v_max: 300
+    inrush_basis: not_given
+    inrush_note: The datasheet (v1.4) lists no inrush current.
+    port_groups:
+    - ports: TX port
+      count: 1
+      speed: 100M
+      media: RJ45
+      kind: fixed
+      usable_for: ied
+    - ports: FX port
+      count: 1
+      speed: 100M
+      media: MM
+      kind: fixed
+      usable_for: uplink
+  alternatives: []
+  sources:
+  - https://www.moxa.com/getmedia/e71e8394-1fac-445d-a5d9-e799def61eec/moxa-ptc-101-series-datasheet-v1.4.pdf
+# Class 10 (plan M104): DC/DC converters and a DC/AC inverter, record only. No library part follows (audit
+# 2.3, 4.4; gap-closure L8 decides). `datasheet.power.max_w` is the INPUT power at the rated output
+# (rated output / efficiency, computed), the load the part puts on the 125 V DC bus; `rated_output_w`,
+# `output_voltage_v`, `efficiency_pct` and `loss_w` sit under `datasheet.ratings`.
+- part_id: DCDC-QUINT4-PS-48-110DC-24DC-2-5
+  kind: device
+  description: DC/DC converter 48-110 V DC (30-154 V DC) to 24 V DC / 2.5 A, 60 W, DIN rail, IEC 61850-3 EMC
+  make: Phoenix Contact
+  verified: partial
+  datasheet:
+    full_name: Phoenix Contact QUINT4-PS/48-110DC/24DC/2.5/PT (1066708), primary-switched DC/DC converter, push-in connection
+    manufacturer: Phoenix Contact GmbH & Co. KG
+    summary: Isolated DC/DC converter that makes a 24 V DC rail (adjustable 24 to 28 V DC) from a 48 to 110 V DC
+      nominal input, with static boost 125 % and dynamic boost 200 % for 4.9 s. Fits a 125 V DC station bus
+      because the input range runs to +40 % of 110 V (154 V DC).
+    power:
+      input: '48 V DC ... 110 V DC, -37.5 % ... +40 % (30 to 154 V DC)'
+      redundant_psu: false
+      max_w: 64
+    ratings:
+      library_category: dc_dc_converter
+      supply_type: VDC
+      nominal_voltage_v: 125
+      power_supplies: 1
+      power_basis: computed
+      power_note: 'Rated output 60 W (24 V DC, 2.5 A) divided by the typical efficiency 93.7 % at 110 V DC =
+        64.0 W input at full load; the loss is 4.0 W. The French Phoenix data sheet reportedly gives a maximum
+        dissipated power at nominal load below 4.8 W (read in a search summary, not opened). The efficiency is
+        given at 110 V DC; at 125 V DC it is not stated.'
+      supply_ok_125vdc: true
+      purpose: Feeds a 24 V DC load (one or two devices) from the station 125 V DC bus; record only, no library part follows.
+      output_voltage_v: 24
+      output_voltage_range_v: 24 to 28 (adjustable)
+      output_current_a: 2.5
+      rated_output_w: 60
+      efficiency_pct: 93.7
+      efficiency_basis: typ. 93.7 % at 110 V DC input (Perle catalogue page, Phoenix Contact figures)
+      loss_w: 4
+      boost: static 3.125 A (75 W) up to 40 C; dynamic 5 A (120 W) for 4.9 s up to 60 C
+      isolation: 'Type test 2.6 kV AC (IEC/EN 61010-1)'
+      mains_buffering_ms: 'typ. 14 ms at 48 V DC, 17 ms at 110 V DC'
+      mtbf_h: 'over 1,200,000 h at 25 C; over 618,000 h at 40 C'
+      standards:
+      - IEC/EN 61850-3 (EMC, energy supply)
+      - EN 61000-6-5 (immunity in power stations)
+      - UL 61010-2-201, Class I Div 2
+    ports:
+    - Push-in terminals: DC input, 24 V DC output
+    dimensions_mm:
+      h: 106
+      w: 32
+      d: 90
+    weight_kg: 0.24
+    mounting: DIN rail (35 mm)
+    operating_temp_c:
+      min: -25
+      max: 70
+    certifications:
+    - UL 61010-1
+    - EN 45545-2 (HL3)
+    ordering_code_decoded:
+      QUINT4-PS: QUINT4 power supply family
+      48-110DC: input 48 to 110 V DC nominal
+      24DC: output 24 V DC
+      '2.5': output current 2.5 A
+      PT: push-in terminals
+    datasheet_url: https://www.phoenixcontact.com/en-us/products/dcdc-converters-quint4-ps48-110dc24dc25pt-1066708
+    product_url: https://www.perle.com/products/industrial-power-supply/quint4-ps-48-110dc-24dc-10667088.shtml
+    notes: 'The Phoenix Contact site refused the fetch (access denied), so the figures are from the Perle
+      catalogue page for the same article (10667088 is Perle''s number for 1066708), which reproduces the
+      Phoenix technical data: input range, efficiency, output, dimensions 32 x 106 x 90 mm (W/H/D), weight 0.24 kg,
+      -25 to 70 C (derating above 60 C, 2.5 %/K). The 30 to 154 V DC limits are computed from the stated -37.5 % and
+      +40 %. A 96-110 V DC, 10 A sibling (QUINT4 1066704) exists; its datasheet was not read. No inrush figure
+      was read (the Perle page lists none); not verified against the Phoenix PDF.'
+    mounting_kind: din_rail
+    height_u: 0
+    input_v_min: 30
+    input_v_max: 154
+    inrush_basis: not_given
+    inrush_note: No inrush figure on the catalogue page read.
+  alternatives: []
+  sources:
+  - https://www.perle.com/products/industrial-power-supply/quint4-ps-48-110dc-24dc-10667088.shtml
+  - https://www.phoenixcontact.com/en-us/products/dcdc-converters-quint4-ps48-110dc24dc25pt-1066708
+- part_id: DCDC-CP-E-24-2-5
+  kind: device
+  description: ABB CP-E 24/2.5 switched-mode supply, 85-264 V AC / 90-375 V DC input to 24 V DC / 2.5 A, 60 W, DIN rail; used on a DC bus
+  make: ABB
+  verified: partial
+  datasheet:
+    full_name: ABB CP-E 24/2.5 (1SVR427032R0000), power supply 100-240 V AC / 90-375 V DC in, 24 V DC / 2.5 A out
+    manufacturer: ABB
+    summary: Primary switched-mode supply with a wide-range input that is also rated for DC (90 to 375 V DC), so it
+      serves as a 125 V DC to 24 V DC converter. U/I output characteristic, parallel operation for redundancy, output adjustable 24 to 28 V DC.
+    power:
+      input: '85 to 264 V AC (rated 100-240 V AC) or 90 to 375 V DC'
+      redundant_psu: false
+      max_w: 67.4
+    ratings:
+      library_category: dc_dc_converter
+      supply_type: VDC
+      nominal_voltage_v: 125
+      power_supplies: 1
+      power_basis: computed
+      power_note: 'Rated output 60 W (24 V DC, 2.5 A) divided by the efficiency 89 % = 67.4 W input at full load; the loss
+        is 7.4 W. 89 % is "high efficiency of up to 89 %" (ABB range brochure 1SXU114070B0201) and "> 89 %" in its
+        table at rated input and load, TA 25 C; RS lists 89.0 %. It is a figure for AC input; the DC-input
+        efficiency is not stated.'
+      supply_ok_125vdc: true
+      purpose: Feeds a 24 V DC load (one or two devices) from the station 125 V DC bus through its DC input; record only. It is an AC/DC supply used on its DC input, so a dedicated DC/DC converter is the cleaner part.
+      output_voltage_v: 24
+      output_voltage_range_v: 24 to 28 (adjustable)
+      output_current_a: 2.5
+      rated_output_w: 60
+      efficiency_pct: 89
+      efficiency_basis: '> 89 % at rated input voltage, rated load, 25 C (ABB brochure table); RS Components 89.0 %'
+      loss_w: 7.4
+      standards:
+      - IEC/EN 61000-6-2
+      - IEC/EN 61000-6-3
+      - UL 508
+      - IEC/EN 60950-1
+    ports:
+    - Screw terminals, input and output (0.2 to 2.5 mm2)
+    dimensions_mm:
+      h: 90
+      w: 40.5
+      d: 114
+    weight_kg: 0.331
+    mounting: DIN rail (TH35-7.5 and TH35-15, IEC 60715)
+    operating_temp_c:
+      min: -40
+      max: 70
+    certifications:
+    - UL 508
+    - cUL
+    - CE
+    ordering_code_decoded:
+      CP-E: ABB CP-E power supply range
+      '24': output 24 V DC
+      '2.5': output current 2.5 A
+      1SVR427032R0000: article number
+    datasheet_url: https://www.farnell.com/datasheets/2225624.pdf
+    product_url: https://new.abb.com/low-voltage/products/power-supplies/cp-e
+    notes: 'Input range, output, dimensions (40.5 x 90 x 114 mm, 0.331 kg) and -40 to +70 C are from ABB''s catalogue
+      data sheet for 1SVR427032R0000 (Farnell copy, the manufacturer''s export). The efficiency is from ABB''s range
+      brochure "Power supplies CP-E, CP-S and CP-C range" (1SXU114070B0201, via RS Components), whose columns did
+      not extract cleanly: its table gives -10 to +70 C and 43.5 x 88.5 x 115 mm for a sibling, which are not used. The brochure''s
+      inrush row reads 40 A or 60 A for the 24 V ratings and is not recorded as it is ambiguous. ABB''s technical data sheet
+      2CDC114045D0201 could not be fetched.'
+    mounting_kind: din_rail
+    height_u: 0
+    input_v_min: 90
+    input_v_max: 375
+    inrush_basis: not_given
+    inrush_note: The brochure's inrush row did not extract unambiguously (40 A or 60 A); not recorded.
+  alternatives: []
+  sources:
+  - https://www.farnell.com/datasheets/2225624.pdf
+  - https://assets.rs-online.com/v1698801142/Datasheets/ec9b3d0f981595b1f38f4d92312fe26a.pdf
+- part_id: INV-CSI500-5E-FX
+  kind: device
+  description: DC/AC sine-wave inverter 125 V DC (105-145 V DC) to 230 V AC 50 Hz, 500 VA, convection cooled, baseplate mounting
+  make: HPS
+  verified: partial
+  datasheet:
+    full_name: HPS CSI500-5E-FX (125 VDC / 230 VAC 50 Hz), 500 VA pure sine-wave DC/AC inverter
+    manufacturer: Helios Power Solutions (Absopulse Electronics)
+    summary: Rugged 500 VA inverter with a 125 V DC input and a 230 V AC sine output, microprocessor controlled high-frequency PWM,
+      fanless, designed to IEC 61373 category 1 A and B, optional 2U 19-inch rack-mount. Named as another make, because none of
+      Phoenix Contact, Siemens, Schneider or ABB was found to build a 125 V DC to 230 V AC inverter (Phoenix Contact's
+      QUINT4-INV takes 24 V DC input only).
+    power:
+      input: '125 V DC (105 to 145 V DC); other input voltages on request'
+      redundant_psu: false
+      max_w: 625
+    ratings:
+      library_category: dc_ac_inverter
+      supply_type: VDC
+      nominal_voltage_v: 125
+      power_supplies: 1
+      power_basis: computed
+      power_note: 'Rated output 500 VA taken as 500 W (power factor 1 is an assumption; the data sheet gives VA only)
+        divided by the efficiency "80 % at 100 % load" = 625 W input at full load; the loss is 125 W. A lighter load
+        draws less. The input range starts at 105 V DC, above the 88 V DC lower limit of a typical 125 V station bus.'
+      supply_ok_125vdc: true
+      purpose: Feeds one or two 230 V AC devices from the station 125 V DC bus (for example a workstation that has no DC supply); record only, no library part follows.
+      output_voltage_v: 230
+      output_frequency_hz: 50
+      rated_output_va: 500
+      rated_output_w: 500
+      efficiency_pct: 80
+      efficiency_basis: 80 % at 100 % load (data sheet); the power factor behind 500 VA to 500 W is assumed
+      loss_w: 125
+      output: Sinusoidal, harmonic distortion under 5 % at 100 % load, load crest factor 2 at 90 % load, regulation +/-3 %
+      protection: Input inrush current limiting, internal fuse, reverse polarity, current limiting with short-circuit protection, thermostat
+      isolation: 1700 V DC input to chassis and input to output
+      mtbf_h: 'over 130,000 h at 45 C'
+      standards:
+      - EN 55022 class A conducted
+      - EN 61000-4
+      - IEC 61373 category 1 A and B (shock and vibration)
+    ports:
+    - 12-pole terminal block (other connectors on request)
+    dimensions_mm:
+      h: 67
+      w: 153
+      d: 357
+    weight_kg: 2.2
+    mounting: Baseplate to a heat-sinking surface and natural convection; optional 2U x 19-inch rack mount
+    operating_temp_c:
+      min: 0
+      max: 50
+    ordering_code_decoded:
+      CSI: DC/AC sine inverter
+      '500': 500 VA
+      '5': 125 V DC input
+      E: 230 V AC 50 Hz output (A is 115 V 60 Hz, M is 115 V 400 Hz)
+      FX: standard package
+    datasheet_url: https://heliosps.com/wp-content/uploads/2017/06/HPS-INVERTERS-INDUSTRIAL-CSI500FX.pdf
+    product_url: https://heliosps.com/
+    notes: 'Data sheet CSI500-FX series, rev 11-01-2016 (1 p.). The data sheet states "357 x 153 x 67 mm (FX)" without
+      naming the axes; recorded as d 357, w 153, h 67 ("low profile 67 mm"). The model example on the sheet is
+      CSI500-5E-FX (125 VDC / 230 VAC 50 Hz); the final part number is allocated at order. Inrush is limited by the unit
+      but no value is given. The data sheet is a 2016 revision; check it is current.'
+    mounting_kind: enclosure
+    height_u: 0
+    input_v_min: 105
+    input_v_max: 145
+    inrush_basis: not_given
+    inrush_note: The data sheet says "inrush current limiting" and gives no figure.
+  alternatives: []
+  sources:
+  - https://heliosps.com/wp-content/uploads/2017/06/HPS-INVERTERS-INDUSTRIAL-CSI500FX.pdf

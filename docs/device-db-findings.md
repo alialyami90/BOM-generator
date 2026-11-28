@@ -279,3 +279,27 @@ height, ports) and the MCB brand sets. Ali chose to keep the iC60N as the defaul
     (class 3; Hitachi Energy RTU500 and Siemens SICAM A8000 datasheets gave no usable power and mounting
     figures), RedBox and media converter of a second and third make (class 7; Siemens RSG907R power not
     found), and the DC/DC converter and inverter of class 10.
+37. **New device classes, second run (plan M104, researched 2026-11-28).** Seven records added to
+    `new-class-parts.yaml`. (a) *Gateway:* `SICAM-A8000-CP-8031` (CP-8031 + PS-8622). Siemens gives
+    the supply module's rating (12 W; PS-8642 45 W) and the 82.5 to 286 V DC operating range (2021
+    presentation); the catalogue (Edition 5.0) says "DC 110 V to 220 V". No input power for the
+    CP-8031 alone and no Ethernet speed class were found (the manual DC8-027 could not be fetched);
+    the 12 W is recorded as `datasheet_max`, the port group as 100M with a note. The 2,200 mW in the
+    catalogue belongs to the analog output module, not the CP-8031. Hitachi Energy RTU520, RTU530 and
+    RTU560: no usable data sheet (Hitachi's site gives the 560PSU01 as 110 to 220 V DC with 5 V and 24 V
+    outputs and no wattage; the 44 W figure is a Scribd copy, the library's 44.3 W is "assumed"), so no
+    Hitachi record. (b) *RedBox and media converters taking 88 to 300 V DC:* RSG907R (15.3 W DC maximum,
+    manual 02/2025 section 5.2), RMC40 (5 W, data sheet; the installation guide's table seems to say 3 W)
+    and Moxa PTC-101-M-SC-HV (4.1 W computed from 47 mA at 88 V DC in the v1.4 data sheet; the v1.7 sheet
+    repeated "VAC", which is why finding 34 had no wattage). The RSG907R brochure gives 91 x 177 x 173 mm
+    and 2.9 kg, the equipment manual 2.4 kg and a drawing of 90 x 176.5 x 162.7 mm. No third RedBox: the
+    Hirschmann RSPE30-8TX/4C-EEC-2HV-3S sheet (Belden) gives 2 x 60-250 V DC, "maximum 36 W" and -40 to +70 C,
+    but lists HSR and PRP only as options, not a RedBox mode; the RSPE35 alternative in
+    `redbox-media-converter.yaml` carries 18 W and 0 to 60 C from a distributor, which this sheet
+    contradicts (36 W maximum, -40 C): left unchanged, to be reviewed. (c) *Class 10, records only:*
+    Phoenix Contact QUINT4-PS/48-110DC/24DC/2.5/PT (input 30 to 154 V DC, 93.7 % at 110 V DC, 60 W,
+    from Perle's catalogue page, as Phoenix refused the fetch), ABB CP-E 24/2.5 (an AC/DC supply with 90 to
+    375 V DC input, 89 %, 60 W) and the HPS CSI500-5E-FX inverter (125 V DC, 105 to 145 V, 500 VA, 80 %,
+    another make because Phoenix Contact's QUINT4-INV takes 24 V DC only; Siemens, Schneider and ABB
+    inverters for 125 V DC were not searched for in depth). Their `max_w` is the input power at the rated
+    output, computed; the inverter's 625 W assumes power factor 1.
