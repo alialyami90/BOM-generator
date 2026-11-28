@@ -121,7 +121,7 @@
     if (k === 'hk') { const o = p.options.find((x) => x.key === 'housekeeping'); return o && o.own ? str(dig(o.value, [a, ...r])) : ''; }
     return '';
   }
-  let hPanel = '';  // the hand-written panel the draft belongs to
+  let hPanel = '', hName = '';  // the hand-written panel the draft belongs to, and its name
   const HD = App.draftForm({
     prefix: 'ph-', screen: 'panels', file: 'the panel file', label: 'Save the panel', spec: hSpec, saved: hSaved,
     check: (path, value) => Bridge.call('check_panel_field', S.project.file, S.sub, hPanel, path, typed(path, value)),
@@ -151,22 +151,23 @@
   const edit = (key, label, html, help) => F.mark(key, field(label, html, help, err(key)));
   const text = (key, o = {}) => input(PFX + key, str(F.shown(key)), { invalid: !!F.errors[key], ...o });
   const num = (key, unit, o = {}) => `<div class="input-affix">${text(key, { num: true, mono: true, ...o })}${unit ? `<span class="affix">${esc(unit)}</span>` : ''}</div>`;
-  const area = (key, o = {}) => `<textarea class="input" id="${PFX}${key}" rows="${o.rows || 3}" style="height:auto;padding:8px 10px"${o.placeholder ? ` placeholder="${esc(o.placeholder)}"` : ''}${F.errors[key] ? ' aria-invalid="true"' : ''}>${esc(str(F.shown(key)))}</textarea>`;
+  const area = (key, o = {}) => `<textarea class="input pe-area" id="${PFX}${key}" rows="${o.rows || 3}"${o.placeholder ? ` placeholder="${esc(o.placeholder)}"` : ''}${F.errors[key] ? ' aria-invalid="true"' : ''}>${esc(str(F.shown(key)))}</textarea>`;
   const choice = (key, opts) => select(PFX + key, opts, str(F.shown(key)), { invalid: !!F.errors[key] });
   /* A rating as a derived value (plan M48): the engine's rating and its rule; a typed rating overrides it.
      `inherited` is the shared override a panel-only key falls back to. The main MCB, and the spares (M58). */
   /* A value the engine derives and nobody overrides here (ADR 0040): the value and its rule, nothing to click. */
   const shownRule = (label, d, unit = '') => (!d ? '' : `<span class="dv"><span class="dv-label">${esc(label)}</span><span class="dv-val">${esc(String(d.value))}${unit}</span><span class="dv-rule">${esc(d.rule)}</span></span>`);
-  /* Why an override weakens a check (ADR 0040): shown under a derived value typed below its automatic value, kept with Reason…. */
-  const reasonLine = (p, subject, shown, auto) => {
+  /* Why an override weakens a check (ADR 0040): shown under a derived value typed below its automatic value, kept with Reason….
+     `name` is the field's label, which the reason dialog prints (polish-v07 N11.41). */
+  const reasonLine = (p, subject, shown, auto, name) => {
     const below = Number(String(shown).replace(/[^\d.]/g, '')) < Number(String(auto).replace(/[^\d.]/g, ''));
     const reason = (p.override_reasons || {})[subject];
     if (!below && !reason) return '';
-    return `<span class="dv-reason ${reason ? '' : 'is-missing'}">${reason ? `Reason: ${esc(reason)}` : 'Below the automatic value: give a reason'} <button class="btn btn--ghost btn--sm" data-action="pe-reason" data-subject="${esc(subject)}" ${F.dirty() ? 'disabled title="Save or discard the changes first"' : ''}>${reason ? 'Edit…' : 'Reason…'}</button></span>`;
+    return `<span class="dv-reason ${reason ? '' : 'is-missing'}">${reason ? `Reason: ${esc(reason)}` : 'Below the automatic value: give a reason'} <button class="btn btn--ghost btn--sm" data-action="pe-reason" data-subject="${esc(subject)}" data-name="${esc(name)}" ${F.dirty() ? 'disabled title="Save or discard the changes first"' : ''}>${reason ? 'Edit…' : 'Reason…'}</button></span>`;
   };
   ACTIONS['pe-reason'] = (el) => {
     const p = PE.page, subject = el.dataset.subject, reason = (p.override_reasons || {})[subject] || '';
-    App.dialog({ title: 'Why this override?', body: `<div class="form"><p>${esc(p.panel.cabinet_name)} · ${esc(subject)}</p>${App.field('Reason', App.input('pe-or-reason', reason, { placeholder: 'For example, the client feeds this panel at 6 A' }).replace('data-dirty="1"', 'data-dirty="0"'), 'Saved beside the override and printed on the Revision History sheet of the next issue. Empty removes it.')}<div id="pe-or-err"></div></div>`,
+    App.dialog({ title: 'Why this override?', body: `<div class="form"><p>${esc(p.panel.cabinet_name)} · ${esc(el.dataset.name)}</p>${App.field('Reason', App.input('pe-or-reason', reason, { placeholder: 'For example, the client feeds this panel at 6 A' }).replace('data-dirty="1"', 'data-dirty="0"'), 'Saved beside the override and printed on the Revision History sheet of the next issue. Empty removes it.')}<div id="pe-or-err"></div></div>`,
       actions: `<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="pe-reason-do" data-subject="${esc(subject)}">Save reason</button>` });
     setTimeout(() => { const n = document.getElementById('pe-or-reason'); if (n) n.focus(); }, 0);
   };
@@ -182,9 +183,10 @@
     if (PE.dv === key) return App.derived(key, { editing: true, id: PFX + key, label: 'Rating', rule: d.rule, control: num(key, 'A').replace('<input ', `<input data-pdv="${key}" `) });
     const eff = str(F.shown(key)) || str(inherited);
     return App.derived(key, { label: 'Rating', shown: `${eff || d.value} A`, auto: `${d.value} A`, overridden: !!eff, bad: !!F.errors[key], rule: d.rule, edit: 'pe-dv-edit', reset: 'pe-dv-reset' })
-      + (eff ? reasonLine(p, SUBJECT[name], eff, d.value) : '');
+      + (eff ? reasonLine(p, SUBJECT[name][0], eff, d.value, SUBJECT[name][1]) : '');
   }
-  const SUBJECT = { main_mcb_a: 'main_mcb', ac_spare_a: 'ac_spare', dc_spare_a: 'dc_spare' };
+  /* the Overrides check's subject, then the field's label */
+  const SUBJECT = { main_mcb_a: ['main_mcb', 'Main MCB rating'], ac_spare_a: ['ac_spare', 'AC spare rating'], dc_spare_a: ['dc_spare', 'DC spare rating'] };
   ACTIONS['pe-dv-edit'] = (el) => { PE.dv = el.dataset.key; App.render(); const c = document.getElementById(PFX + el.dataset.key); if (c) { c.focus(); c.select(); } };
   ACTIONS['pe-dv-reset'] = (el) => { F.set(el.dataset.key, ''); S.dirty = true; App.render(); };
   /* Enter keeps the typed rating, Esc puts the shown one back; leaving the field keeps it as a change does. */
@@ -213,32 +215,34 @@
     return n ? ` <span class="dot dot--warn" aria-hidden="true"></span><span class="sr-only">(${n} unsaved)</span>` : '';
   }
   App.panelEditor = (id) => {
-    const crumbs = (name) => `<a href="#/panels">Panels</a>${icon('chevr')}<span>${esc(name)}</span>`;
+    /* the id is never a title: until the page names the panel there is none (polish-v07 N11.42) */
+    const crumbs = (name = '') => `<a href="#/panels">Panels</a>${name ? `${icon('chevr')}<span>${esc(name)}</span>` : ''}`;
     const l = load(id);
-    if (!l) return `<div class="page">${pageHead(esc(id), 'Reading the panel…', '', crumbs(id))}</div>`;
-    if (!l.page) return `<div class="page">${pageHead(esc(id), '', '', crumbs(id))}${banner('bad', `<b>This panel cannot be opened.</b> ${esc(l.error ? l.error.message : '')}`, '<a class="btn btn--secondary btn--sm" href="#/panels">Back to the panels</a>')}</div>`;
+    if (!l) return `<div class="page">${pageHead('', 'Reading the panel…', '', crumbs())}</div>`;
+    if (!l.page) return `<div class="page">${pageHead('', '', '', crumbs())}${banner('bad', `<b>This panel cannot be opened.</b> ${esc(l.error ? l.error.message : '')}`, '<a class="btn btn--secondary btn--sm" href="#/panels">Back to the panels</a>')}</div>`;
     const p = l.page;
-    if (!p.panel) return `<div class="page">${pageHead(esc(id), '', '', crumbs(id))}${banner('bad', `<b>The panel cannot be read.</b> ${esc(p.reason)}.`, App.fixButtons(p.problems))}</div>`;
+    if (!p.panel) return `<div class="page">${pageHead('', '', '', crumbs())}${banner('bad', `<b>The panel cannot be read.</b> ${esc(p.reason)}.`, App.fixButtons(p.problems))}</div>`;
     const h = p.panel, gen = h.generated, mirror = !!h.mirror_of;
-    if (gen) { F = PD; PFX = 'pe-'; } else { F = HD; PFX = 'ph-'; if (!HD.dirty()) hPanel = h.id; }
+    if (gen) { F = PD; PFX = 'pe-'; } else { F = HD; PFX = 'ph-'; if (!HD.dirty()) { hPanel = h.id; hName = h.cabinet_name; } }
     const rc = App.route().c; if (TABS.some(([k]) => k === rc)) S.tab.panel = rc;
     const t = TABS.some(([k]) => k === S.tab.panel) ? S.tab.panel : 'enclosure';
-    const meta = `<span class="mono" style="font-size:13px">${esc(h.cabinet_number)}</span> · ${KIND[h.kind] || esc(h.kind)}${gen ? ` · Side ${esc(h.side)}, pair ${h.pair} (panels ${2 * h.pair - 1} and ${2 * h.pair})` : ` · hand-written${h.manual ? ' (manual)' : ''}`}`;
+    const meta = `<span class="mono pe-meta-no">${esc(h.cabinet_number)}</span> · ${KIND[h.kind] || esc(h.kind)}${gen ? ` · Side ${esc(h.side)}, pair ${h.pair} (panels ${2 * h.pair - 1} and ${2 * h.pair})` : ` · hand-written${h.manual ? ' (manual)' : ''}`}`;
+    const mirrored = esc(h.mirror_name || 'that panel');
     const intro = gen
       ? banner('info', '<b>Written by the layout.</b> Its devices come from Parts and where you place them on Panel layout or the board. Numbering, enclosure, port plans, options and the document are yours to set.',
         '<a class="btn btn--secondary btn--sm" href="#/parts">Open Parts</a><a class="btn btn--secondary btn--sm" href="#/device-preview">Open Panel layout</a>')
-      : mirror ? banner('info', `<b>Mirror of ${esc(h.mirror_of)}.</b> It takes its devices, enclosure and options from that panel, so they are shown here as they are. Change them on ${esc(h.mirror_of)}.`, `<a class="btn btn--secondary btn--sm" href="#/panels/${esc(h.mirror_of)}">Open ${esc(h.mirror_of)}</a>`)
+      : mirror ? banner('info', `<b>Mirror of ${mirrored}.</b> It takes its devices, enclosure and options from that panel, so they are shown here as they are. Change them on ${mirrored}.`, `<a class="btn btn--secondary btn--sm" href="#/panels/${esc(h.mirror_of)}">Open ${mirrored}</a>`)
       : banner('info', '<b>Hand-written panel.</b> The layout does not touch it. Everything on it is yours to set here.');
-    const other = !gen && HD.dirty() && hPanel !== h.id ? `<div style="margin-bottom:var(--space-4)">${banner('warn', `<b>Unsaved changes on ${esc(hPanel)}.</b> Save or discard them before you change this panel.`, `<a class="btn btn--secondary btn--sm" href="#/panels/${esc(hPanel)}">Open ${esc(hPanel)}</a>`)}</div>` : '';
-    const engine = p.engine_error ? `<div style="margin-bottom:var(--space-4)">${banner('warn', `<b>The engine stopped on this substation.</b> ${esc(p.engine_error)}`, '<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>')}</div>` : '';
+    const other = !gen && HD.dirty() && hPanel !== h.id ? `<div class="pe-mb-4">${banner('warn', `<b>Unsaved changes on ${esc(hName)}.</b> Save or discard them before you change this panel.`, `<a class="btn btn--secondary btn--sm" href="#/panels/${esc(hPanel)}">Open ${esc(hName)}</a>`)}</div>` : '';
+    const engine = p.engine_error ? `<div class="pe-mb-4">${banner('warn', `<b>The engine stopped on this substation.</b> ${esc(p.engine_error)}`, '<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>')}</div>` : '';
     const body = gen ? { enclosure, devices, ports, options, terminals, document: docTab, yaml }[t](p)
       : t === 'yaml' ? yaml(p) : mirror || other || t === 'ports' ? readOnly(p, t)
         : { enclosure: handEnclosure, devices: handDevices, options: handOptions, terminals, document: docTab }[t](p);
     const del = gen ? '' : `<button class="btn btn--danger" data-action="pe-delete">${icon('trash')}Delete panel…</button>`;
     return `<div class="page">${pageHead(esc(h.cabinet_name), meta, `<a class="btn btn--secondary" href="#/preview/${esc(h.id)}">${icon('preview')}Show in Workbook preview</a>${del}`, crumbs(h.cabinet_name))}
-      <div style="margin-bottom:var(--space-4)">${intro}</div>${other}${engine}
+      <div class="pe-mb-4">${intro}</div>${other}${engine}
       ${tabs('panel', TABS.map(([k, x]) => [k, x, mirror ? '' : tabMark(k)]), t, 'Panel sections')}
-      <div role="tabpanel" aria-labelledby="tab-panel-${t}" style="margin-top:var(--space-4)">${body}</div>${F.bar()}</div>`;
+      <div role="tabpanel" aria-labelledby="tab-panel-${t}" class="pe-mt-4">${body}</div>${F.bar()}</div>`;
   };
 
   App.panelEditor.reload = reload;  // Parts and Project › Overview write the spare terminals (M57)
@@ -247,14 +251,14 @@
   const KINDS = [['network', 'Network cabinet'], ['control', 'Control'], ['console', 'Console']];
   function enclosure(p) {
     const own = S.encScope === 'own', n = p.panel.number, sh = p.shared, busy = PD.dirty() ? 'disabled title="Save or discard the changes first"' : '';
-    const scope = `<div class="field" style="margin-bottom:var(--space-4)"><span class="label" id="pe-escope-l">Apply to</span><div class="segmented" role="radiogroup" aria-labelledby="pe-escope-l">
+    const scope = `<div class="field pe-mb-4"><span class="label" id="pe-escope-l">Apply to</span><div class="segmented" role="radiogroup" aria-labelledby="pe-escope-l">
         <label><input type="radio" name="pe-escope" value="all" data-action="pe-escope" ${own ? '' : 'checked'}><span>All generated panels</span></label><label><input type="radio" name="pe-escope" value="own" data-action="pe-escope" ${own ? 'checked' : ''}><span>This panel only</span></label></div>
       <span class="help">${own ? `The kind and enclosure you set here are kept for ${esc(p.panel.cabinet_name)} only.` : 'The numbering, kind and enclosure apply to every generated panel that has none of its own.'}</span></div>`;
     const kindHelp = own ? (sh.own_kind ? badge('info', `Own value · shared ${KINDS.find(([k]) => k === sh.kind)[1]}`) : '') : sh.own_kind ? `<span class="muted small">This panel has its own kind.</span>` : '';
-    const kind = `<div class="form form--3" style="margin-bottom:var(--space-5)">${edit(own ? `kind.${n}` : 'kind.all', 'Kind', choice(own ? `kind.${n}` : 'kind.all', own ? [['', `Shared: ${KINDS.find(([k]) => k === sh.kind)[1]}`], ...KINDS] : KINDS), kindHelp)}</div>`;
-    if (!own) return `${scope}${numbering()}${kind}<h3 style="margin-bottom:var(--space-3)">Enclosure</h3>${sh.own_enclosure ? `<p class="muted small" style="margin:0 0 var(--space-3)">This panel has its own enclosure, so a change here does not reach it.</p>` : ''}${encFields('e')}`;
-    const head = `<div style="display:flex;align-items:center;gap:var(--space-3);margin-bottom:var(--space-3)"><h3 style="margin:0">Enclosure</h3>`;
-    if (!sh.own_enclosure) return `${scope}${kind}${head}</div><p class="muted" style="margin:0 0 var(--space-3)">This panel uses the shared enclosure, H${sh.enclosure.h_mm} × D${sh.enclosure.d_mm} × W${sh.enclosure.w_mm} mm.</p>
+    const kind = `<div class="form form--3 pe-mb-5">${edit(own ? `kind.${n}` : 'kind.all', 'Kind', choice(own ? `kind.${n}` : 'kind.all', own ? [['', `Shared: ${KINDS.find(([k]) => k === sh.kind)[1]}`], ...KINDS] : KINDS), kindHelp)}</div>`;
+    if (!own) return `${scope}${numbering()}${kind}<h3 class="pe-mb-3">Enclosure</h3>${sh.own_enclosure ? `<p class="muted small pe-m-0-3">This panel has its own enclosure, so a change here does not reach it.</p>` : ''}${encFields('e')}`;
+    const head = `<div class="pe-enc-head"><h3 class="pe-m-0">Enclosure</h3>`;
+    if (!sh.own_enclosure) return `${scope}${kind}${head}</div><p class="muted pe-m-0-3">This panel uses the shared enclosure, H${sh.enclosure.h_mm} × D${sh.enclosure.d_mm} × W${sh.enclosure.w_mm} mm.</p>
       <button class="btn btn--secondary btn--sm" data-action="pe-enc-own" ${busy}>Give this panel its own enclosure</button>`;
     return `${scope}${kind}${head}${badge('info', 'Own value')}<span class="sp"></span><button class="btn btn--ghost btn--sm" data-action="pe-enc-shared" ${busy}>Use the shared enclosure</button></div>${encFields(`eo.${n}`)}`;
   }
@@ -269,8 +273,8 @@
   ACTIONS['pe-enc-own'] = () => { const p = PE.page; writeEnclosure(Bridge.call('set_enclosure', S.project.file, S.sub, p.shared.enclosure, p.panel.number), `${p.panel.cabinet_name} has its own enclosure`); };
   ACTIONS['pe-enc-shared'] = () => { const p = PE.page; writeEnclosure(Bridge.call('set_substation_field', S.project.file, S.sub, ['generated_panels', 'enclosure_by_panel', p.panel.number], null), `${p.panel.cabinet_name} uses the shared enclosure`); };
   /* ALI-5, ALI-13: the generated panels' numbering, written as patterns where {n} is the panel number. */
-  const numbering = () => `<section class="section" style="margin:0 0 var(--space-5)"><h3>Numbering</h3>
-    <p class="muted small" style="margin:2px 0 var(--space-3)">{n} is the panel number; {n:04d} pads it to four digits. This panel reads ${esc(PE.page.panel.cabinet_number)}.</p>
+  const numbering = () => `<section class="section pe-m-0-5"><h3>Numbering</h3>
+    <p class="muted small pe-pattern-note">{n} is the panel number; {n:04d} pads it to four digits. This panel reads ${esc(PE.page.panel.cabinet_number)}.</p>
     <div class="form form--2">${edit('g.cabinet_name', 'Cabinet name', text('g.cabinet_name', { mono: true }), 'Printed in the sheet header.')}${edit('g.cabinet_number', 'Cabinet number', text('g.cabinet_number', { mono: true }))}
     ${edit('g.tag_prefix', 'Tag prefix', text('g.tag_prefix', { mono: true }), 'Starts every tag in the panel.')}${edit('g.sheet_name', 'Sheet name', text('g.sheet_name', { mono: true }), 'The workbook tab.')}</div></section>`;
   const encFields = (e = 'e') => `<div class="form form--3">
@@ -285,8 +289,8 @@
   const devName = (d) => ROLES[d.role] || d.label;
   function devices(p) {
     return `<div class="toolbar"><span class="muted small">Add or remove devices on Parts. Move or pin them on Panel layout or the board.</span><span class="sp"></span><a class="btn btn--secondary btn--sm" href="#/parts">${icon('parts')}Open Parts</a></div>
-      <div class="table-wrap"><table class="table"><thead><tr><th>Device</th><th>Part</th><th class="num" style="width:80px">Height</th><th style="width:90px">Side</th><th style="width:110px">Origin</th><th style="width:190px"><span class="sr-only">Action</span></th></tr></thead>
-      <tbody>${p.devices.map((d, i) => `<tr><td>${esc(devName(d))}${d.label !== devName(d) ? `<span class="cell-sub">${esc(d.label)}</span>` : ''}</td><td class="mono">${esc(d.part_id)}</td><td class="num">${d.height_u ? d.height_u + ' U' : 'DIN rail'}</td><td>${d.side ? 'Side ' + esc(d.side) : 'Common'}</td>
+      <div class="table-wrap"><table class="table"><thead><tr><th>Device</th><th>Part</th><th class="num pe-w-80">Height</th><th class="pe-w-90">Side</th><th class="pe-w-110">Origin</th><th class="pe-w-190"><span class="sr-only">Action</span></th></tr></thead>
+      <tbody>${p.devices.map((d, i) => `<tr><td>${esc(devName(d))}${d.label !== devName(d) ? `<span class="cell-sub">${esc(d.label)}</span>` : ''}</td><td>${esc(d.part_label)}<span class="cell-sub"><span class="mono">${esc(d.part_id)}</span></span></td><td class="num">${d.height_u ? d.height_u + ' U' : 'DIN rail'}</td><td>${d.side ? 'Side ' + esc(d.side) : 'Common'}</td>
         <td>${d.origin === 'pinned' ? badge('info', 'Pinned', 'pin') : '<span class="muted small">Layout</span>'}</td>
         <td><button class="btn btn--ghost btn--sm" data-action="pe-show" data-i="${i}">${icon('elevation')}Show on Panel layout</button></td></tr>`).join('')}</tbody></table>
       <div class="table-foot"><span>${plural(p.devices.length, 'unit')} in this panel</span></div></div>`;
@@ -298,32 +302,32 @@
     App.fix({ file: '', location: '' }, { label: '', hash: '#/device-preview', focus: `.eu[data-uid="${id}"]` });
   };
   /* ---------- a hand-written panel: identity and enclosure, devices, options ---------- */
-  const handEnclosure = (p) => `<section class="section" style="margin:0 0 var(--space-5)"><h3>Cabinet</h3>
-    <div class="form form--3" style="margin-top:var(--space-3)">
+  const handEnclosure = (p) => `<section class="section pe-m-0-5"><h3>Cabinet</h3>
+    <div class="form form--3 pe-mt-3">
     ${edit('c.cabinet_name', 'Name', text('c.cabinet_name'), 'Printed in the sheet header.')}${edit('c.cabinet_number', 'Cabinet number', text('c.cabinet_number', { mono: true }))}${edit('c.sheet_name', 'Sheet name', text('c.sheet_name', { mono: true }), 'The workbook tab.')}
     ${edit('c.tag_prefix', 'Tag prefix', text('c.tag_prefix', { mono: true }), `Starts every tag in this panel, for example ${esc(p.panel.tag_prefix)}-Q1.`)}${edit('c.kind', 'Kind', choice('c.kind', [['console', 'Console'], ['network', 'Network cabinet'], ['control', 'Control']]))}${edit('c.lan', 'LAN side', choice('c.lan', [['', 'Both (common)'], ['A', 'Side A'], ['B', 'Side B']]))}</div></section>
-    <h3 style="margin-bottom:var(--space-3)">Enclosure</h3>${encFields()}`;
+    <h3 class="pe-mb-3">Enclosure</h3>${encFields()}`;
   const blocked = () => (HD.dirty() ? 'disabled title="Save or discard the changes first"' : '');
   function handDevices(p) {
     const n = p.devices.length, cats = [...new Set(p.parts.map((x) => x.category))];
     const cell = (i, f, label, o) => `<label class="sr-only" for="ph-d.${i}.${f}">${label}</label>${text(`d.${i}.${f}`, o).replace('class="input', 'class="ctl input')}`;
-    return `<div class="toolbar"><label class="sr-only" for="ph-add-part">Device to add</label><select class="select" id="ph-add-part" style="width:auto;max-width:420px">${cats.map((c) => `<optgroup label="${esc(c)}">${p.parts.filter((x) => x.category === c).map((x) => `<option value="${esc(x.part_id)}">${esc(x.part_id)} · ${esc(x.label)}</option>`).join('')}</optgroup>`).join('')}</select>
+    return `<div class="toolbar"><label class="sr-only" for="ph-add-part">Device to add</label><select class="select pe-add-part" id="ph-add-part">${cats.map((c) => `<optgroup label="${esc(c)}">${p.parts.filter((x) => x.category === c).map((x) => `<option value="${esc(x.part_id)}">${esc(x.label)} · ${esc(x.part_id)}</option>`).join('')}</optgroup>`).join('')}</select>
       <button class="btn btn--primary btn--sm" data-action="ph-dev-add" ${blocked()}>${icon('plus')}Add device</button><span class="sp"></span><span class="muted small">The BOM lists them in this order. Tags are generated by the engine.</span></div>
-      <div class="table-wrap"><table class="table"><thead><tr><th style="width:76px"><span class="sr-only">Order</span></th><th>Device</th><th class="num" style="width:80px">Qty</th><th>Purpose (printed in the description)</th><th class="num" style="width:96px">HWIO</th><th style="width:170px">Alarm on breaker trip</th><th style="width:44px"><span class="sr-only">Remove</span></th></tr></thead>
+      <div class="table-wrap"><table class="table"><thead><tr><th class="pe-w-76"><span class="sr-only">Order</span></th><th>Device</th><th class="num pe-w-80">Qty</th><th>Purpose (printed in the description)</th><th class="num pe-w-96">HWIO</th><th class="pe-w-170">Alarm on breaker trip</th><th class="pe-w-44"><span class="sr-only">Remove</span></th></tr></thead>
       <tbody>${p.devices.map((d, i) => { const bad = Object.keys(DEV).map((f) => HD.errors[`d.${i}.${f}`]).filter(Boolean), chg = Object.keys(DEV).some((f) => `d.${i}.${f}` in HD.draft);
-        return `<tr${chg ? ' class="is-changed"' : ''}><td><button class="btn btn--ghost btn--icon btn--xs" data-action="ph-dev-move" data-i="${i}" data-by="-1" aria-label="Move ${esc(d.part_id)} up" ${i === 0 || HD.dirty() ? 'disabled' : ''}>${icon('chevu')}</button><button class="btn btn--ghost btn--icon btn--xs" data-action="ph-dev-move" data-i="${i}" data-by="1" aria-label="Move ${esc(d.part_id)} down" ${i === n - 1 || HD.dirty() ? 'disabled' : ''}>${icon('chevd')}</button></td>
-        <td><span class="mono">${esc(d.part_id)}</span><span class="cell-sub">${esc(d.label)}</span>${bad.length ? `<span class="err small">${icon('error')}<span>${esc(bad[0])}</span></span>` : ''}</td>
-        <td>${cell(i, 'qty', `Quantity of ${esc(d.part_id)}`, { num: true, mono: true })}</td><td>${cell(i, 'purpose', `Purpose of ${esc(d.part_id)}`, { placeholder: 'Optional' })}</td><td>${cell(i, 'hwio_points', `HWIO points of ${esc(d.part_id)}`, { num: true, mono: true, placeholder: 'Auto' })}</td>
-        <td>${d.branch_mcb ? `<label class="sr-only" for="ph-d.${i}.alarm_on_branch_mcb">Alarm on the breaker trip of ${esc(d.part_id)}</label>${choice(`d.${i}.alarm_on_branch_mcb`, [['', `Library: ${d.alarm_default ? 'on' : 'off'}`], ['true', 'On'], ['false', 'Off']]).replace('class="select', 'class="ctl select')}` : '<span class="muted small">No branch MCB</span>'}</td>
-        <td><button class="btn btn--ghost btn--icon btn--sm" data-action="ph-dev-remove" data-i="${i}" aria-label="Remove ${esc(d.part_id)}" ${n === 1 ? 'disabled title="A panel lists at least one device. Delete the panel instead."' : blocked()}>${icon('trash')}</button></td></tr>
-        <tr class="row-sub${chg ? ' is-changed' : ''}"><td></td><td colspan="5"><div style="display:flex;gap:var(--space-4);align-items:center;flex-wrap:wrap">${tagCell(i, 'tag', 'Tag', d.tags.join(', ') || 'Generated', 220)}${tagCell(i, 'tag_type', 'Type code', 'From the library', 150)}${tagCell(i, 'first_nn', 'First number', 'Automatic', 110, true)}${noteCell(i)}
+        return `<tr${chg ? ' class="is-changed"' : ''}><td><button class="btn btn--ghost btn--icon btn--xs" data-action="ph-dev-move" data-i="${i}" data-by="-1" aria-label="Move ${esc(d.label)} up" ${i === 0 || HD.dirty() ? 'disabled' : ''}>${icon('chevu')}</button><button class="btn btn--ghost btn--icon btn--xs" data-action="ph-dev-move" data-i="${i}" data-by="1" aria-label="Move ${esc(d.label)} down" ${i === n - 1 || HD.dirty() ? 'disabled' : ''}>${icon('chevd')}</button></td>
+        <td>${esc(d.label)}<span class="cell-sub"><span class="mono">${esc(d.part_id)}</span></span>${bad.length ? `<span class="err small">${icon('error')}<span>${esc(bad[0])}</span></span>` : ''}</td>
+        <td>${cell(i, 'qty', `Quantity of ${esc(d.label)}`, { num: true, mono: true })}</td><td>${cell(i, 'purpose', `Purpose of ${esc(d.label)}`, { placeholder: 'Optional' })}</td><td>${cell(i, 'hwio_points', `HWIO points of ${esc(d.label)}`, { num: true, mono: true, placeholder: 'Automatic' })}</td>
+        <td>${d.branch_mcb ? `<label class="sr-only" for="ph-d.${i}.alarm_on_branch_mcb">Alarm on the breaker trip of ${esc(d.label)}</label>${choice(`d.${i}.alarm_on_branch_mcb`, [['', `Library: ${d.alarm_default ? 'on' : 'off'}`], ['true', 'On'], ['false', 'Off']]).replace('class="select', 'class="ctl select')}` : '<span class="muted small">No branch MCB</span>'}</td>
+        <td><button class="btn btn--ghost btn--icon btn--sm btn--del" data-action="ph-dev-remove" data-i="${i}" aria-label="Remove ${esc(d.label)}" ${n === 1 ? 'disabled title="A panel lists at least one device. Delete the panel instead."' : blocked()}>${icon('trash')}</button></td></tr>
+        <tr class="row-sub${chg ? ' is-changed' : ''}"><td></td><td colspan="5"><div class="pe-tag-row">${tagCell(i, 'tag', 'Tag', d.tags.length ? `Automatic: ${d.tags.join(', ')}` : 'Automatic', 220)}${tagCell(i, 'tag_type', 'Type code', 'From the library', 150)}${tagCell(i, 'first_nn', 'First number', 'Automatic', 110, true)}${noteCell(i)}
           ${d.duplicate ? `<span class="err small">${icon('error')}<span>${esc(d.duplicate)}</span></span>` : ''}</div></td><td></td></tr>`; }).join('')}</tbody></table>
       <div class="table-foot"><span>${plural(n, 'row')}</span><span>HWIO comes from the device unless you set it. An alarm on breaker trip adds an auxiliary contact on the device's branch MCBs; on an AC branch it is also one HWIO point.</span></div></div>`;
   }
   /* A row's note (plan M71): shown in Preview and on the optional Notes sheet, never on the BOM. */
-  const noteCell = (i) => `<label class="small muted" for="ph-d.${i}.note" style="display:flex;gap:var(--space-2);align-items:center">Note${text(`d.${i}.note`, { placeholder: 'Not printed' }).replace('class="input', 'style="width:260px" class="ctl input')}</label>`;
+  const noteCell = (i) => `<label class="small muted pe-cell-field" for="ph-d.${i}.note">Note${text(`d.${i}.note`, { placeholder: 'Not printed' }).replace('class="input', 'class="pe-w-260 ctl input')}</label>`;
   /* Tag, type code and first number of a hand-written row (plan M59); the placeholders are what the engine generates. */
-  const tagCell = (i, f, label, ph, w, numeric) => `<label class="small muted" for="ph-d.${i}.${f}" style="display:flex;gap:var(--space-2);align-items:center">${label}${text(`d.${i}.${f}`, { mono: true, num: !!numeric, placeholder: ph }).replace('class="input', `style="width:${w}px" class="ctl input`)}</label>`;
+  const tagCell = (i, f, label, ph, w, numeric) => `<label class="small muted pe-cell-field" for="ph-d.${i}.${f}">${label}${text(`d.${i}.${f}`, { mono: true, num: !!numeric, placeholder: ph }).replace('class="input', `class="pe-w-${w} ctl input`)}</label>`;
   /* Adding, moving or removing a device writes the whole list at once, without what the page adds to a row. */
   const rows = () => PE.page.devices.map(({ label, branch_mcb, alarm_default, tags, duplicate, ...d }) => { if (d.qty === 1) delete d.qty; return d; });  // qty 1 is the default
   function writeDevices(list, said) {
@@ -331,18 +335,22 @@
       .then((page) => { PE.page = page; App.network.reload(); App.devicePreview.reload(); toast(said); App.render(); })
       .catch((e) => toast(`Not changed. ${e.message}`, 'error'));
   }
-  ACTIONS['ph-dev-add'] = () => { const part = document.getElementById('ph-add-part').value; writeDevices([...rows(), { part_id: part }], `Added ${part}`); };
-  ACTIONS['ph-dev-remove'] = (el) => { const list = rows(), [gone] = list.splice(+el.dataset.i, 1); writeDevices(list, `Removed ${gone.part_id}`); };
+  /* the toasts name a device by make and model, as its row does (polish-v07 N11.43) */
+  ACTIONS['ph-dev-add'] = () => {
+    const part = document.getElementById('ph-add-part').value, x = PE.page.parts.find((y) => y.part_id === part);
+    writeDevices([...rows(), { part_id: part }], `Added ${x ? x.label : part}`);
+  };
+  ACTIONS['ph-dev-remove'] = (el) => { const list = rows(), i = +el.dataset.i; list.splice(i, 1); writeDevices(list, `Removed ${PE.page.devices[i].label}`); };
   ACTIONS['ph-dev-move'] = (el) => {
     const list = rows(), i = +el.dataset.i, j = i + Number(el.dataset.by);
     [list[i], list[j]] = [list[j], list[i]];
-    writeDevices(list, `Moved ${list[j].part_id} ${j < i ? 'up' : 'down'}`);
+    writeDevices(list, `Moved ${PE.page.devices[i].label} ${j < i ? 'up' : 'down'}`);
   };
   function handOptions(p) {
-    return `<p class="muted" style="max-width:68ch;margin-bottom:var(--space-4)">Empty a value to use the default.</p><div class="form form--2">${OPTIONS.map(([k, label, kind, help]) => {
+    return `<p class="muted pe-lede">Empty a value to use the default.</p><div class="form form--2">${OPTIONS.map(([k, label, kind, help]) => {
       const o = p.options.find((x) => x.key === k), key = `o.${k}`;
       if (DV[k] && p.derived[DV[k][0]]) return edit(key, DV[k][1], mainMcb(p, key, '', DV[k][0]), 'Click the rating to type your own.');
-      const [ctl, why] = offer(p, k, Array.isArray(kind) ? choice(key, [['', `Default: ${shownValue(o.shared, kind)}`], ...kind]) : num(key, kind, { placeholder: `Default: ${str(o.shared) || 'none'}` }), help || '');  // plan M124
+      const [ctl, why] = offer(p, k, Array.isArray(kind) ? choice(key, [['', `Default: ${shownValue(o.shared, kind)}`], ...kind]) : num(key, kind, { placeholder: str(o.shared) ? `Default ${str(o.shared)}` : 'None by default' }), help || '');  // plan M124
       const note = o.own ? `${badge('info', `Own value · default ${shownValue(o.shared, kind)}`)} <button class="btn btn--ghost btn--sm" data-action="ph-use-default" data-key="${key}">Use the default</button>` : '';
       return edit(key, esc(label), ctl, [why, note].filter(Boolean).join(' '));
     }).join('')}</div>${busbars(p, false)}${kitSection(p, '', false)}${miscSection(p, 'mi', false)}`;
@@ -351,14 +359,14 @@
   /* Delete panel…: the writer refuses while something still names the panel; Undo writes the copy back. */
   ACTIONS['pe-delete'] = () => {
     const h = PE.page.panel;
-    App.dialog({ title: `Delete ${esc(h.cabinet_name)}?`, body: `<p>This deletes <span class="mono">${esc(h.file.split(/[\\/]/).slice(-2).join('/'))}</span> and its sheet in the workbook. You can undo it.</p>`,
+    App.dialog({ title: `Delete ${esc(h.cabinet_name)}?`, body: `<p>This deletes ${esc(h.cabinet_name)} and its sheet in the workbook. You can undo it.</p>`,
       actions: '<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--danger" data-action="pe-delete-go">Delete panel</button>' });
   };
   ACTIONS['pe-delete-go'] = () => {
     const h = PE.page.panel;
     Bridge.call('delete_panel', S.project.file, S.sub, h.id).then((r) => {
       if (!r.written) {
-        App.dialog({ title: `${esc(h.cabinet_name)} is still in use`, body: `<p>Change these first, then delete the panel:</p><ul style="padding-left:18px">${r.issues.map((i) => `<li>${i.location ? `<span class="mono small">${esc(i.location)}</span> ` : ''}${esc(i.message)}</li>`).join('')}</ul>`,
+        App.dialog({ title: `${esc(h.cabinet_name)} is still in use`, body: `<p>Change these first, then delete the panel:</p><ul class="pe-list">${r.issues.map((i) => `<li>${esc(i.message)}</li>`).join('')}</ul>`,
           actions: '<button class="btn btn--primary" data-action="close">OK</button>' });
         return;
       }
@@ -370,13 +378,36 @@
         .catch((e) => toast(e.message, 'error')));
     }).catch((e) => toast(e.message, 'error'));
   };
-  const readOnly = (p, t) => (t === 'devices' ? `<div class="table-wrap"><table class="table"><thead><tr><th>Part</th><th class="num" style="width:70px">Qty</th><th>Purpose</th></tr></thead>
-    <tbody>${p.devices.map((d) => `<tr><td><span class="mono">${esc(d.part_id)}</span><span class="cell-sub">${esc(d.label)}</span></td><td class="num">${d.qty}</td><td>${esc(d.purpose || '')}</td></tr>`).join('')}</tbody></table></div>`
-    : t === 'document' ? `<dl class="kv"><dt>Register document</dt><dd class="mono">${esc(p.document)}</dd></dl>`
-    : t === 'enclosure' ? `<dl class="kv">${Object.entries(p.enclosure).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(typeof v === 'object' ? JSON.stringify(v) : v)}</dd>`).join('')}</dl>`
+  const readOnly = (p, t) => (t === 'devices' ? `<div class="table-wrap"><table class="table"><thead><tr><th>Part</th><th class="num pe-w-70">Qty</th><th>Purpose</th></tr></thead>
+    <tbody>${p.devices.map((d) => `<tr><td>${esc(d.label)}<span class="cell-sub"><span class="mono">${esc(d.part_id)}</span></span></td><td class="num">${d.qty}</td><td>${esc(d.purpose || '')}</td></tr>`).join('')}</tbody></table></div>`
+    : t === 'document' ? kv([['Register document', docLabel(p)]])
+    : t === 'enclosure' ? kv(ENC_SHOWN.map(([k, label, unit]) => { const v = dig(p.enclosure, k.split('.')); return v == null ? null : [label, k === 'cable_entry' ? ENTRY[v] || v : unit ? `${v} ${unit}` : String(v)]; }).filter(Boolean))
     : t === 'terminals' ? stripTable(p, (s) => `${esc(s.block_override || s.block)}`, (s) => `<span class="mono">${s.qty.override ?? s.qty.value}</span><span class="cell-sub">${esc(s.qty.rule)}</span>`)
-    : t === 'options' ? `<dl class="kv">${p.options.map((o) => `<dt>${esc(o.key)}</dt><dd>${esc(JSON.stringify(o.value))}</dd>`).join('')}</dl>`
+    : t === 'options' ? kv(shownOptions(p))
     : '<p class="muted">Port plans of a hand-written panel are in its file.</p>');
+  /* A mirror's enclosure, options and document, each under the label the editable tabs give it (polish-v07 N11.44). */
+  const kv = (rows) => `<dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
+  const ENC_SHOWN = [['make', 'Make'], ['model', 'Model'], ['ordering_code', 'Ordering code'], ['h_mm', 'Height', 'mm'], ['d_mm', 'Depth', 'mm'], ['w_mm', 'Width', 'mm'],
+    ['base_frame.h_mm', 'Base frame height', 'mm'], ['base_frame.d_mm', 'Base frame depth', 'mm'], ['base_frame.w_mm', 'Base frame width', 'mm'], ['cable_entry', 'Cable entry'], ['ip_rating', 'IP rating'], ['colour', 'Colour']];
+  const ENTRY = { top: 'Top', side: 'Side', bottom: 'Bottom' };
+  /* a register document by its number, then its title; the key only when both are empty (polish-v07 N11.20) */
+  const docName = (x) => [x.doc_no, x.title].filter(Boolean).join(' · ') || x.key;
+  const docLabel = (p) => { const x = p.documents.find((y) => y.key === p.document); return x ? docName(x) : p.document; };
+  const rated = (d, v) => (v == null ? `${d.value} A, automatic` : `${v} A`);
+  function shownOptions(p) {
+    const value = (k) => p.options.find((x) => x.key === k).value, hk = value('housekeeping'), yes = (v) => (v === true ? 'Yes' : 'No');
+    const opts = OPTIONS.map(([k, label, kind]) => {
+      const v = value(k), d = DV[k] && p.derived[DV[k][0]];
+      if (d) return [k === 'main_mcb_override_a' ? 'Main MCB rating' : label, rated(d, v)];
+      return [label, Array.isArray(kind) ? shownValue(v, kind) : v == null ? 'None' : `${v}${kind ? ` ${kind}` : ''}`];
+    });
+    const bus = value('grounding_busbars').map((k) => { const b = p.busbars.find((x) => x.key === k); return b ? b.tag || b.description.split('\n')[0] : k; });
+    const kit = KIT.map(([f, label]) => [label, hk[f] == null ? `Default ${p.housekeeping.defaults[f]}` : String(hk[f])]);
+    const socket = hk.socket || p.housekeeping.socket_default, sk = p.housekeeping.sockets.find((s) => s.part_id === socket);
+    const ratings = Object.keys(LOADS).filter((k) => p.housekeeping.ratings[k]).map((k) => [LOADS[k], rated(p.housekeeping.ratings[k], p.housekeeping.ratings[k].override)]);
+    return [...opts, ['Grounding busbars', bus.join(', ') || 'None'], ...kit, ['Heater', yes(hk.heater)], ['Hygrostat', yes(hk.hygrostat)],
+      ['Socket', sk ? sk.label : socket], ...ratings, ['Miscellaneous rows', value('misc_items').join(', ') || 'None']];
+  }
 
   /* ---------- Port plans: each device's own; the sized switches' are computed ---------- */
   const GROUPS = [['uplinks_l3', 'Uplink to L3'], ['uplinks', 'Uplink'], ['downlinks', 'Downlink']];
@@ -384,38 +415,39 @@
   const cellSel = (key, opts, label) => `<label class="sr-only" for="pe-${key}">${label}</label>${select('pe-' + key, opts, str(PD.shown(key)), { cls: 'ctl', invalid: !!PD.errors[key] })}`;
   const cellNum = (key, label) => `<label class="sr-only" for="pe-${key}">${label}</label>${text(key, { num: true, mono: true }).replace('class="input', 'class="ctl input')}`;
   const allocs = (plan) => GROUPS.flatMap(([g, use]) => ((plan && plan[g]) || []).map((a, i) => ({ g, use, i, a })));
-  const result = (r) => `<div class="table-foot"><span>Engine result</span><span>${r.lines.length ? r.lines.map((x) => `<span class="mono" style="color:var(--color-text)">${esc(x.qty)} × ${esc(x.part_id || '')}</span> <span class="muted">${esc(x.description)}</span>`).join('<br>') : '<span class="muted">No SFPs or cables for this device</span>'}</span></div>`;
+  const result = (r) => `<div class="table-foot"><span>Engine result</span><span>${r.lines.length ? r.lines.map((x) => `<span class="pe-result-qty">${esc(x.qty)} × ${esc(x.label || x.part_id || '')}</span> <span class="muted">${esc(x.description)}</span>`).join('<br>') : '<span class="muted">No SFPs or cables for this device</span>'}</span></div>`;
   /* r.l2 is null for a device with no link to the L2 switch (plan M89): nothing to change on Parts */
-  const l2Line = (r) => `<p class="small" style="margin:var(--space-2) 0">${r.l2 && r.l2.ports ? `Linked to the L2 switch: ${r.l2.ports} × ${esc(r.l2.speed)} ${esc(r.l2.media)}.` : 'Not linked to the L2 switch.'}${r.l2 ? ` <a href="#/parts" data-action="pe-parts" data-i="${r.equipment}">Change on Parts</a>` : ''}</p>`;
+  const l2Line = (r) => `<p class="small pe-l2-line">${r.l2 && r.l2.ports ? `Linked to the L2 switch: ${r.l2.ports} × ${esc(r.l2.speed)} ${esc(r.l2.media)}.` : 'Not linked to the L2 switch.'}${r.l2 ? ` <a href="#/parts" data-action="pe-parts" data-i="${r.equipment}">Change on Parts</a>` : ''}</p>`;
   /* one section per generated row, headed by its BOM tag (plan M96, Q97) */
   function portSection(r, p) {
-    const d = p.devices.find((x) => x.device === r.device) || { role: r.role, label: r.device }, tag = r.tag ? ` <span class="mono" style="font-weight:400;font-size:13px">${esc(r.tag)}</span>` : '';
-    const head = `<h3>${esc(devName(d))}${tag} <span class="muted mono" style="font-weight:400;font-size:13px">${esc(r.part_id)}</span></h3>`;
+    const d = p.devices.find((x) => x.device === r.device) || { role: r.role, label: r.label }, tag = r.tag ? ` <span class="mono pe-head-sub">${esc(r.tag)}</span>` : '';
+    /* a device named by its role also shows its make and model; a label already says them (polish-v07 N11.43) */
+    const head = `<h3>${esc(devName(d))}${tag}${devName(d) !== d.label ? ` <span class="muted pe-head-sub">${esc(r.label)}</span>` : ''}</h3>`;
     if (!r.editable) {
       const rows = allocs(r.used);
-      return `<section class="section" style="padding-top:var(--space-4)">${head}<p class="muted small" style="margin:var(--space-1) 0 var(--space-2)">Worked out by the switch sizing from Parts. Read-only.</p>
-        <div class="table-wrap" style="max-width:820px"><table class="table"><thead><tr><th>Use</th><th class="num" style="width:90px">Ports</th><th style="width:100px">Speed</th><th style="width:100px">Media</th><th class="num" style="width:90px">Spare</th></tr></thead>
+      return `<section class="section">${head}<p class="muted small pe-port-note">Worked out by the switch sizing from Parts. Read-only.</p>
+        <div class="table-wrap pe-port-table"><table class="table"><thead><tr><th>Use</th><th class="num pe-w-90">Ports</th><th class="pe-w-100">Speed</th><th class="pe-w-100">Media</th><th class="num pe-w-90">Spare</th></tr></thead>
         <tbody>${rows.map(({ use, a }) => `<tr><td>${use}</td><td class="num">${a.count}</td><td class="mono">${esc(a.speed)}</td><td class="mono">${esc(a.media)}</td><td class="num">${a.spare}</td></tr>`).join('') || '<tr class="empty-row"><td colspan="5">No ports in use.</td></tr>'}</tbody></table>${result(r)}</div></section>`;
     }
     /* a monitor or a plain KVM: no link and no plan written, so nothing to allocate (plan M89) */
-    if (!r.offered) return `<section class="section" style="padding-top:var(--space-4)">${head}<p class="muted small" style="margin:var(--space-1) 0 var(--space-2)">Not on the network, so it has no port plan.</p></section>`;
+    if (!r.offered) return `<section class="section">${head}<p class="muted small pe-port-note">Not on the network, so it has no port plan.</p></section>`;
     /* a device's rows share its port plan: only its first section in the panel edits it */
-    if (p.ports.findIndex((x) => x.device === r.device) < p.ports.indexOf(r)) return `<section class="section" style="padding-top:var(--space-4)">${head}<p class="muted small" style="margin:var(--space-1) 0 var(--space-2)">Edited above: the device's rows share one port plan.</p>
-      <div class="table-wrap" style="max-width:820px">${result(r)}</div></section>`;
+    if (p.ports.findIndex((x) => x.device === r.device) < p.ports.indexOf(r)) return `<section class="section">${head}<p class="muted small pe-port-note">Edited above: the device's rows share one port plan.</p>
+      <div class="table-wrap pe-port-table">${result(r)}</div></section>`;
     const rows = allocs(r.own), k = (x, f) => `p.${r.equipment}.${x.g}.${x.i}.${f}`;
-    return `<section class="section" style="padding-top:var(--space-4)"><div class="row" style="justify-content:space-between">${head}
-        <span class="row" style="gap:var(--space-2)"><label class="sr-only" for="pa-g-${r.equipment}">Use of the new allocation</label><select class="select" id="pa-g-${r.equipment}" style="width:auto">${GROUPS.map(([g, u]) => `<option value="${g}" ${g === 'downlinks' ? 'selected' : ''}>${u}</option>`).join('')}</select>
+    return `<section class="section"><div class="row pe-spread">${head}
+        <span class="row pe-gap-2"><label class="sr-only" for="pa-g-${r.equipment}">Use of the new allocation</label><select class="select pe-w-auto" id="pa-g-${r.equipment}">${GROUPS.map(([g, u]) => `<option value="${g}" ${g === 'downlinks' ? 'selected' : ''}>${u}</option>`).join('')}</select>
         <button class="btn btn--ghost btn--sm" data-action="pe-alloc-add" data-i="${r.equipment}" ${PD.dirty() ? 'disabled title="Save or discard the changes first"' : ''}>${icon('plus')}Add allocation</button></span></div>
       ${l2Line(r)}
-      <div class="table-wrap" style="max-width:820px"><table class="table"><thead><tr><th>Use</th><th class="num" style="width:90px">Ports</th><th style="width:110px">Speed</th><th style="width:100px">Media</th><th class="num" style="width:90px">Spare</th><th style="width:44px"><span class="sr-only">Remove</span></th></tr></thead>
+      <div class="table-wrap pe-port-table"><table class="table"><thead><tr><th>Use</th><th class="num pe-w-90">Ports</th><th class="pe-w-110">Speed</th><th class="pe-w-100">Media</th><th class="num pe-w-90">Spare</th><th class="pe-w-44"><span class="sr-only">Remove</span></th></tr></thead>
       <tbody>${rows.map((x) => { const bad = ['count', 'speed', 'media', 'spare'].map((f) => PD.errors[k(x, f)]).filter(Boolean); const chg = ['count', 'speed', 'media', 'spare'].some((f) => k(x, f) in PD.draft);
         return `<tr${chg ? ' class="is-changed"' : ''}><td>${x.use}${bad.length ? `<span class="err small">${icon('error')}<span>${esc(bad[0])}</span></span>` : ''}</td><td>${cellNum(k(x, 'count'), `${x.use} ports`)}</td><td>${cellSel(k(x, 'speed'), SPEEDS, `${x.use} speed`)}</td><td>${cellSel(k(x, 'media'), MEDIA, `${x.use} media`)}</td><td>${cellNum(k(x, 'spare'), `${x.use} spare ports`)}</td>
-        <td><button class="btn btn--ghost btn--icon btn--sm" data-action="pe-alloc-remove" data-i="${r.equipment}" data-g="${x.g}" data-n="${x.i}" aria-label="Remove ${x.use.toLowerCase()} ${x.a.count} × ${esc(x.a.speed)}" ${PD.dirty() ? 'disabled title="Save or discard the changes first"' : ''}>${icon('trash')}</button></td></tr>`; }).join('')
+        <td><button class="btn btn--ghost btn--icon btn--sm btn--del" data-action="pe-alloc-remove" data-i="${r.equipment}" data-g="${x.g}" data-n="${x.i}" aria-label="Remove ${x.use.toLowerCase()} ${x.a.count} × ${esc(x.a.speed)}" ${PD.dirty() ? 'disabled title="Save or discard the changes first"' : ''}>${icon('trash')}</button></td></tr>`; }).join('')
         || '<tr class="empty-row"><td colspan="6">No ports beyond its L2 link. Add an allocation for the ports it uses.</td></tr>'}</tbody></table>${result(r)}</div>
-      <div class="form form--3" style="margin-top:var(--space-3);max-width:820px">${edit(`p.${r.equipment}.serial_ports`, 'Serial ports', num(`p.${r.equipment}.serial_ports`, '', { placeholder: '0' }), 'Each one adds a serial cable to the BOM.')}</div></section>`;
+      <div class="form form--3 pe-serial">${edit(`p.${r.equipment}.serial_ports`, 'Serial ports', num(`p.${r.equipment}.serial_ports`, '', { placeholder: 'Default 0' }), 'Each one adds a serial cable to the BOM.')}</div></section>`;
   }
-  const ports = (p) => `<p class="muted" style="max-width:68ch">A port plan belongs to the device on Parts, so a change here also applies to the other panels with that device, on both sides. The engine works out the SFPs and cables and shows them under each table.</p>
-    ${p.ports.map((r) => portSection(r, p)).join('') || '<p class="muted">No devices in this panel.</p>'}`;
+  const ports = (p) => `<div class="pe-ports"><p class="muted pe-measure">A port plan belongs to the device on Parts, so a change here also applies to the other panels with that device, on both sides. The engine works out the SFPs and cables and shows them under each table.</p>
+    ${p.ports.map((r) => portSection(r, p)).join('') || '<p class="muted">No devices in this panel.</p>'}</div>`;
   /* Adding or removing an allocation writes the device's whole port plan at once. */
   function writePlan(row, plan) {
     const empty = GROUPS.every(([g]) => !(plan[g] || []).length) && !plan.serial_ports;
@@ -459,7 +491,7 @@
       const o = p.options.find((x) => x.key === k), key = `o.${scope}.${k}`;
       if (DV[k] && p.derived[DV[k][0]]) return edit(key, DV[k][1], mainMcb(p, key, own ? o.shared : '', DV[k][0]), `Click the rating to type your own${own ? ' for this panel' : ' for every generated panel'}.`);
       const opts = Array.isArray(kind) ? (own ? [['', `Shared: ${shownValue(o.shared, kind)}`], ...kind] : kind) : null;
-      const [ctl, why] = offer(p, k, opts ? choice(key, opts) : num(key, kind, own ? { placeholder: `Shared: ${str(o.shared) || 'none'}` } : {}), help || '');  // plan M124
+      const [ctl, why] = offer(p, k, opts ? choice(key, opts) : num(key, kind, own ? { placeholder: str(o.shared) ? `Shared ${str(o.shared)}` : 'None shared' } : {}), help || '');  // plan M124
       const note = own && o.own ? `${badge('info', `Own value · shared ${shownValue(o.shared, kind)}`)} <button class="btn btn--ghost btn--sm" data-action="pe-use-shared" data-key="${key}">Use the shared value</button>`
         : !own && o.own ? `<span class="muted small">This panel has its own value, ${esc(shownValue(o.value, kind))}.</span>` : '';
       return edit(key, esc(label), ctl, [why, note].filter(Boolean).join(' '));
@@ -468,8 +500,8 @@
       <div class="form form--2">${rows}</div>${derivedRules(p)}${busbars(p, own)}${kitSection(p, `${own ? p.panel.number : 'all'}.`, own)}${miscSection(p, `mi.${own ? p.panel.number : 'all'}`, own)}`;
   }
   /* ADR 0040: what the engine chose for this panel and why; read here, changed through the inputs above. */
-  const derivedRules = (p) => (!p.derived.fan && !p.derived.cable_managers ? '' : `<div class="form form--2" style="margin-top:var(--space-3)">${p.derived.fan ? field('Fan', shownRule('Fitted', p.derived.fan), 'From the heat calculation and the library\'s fans; the ventilation option above decides whether fans are fitted.') : ''}${p.derived.cable_managers ? field('Cable managers', shownRule('Quantity', p.derived.cable_managers), 'Switched per device on Parts.') : ''}</div>`);
-  const scopeField = (own, help) => `<div class="field" style="margin-bottom:var(--space-4)"><span class="label" id="pe-scope-l">Apply to</span><div class="segmented" role="radiogroup" aria-labelledby="pe-scope-l">
+  const derivedRules = (p) => (!p.derived.fan && !p.derived.cable_managers ? '' : `<div class="form form--2 pe-mt-3">${p.derived.fan ? field('Fan', shownRule('Fitted', p.derived.fan), 'From the heat calculation and the library\'s fans; the ventilation option above decides whether fans are fitted.') : ''}${p.derived.cable_managers ? field('Cable managers', shownRule('Quantity', p.derived.cable_managers), 'Switched per device on Parts.') : ''}</div>`);
+  const scopeField = (own, help) => `<div class="field pe-mb-4"><span class="label" id="pe-scope-l">Apply to</span><div class="segmented" role="radiogroup" aria-labelledby="pe-scope-l">
         <label><input type="radio" name="pe-scope" value="all" data-action="pe-scope" ${own ? '' : 'checked'}><span>All generated panels</span></label><label><input type="radio" name="pe-scope" value="own" data-action="pe-scope" ${own ? 'checked' : ''}><span>This panel only</span></label></div>
       <span class="help">${help}</span></div>`;
   /* Grounding busbars (M58): one checkbox per busbar in the library's catalogue; a tick writes at once. */
@@ -478,9 +510,9 @@
     const busy = F.dirty() ? 'disabled title="Save or discard the changes first"' : '';
     const note = p.panel.generated && own && o.own ? `${badge('info', 'Own value')} <button class="btn btn--ghost btn--sm" data-action="pe-bus-shared" ${busy}>Use the shared busbars</button>`
       : p.panel.generated && !own && o.own ? '<span class="muted small">This panel has its own busbars.</span>' : '';
-    return `<fieldset class="section" style="margin-top:var(--space-5);border:0;padding:0"><legend style="padding:0"><h3 style="margin:0">Grounding busbars</h3></legend>
+    return `<fieldset class="section pe-busbars"><legend class="pe-p-0"><h3 class="pe-m-0">Grounding busbars</h3></legend>
       <p class="lede">Each one ticked is a group H row.${note ? ' ' + note : ''}</p>${p.derived.grounding ? `<span class="dv-rule">${esc(p.derived.grounding.rule)}</span>` : ''}
-      ${p.busbars.map((b) => `<label class="check" style="display:flex;gap:var(--space-2);align-items:center;margin-top:var(--space-2)"><input type="checkbox" data-action="pe-busbar" data-key="${esc(b.key)}" ${on.includes(b.key) ? 'checked' : ''} ${busy}><span>${esc(b.description)} <span class="muted small mono">${esc(b.tag)}</span></span></label>`).join('')}</fieldset>`;
+      ${p.busbars.map((b) => `<label class="check pe-busbar-row"><input type="checkbox" data-action="pe-busbar" data-key="${esc(b.key)}" ${on.includes(b.key) ? 'checked' : ''} ${busy}><span>${esc(b.description)} <span class="muted small mono">${esc(b.tag)}</span></span></label>`).join('')}</fieldset>`;
   }
   function writeBusbars(list) {
     const p = PE.page, own = S.optScope === 'own';
@@ -501,14 +533,14 @@
   ACTIONS['pe-use-shared'] = (el) => { PD.set(el.dataset.key, ''); S.dirty = true; App.render(); };
 
   /* ---------- Terminals (ADR 0033): each strip's quantity from its rule, which the panel may override, and its block type ---------- */
-  const stripTable = (p, block, qty, changed = () => false) => `<div class="table-wrap"><table class="table"><thead><tr><th>Strip</th><th style="width:220px">Block type</th><th>Quantity</th></tr></thead>
+  const stripTable = (p, block, qty, changed = () => false) => `<div class="table-wrap"><table class="table"><thead><tr><th>Strip</th><th class="pe-w-220">Block type</th><th>Quantity</th></tr></thead>
     <tbody>${p.terminals.map((s) => `<tr${changed(s) ? ' class="is-changed"' : ''}><td><span class="mono">${esc(s.code)}</span><span class="cell-sub">${esc(s.description)}</span></td><td>${block(s)}</td><td>${qty(s)}</td></tr>`).join('')}</tbody></table>
     <div class="table-foot"><span>${plural(p.terminals.length, 'strip')}</span><span>The spare terminals of Project settings are added to the wiring strips. Strips a device brings stay as its part gives them.</span></div></div>`;
-  function stripQty(key, d, inherited, label = 'Quantity', unit = '', subject = '') {
+  function stripQty(key, d, inherited, label = 'Quantity', unit = '', subject = '', name = '') {
     if (PE.dv === key) return App.derived(key, { editing: true, id: PFX + key, label, rule: d.rule, control: num(key, unit).replace('<input ', `<input data-pdv="${key}" `) });
     const eff = str(F.shown(key)) || str(inherited), u = unit ? ` ${unit}` : '';
     return App.derived(key, { label, shown: `${eff || d.value}${u}`, auto: `${d.value}${u}`, overridden: !!eff, changed: key in F.draft, bad: !!F.errors[key], rule: d.rule, edit: 'pe-dv-edit', reset: 'pe-dv-reset' })
-      + (eff && subject ? reasonLine(PE.page, subject, eff, d.value) : '');
+      + (eff && subject ? reasonLine(PE.page, subject, eff, d.value, name) : '');
   }
   function terminals(p) {
     if (!p.terminals.length) return `<p class="muted">${p.engine_error ? 'The strips show once the engine runs on this substation.' : 'This panel has no terminal strips.'}</p>`;
@@ -516,11 +548,11 @@
     const ov = p.options.find((x) => x.key === 'terminal_overrides'), bo = p.options.find((x) => x.key === 'terminal_block_overrides');
     const inherited = (o, code) => (own && !o.own ? str(o.shared[code]) : '');  // this panel's own list replaces the shared one
     const head = gen ? scopeField(own, own ? `Overrides you set are kept for ${esc(p.panel.cabinet_name)} only; once it has its own, the shared ones no longer reach it.` : `Overrides you set apply to every generated panel that has none of its own.${ov.own || bo.own ? ' This panel has its own.' : ''}`)
-      : '<p class="muted" style="max-width:68ch;margin-bottom:var(--space-4)">Click a quantity to type your own. Empty it to use the rule.</p>';
+      : '<p class="muted pe-lede">Click a quantity to type your own. Empty it to use the rule.</p>';
     return head + stripTable(p, (s) => { const key = `tb.${pre}${s.code}`, inh = inherited(bo, s.code);
       return `<label class="sr-only" for="${PFX}${key}">Block type of ${esc(s.code)}</label>${choice(key, [['', inh ? `Shared: ${inh}` : `Rule: ${s.block}`], ...p.terminal_blocks]).replace('class="select', 'class="ctl select')}`;
     }, (s) => { const key = `t.${pre}${s.code}`, bad = err(key) || err(`tb.${pre}${s.code}`);
-      return stripQty(key, s.qty, inherited(ov, s.code), 'Quantity', '', `terminals.${s.code}`) + (bad ? `<span class="err small">${icon('error')}<span>${esc(bad)}</span></span>` : '');
+      return stripQty(key, s.qty, inherited(ov, s.code), 'Quantity', '', `terminals.${s.code}`, `Terminal strip ${s.code}`) + (bad ? `<span class="err small">${icon('error')}<span>${esc(bad)}</span></span>` : '');
     }, (s) => `t.${pre}${s.code}` in F.draft || `tb.${pre}${s.code}` in F.draft);
   }
 
@@ -540,7 +572,7 @@
     const hk = p.housekeeping, o = p.options.find((x) => x.key === 'housekeeping'), inh = (path) => (own && !o.own ? str(dig(o.shared, path)) : '');
     const shownBool = (v) => (v === true || v === 'true' ? 'Yes' : 'No');
     const counts = KIT.map(([f, label]) => { const key = `hk.${pre}${f}`, i = inh([f]);
-      return edit(key, esc(label), num(key, '', { placeholder: i ? `Shared: ${i}` : `Spec: ${hk.defaults[f]}` })); }).join('');
+      return edit(key, esc(label), num(key, '', { placeholder: i ? `Shared ${i}` : `Default ${hk.defaults[f]}` })); }).join('');
     const extras = [['heater', 'Heater'], ['hygrostat', 'Hygrostat']].map(([f, label]) => { const key = `hk.${pre}${f}`;
       const [ctl, help] = offer(p, f, choice(key, [['', `${own && !o.own ? 'Shared' : 'Default'}: ${shownBool(inh([f]) || false)}`], ['true', 'Yes'], ['false', 'No']]), f === 'heater' ? 'Adds its row, its own breaker and its strips.' : '');
       return edit(key, esc(label), ctl, help); }).join('');
@@ -548,36 +580,36 @@
     const sk = `hk.${pre}socket`, sockLabel = (id) => (hk.sockets.find((s) => s.part_id === id) || { label: id }).label;
     const socket = edit(sk, 'Socket', choice(sk, [['', `${own && !o.own ? 'Shared' : 'Default'}: ${sockLabel(inh(['socket']) || hk.socket_default)}`], ...hk.sockets.map((s) => [s.part_id, s.label])]), 'Fitted when the panel has an auxiliary socket (Options above).');
     const ratings = Object.keys(LOADS).filter((k) => hk.ratings[k]).map((k) => { const key = `hk.${pre}branch_ratings.${k}`;
-      return edit(key, LOADS[k], stripQty(key, hk.ratings[k], inh(['branch_ratings', k]), 'Rating', 'A', `housekeeping.${k}`), 'Click the rating to type your own.'); }).join('');
+      return edit(key, LOADS[k], stripQty(key, hk.ratings[k], inh(['branch_ratings', k]), 'Rating', 'A', `housekeeping.${k}`, `${LOADS[k]} rating`), 'Click the rating to type your own.'); }).join('');
     const note = !p.panel.generated ? '' : own && o.own ? ` ${badge('info', 'Own value')} Once this panel has its own kit, the shared one no longer reaches it.` : !own && o.own ? ' <span class="muted small">This panel has its own kit.</span>' : '';
-    return `<section class="section" style="margin-top:var(--space-5)"><h3>Cabinet housekeeping</h3>
+    return `<section class="section pe-mt-5"><h3>Cabinet housekeeping</h3>
       <p class="lede">Empty counts use the spec's kit. Fans or filters follow the ventilation.${note}</p>
-      <div class="form form--3">${counts}${extras}${socket}</div><div class="form form--2" style="margin-top:var(--space-3)">${ratings}</div></section>`;
+      <div class="form form--3">${counts}${extras}${socket}</div><div class="form form--2 pe-mt-3">${ratings}</div></section>`;
   }
 
   /* ---------- Miscellaneous rows (plan M70): free text, each printed last in group H as 1 Lot ---------- */
   function miscSection(p, key, own) {
     const o = p.options.find((x) => x.key === 'misc_items'), inh = own && !o.own ? o.shared.join(', ') : '';
     const note = !p.panel.generated ? '' : own && o.own ? ` ${badge('info', 'Own value')} Once this panel has its own rows, the shared ones no longer reach it.` : !own && o.own ? ' <span class="muted small">This panel has its own rows.</span>' : '';
-    return `<section class="section" style="margin-top:var(--space-5)"><h3>Miscellaneous rows</h3>
+    return `<section class="section pe-mt-5"><h3>Miscellaneous rows</h3>
       <p class="lede">Each line is a group H row, printed last with a quantity of 1 Lot.${note}</p>
-      <div class="form">${edit(key, 'Rows', area(key, { placeholder: inh ? `Shared: ${inh}` : 'e.g. Miscellaneous: cable ties, labels' }), 'One row per line. Empty uses none.')}</div></section>`;
+      <div class="form">${edit(key, 'Rows', area(key, { placeholder: inh ? `Shared ${inh}` :'e.g. Miscellaneous: cable ties, labels' }), 'One row per line. Empty uses none.')}</div></section>`;
   }
 
   /* ---------- Document ---------- */
   function docTab(p) {
     const e = p.documents.find((x) => x.key === str(F.shown('doc'))), nt = p.panel.generated ? `nt.${p.panel.number}` : 'nt';
-    return `<div class="form form--3">${edit('doc', 'Register document', choice('doc', p.documents.map((x) => [x.key, x.key])), `${p.panel.generated ? 'Shared by every generated panel. ' : ''}Chosen from the project's document register.`)}
+    return `<div class="form form--3">${edit('doc', 'Register document', choice('doc', p.documents.map((x) => [x.key, docName(x)])), `${p.panel.generated ? 'Shared by every generated panel. ' : ''}Chosen from the project's document register.`)}
       ${field('Document number', input('pe-dn', e ? e.doc_no : '', { mono: true, readonly: true }), 'Printed in the page header and footer.')}${field('Revision', input('pe-dr', e ? e.rev : '', { mono: true, readonly: true }))}</div>
-      <div class="row" style="margin-top:var(--space-3)"><a class="btn btn--secondary btn--sm" href="#/project/documents">Edit in the register</a></div>
-      <div class="form" style="margin-top:var(--space-5)">${edit(nt, 'Notes', area(nt, { rows: 4 }), `Your own notes on ${esc(p.panel.cabinet_name)}. Never printed in the workbook.`)}</div>`;
+      <div class="row pe-mt-3"><a class="btn btn--secondary btn--sm" href="#/project/documents">Edit in the register</a></div>
+      <div class="form pe-mt-5">${edit(nt, 'Notes', area(nt, { rows: 4 }), `Your own notes on ${esc(p.panel.cabinet_name)}. Never printed in the workbook.`)}</div>`;
   }
 
   /* ---------- YAML: read-only ---------- */
   const hl = (line) => esc(line).replace(/^(\s*)(- )?([A-Za-z_][\w]*)(:)/, '$1$2<span class="k">$3</span>$4').replace(/(#.*)$/, '<span class="c">$1</span>');
   function yaml(p) {
     const lines = p.yaml.replace(/\n$/, '').split('\n'), name = p.panel.file.split(/[\\/]/).slice(-2).join('/');
-    return `<div class="toolbar"><span class="mono" style="font-size:12.5px">${esc(name)}</span>${p.panel.generated ? badge('info', 'Generated') : ''}<span class="sp"></span><span class="muted small">${icon('lock')} ${p.panel.generated ? 'Written by the layout. Read-only.' : 'Read-only in the app for now'}</span></div>
+    return `<div class="toolbar"><span class="mono pe-file">${esc(name)}</span>${p.panel.generated ? badge('info', 'Generated') : ''}<span class="sp"></span><span class="muted small">${icon('lock')} ${p.panel.generated ? 'Written by the layout. Read-only.' : 'Read-only in the app for now'}</span></div>
       <div class="code" role="textbox" aria-readonly="true" aria-multiline="true" aria-label="${esc(name)} source" tabindex="0">
         <div class="gut" aria-hidden="true">${lines.map((_, i) => `<div>${i + 1}</div>`).join('')}</div>
         <div class="src">${lines.map((x) => `<div>${hl(x) || ' '}</div>`).join('')}</div></div>`;

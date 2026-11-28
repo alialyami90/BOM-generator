@@ -2393,6 +2393,24 @@ def test_r3_q97_a_sized_switch_rows_each_keep_their_own_table(tmp_path: Path) ->
     assert "Edited above" not in html
 
 
+def test_l1_27_the_panel_editor_has_no_inline_style_and_each_of_its_classes_is_styled() -> None:
+    """polish-v07 L1.27: the panel editor's 78 ``style="..."`` attributes became classes in
+    styles.css; a class the screen writes (``pe-w-${w}`` for each width it passes) has a rule."""
+    js = (UI_DIR / "screens-panel-editor.js").read_text(encoding="utf-8")
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    assert "style=" not in js
+    used = {
+        c
+        for attr in re.findall(r'class="([^"]*)"', js)
+        for c in attr.split()
+        if c.startswith("pe-") and "$" not in c
+    }
+    used |= {f"pe-w-{w}" for w in re.findall(r"tagCell\([^;]*?, (\d+)(?:, true)?\)", js)}
+    assert {"pe-w-110", "pe-w-150", "pe-w-220", "pe-ports", "pe-area"} <= used
+    for name in sorted(used):
+        assert re.search(rf"\.{re.escape(name)}\b[^-]", css), name
+
+
 def test_m87_the_sfp_total_is_the_derived_value_the_engineer_types() -> None:
     """plan M87 (Ali's v0.5.0 point 2, Q77 (a)): on an editable SFP row the quantity on each
     BOM row is a derived value: typed, checked and written by the API as the spare it
