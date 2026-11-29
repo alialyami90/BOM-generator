@@ -352,8 +352,8 @@
         <button type="button" class="prow-sum" id="pp-sum-${r.index}" data-action="pp-toggle" data-i="${r.index}" aria-expanded="${open}" aria-controls="prow-d-${r.index}" aria-describedby="prow-m-${r.index}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" aria-label="${esc(name)}">${icon(open ? 'chevd' : 'chevr')}<span class="prow-role">${changed ? '<span class="chg-dot" aria-hidden="true"></span><span class="sr-only">changed, </span>' : ''}${esc(r.label)}</span><span class="prow-facts">${factLine}</span></button>
         <span class="prow-marks" id="prow-m-${r.index}">${markLine}</span>
         ${App.rowMenu(`pp-more-${r.index}`, `More for ${r.label}`, [
-          { text: 'Move up', action: 'pp-move', data: { i: r.index, d: -1 }, disabled: r.index === 0 },
-          { text: 'Move down', action: 'pp-move', data: { i: r.index, d: 1 }, disabled: last },
+          { text: 'Move up', action: 'pp-move', key: 'Alt+↑', data: { i: r.index, d: -1 }, disabled: r.index === 0 },
+          { text: 'Move down', action: 'pp-move', key: 'Alt+↓', data: { i: r.index, d: 1 }, disabled: last },
           ...(fixed ? [] : ['-', { text: 'Remove', icon: 'trash', danger: true, action: 'pp-remove', data: { i: r.index } }])
         ])}
       </div>

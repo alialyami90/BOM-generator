@@ -4815,9 +4815,11 @@ def test_n17_12_a_parts_row_menu_keeps_its_items_order_and_words(tmp_path: Path)
     assert 'aria-label="More for Fibre patch panel"' in menu
     assert re.sub(r"<svg.*?</svg>", "", menu[menu.index("<button") :]) == (
         '<button role="menuitem" id="pp-more-0-item-0" data-action="pp-move" data-i="0"'
-        ' data-d="-1" disabled>Move up</button>'
+        ' data-d="-1" aria-keyshortcuts="Alt+ArrowUp" disabled>Move up'
+        '<kbd class="kbd menu-key">Alt+↑</kbd></button>'  # the key that does the same (M190)
         '<button role="menuitem" id="pp-more-0-item-1" data-action="pp-move" data-i="0"'
-        ' data-d="1">Move down</button><hr>'
+        ' data-d="1" aria-keyshortcuts="Alt+ArrowDown">Move down'
+        '<kbd class="kbd menu-key">Alt+↓</kbd></button><hr>'
         '<button role="menuitem" id="pp-more-0-item-2" class="danger" data-action="pp-remove"'
         ' data-i="0">Remove</button>'
     )
@@ -4825,7 +4827,9 @@ def test_n17_12_a_parts_row_menu_keeps_its_items_order_and_words(tmp_path: Path)
     menu = _m157_menu(sized, "pp-more-1")
     assert "Remove" not in menu
     assert "<hr>" not in menu
-    assert 'data-d="1" disabled>Move down</button>' in _m157_menu(last, "pp-more-8")
+    assert 'data-d="1" aria-keyshortcuts="Alt+ArrowDown" disabled>Move down<kbd' in _m157_menu(
+        last, "pp-more-8"
+    )
     assert (  # a draft leaves the button on and its menu open (plan N10)
         'id="pp-more-8" data-action="row-menu" aria-haspopup="menu" aria-expanded="true"'
         ' aria-label="More for I/O rack">'
@@ -4971,6 +4975,41 @@ def test_n17_12_an_item_can_be_off_with_its_reason(tmp_path: Path) -> None:
         '<button role="menuitem" id="t-more-item-0" data-action="t-merge" disabled'
         ' title="Only one panel.">Merge<span class="muted small">Only one panel.</span></button>'
     ) in html
+
+
+def test_m190_a_row_menu_item_shows_the_key_that_does_the_same(tmp_path: Path) -> None:
+    """Plan Q178 (2) (a): an item with a key shows it at its right end and names it to assistive
+    technology; an item without one is drawn as before."""
+    steps = """
+    await visit('#/parts');
+    await open('t-more');
+    out(App.rowMenu('t-more', 'More for X', [
+      { text: 'Move up', action: 't-up', key: 'Alt+\\u2191' },
+      { text: 'Move down', action: 't-down', key: 'Alt+\\u2193', disabled: true },
+      { text: 'Remove', action: 't-remove' }]));
+    """
+    html = _m157_parts(tmp_path, steps)
+
+    assert (
+        '<button role="menuitem" id="t-more-item-0" data-action="t-up"'
+        ' aria-keyshortcuts="Alt+ArrowUp">Move up<kbd class="kbd menu-key">Alt+↑</kbd></button>'
+    ) in html
+    assert (
+        '<button role="menuitem" id="t-more-item-1" data-action="t-down"'
+        ' aria-keyshortcuts="Alt+ArrowDown" disabled>Move down'
+        '<kbd class="kbd menu-key">Alt+↓</kbd></button>'
+    ) in html
+    assert (
+        '<button role="menuitem" id="t-more-item-2" data-action="t-remove">Remove</button>' in html
+    )
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    assert ".menu .menu-key { margin-left: auto; }" in css
+
+
+def test_m190_the_parts_row_menu_names_the_keys_that_move_a_row() -> None:
+    parts = (UI_DIR / "screens-parts.js").read_text(encoding="utf-8")
+    assert "{ text: 'Move up', action: 'pp-move', key: 'Alt+↑'," in parts
+    assert "{ text: 'Move down', action: 'pp-move', key: 'Alt+↓'," in parts
 
 
 # -- M165: plan N10, Parts rows (editing.md "Parts rows: focus and unsaved changes";

@@ -678,6 +678,7 @@ body.is-dragging-dev { user-select: none; }
 .menu [role="menuitem"]:hover, .menu [role="menuitem"]:focus-visible { background: var(--color-action-soft); outline: none; }
 .menu [role="menuitem"].danger { color: var(--color-danger-text); }
 .menu hr { border: 0; border-top: 1px solid var(--color-border); margin: 4px 0; }
+.menu .menu-key { margin-left: auto; }
 /* polish-v07 L1.29: the Parts screen's inline styles, as classes */
 .prow-menu { right: 0; top: 34px; }
 .prow-add-menu { left: 0; top: 34px; }
