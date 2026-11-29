@@ -1,6 +1,6 @@
 # 0047. A spares rule per catalogue family
 
-- Status: Proposed
+- Status: Accepted (Ali, 2026-11-29)
 - Date: 2026-11-29
 - Spec sections: Inputs, commodity catalogues; Output requirements (OUT-5)
 
