@@ -313,7 +313,8 @@ def test_equipment_rows_are_edited_on_parts_and_removing_one_offers_undo() -> No
     js = (UI_DIR / "screens-parts.js").read_text(encoding="utf-8")
     for name in ("add_equipment", "remove_equipment", "move_equipment"):
         assert f"Bridge.call('{name}'" in js
-    assert "toast(`Removed ${label}`, 'trash', () =>" in js
+    assert "toast(removed(label, n), 'trash', () =>" in js
+    assert "`Removed ${name}${n ? ` and its ${plural(n, 'unsaved change')}` : ''}." in js
 
 
 def test_substation_settings_are_edited_through_the_shared_draft_form() -> None:
@@ -1956,7 +1957,7 @@ def test_a_part_change_and_a_proposal_name_the_part_by_make_and_model() -> None:
     assert "`Every project on the library uses ${esc(name)}; once the library change" in js
     assert "toast(`Proposed for ${rowPart(sub().page(), r)}, pending in the library`" in js
     assert (
-        "toast(`Added ${nameOf(c.choices.find((o) => o.part_id === part) || { part_id: part })}`"
+        "toast(`Added ${nameOf(c.choices.find((o) => o.part_id === part) || { part_id: part })}."
         in js
     )
     for raw in ("Changed to ${value}", "Proposed for ${r.part_id}", "toast(`Added ${row.id}`"):
@@ -2052,13 +2053,13 @@ def test_device_preview_rail_item_follows_parts() -> None:
     assert index.index('src="drag.js"') < index.index('src="screens-device-preview.js"')
 
 
-def test_parts_rows_collapse_to_a_one_line_summary_at_20_or_more() -> None:
-    """components.md "Part row", state Collapsed (20 or more rows)."""
+def test_n10_parts_rows_have_no_20_row_strip_every_row_is_a_summary() -> None:
+    """components.md "Part row", state 20 or more rows: no special case since plan N10."""
     js = (UI_DIR / "screens-parts.js").read_text(encoding="utf-8")
-    assert "rows.length >= 20" in js
-    assert 'data-action="pp-expand"' in js
-    assert "ACTIONS['pp-expand']" in js
-    assert "override${n === 1 ? '' : 's'}" in js  # "1 U · 15 W · 125 VDC · 2 overrides"
+    assert "rows.length >= 20" not in js
+    assert "pp-expand" not in js
+    assert "UI.expanded" not in js
+    assert "plural(ov, 'override')" in js  # "1 U · 15 W · 125 V DC · 2 overrides"
 
 
 def test_a_category_with_more_than_12_parts_opens_the_device_picker() -> None:
@@ -3352,7 +3353,7 @@ def test_parts_rows_edit_the_l2_link_and_the_rtac_com_ports() -> None:
     assert "['10M', '100M', '1G', '10G']" in link
     assert "['MM', 'SM', 'RJ45']" in link
     assert "r.serial_ports == null ? ''" in link  # only an RTAC row has COM ports
-    assert "${linkRow(r)}${sfpRows(r)}" in js
+    assert "${group('Link to the L2 switch', linkRow(r))}${group('SFPs', sfpRows(r))}" in js
     assert "'eofcl'.includes(k[0])" in js  # the row shows its unsaved mark
 
 
@@ -3828,8 +3829,7 @@ def test_n17_12_parts_and_the_substation_rows_use_one_row_menu() -> None:
 def test_n17_12_a_parts_row_menu_keeps_its_items_order_and_words(tmp_path: Path) -> None:
     """Move up (off on the first row), Move down (off on the last), a rule and Remove in danger
     colour; a row the sizing makes has no Remove. Opening puts the focus on the first item that
-    is on; the "⋯" button is off, with its reason and no menu, while the page has unsaved
-    changes."""
+    is on; the "⋯" button stays on while the page has unsaved changes (plan N10, M165)."""
     steps = """
     const closed = await visit('#/parts');
     T.focused.splice(0);
@@ -3840,9 +3840,9 @@ def test_n17_12_a_parts_row_menu_keeps_its_items_order_and_words(tmp_path: Path)
     await open('pp-more-8');
     const last = main();
     await change('p-e.0.qty', '3');
-    out([closed, first, focused, sized, last, main(), App.rowMenu('pp-more-8', 'x', [])]);
+    out([closed, first, focused, sized, last, main()]);
     """
-    closed, first, focused, sized, last, dirty, saved = _m157_parts(tmp_path, steps)
+    closed, first, focused, sized, last, dirty = _m157_parts(tmp_path, steps)
 
     assert (
         '<button class="btn btn--ghost btn--icon btn--sm" id="pp-more-0" data-action="row-menu"'
@@ -3867,12 +3867,11 @@ def test_n17_12_a_parts_row_menu_keeps_its_items_order_and_words(tmp_path: Path)
     assert "Remove" not in menu
     assert "<hr>" not in menu
     assert 'data-d="1" disabled>Move down</button>' in _m157_menu(last, "pp-more-8")
-    assert (  # the open menu shuts once its button is off
-        'id="pp-more-8" data-action="row-menu" aria-haspopup="menu" aria-expanded="false"'
-        ' aria-label="More for I/O rack" disabled title="Save or discard the changes first">'
+    assert (  # a draft leaves the button on and its menu open (plan N10)
+        'id="pp-more-8" data-action="row-menu" aria-haspopup="menu" aria-expanded="true"'
+        ' aria-label="More for I/O rack">'
     ) in dirty
-    assert 'role="menu"' not in dirty
-    assert 'role="menu"' not in saved  # nor opens again once the button is back on
+    assert "Save or discard the changes first" not in dirty
 
 
 def test_n17_12_arrows_wrap_home_and_end_jump_and_an_off_item_is_skipped(tmp_path: Path) -> None:
@@ -4013,6 +4012,325 @@ def test_n17_12_an_item_can_be_off_with_its_reason(tmp_path: Path) -> None:
         '<button role="menuitem" id="t-more-item-0" data-action="t-merge" disabled'
         ' title="Only one panel.">Merge<span class="muted small">Only one panel.</span></button>'
     ) in html
+
+
+# -- M165: plan N10, Parts rows (editing.md "Parts rows: focus and unsaved changes";
+# components.md "Part row"): one focused row shows its details; add, remove and move write at
+# once and keep the unsaved draft on its row ---------------------------------------------------
+
+# Steps' helpers on top of _M157_STEPS: `sum(i)` is row i's summary button, `inDetails(i)` a
+# control in row i's details, `press(i)` a pointer press on a field of row i.
+_M165_STEPS = r"""
+const sum = (i) => ({ id: `pp-sum-${i}`, dataset: { i: String(i) },
+  closest(sel) { return sel === '.prow-sum' ? this : null; } });
+const inDetails = (i) => ({ id: 'x', dataset: {},
+  closest(sel) { return sel === '.prow-details' ? { id: `prow-d-${i}` } : null; } });
+const press = async (i) => {
+  const row = { id: `prow-${i}`, dataset: { row: String(i) } };
+  const target = { id: `p-e.${i}.ordering_code`, dataset: {},
+    closest(sel) { return sel === '.prow[data-row]' ? row : null; } };
+  (T.docL.pointerdown || []).forEach((f) => f({ target }));
+  (T.docL.pointerup || []).forEach((f) => f({ target })); await tick();
+};
+const altKey = (k, target) => (T.docL.keydown || []).forEach((f) => f({ key: k, altKey: true,
+  target, preventDefault() {} }));
+const toasts = () => T.toasts.splice(0).map((t) => t.replace(/<[^>]+>/g, ''));
+"""
+
+
+def _m165_parts(tmp_path: Path, steps: str) -> Any:
+    """The example's Parts page in node. `move_equipment` answers the page with the External
+    switch (row 3) moved down; `remove_equipment` answers the removal of the Gateway (row 4),
+    and `REPLIES.m165_gone` holds the Parts page after it (set it as `parts_page` first)."""
+    api, project = _m141_example(tmp_path)
+    page = api.parts_page(project, "gis01")["data"]
+    moved = api.move_equipment(project, "gis01", 3, 4)["data"]
+    api.move_equipment(project, "gis01", 4, 3)
+    removed = api.remove_equipment(project, "gis01", 4)["data"]
+    gone = api.parts_page(project, "gis01")["data"]
+    replies = {
+        "parts_page": page,
+        "move_equipment": moved,
+        "remove_equipment": removed,
+        "m165_gone": gone,
+    }
+    scripts = (
+        "screens-substation.js",
+        "screens-parts.js",
+        "drag.js",
+        "screens-panels.js",
+        "screens-device-preview.js",
+    )
+    return _m141_run(tmp_path, scripts, replies, _M157_STEPS + _M165_STEPS + steps)
+
+
+def test_n10_a_parts_row_at_rest_is_its_summary_and_its_three_fields(tmp_path: Path) -> None:
+    """At rest a row holds five controls: the summary button, the part, the part number, the
+    quantity and the row menu. Everything else waits in the focused row's details."""
+    html = _m165_parts(tmp_path, "out(await visit('#/parts'));")
+
+    assert 'class="prow-details"' not in html
+    assert html.count('class="prow-sum"') == 9
+    assert html.count('data-action="pp-toggle"') == 9
+    gateway = html[html.index('id="prow-4"') : html.index('id="prow-5"')]
+    assert (
+        '<button type="button" class="prow-sum" id="pp-sum-4" data-action="pp-toggle" data-i="4"'
+        ' aria-expanded="false" aria-controls="prow-d-4" aria-describedby="prow-m-4"'
+        ' aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"'
+        ' aria-label="Gateway: 3 U, 73 W, 125 V DC, A and B">'
+    ) in gateway
+    assert '<span class="prow-facts">3 U · 73 W · 125 V DC · A and B</span>' in gateway
+    for at_rest in ("p-e.4.ordering_code", "p-e.4.qty", "pp-more-4"):
+        assert f'id="{at_rest}"' in gateway, at_rest
+    for in_details in ("p-e.4.redundant", "p-l.4.l2_ports", "p-e.4.priority"):
+        assert f'id="{in_details}"' not in html, in_details
+    assert 'id="p-e.1.cable_manager"' not in html  # the L2 switch's switch is in Options
+    assert 'data-action="pp-edit"' not in html.split('class="prows"')[1].split("</section>")[0]
+    sized = html[html.index('id="prow-2"') : html.index('id="prow-3"')]
+    assert '<span class="prow-facts">1 U · 77 W · 125 V DC · A and B</span>' in sized
+    assert "Sized</span>" in sized
+
+
+def test_n10_the_summary_opens_one_row_and_closes_the_one_that_was_open(tmp_path: Path) -> None:
+    steps = """
+    await visit('#/parts');
+    T.focused.splice(0);
+    await act('pp-toggle', { i: '4' });
+    const one = main(), focused = [T.focused.splice(0).pop()];
+    await act('pp-toggle', { i: '3' });
+    const two = main();
+    focused.push(T.focused.splice(0).pop());
+    await act('pp-toggle', { i: '3' });
+    focused.push(T.focused.splice(0).pop());
+    out([one, two, main(), focused]);
+    """
+    one, two, none, focused = _m165_parts(tmp_path, steps)
+
+    assert one.count('class="prow-details"') == 1
+    assert (
+        '<div class="prow-details" id="prow-d-4" role="group" aria-label="Details of Gateway">'
+    ) in one
+    assert 'id="pp-sum-4" data-action="pp-toggle" data-i="4" aria-expanded="true"' in one
+    assert 'class="prow is-open" id="prow-4"' in one
+    details = one[one.index('id="prow-d-4"') :]
+    groups = re.findall(r'<div class="pd-group" role="group" aria-label="([^"]+)">', details)
+    assert groups == ["Data", "Options", "Placement", "Link to the L2 switch", "BOM text"]
+    for control in ("p-e.4.redundant", "p-l.4.l2_ports", "p-e.4.alarm_on_branch_mcb"):
+        assert f'id="{control}"' in details, control
+    assert 'data-action="pp-edit" data-key="o.4.unit_power_w"' in details
+    assert 'id="prow-d-3"' in two
+    assert 'id="prow-d-4"' not in two
+    assert 'class="prow-details"' not in none
+    assert focused == ["pp-sum-4", "pp-sum-3", "pp-sum-3"]  # the focus stays on the button
+
+
+def test_n10_a_press_in_a_row_focuses_it_and_tab_does_not(tmp_path: Path) -> None:
+    """Q135 (3) (a): only a press (or Enter and Space on the summary) opens a row; the
+    focus moving into a field does not."""
+    steps = """
+    await visit('#/parts');
+    const row = { id: 'prow-6', dataset: { row: '6' } };
+    (T.docL.focusin || []).forEach((f) => f({ target: { id: 'p-e.6.qty', dataset: {},
+      closest: (s) => (s === '.prow[data-row]' ? row : null) } }));
+    await tick();
+    const tabbed = main().includes('class="prow-details"');
+    await press(6);
+    const pressed = main();
+    await press(6);
+    out([tabbed, pressed, main()]);
+    """
+    tabbed, pressed, again = _m165_parts(tmp_path, steps)
+
+    assert tabbed is False
+    assert 'id="prow-d-6"' in pressed
+    assert 'id="prow-d-6"' in again  # a press inside the focused row never closes it
+
+
+def test_n10_the_summary_keys_move_the_focus_and_alt_moves_the_row(tmp_path: Path) -> None:
+    steps = """
+    await visit('#/parts');
+    T.focused.splice(0);
+    for (const k of ['ArrowDown', 'ArrowUp', 'Home', 'End']) key(k, sum(4));
+    key('ArrowUp', sum(0));
+    const moves = T.focused.splice(0), opened = main().includes('class="prow-details"');
+    altKey('ArrowDown', sum(3)); await tick();
+    const calls = T.calls.splice(0);
+    await act('pp-toggle', { i: '4' });
+    T.focused.splice(0);
+    key('Escape', inDetails(4)); await tick();
+    out([moves, opened, calls, T.focused.splice(0), main().includes('id="prow-d-')]);
+    """
+    moves, opened, calls, back, still_open = _m165_parts(tmp_path, steps)
+
+    assert moves == ["pp-sum-5", "pp-sum-3", "pp-sum-0", "pp-sum-8", "pp-sum-0"]
+    assert opened is False  # the arrows open nothing
+    assert "move_equipment" in calls
+    assert back == ["pp-sum-4"]  # Esc in the details goes back to the summary
+    assert still_open is True  # and the row stays open
+
+
+def test_n10_structural_actions_are_on_while_a_value_is_unsaved(tmp_path: Path) -> None:
+    """UI 17: no "Save or discard the changes first" on the row menu, Add a device, the
+    IED schedule, the external links, accessories or Pin; Show panel layout stays off."""
+    steps = """
+    await visit('#/parts');
+    await change('p-e.4.qty', '2');
+    await act('pp-toggle', { i: '7' });
+    out(main());
+    """
+    html = _m165_parts(tmp_path, steps)
+
+    assert "Save or discard the changes first" not in html
+    assert 'id="pp-more-4" data-action="row-menu" aria-haspopup="menu" aria-expanded="false"' in (
+        html
+    )
+    assert 'data-action="pp-add" aria-haspopup="menu" aria-expanded="false">' in html
+    assert 'data-action="pp-xl-add">' in html
+    assert 'disabled title="Save your changes first."' in html  # Show panel layout
+    gateway = html[html.index('id="prow-4"') : html.index('id="prow-5"')]
+    assert '<span class="chg-dot" aria-hidden="true"></span>' in gateway
+    assert '<span class="prow-unsaved small">1 unsaved</span>' in gateway
+    assert 'class="prow-details"' not in gateway  # a draft does not open its row
+
+
+def test_n10_a_move_keeps_the_draft_on_its_row(tmp_path: Path) -> None:
+    steps = """
+    await visit('#/parts');
+    await change('p-e.4.qty', '2');
+    T.focused.splice(0);
+    await act('pp-move', { i: '3', d: '1' });
+    out([main(), toasts(), T.focused.splice(0)]);
+    """
+    html, said, focused = _m165_parts(tmp_path, steps)
+
+    assert 'id="p-e.3.qty" value="2"' in html  # the Gateway is row 3 now
+    assert 'id="p-e.4.qty" value="1"' in html
+    assert "1 unsaved change" in html  # the save bar
+    assert said == ["Moved External switch down. Your 1 unsaved change is kept.Undo"]
+    assert focused[-1] == "pp-sum-4"  # the moved row's summary
+
+
+def test_n10_a_remove_takes_its_rows_draft_and_keeps_the_others(tmp_path: Path) -> None:
+    steps = """
+    await visit('#/parts');
+    await change('p-e.4.qty', '2');
+    await change('p-e.7.qty', '3');
+    REPLIES.parts_page = REPLIES.m165_gone;
+    T.focused.splice(0);
+    await act('pp-remove', { i: '4' });
+    out([main(), toasts(), T.focused.splice(0)]);
+    """
+    html, said, focused = _m165_parts(tmp_path, steps)
+
+    assert 'id="p-e.6.qty" value="3"' in html  # the RTAC moved up one
+    assert re.findall(r'id="p-e\.\d+\.qty" value="2"', html) == []
+    assert "<b>1 unsaved change</b>" in html
+    assert said == ["Removed Gateway and its 1 unsaved change.Undo"]
+    assert focused[-1] == "pp-sum-4"  # the next row's summary
+
+
+def test_n10_discard_after_a_move_says_the_rows_stay(tmp_path: Path) -> None:
+    steps = """
+    await visit('#/parts');
+    await change('p-e.4.qty', '2');
+    await act('pp-move', { i: '3', d: '1' });
+    toasts();
+    await act('p-discard');
+    const after = toasts();
+    await change('p-e.4.qty', '2');
+    await act('p-discard');
+    out([after, toasts(), main().includes('class="savebar')]);
+    """
+    after, plain, bar = _m165_parts(tmp_path, steps)
+
+    assert after == ["Changes discarded. Rows you moved, added or removed stay as they are."]
+    assert plain == ["Changes discarded"]
+    assert bar is False
+
+
+def test_n10_a_fix_and_the_save_bar_open_the_row_their_field_is_in(tmp_path: Path) -> None:
+    """Checks' "Go to the row" lands on the L2 link of a closed row; the save bar's "needs
+    fixing" opens the row of the first refused value. A closed row with an error shows it."""
+    steps = """
+    await visit('#/parts');
+    App.fix({ file: 'C:/p/substations/gis01/substation.yaml', location: 'equipment[4].l2_ports' });
+    await tick();
+    const fixed = main();
+    await act('pp-toggle', { i: '4' });
+    await change('p-l.7.l2_ports', 'many');
+    const marked = main();
+    await act('p-first-bad');
+    out([fixed, marked, main()]);
+    """
+    fixed, marked, opened = _m165_parts(tmp_path, steps)
+
+    assert 'id="prow-d-4"' in fixed
+    assert 'id="p-l.4.l2_ports"' in fixed
+    rtac = marked[marked.index('id="prow-7"') : marked.index('id="prow-8"')]
+    assert '<div class="prow is-bad" id="prow-7"' in marked
+    assert "Link to the L2 switch: enter a number</span>" in rtac
+    assert 'id="prow-d-7"' in opened  # the field's focus is seen in Edge: node finds no dotted id
+
+
+def test_n10_import_csv_says_which_unsaved_changes_it_discards(tmp_path: Path) -> None:
+    """The one structural action that asks: it replaces the schedule's rows."""
+    page = _m141_parts_page(tmp_path)
+    page["parts"]["ieds"] = [
+        {
+            "bay": "E01",
+            "name": "P1",
+            "qty": 2,
+            "ports_text": "1x100M MM",
+            "ports": [],
+            "attachment": "dual",
+            "lands_on": "l1",
+            "notes": None,
+        }
+    ]
+    replies: dict[str, Any] = {
+        "parts_page": page,
+        "choose_file": "C:/x.csv",
+        "import_ied_csv": {
+            "file": "x.csv",
+            "rows": [],
+            "problems": [],
+            "refused": [],
+            "replaces": 1,
+            "can_import": True,
+        },
+    }
+    steps = """
+    await visit('#/parts');
+    await change('p-i.0.qty', '3');
+    await act('pp-ied-csv');
+    out(overlay());
+    """
+    scripts = ("screens-substation.js", "screens-parts.js", "drag.js", "screens-panels.js")
+    html = _m141_run(tmp_path, scripts, replies, _M157_STEPS + steps)
+
+    assert "1 unsaved change in them is discarded." in html
+
+
+def test_n10_parts_registers_its_row_keys_with_keys_and_words() -> None:
+    """The lead's M169 dialog lists a key only where its screen registers it."""
+    js = PARTS.read_text(encoding="utf-8")
+    assert (
+        "if (App.registerKeys) App.registerKeys({ id: 'parts-rows', title: 'Parts: the rows',"
+        in (js)
+    )
+    assert "route: 'parts'," in js
+    assert "App.registerKeys({ id: 'picker', title: 'The part picker', rows: [" in js
+
+
+def test_n10_the_focused_row_and_a_row_with_an_error_have_their_borders() -> None:
+    """components.md "Part row": the focused row's border is the action text colour (its 3 px
+    bar waits on Q171 and the side-stripe rule); a closed row with an error is red."""
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    assert ".prow.is-open { border-color: var(--color-action-text); }" in css
+    assert ".prow.is-bad:not(.is-open) { border-color: var(--color-danger); }" in css
+    assert ".pd-group { display: grid; grid-template-columns: 112px minmax(0, 1fr);" in css
+    ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    assert "window.App.fixTarget = () => (fixing ? fixing.focus : null);" in ui
 
 
 def test_n11_24_the_register_names_a_document_by_its_title_else_its_number(
@@ -6752,7 +7070,7 @@ def test_m86_every_switch_row_shows_its_sfp_rows_or_says_why_not() -> None:
     assert "pp-edit" not in sized
     assert "Pin this switch to change its SFPs" in sized
     assert "the row then keeps this switch when the IED count changes" in sized
-    assert "${dirty ? 'disabled title=\"Save or discard the changes first\"' : ''}" in sized
+    assert "Save or discard the changes first" not in sized  # plan N10: it works with a draft
     pin = js[js.index("ACTIONS['pp-pin']") :]
     assert "Bridge.call('set_equipment_part', S.project.file, S.sub, r.index, r.pin.part_id)" in pin
     # the Spare editor opens on the automatic value, as the switch-count editor does
