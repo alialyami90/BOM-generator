@@ -429,3 +429,115 @@ def test_q156_the_board_and_panel_layout_mark_waist_height_by_one_rule(
         for u in p["units"]
     }
     assert _m152_marks(page(app, project)) == layout
+
+
+# Plan N9 (M164; docs/ui/editing.md "Racks: one component and one key map"): both screens draw
+# one rack from the engine's blocks, name a unit by its BOM tag, and pin a panel and a U.
+
+
+def _m164_block(panel: Any, block: Any) -> tuple[Any, ...]:
+    """A block of the rack, a unit block with its device, unit number and side."""
+    place = (block["kind"], block["top_u"], block["height_u"])
+    if block["unit"] is None:
+        return place
+    unit = panel["units"][block["unit"]]
+    return (*place, unit["device"], unit["n"], (unit["side"] or "").lower())
+
+
+def _m164_racks(panels: list[Any]) -> list[list[tuple[Any, ...]]]:
+    return [[_m164_block(p, b) for b in p["blocks"]] for p in panels]
+
+
+def test_r5_the_board_and_panel_layout_draw_one_rack_from_the_engines_blocks(
+    tmp_path: Path, app: api.Api, project: Path, substation: Path
+) -> None:
+    edit(substation, "  overrides: []", "  overrides: [{ device: hwio, panel: 1, top_u: 6 }]")
+    board = page(app, project)
+    preview = device_preview_page(project, "gis01", LibraryStore(tmp_path / "libraries"))
+
+    assert _m164_racks(board["panels"]) == _m164_racks(preview["panels"])
+    first = _m164_racks(board["panels"])[0]
+    assert first[:3] == [
+        ("unit", 32, 1, "gps", 1, ""),
+        ("plate", 31, 1),
+        ("unit", 30, 2, "fopp", 1, "a"),
+    ]
+    assert ("unit", 6, 5, "hwio", 1, "") in first  # a pin by U, drawn at its U
+    assert board["waist_u"] == preview["waist_u"] == 18
+    assert board["waist_height_mm"] == preview["waist_height_mm"]
+    assert preview["reserved_u"] == board["reserved_u"]
+
+
+def test_q135_7_each_board_unit_carries_its_bom_tag_and_top_u(
+    tmp_path: Path, app: api.Api, project: Path
+) -> None:
+    preview = device_preview_page(project, "gis01", LibraryStore(tmp_path / "libraries"))
+    tags = {
+        (u["device"], u["n"], u["side"]): (u["tag"], u["top_u"])
+        for p in preview["panels"]
+        for u in p["units"]
+    }
+    board = {
+        (u["device"], u["n"], u["side"] and u["side"].lower()): (u["tag"], u["top_u"])
+        for p in page(app, project)["panels"]
+        for u in p["units"]
+    }
+    assert board == tags
+    assert board[("l1", 2, "a")] == ("PSA1-L1-ESW-A12", 24)
+
+
+def test_a_board_problem_names_its_panel_for_the_racks_problem_line(
+    app: api.Api, project: Path, substation: Path
+) -> None:
+    edit(substation, "  overrides: []", "  overrides: [{ device: hwio, panel: 1, top_u: 33 }]")
+    issues = page(app, project)["issues"]
+    assert {i["panel"] for i in issues if "leaves the rack" in i["message"]} == {1}
+
+
+def test_r7_alt_up_and_alt_down_write_what_the_engine_finds(app: api.Api, project: Path) -> None:
+    steps = ok(app.rack_steps(str(project), "gis01", {"device": "l1", "n": 2, "side": "a"}))
+    assert steps["up"] == [
+        {"pair": "l1", "unit": 2, "panel": [1, 2], "position": None, "top_u": 26}
+    ]
+    assert steps["down"][-1]["top_u"] == 22
+    top = ok(app.rack_steps(str(project), "gis01", {"device": "gps", "n": 1, "side": None}))
+    assert top["up"] is None
+
+
+def test_r7_a_step_replaces_the_units_own_pin_and_keeps_the_others(
+    app: api.Api, project: Path, substation: Path
+) -> None:
+    edit(
+        substation,
+        "  overrides: []",
+        "  overrides: [{ device: hwio, panel: 1, top_u: 6 }, { device: rtac, panel: 2 }]",
+    )
+    steps = ok(app.rack_steps(str(project), "gis01", {"device": "hwio", "n": 1, "side": None}))
+    assert [o.get("device") for o in steps["up"]] == ["rtac", "hwio"]
+    assert steps["up"][-1]["top_u"] == 7
+
+
+def test_q135_6_a_pin_on_either_screen_writes_a_panel_and_a_u(
+    app: api.Api, project: Path, substation: Path
+) -> None:
+    moves = [{"pair": "l1", "unit": 3, "panel": [1, 2], "position": 1}]
+    reply = ok(app.pin_layout(str(project), "gis01", moves))
+
+    assert reply["written"] is True
+    assert reply["page"]["overrides"] == [
+        {"pair": "l1", "unit": 3, "panel": [1, 2], "position": None, "top_u": 32}
+    ]
+    assert "top_u: 32" in substation.read_text(encoding="utf-8")
+    l1 = next(u for u in reply["page"]["panels"][0]["units"] if u["key"] == "l1#3")
+    assert (l1["pinned"], l1["top_u"]) == (True, 32)
+
+
+def test_q135_6_a_pin_the_layout_cannot_take_is_refused_and_nothing_is_written(
+    app: api.Api, project: Path, substation: Path
+) -> None:
+    before = substation.read_text(encoding="utf-8")
+    moves = [{"device": "hwio", "unit": 1, "panel": 1, "top_u": 40}]
+    reply = ok(app.pin_layout(str(project), "gis01", moves))
+    assert reply["written"] is False
+    assert "leaves the rack" in reply["issues"][0]["message"]
+    assert substation.read_text(encoding="utf-8") == before

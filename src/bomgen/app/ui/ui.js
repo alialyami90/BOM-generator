@@ -714,4 +714,6 @@
   }
 
   window.App = { onDiskChange, $, $$, esc, S, ACTIONS, SCREENS, badge, verified, banner, tabs, field, input, select, pageHead, dialog, closeDialog, toast, go, render, setAppInfo, checkList, route, hasProject, hasSub, curProject, curSub, renderStatus, draftForm, rowMenu, derived, changedField, changedCell, fixLine, whereToFix, fix, fixButtons, failure, checks, readiness, recheck, checked, problemText };
+  /* plan N10: the control a fix will focus, so Parts opens the row it is in before the page draws */
+  window.App.fixTarget = () => (fixing ? fixing.focus : null);
 })();

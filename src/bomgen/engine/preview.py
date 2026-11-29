@@ -14,6 +14,7 @@ from bomgen.engine.layout import (
     Unit,
     layout_preview,
     make_model,
+    rack_blocks,
     runs,
     units_per_side,
     waist_u,
@@ -29,6 +30,7 @@ from bomgen.models.library import DeviceType, SupplyType
 from bomgen.models.panel import Panel
 from bomgen.models.preview import (
     DevicePreview,
+    PreviewBlock,
     PreviewIssue,
     PreviewMcb,
     PreviewPanel,
@@ -79,7 +81,7 @@ def _preview(
             message=x.message,
             subject=x.subject,
             device=x.subject.split("#")[0] if "#" in x.subject else None,
-            panel=_panel_number(x.subject),
+            panel=panel_number(x.subject),
         )
         for x in layout.report.issues
     ]
@@ -93,6 +95,7 @@ def _preview(
             if x.away_from_waist
         ]
         placement = fill.placement(layout.rules)
+        order = _ordered(units, fill, layout.rules)
         frame = panel.enclosure.base_frame
         panels.append(
             PreviewPanel(
@@ -103,7 +106,8 @@ def _preview(
                 used_u=placement.used_u,
                 overflow_u=placement.overflow_u,
                 base_frame_mm=frame.h_mm if frame is not None else None,
-                units=tuple(_ordered(units, fill, layout.rules)),
+                units=tuple(units[x] for x in order),
+                blocks=preview_blocks(fill, layout.rules, order),
             )
         )
     for item in check_report(target, result).items:
@@ -122,7 +126,8 @@ def _preview(
     return panels, issues
 
 
-def _panel_number(subject: str) -> int | None:
+def panel_number(subject: str) -> int | None:
+    """The panel a layout issue's subject ("panel 2") names, or None."""
     word, _, number = subject.partition(" ")
     return int(number) if word == "panel" and number.isdigit() else None
 
@@ -213,15 +218,39 @@ def _mcb(record: BranchMcb | None) -> PreviewMcb | None:
     )
 
 
-def _ordered(
-    units: dict[Unit, PreviewUnit], fill: PanelFill, rules: LayoutRules
-) -> list[PreviewUnit]:
+def _ordered(units: dict[Unit, PreviewUnit], fill: PanelFill, rules: LayoutRules) -> list[Unit]:
     """Placed rack units in stack order, then the unplaced, then DIN rail."""
     stack = fill.stack()
-    placed = [units[x] for x in stack if x.block_u > 0 and units[x].top_u is not None]
-    unplaced = [units[x] for x in fill.placement(rules).unplaced]
-    din = [units[x] for x in stack if x.block_u == 0]
-    return [*placed, *unplaced, *din]
+    placed = [x for x in stack if x.block_u > 0 and units[x].top_u is not None]
+    din = [x for x in stack if x.block_u == 0]
+    return [*placed, *fill.placement(rules).unplaced, *din]
+
+
+def preview_blocks(
+    fill: PanelFill, rules: LayoutRules, units: list[Unit]
+) -> tuple[PreviewBlock, ...]:
+    """The panel's rack as both rack screens draw it (plan N9), each unit block naming its
+    unit by its index in ``units``, the page's list of the panel's units."""
+    index = {x: i for i, x in enumerate(units)}
+    return tuple(
+        PreviewBlock(
+            kind=b.kind,
+            top_u=b.top_u,
+            height_u=b.height_u,
+            unit=None if b.unit is None else index[b.unit],
+        )
+        for b in rack_blocks(fill, rules)
+    )
+
+
+def unit_tags(loaded: LoadedSubstation, panel: Panel, fill: PanelFill) -> dict[Unit, str | None]:
+    """Each of the panel's units with its BOM tag, as its row expands in the BOM."""
+    rows = expand_devices(panel, loaded.library, tagging=loaded.tagging)
+    return {
+        unit: row.unit_tags[index]
+        for row, run in zip(rows, runs(fill), strict=True)
+        for index, unit in enumerate(run)
+    }
 
 
 def _away_issue(unit: PreviewUnit, number: int, rules: LayoutRules, row: str) -> PreviewIssue:
