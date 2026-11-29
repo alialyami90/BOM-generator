@@ -175,6 +175,8 @@ def set_comment(parent: Node, key: Any, text: str) -> None:
         entry[_slot(parent)] = CommentToken("\n" + rest, CommentMark(0), None) if rest else None
     elif token is None:
         parent.yaml_add_eol_comment(f"# {text}", key)
+        # as a comment read from a file ends, so a tail put back after it stays on its own line
+        parent.ca.items[key][_slot(parent)].value += "\n"
     else:
         token.value = f"# {text}\n{rest}"
 
