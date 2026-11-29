@@ -5396,6 +5396,16 @@ def test_m185_add_stands_beside_the_band_name_before_the_issued_note(tmp_path: P
     assert [issued.index(x) for x in order] == sorted(issued.index(x) for x in order)
 
 
+def test_m185_the_registers_hidden_cell_labels_stay_inside_the_table() -> None:
+    """A cell's hidden label is absolutely positioned (`.sr-only`). With no positioned ancestor it
+    is placed against the page, escapes the register's scroll box and makes the whole page
+    scroll sideways in a window narrower than about 1160 px (seen in Edge at 960 px; a 1280 px
+    window at 125 % scaling is 1024 px wide). Each cell holds its own label."""
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    assert ".table.pr-register td { position: relative; }" in css
+    assert ".pr-sp" not in css  # the band's spacer went with M185, and its rule with it
+
+
 def test_n11_25_l1_4_a_vendor_list_reads_its_name_and_deletes_like_every_row(
     tmp_path: Path,
 ) -> None:
