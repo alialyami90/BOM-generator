@@ -19,7 +19,10 @@ def mark_revisions(panel: Panel, lines: Sequence[BomLine]) -> tuple[BomLine, ...
         marks.setdefault(mark.tag, set()).update(mark.columns)
     unknown = sorted(set(marks) - {line.tag for line in lines if line.tag})
     if unknown:
-        raise EngineError(f"{panel.id}: revision.highlight names no row: {', '.join(unknown)}")
+        raise EngineError(
+            f"{panel.cabinet_name}: the rows marked as revised are not on this panel: "
+            f"{', '.join(unknown)}. Clear the marks on Workbook preview."
+        )
     return tuple(
         line.model_copy(update={"revised": frozenset(marks[line.tag])})
         if line.tag in marks
