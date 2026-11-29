@@ -1,6 +1,6 @@
 """The one part picker's behaviour (plan N19, M168; docs/ui/components.md "Part picker").
 
-The picker block of screens-parts.js runs in node with the Library's one search
+picker.js (plan Q184; in screens-parts.js until M183) runs in node with the Library's one search
 (`App.partFind`, screens-library.js) on a stand-in page: the field, its popover, the
 keys, the chips and the parts a row does not offer.
 """
@@ -62,7 +62,7 @@ globalThis.window = { addEventListener() {} };
 globalThis.innerHeight = 900; globalThis.innerWidth = 1280;
 globalThis.CSS = { escape: (s) => s };
 const ACTIONS = {}, App = {}, S = {};
-App.S = S;
+Object.assign(App, { esc, S, ACTIONS });
 const field = (id) => {
   const b = { id, value: (PICKS[id] || {}).value || '', attrs: {}, inPop: false, title: '',
     firstElementChild: { textContent: '' }, classList: { toggle() {}, remove() {} },
@@ -199,14 +199,8 @@ def _run(tmp_path: Path, steps: str) -> Any:
     node = shutil.which("node")
     if node is None:
         pytest.skip("node is not installed")
-    parts = (UI_DIR / "screens-parts.js").read_text(encoding="utf-8")
+    picker = (UI_DIR / "picker.js").read_text(encoding="utf-8")  # plan Q184: its own file
     library = (UI_DIR / "screens-library.js").read_text(encoding="utf-8")
-    names = parts[parts.index("  const TIER = ") : parts.index("  const rowPart = ")]
-    picker = parts[
-        parts.index("  /* ---------- the part picker (plan N19") : parts.index(
-            "  /* ---------- a new"
-        )
-    ]
     cat = library[
         library.index("  const ACRONYMS = ") : library.index("  /* ---------- the Devices")
     ]
@@ -217,7 +211,7 @@ def _run(tmp_path: Path, steps: str) -> Any:
     script.write_text(
         _PAGE
         + _STEPS
-        + "\n".join((names, cat, search, picker))
+        + "\n".join((cat, search, picker))
         + "\n"
         + ROW
         + "(async () => {\nconst out = [];\n"
@@ -229,6 +223,18 @@ def _run(tmp_path: Path, steps: str) -> Any:
     run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8")
     assert run.returncode == 0, run.stderr
     return json.loads(run.stdout)
+
+
+def test_q184_the_picker_loads_from_its_own_file_after_keys_and_before_every_screen() -> None:
+    """Parts, the Library, Spares and the panel editor all call App.partField; none of them
+    holds it, so no screen depends on another loading first."""
+    index = (UI_DIR / "index.html").read_text(encoding="utf-8")
+    scripts = re.findall(r'<script src="([^"]+)"></script>', index)
+    assert scripts.index("picker.js") == scripts.index("keys.js") + 1
+    assert all(scripts.index(s) > scripts.index("picker.js") for s in scripts if "screens-" in s)
+    for name in ("screens-parts.js", "screens-library.js", "screens-spares.js"):
+        assert "App.partField = " not in (UI_DIR / name).read_text(encoding="utf-8"), name
+    assert "App.partField = " in (UI_DIR / "picker.js").read_text(encoding="utf-8")
 
 
 def test_the_field_is_a_button_drawn_as_a_select_named_for_its_part(tmp_path: Path) -> None:
