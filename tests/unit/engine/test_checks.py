@@ -273,8 +273,11 @@ def test_main_override_differing_from_the_rule_is_a_warning() -> None:
         [DcMains(panel_id="p", design_current_a=7.1, rating_a=16, rule_rating_a=10)]
     )
     assert item.status is CheckStatus.WARN
-    assert "16 A" in item.message
-    assert "10 A" in item.message
+    # polish-v07 N11.1 (ADR 0045): no input key and no plan number
+    assert item.message == (
+        "The main MCB is set to 16 A, but the rule gives 10 A for \u03a3Q 7.10 A. Remove the "
+        "override, or accept it with a reason."
+    )
 
 
 def test_main_by_the_rule_passes_and_panels_without_dc_are_skipped() -> None:
@@ -421,7 +424,8 @@ def test_each_branch_mcb_reports_the_numbers_behind_it() -> None:
     )
     assert (item.check, item.status, item.subject) == ("branch_mcb", CheckStatus.PASS, "PSA1-Q1.1")
     assert item.message == (
-        "6 A for L2_ESW_A01 PS1: running 0.80 A, inrush 12 A / 5 = 2.40 A, floor 2 A; set by inrush"
+        "6 A for L2_ESW_A01 PS1: it runs at 0.80 A, its inrush of 12 A needs 2.40 A (12 A / 5) "
+        "and the smallest branch MCB is 2 A. Set by the inrush."
     )
     assert item.values == {
         "rating_a": 6,
@@ -437,14 +441,19 @@ def test_each_branch_mcb_reports_the_numbers_behind_it() -> None:
 def test_a_higher_library_min_branch_mcb_a_is_a_warning() -> None:
     (item,) = branch_mcb_checks([branch(2, ("floor",), library_min_a=6)])
     assert item.status is CheckStatus.WARN
-    assert "min_branch_mcb_a 6 A is no longer used (plan Q35)" in item.message
+    assert item.message.endswith(
+        "Set by the smallest branch MCB. The library's minimum branch MCB (6 A) is no longer used."
+    )
     assert "inrush" not in item.message  # no inrush figure: condition (b) does not apply
 
 
 def test_no_inrush_figure_passes_without_a_warning() -> None:
     (item,) = branch_mcb_checks([branch(2, ("floor",))])
     assert item.status is CheckStatus.PASS
-    assert item.message == "2 A for L2_ESW_A01 PS1: running 0.80 A, floor 2 A; set by floor"
+    assert item.message == (
+        "2 A for L2_ESW_A01 PS1: it runs at 0.80 A and the smallest branch MCB is 2 A. "
+        "Set by the smallest branch MCB."
+    )
 
 
 def test_a_short_inrush_is_reported_as_too_short_to_trip() -> None:
@@ -452,20 +461,20 @@ def test_a_short_inrush_is_reported_as_too_short_to_trip() -> None:
         [branch(2, ("floor",), inrush_a=40, inrush_ms=2, trip_multiple=5, inrush_counted=False)]
     )
     assert item.status is CheckStatus.PASS
-    assert "inrush 40 A for 2 ms, too short to trip" in item.message
+    assert "its inrush of 40 A for 2 ms is too short to trip" in item.message
     assert item.values["inrush_ms"] == 2
 
 
 def test_inrush_the_catalogue_cannot_check_is_a_warning() -> None:
     (item,) = branch_mcb_checks([branch(2, ("floor",), inrush_a=12)])
     assert item.status is CheckStatus.WARN
-    assert "inrush 12 A, but the MCB catalogue has no trip curve" in item.message
+    assert "its inrush is 12 A, but the MCB catalogue has no trip curve" in item.message
 
 
 def test_n11_2_a_branch_mcbs_label_names_its_load_by_make_and_model_and_the_message_stays() -> None:
     """polish-v07 N11.2, Q148 (1) (a): the label says which breaker, and which supply of which
     unit it feeds (a screen that prints a label does not print the subject as well); the
-    message, which the golden check report pins, is the one it was."""
+    message gives the numbers in the row's words and leaves the load to the label (ADR 0045)."""
     unit = {"make_model": "Siemens RST-2228", "unit_tag": "PSA1-L2-ESW-A01"}
     fed, qcod, loose, unnamed = branch_mcb_checks(
         [
@@ -479,7 +488,10 @@ def test_n11_2_a_branch_mcbs_label_names_its_load_by_make_and_model_and_the_mess
     assert fed.label == (
         "Branch MCB PSA1-Q1.1 for power supply 1 of Siemens RST-2228 (PSA1-L2-ESW-A01)"
     )
-    assert fed.message == "2 A for L2_ESW_A01 PS1: running 0.80 A, floor 2 A; set by floor"
+    # plan Q158 (2): the label names the load, so the message does not name it again
+    assert fed.message == (
+        "2 A: it runs at 0.80 A and the smallest branch MCB is 2 A. Set by the smallest branch MCB."
+    )
     assert qcod.label == "Branch MCB WS-QCOD-1 for Siemens RST-2228 (PSA1-L2-ESW-A01)"
     assert loose.label == "Branch MCB PSA3-QCOD-1 for SEL SEL-2523"
     assert unnamed.label is None  # the screens print the check's name and the subject
@@ -516,7 +528,10 @@ def test_mcbs_rated_for_the_float_voltage_pass() -> None:
 def test_mcbs_without_a_dc_rating_cannot_be_checked() -> None:
     (item,) = float_items(None)
     assert item.status is CheckStatus.WARN
-    assert "no dc_rating_v" in item.message
+    assert item.message == (
+        "Schneider Acti9 2P: the catalogue gives no DC voltage rating, so the DC MCBs cannot "
+        "be checked against the 140 V float"
+    )
 
 
 def test_float_check_names_the_mcb_dc_choice() -> None:
@@ -594,6 +609,32 @@ def test_ventilation_checks_use_the_chosen_ventilation() -> None:
         ("natural_convection", "warm", CheckStatus.FAIL),
         ("line_up", None, CheckStatus.PASS),
     ]
+
+
+def test_adr_0045_the_line_up_names_its_cabinets() -> None:
+    heat = HeatResult(
+        dissipation=(),
+        cabinets=(),
+        line_up=LineUpCheck(panel_ids=("psa1", "hot"), required_m3h=1191, fan_m3h=1432),
+    )
+    (item,) = ventilation_checks(heat, {"psa1": "PSA Cabinet - 001", "hot": "PSA Cabinet - 002"})
+    assert item.message == (
+        "PSA Cabinet - 001, PSA Cabinet - 002: fans 1432 m³/h for 1191.0 m³/h required"
+    )
+    (unnamed,) = ventilation_checks(heat)  # a caller with no names keeps the ids
+    assert unnamed.message.startswith("psa1, hot: fans")
+
+
+def test_adr_0045_a_host_with_no_ports_listed_is_named_by_make_and_model() -> None:
+    from bomgen.checks import sfp_slot_checks
+
+    lib = library(NO_INVENTORY, *SFPS)
+    plans = {"FW": {"downlinks": [{"count": 2, "speed": "1G", "media": "MM"}]}}
+    p = panel([{"part_id": "FW"}], port_plans=plans)
+    (item,) = sfp_slot_checks(p, expand_devices(p, lib))
+    assert item.message == (
+        "2 SFPs; the library lists no ports for Acme FW, so the slots cannot be checked"
+    )
 
 
 DI_CARD = device("DI-24", di_inputs=24)
@@ -784,8 +825,8 @@ def test_assumed_power_warns() -> None:
             check="part_source",
             status=CheckStatus.WARN,
             subject="a",
-            message="GUESS: unit_power_w and inrush_a are assumed (no datasheet figure); "
-            "confirm them against a datasheet or a measurement",
+            message="Acme GUESS: its rated power and inrush current are assumed (no datasheet "
+            "figure). Confirm them against a datasheet or a measurement.",
             values={"part_id": "GUESS", "fields": "unit_power_w, inrush_a"},
         )
     ]
@@ -836,7 +877,8 @@ def test_a_networked_device_without_an_l2_link_warns() -> None:
             check="l2_link",
             status=CheckStatus.WARN,
             subject="gw",
-            message="no L2 link (l2_ports is 0), so the L2 switch gets no SFP for it",
+            message="The link to the L2 switch has no ports, so the L2 switch gets no SFP for "
+            "it. Set the ports on Parts.",
         )
     ]
 
@@ -852,7 +894,10 @@ TAGGED = library(
 
 
 def tag_items(*panels: tuple[str, list[dict[str, Any]]]) -> list[CheckItem]:
-    built = [panel(devices, id=pid, tag_prefix="PSA1") for pid, devices in panels]
+    built = [
+        panel(devices, id=pid, tag_prefix="PSA1", cabinet_name=f"Cabinet {pid}")
+        for pid, devices in panels
+    ]
     return duplicate_tag_checks([(p, expand_devices(p, TAGGED)) for p in built])
 
 
@@ -864,7 +909,8 @@ def test_a_tag_two_device_units_share_is_an_error() -> None:
             status=CheckStatus.FAIL,
             panel_id="psa1",
             subject="PSA1-GPS",
-            message="2 device units share this tag (psa1, psa3): each needs its own",
+            message="2 device units share this tag (Cabinet psa1, Cabinet psa3): give each "
+            "its own.",
         )
     ]
 
@@ -884,8 +930,8 @@ def test_a_device_that_should_carry_a_tag_but_has_none_warns() -> None:
             status=CheckStatus.WARN,
             panel_id="psa1",
             subject="FW",
-            message="FortiGate 60F prints with no device tag, so it gets no nameplate and its "
-            "MCB is named by its model: give the library part a tag_type and purdue_level",
+            message="Acme FortiGate 60F prints with no device tag, so it gets no nameplate and "
+            "its MCB is named by its model. Set its Tag type and Purdue level in the Library.",
         )
     ]
 
@@ -933,7 +979,11 @@ def test_tbd_document_number_warns() -> None:
     assert [(i.check, i.status, i.subject) for i in items] == [
         ("document_number_placeholder", CheckStatus.WARN, "s1-bom")
     ]
-    assert "TBD" in items[0].message
+    to = " \N{SINGLE RIGHT-POINTING ANGLE QUOTATION MARK} "
+    assert items[0].message == (
+        f"The document number is still TBD. Type it on Project{to}Documents before issuing."
+    )
+    assert items[0].subject_name is None  # no title: the screens fall back to the key
 
 
 def test_part_outside_vendor_list_warns() -> None:
@@ -1200,7 +1250,7 @@ def test_dc_part_whose_input_range_excludes_the_design_basis_voltage_fails() -> 
     assert [(i.check, i.status, i.subject) for i in items] == [
         ("design_basis", CheckStatus.FAIL, "L2")
     ]
-    assert "88-150 V" in items[0].message
+    assert items[0].message == "Ruggedcom L2 is rated 88-150 V DC, outside the 220 V design basis"
     assert items[0].values["field"] == "design_basis.dc_voltage_v"
 
 
@@ -1209,6 +1259,7 @@ def test_ac_part_at_another_voltage_than_the_design_basis_warns() -> None:
 
     items = ran(design_basis_checks({"WS"}, _basis_lib(), _basis(ac_voltage_v=120)))
     assert [(i.status, i.subject) for i in items] == [(CheckStatus.WARN, "WS")]
+    assert items[0].message == "Acme WS takes 230 V AC; the design basis says 120 V"
     assert items[0].values["field"] == "design_basis.ac_voltage_v"
 
 
@@ -1217,7 +1268,7 @@ def test_purdue_level_out_of_the_scope_warns() -> None:
 
     items = ran(design_basis_checks({"L2", "L1"}, _basis_lib(), _basis(purdue_scope=["L2"])))
     assert [(i.status, i.subject) for i in items] == [(CheckStatus.WARN, "L1")]
-    assert "L1" in items[0].message
+    assert items[0].message == "Ruggedcom L1 at L1, outside the Purdue scope L2"
     assert items[0].values["field"] == "design_basis.purdue_scope"
 
 
@@ -1226,6 +1277,7 @@ def test_gps_clock_with_no_time_sync_warns() -> None:
 
     items = ran(design_basis_checks({"GPS"}, _basis_lib(), _basis(time_sync="none")))
     assert [(i.status, i.subject) for i in items] == [(CheckStatus.WARN, "GPS")]
+    assert items[0].message == "Acme GPS is a GPS clock, but the design basis has no time sync"
     assert items[0].values["field"] == "design_basis.time_sync"
 
 
@@ -1235,7 +1287,7 @@ def test_ext_devices_without_a_firewall_warn() -> None:
     scope = ["L1", "L2", "EXT"]
     items = ran(design_basis_checks({"EXT"}, _basis_lib(), _basis(purdue_scope=scope)))
     assert [(i.status, i.subject) for i in items] == [(CheckStatus.WARN, "EXT")]
-    assert "firewall" in items[0].message
+    assert items[0].message == "Ruggedcom EXT at EXT with no firewall picked"
     assert not [
         i
         for i in ran(design_basis_checks({"EXT", "FW"}, _basis_lib(), _basis(purdue_scope=scope)))
@@ -1579,3 +1631,77 @@ def test_n14_the_example_names_both_roles_so_its_report_has_no_role_warning() ->
     assert housekeeping.serial_cable.part_id == "SEL-C607"
     report = check_report(loaded, build(loaded))
     assert not [i for i in report.items if i.check == "commodity_role"]
+
+
+# ADR 0045: ``subject`` stays the key an acceptance is stored under; ``subject_name`` is what
+# the screens print for it.
+
+
+def test_adr_0045_a_tbd_document_is_named_by_its_title() -> None:
+    from datetime import date
+
+    from bomgen.models.project import RegisterEntry
+
+    entry = RegisterEntry(
+        key="s1-bom",
+        substation="s1",
+        doc_no="TBD",
+        rev="00",
+        issue_date=date(2026, 11, 3),
+        title="Bill of Material",
+    )
+    (item,) = document_number_checks({"s1-bom": entry})
+    assert (item.subject, item.subject_name) == ("s1-bom", "Bill of Material")
+
+
+def test_adr_0045_the_dc_mcb_set_is_named_by_make_and_family() -> None:
+    (item,) = float_items({"dc_rating_v": 250})
+    assert (item.subject, item.subject_name) == ("Acti9 2P", "Schneider Acti9 2P")
+
+
+def test_adr_0045_the_example_report_names_a_row_and_a_part_as_the_screens_do() -> None:
+    from bomgen.checks import check_report
+    from bomgen.engine.pipeline import build
+
+    loaded = _example()
+    report = check_report(loaded, build(loaded))
+    named = {(i.check, i.subject): i.subject_name for i in report.items}
+    # a Parts row: its name on Parts, then its part by make and model
+    assert named[("part_number", "hwio")] == "I/O rack, SEL SEL-2240"
+    # a tag is its own name
+    assert named[("sfp_slots", "PSA1-L2-ESW-A01")] is None
+    # the keys an acceptance is stored under have not moved
+    assert ("dc_float", "Acti9 2P") in named
+    assert not [i for i in report.items if i.check == "override" and i.subject_name]
+
+
+def test_adr_0045_a_part_id_subject_is_named_by_make_and_model() -> None:
+    import dataclasses
+
+    from bomgen.checks import check_report
+    from bomgen.engine.pipeline import build
+
+    loaded = _example()
+    basis = _basis(time_sync="none")
+    substation = loaded.substation.model_copy(update={"design_basis": basis})
+    loaded = dataclasses.replace(loaded, substation=substation)
+    report = check_report(loaded, build(loaded))
+    (clock,) = [
+        i for i in report.items if i.check == "design_basis" and i.status is CheckStatus.WARN
+    ]
+    assert (clock.subject, clock.subject_name) == ("SEL-2488", "SEL SEL-2488")
+    assert clock.message == "SEL SEL-2488 is a GPS clock, but the design basis has no time sync"
+
+
+def test_adr_0045_the_json_report_carries_a_subject_name_only_when_there_is_one() -> None:
+    bare = CheckItem(check="airflow", status=CheckStatus.PASS, message="m")
+    named = CheckItem(
+        check="part_number",
+        status=CheckStatus.WARN,
+        subject="hwio",
+        subject_name="I/O rack",
+        message="m",
+    )
+    first, second = json.loads(render_json(CheckReport(items=(bare, named))))["items"]
+    assert "subject_name" not in first
+    assert (second["subject"], second["subject_name"]) == ("hwio", "I/O rack")

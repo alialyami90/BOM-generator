@@ -506,7 +506,9 @@ def test_a_typed_tag_another_unit_has_is_marked_on_its_row(app: api.Api, project
     ok(app.set_substation_field(str(project), "gis01", path, "PSA1-L2-ESW-A01"))
 
     duplicate = row(ok(app.parts_page(str(project), "gis01"))["parts"], "gps")["duplicate"]
-    assert duplicate == "PSA1-L2-ESW-A01: 2 device units share this tag (psa1): each needs its own"
+    assert duplicate == (
+        "PSA1-L2-ESW-A01: 2 device units share this tag (PSA Cabinet - 001): give each its own."
+    )
 
 
 def test_a_row_with_branch_mcbs_shows_its_alarm_and_the_library_default(
