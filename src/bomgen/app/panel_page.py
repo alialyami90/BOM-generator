@@ -303,8 +303,6 @@ def panel_page(
         else None
     )
     units = board["units"] if board else []
-    defaults = PanelOptions().model_dump(mode="json")
-    written = panel.options.model_fields_set
     lines: Sequence[BomLine] = []
     main: DcMains | None = None
     spares: SpareRatings | None = None
@@ -337,6 +335,7 @@ def panel_page(
     chosen = [busbars[k].tag or k for k in panel.options.grounding_busbars if k in busbars]
     tagging = _tagging(loaded, panel)
     mirror_of = read_yaml(file).data.get("mirror_of")
+    mirrored = next((p for p in loaded.panels if p.id == mirror_of), None)
     page |= {
         "panel": {
             "id": panel.id,
@@ -353,7 +352,7 @@ def panel_page(
             "manual": panel.id in loaded.manual_panel_ids,
             "mirror_of": mirror_of,
             # the mirrored panel's name, which the screen prints (polish-v07 N11.42)
-            "mirror_name": next((p.cabinet_name for p in loaded.panels if p.id == mirror_of), None),
+            "mirror_name": mirrored.cabinet_name if mirrored else None,
             "notes": panel.notes,  # never printed (plan M70)
             "file": str(file),
         },
@@ -373,10 +372,7 @@ def panel_page(
         "options": (
             [dataclasses.asdict(o) for o in panel_options(loaded, board["number"])]
             if board
-            else [  # a hand-written panel's own values; "shared" is the default
-                {"key": k, "value": v, "shared": defaults[k], "own": k in written}
-                for k, v in panel.options.model_dump(mode="json").items()
-            ]
+            else _own_options(panel, mirrored, file)
         ),
         "devices": (
             [
@@ -484,6 +480,22 @@ def panel_page(
         number = board["number"] if board else None
         page["refused"] = _written_refused(page["options"], refused, held, number)
     return page
+
+
+def _own_options(panel: Panel, mirrored: Panel | None, file: Path) -> list[dict[str, Any]]:
+    """A hand-written panel's options: each value, the one it falls back to ("shared") and
+    whether its file sets it ("own"). The fallback is the default; a mirror's is the panel it
+    mirrors, whose options the loader merges under the mirror file's (M189)."""
+    if mirrored is None:
+        shared = PanelOptions().model_dump(mode="json")
+        written: set[str] = panel.options.model_fields_set
+    else:
+        shared = mirrored.options.model_dump(mode="json")
+        written = set(read_yaml(file).data.get("options") or {})
+    return [
+        {"key": k, "value": v, "shared": shared[k], "own": k in written}
+        for k, v in panel.options.model_dump(mode="json").items()
+    ]
 
 
 STRAY_LABELS = {"terminal_overrides": "Quantity", "terminal_block_overrides": "Block type"}

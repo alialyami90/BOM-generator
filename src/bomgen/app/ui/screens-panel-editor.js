@@ -180,11 +180,20 @@
       .catch((e) => { const n = document.getElementById('pe-or-err'); if (n) n.innerHTML = App.banner('bad', esc(e.message)); });
   };
   const DV = { main_mcb_override_a: ['main_mcb_a', 'Main MCB'], ac_spare_rating_a: ['ac_spare_a', 'AC spare rating'], dc_spare_rating_a: ['dc_spare_a', 'DC spare rating'] };
-  function mainMcb(p, key, inherited, name = 'main_mcb_a') {
+  /* A value a mirror takes from the panel it mirrors (M189) has nothing of this panel's to reset: its reset opens
+     that panel's tab, where the value is. A mirror's own top-level rating resets to the mirrored panel's (`base`). */
+  const mirroredReset = (p, key, inherited, base = '') => {
+    if (!p.panel.mirror_of) return {};
+    const m = esc(p.panel.mirror_name);
+    if (str(inherited) && !str(F.shown(key))) return { reset: 'pe-mirrored', resetLabel: `Change it on ${m}`, resetTitle: `Change it on ${m}` };
+    return str(base) ? { resetLabel: `Use ${m}'s ${esc(str(base))} A`, resetTitle: `Use ${m}'s value` } : {};
+  };
+  ACTIONS['pe-mirrored'] = (el) => App.go(`#/panels/${PE.page.panel.mirror_of}/${TAB_OF(el.dataset.key)}`);
+  function mainMcb(p, key, inherited, name = 'main_mcb_a', base = '') {
     const d = p.derived[name];
     if (PE.dv === key) return App.derived(key, { editing: true, id: PFX + key, label: 'Rating', rule: d.rule, control: num(key, 'A').replace('<input ', `<input data-pdv="${key}" `) });
     const eff = str(F.shown(key)) || str(inherited);
-    return App.derived(key, { label: 'Rating', shown: `${eff || d.value} A`, auto: `${d.value} A`, overridden: !!eff, bad: !!F.errors[key], rule: d.rule, edit: 'pe-dv-edit', reset: 'pe-dv-reset' })
+    return App.derived(key, { label: 'Rating', shown: `${eff || d.value} A`, auto: `${d.value} A`, overridden: !!eff, bad: !!F.errors[key], rule: d.rule, edit: 'pe-dv-edit', reset: 'pe-dv-reset', ...mirroredReset(p, key, inherited, base) })
       + (eff ? reasonLine(p, SUBJECT[name][0], eff, d.value, SUBJECT[name][1]) : '');
   }
   /* the Overrides check's subject, then the field's label */
@@ -233,7 +242,7 @@
     const intro = gen
       ? banner('info', '<b>Written by the layout.</b> Its devices come from Parts and where you place them on Panel layout or the board. Numbering, enclosure, port plans, options and the document are yours to set.',
         '<a class="btn btn--secondary btn--sm" href="#/parts">Open Parts</a><a class="btn btn--secondary btn--sm" href="#/device-preview">Open Panel layout</a>')
-      : mirror ? banner('info', `<b>Mirror of ${mirrored}.</b> It takes its devices, enclosure and options from that panel, so they are shown here as they are. Change them on ${mirrored}.`, `<a class="btn btn--secondary btn--sm" href="#/panels/${esc(h.mirror_of)}">Open ${mirrored}</a>`)
+      : mirror ? banner('info', `<b>Mirror of ${mirrored}.</b> It takes its devices, enclosure and port plans from that panel, so they are shown here as they are. Change them on ${mirrored}. Its options are ${mirrored}'s too, but a value you set on Options or Terminals is kept for this panel only.`, `<a class="btn btn--secondary btn--sm" href="#/panels/${esc(h.mirror_of)}">Open ${mirrored}</a>`)
       : banner('info', '<b><a href="#/panels">Hand-written panels</a>.</b> Everything on this panel is yours to set here.');
     const other = !gen && HD.dirty() && hPanel !== h.id ? `<div class="pe-mb-4">${banner('warn', `<b>Unsaved changes on ${esc(hName)}.</b> Save or discard them before you change this panel.`, `<a class="btn btn--secondary btn--sm" href="#/panels/${esc(hPanel)}">Open ${esc(hName)}</a>`)}</div>` : '';
     /* M160: an engine stop reads as on every other page (docs/ui/states.md 7.1), the sentence in words with
@@ -241,12 +250,12 @@
     const engine = p.reason ? `<div class="pe-mb-4">${banner('warn', `<b>${esc(p.reason)}</b>${p.detail ? `<div class="small muted">${esc(p.detail)}</div>` : ''}`,
       `<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>${p.detail ? '<button class="btn btn--ghost btn--sm" data-action="pe-copy">Copy details</button>' : ''}`)}</div>` : '';
     const body = gen ? { enclosure, devices, ports, options, terminals, document: docTab, yaml }[t](p)
-      : t === 'yaml' ? yaml(p) : mirror || other || t === 'ports' ? readOnly(p, t)
+      : t === 'yaml' ? yaml(p) : other || t === 'ports' || (mirror && t !== 'options' && t !== 'terminals') ? readOnly(p, t)
         : { enclosure: handEnclosure, devices: handDevices, options: handOptions, terminals, document: docTab }[t](p);
     const del = gen ? '' : `<button class="btn btn--danger" data-action="pe-delete">${icon('trash')}Delete panel…</button>`;
     return `<div class="page">${pageHead(esc(h.cabinet_name), meta, `<a class="btn btn--secondary" href="#/preview/${esc(h.id)}">${icon('preview')}Show in Workbook preview</a>${del}`, crumbs(h.cabinet_name))}
       <div class="pe-mb-4">${intro}</div>${other}${engine}
-      ${tabs('panel', TABS.map(([k, x]) => [k, x, mirror ? '' : tabMark(k)]), t, 'Panel sections')}
+      ${tabs('panel', TABS.map(([k, x]) => [k, x, tabMark(k)]), t, 'Panel sections')}
       <div role="tabpanel" aria-labelledby="tab-panel-${t}" class="pe-mt-4">${body}</div>${F.bar()}</div>`;
   };
   ACTIONS['pe-copy'] = () => {  // M160: both lines, as on Checks
@@ -364,14 +373,22 @@
     [list[i], list[j]] = [list[j], list[i]];
     writeDevices(list, `Moved ${PE.page.devices[i].label} ${j < i ? 'up' : 'down'}`);
   };
+  /* A mirror's options (M189, plan Q180 (2) (a)): its file may set any of them; one it does not set is the mirrored
+     panel's, so a field falls back to that value and says whose it is. */
+  const asMirrored = (p, v) => `As ${p.panel.mirror_name}: ${v}`;
   function handOptions(p) {
-    return `<p class="muted pe-lede">Empty a value to use the default.</p><div class="form form--2">${OPTIONS.map(([k, label, kind, help]) => {
-      const o = p.options.find((x) => x.key === k), key = `o.${k}`;
-      if (DV[k] && p.derived[DV[k][0]]) return edit(key, DV[k][1], mainMcb(p, key, '', DV[k][0]), 'Click the rating to type your own.');
-      const [ctl, why] = offer(p, k, Array.isArray(kind) ? choice(key, [['', `Default: ${shownValue(o.shared, kind)}`], ...kind]) : num(key, kind, { placeholder: str(o.shared) ? `Default ${str(o.shared)}` : 'None by default' }), help || '');  // plan M124
-      const note = o.own ? `${badge('info', `Own value · default ${shownValue(o.shared, kind)}`)} <button class="btn btn--ghost btn--sm" data-action="ph-use-default" data-key="${key}">Use the default</button>` : '';
+    const mirror = !!p.panel.mirror_of, m = esc(p.panel.mirror_name || '');
+    const lede = mirror ? `<div class="row pe-spread pe-mb-4"><p class="muted pe-m-0">Each option is ${m}'s until you set one for this panel. Empty a value to take ${m}'s again.</p><a class="btn btn--secondary btn--sm" href="#/panels/${esc(p.panel.mirror_of)}/options">Open ${m}'s options</a></div>`
+      : '<p class="muted pe-lede">Empty a value to use the default.</p>';
+    return `${lede}<div class="form form--2">${OPTIONS.map(([k, label, kind, help]) => {
+      const o = p.options.find((x) => x.key === k), key = `o.${k}`, from = mirror && !o.own ? str(o.shared) : '';
+      if (DV[k] && p.derived[DV[k][0]]) return edit(key, DV[k][1], mainMcb(p, key, from, DV[k][0], mirror ? o.shared : ''), from ? `${esc(from)} A is ${m}'s. Click the rating to type this panel's own.` : 'Click the rating to type your own.');
+      const fallback = mirror ? asMirrored(p, shownValue(o.shared, kind)) : '';
+      const [ctl, why] = offer(p, k, Array.isArray(kind) ? choice(key, [['', fallback || `Default: ${shownValue(o.shared, kind)}`], ...kind]) : num(key, kind, { placeholder: fallback || (str(o.shared) ? `Default ${str(o.shared)}` : 'None by default') }), help || '');  // plan M124
+      const note = !o.own ? '' : mirror ? `${badge('info', `Own value · ${p.panel.mirror_name}: ${shownValue(o.shared, kind)}`)} <button class="btn btn--ghost btn--sm" data-action="ph-use-default" data-key="${key}">Use ${m}'s value</button>`
+        : `${badge('info', `Own value · default ${shownValue(o.shared, kind)}`)} <button class="btn btn--ghost btn--sm" data-action="ph-use-default" data-key="${key}">Use the default</button>`;
       return edit(key, esc(label), ctl, [why, note].filter(Boolean).join(' '));
-    }).join('')}</div>${busbars(p, false)}${kitSection(p, '', false)}${miscSection(p, 'mi', false)}`;
+    }).join('')}</div>${busbars(p, false)}${kitSection(p, '', mirror)}${miscSection(p, 'mi', mirror)}`;
   }
   ACTIONS['ph-use-default'] = (el) => { HD.set(el.dataset.key, ''); S.dirty = true; App.render(); };
   /* Delete panel…: the writer refuses while something still names the panel; Undo writes the copy back. */
@@ -527,7 +544,9 @@
     const o = p.options.find((x) => x.key === 'grounding_busbars'), on = own || !p.panel.generated ? o.value : o.shared;
     const busy = F.dirty() ? 'disabled title="Save or discard the changes first"' : '';
     const note = p.panel.generated && own && o.own ? `${badge('info', 'Own value')} <button class="btn btn--ghost btn--sm" data-action="pe-bus-shared" ${busy}>Use the shared busbars</button>`
-      : p.panel.generated && !own && o.own ? '<span class="muted small">This panel has its own busbars.</span>' : '';
+      : p.panel.generated && !own && o.own ? '<span class="muted small">This panel has its own busbars.</span>'
+        : p.panel.mirror_of && o.own ? `${badge('info', 'Own value')} <button class="btn btn--ghost btn--sm" data-action="pe-bus-shared" ${busy}>Use ${esc(p.panel.mirror_name)}'s busbars</button>`
+          : p.panel.mirror_of ? `<span class="muted small">As ${esc(p.panel.mirror_name)}.</span>` : '';
     return `<fieldset class="section pe-busbars"><legend class="pe-p-0"><h3 class="pe-m-0">Grounding busbars</h3></legend>
       <p class="lede">Each one ticked is a group H row.${note ? ' ' + note : ''}</p>${p.derived.grounding ? `<span class="dv-rule">${esc(p.derived.grounding.rule)}</span>` : ''}
       ${p.busbars.map((b) => `<label class="check pe-busbar-row"><input type="checkbox" data-action="pe-busbar" data-key="${esc(b.key)}" ${on.includes(b.key) ? 'checked' : ''} ${busy}><span>${esc(b.description)} <span class="muted small mono">${esc(b.tag)}</span></span></label>`).join('')}</fieldset>`;
@@ -557,18 +576,20 @@
   function stripQty(key, d, inherited, label = 'Quantity', unit = '', subject = '', name = '') {
     if (PE.dv === key) return App.derived(key, { editing: true, id: PFX + key, label, rule: d.rule, control: num(key, unit).replace('<input ', `<input data-pdv="${key}" `) });
     const eff = str(F.shown(key)) || str(inherited), u = unit ? ` ${unit}` : '';
-    return App.derived(key, { label, shown: `${eff || d.value}${u}`, auto: `${d.value}${u}`, overridden: !!eff, changed: key in F.draft, bad: !!F.errors[key], rule: d.rule, edit: 'pe-dv-edit', reset: 'pe-dv-reset' })
+    return App.derived(key, { label, shown: `${eff || d.value}${u}`, auto: `${d.value}${u}`, overridden: !!eff, changed: key in F.draft, bad: !!F.errors[key], rule: d.rule, edit: 'pe-dv-edit', reset: 'pe-dv-reset', ...mirroredReset(PE.page, key, inherited) })
       + (eff && subject ? reasonLine(PE.page, subject, eff, d.value, name) : '');
   }
   function terminals(p) {
     if (!p.terminals.length) return `<p class="muted">${p.reason ? 'The strips cannot show while the automatic values for this substation are stopped. The note above says why.' : 'This panel has no terminal strips.'}</p>${strays(p)}`;
     const gen = p.panel.generated, own = gen && S.optScope === 'own', pre = gen ? `${own ? p.panel.number : 'all'}.` : '';
+    const mirror = !!p.panel.mirror_of, m = esc(p.panel.mirror_name || '');  // M189: a mirror's own lists replace the mirrored panel's
     const ov = p.options.find((x) => x.key === 'terminal_overrides'), bo = p.options.find((x) => x.key === 'terminal_block_overrides');
-    const inherited = (o, code) => (own && !o.own ? str(o.shared[code]) : '');  // this panel's own list replaces the shared one
+    const inherited = (o, code) => ((own || mirror) && !o.own ? str(o.shared[code]) : '');  // this panel's own list replaces the shared one
     const head = gen ? scopeField(own, own ? `Overrides you set are kept for ${esc(p.panel.cabinet_name)} only; once it has its own, the shared ones no longer reach it.` : `Overrides you set apply to every generated panel that has none of its own.${ov.own || bo.own ? ' This panel has its own.' : ''}`)
-      : '<p class="muted pe-lede">Click a quantity to type your own. Empty it to use the rule.</p>';
+      : mirror ? `<p class="muted pe-lede">Click a quantity to type this panel's own. Empty it to take ${m}'s again.${ov.own || bo.own ? ` This panel has its own overrides, so ${m}'s no longer reach it.` : ''}</p>`
+        : '<p class="muted pe-lede">Click a quantity to type your own. Empty it to use the rule.</p>';
     return head + stripTable(p, (s) => { const key = `tb.${pre}${s.code}`, inh = inherited(bo, s.code);
-      return `<label class="sr-only" for="${PFX}${key}">Block type of ${esc(s.code)}</label>${choice(key, [['', inh ? `Shared: ${inh}` : `Rule: ${s.block}`], ...p.terminal_blocks]).replace('class="select', 'class="ctl select')}`;
+      return `<label class="sr-only" for="${PFX}${key}">Block type of ${esc(s.code)}</label>${choice(key, [['', inh ? (mirror ? asMirrored(p, inh) : `Shared: ${inh}`) : `Rule: ${s.block}`], ...p.terminal_blocks]).replace('class="select', 'class="ctl select')}`;
     }, (s) => { const key = `t.${pre}${s.code}`, bad = err(key) || err(`tb.${pre}${s.code}`);
       return stripQty(key, s.qty, inherited(ov, s.code), 'Quantity', '', `terminals.${s.code}`, `Terminal strip ${s.code}`) + (bad ? `<span class="err small">${icon('error')}<span>${esc(bad)}</span></span>` : '');
     }, (s) => `t.${pre}${s.code}` in F.draft || `tb.${pre}${s.code}` in F.draft);
@@ -581,15 +602,26 @@
     if (!p.stray_strips.length) return '';
     const gen = p.panel.generated;
     const rows = p.stray_strips.map((s) => {
-      const o = p.options.find((x) => x.key === s.field), shared = gen && !o.own;
+      const o = p.options.find((x) => x.key === s.field), shared = gen && !o.own, mirrored = !!p.panel.mirror_of && !o.own;
       const key = `${s.field === 'terminal_overrides' ? 't' : 'tb'}.${gen ? `${shared ? 'all' : p.panel.number}.` : ''}${s.code}`, cleared = F.draft[key] === '';
-      return `<tr${cleared ? ' class="is-changed"' : ''}><td><span class="mono">${esc(s.code)}</span></td><td>${esc(s.label)}${shared ? '<span class="cell-sub">Shared by every generated panel</span>' : ''}</td><td class="mono">${esc(String(s.value))}</td>
-        <td>${cleared ? '<span class="muted small">Cleared. Save to apply.</span>' : `<button class="btn btn--secondary btn--sm" id="pe-stray-${esc(key)}" data-action="pe-stray-clear" data-key="${esc(key)}" aria-label="Clear the ${esc(s.label)} of strip ${esc(s.code)}">Clear</button>`}</td></tr>`;
+      return `<tr${cleared ? ' class="is-changed"' : ''}><td><span class="mono">${esc(s.code)}</span></td><td>${esc(s.label)}${shared ? '<span class="cell-sub">Shared by every generated panel</span>' : mirrored ? `<span class="cell-sub">From ${esc(p.panel.mirror_name)}</span>` : ''}</td><td class="mono">${esc(String(s.value))}</td>
+        <td>${mirrored ? `<button class="btn btn--secondary btn--sm" id="pe-stray-own-${esc(key)}" data-action="pe-stray-own" data-field="${esc(s.field)}" aria-label="Clear the ${esc(s.label)} of strip ${esc(s.code)} for this panel">Clear for this panel</button>`
+          : cleared ? '<span class="muted small">Cleared. Save to apply.</span>' : `<button class="btn btn--secondary btn--sm" id="pe-stray-${esc(key)}" data-action="pe-stray-clear" data-key="${esc(key)}" aria-label="Clear the ${esc(s.label)} of strip ${esc(s.code)}">Clear</button>`}</td></tr>`;
     }).join('');
     return `<section class="section pe-mt-5"><h3>Overrides on strips this panel does not have</h3>
       <p class="lede">They stop the automatic values. Clear them and save, or give the panel the strip again.</p>
       <div class="table-wrap"><table class="table"><thead><tr><th>Strip</th><th>Sets</th><th>Value</th><th class="pe-w-190"><span class="sr-only">Action</span></th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
   }
+  /* M189: a mirror clears an override it takes from the panel it mirrors by getting its own list, that panel's
+     without the strays, written at once; that panel keeps its own */
+  ACTIONS['pe-stray-own'] = (el) => {
+    const p = PE.page, field = el.dataset.field, o = p.options.find((x) => x.key === field);
+    const stray = p.stray_strips.filter((s) => s.field === field).map((s) => s.code);
+    const list = Object.fromEntries(Object.entries(o.shared).filter(([code]) => !stray.includes(code)));
+    Bridge.call('set_panel_field', S.project.file, S.sub, p.panel.id, ['options', field], list)
+      .then(() => { changed(); toast(`Cleared for ${p.panel.cabinet_name}`); App.render(); })
+      .catch((e) => toast(`Not changed. ${e.message}`, 'error'));
+  };
   ACTIONS['pe-stray-clear'] = (el) => {  // the pressed button leaves the page: the focus goes to the next Clear, else to Save
     const all = [...document.querySelectorAll('[data-action="pe-stray-clear"]')], at = all.findIndex((b) => b.dataset.key === el.dataset.key);
     const next = all[at + 1] || all[at - 1];
@@ -613,19 +645,21 @@
   function kitSection(p, pre, own) {
     const hk = p.housekeeping, o = p.options.find((x) => x.key === 'housekeeping'), inh = (path) => (own && !o.own ? str(dig(o.shared, path)) : '');
     const shownBool = (v) => (v === true || v === 'true' ? 'Yes' : 'No');
+    const mirror = !!p.panel.mirror_of, sh = (v, sel) => (mirror ? asMirrored(p, v) : `Shared${sel ? ':' : ''} ${v}`);  // M189
     const counts = KIT.map(([f, label]) => { const key = `hk.${pre}${f}`, i = inh([f]);
-      return edit(key, esc(label), num(key, '', { placeholder: i ? `Shared ${i}` : `Default ${hk.defaults[f]}` })); }).join('');
+      return edit(key, esc(label), num(key, '', { placeholder: i ? sh(i) : `Default ${hk.defaults[f]}` })); }).join('');
     const extras = [['heater', 'Heater'], ['hygrostat', 'Hygrostat']].map(([f, label]) => { const key = `hk.${pre}${f}`;
-      const [ctl, help] = offer(p, f, choice(key, [['', `${own && !o.own ? 'Shared' : 'Default'}: ${shownBool(inh([f]) || false)}`], ['true', 'Yes'], ['false', 'No']]), f === 'heater' ? 'Adds its row, its own breaker and its strips.' : '');
+      const [ctl, help] = offer(p, f, choice(key, [['', own && !o.own ? sh(shownBool(inh([f]) || false), true) : `Default: ${shownBool(false)}`], ['true', 'Yes'], ['false', 'No']]), f === 'heater' ? 'Adds its row, its own breaker and its strips.' : '');
       return edit(key, esc(label), ctl, help); }).join('');
     /* the socket from the library's sockets (the page's list); empty is the catalogue's */
     const sk = `hk.${pre}socket`, sockLabel = (id) => (hk.sockets.find((s) => s.part_id === id) || { label: id }).label;
-    const socket = edit(sk, 'Socket', choice(sk, [['', `${own && !o.own ? 'Shared' : 'Default'}: ${sockLabel(inh(['socket']) || hk.socket_default)}`], ...hk.sockets.map((s) => [s.part_id, s.label])]), 'Fitted when the panel has an auxiliary socket (Options above).');
+    const socket = edit(sk, 'Socket', choice(sk, [['', own && !o.own ? sh(sockLabel(inh(['socket']) || hk.socket_default), true) : `Default: ${sockLabel(hk.socket_default)}`], ...hk.sockets.map((s) => [s.part_id, s.label])]), 'Fitted when the panel has an auxiliary socket (Options above).');
     /* a breaker with no automatic rating, or any while the values are stopped (M181): the plain field, so a typed rating can clear the stop */
     const ratings = Object.keys(LOADS).filter((k) => hk.ratings[k]).map((k) => { const key = `hk.${pre}branch_ratings.${k}`, d = hk.ratings[k], i = inh(['branch_ratings', k]);
-      if (d.value == null) return edit(key, LOADS[k], num(key, 'A', { placeholder: i ? `Shared ${i}` : d.rule ? 'None' : 'Automatic' }), esc(d.rule || 'No automatic rating while the values are stopped. A rating you type here is used.'));
+      if (d.value == null) return edit(key, LOADS[k], num(key, 'A', { placeholder: i ? sh(i) : d.rule ? 'None' : 'Automatic' }), esc(d.rule || 'No automatic rating while the values are stopped. A rating you type here is used.'));
       return edit(key, LOADS[k], stripQty(key, d, i, 'Rating', 'A', `housekeeping.${k}`, `${LOADS[k]} rating`), 'Click the rating to type your own.'); }).join('');
-    const note = !p.panel.generated ? '' : own && o.own ? ` ${badge('info', 'Own value')} Once this panel has its own kit, the shared one no longer reaches it.` : !own && o.own ? ' <span class="muted small">This panel has its own kit.</span>' : '';
+    const note = mirror ? (o.own ? ` ${badge('info', 'Own value')} Once this panel has its own kit, ${esc(p.panel.mirror_name)}'s no longer reaches it.` : '')
+      : !p.panel.generated ? '' : own && o.own ? ` ${badge('info', 'Own value')} Once this panel has its own kit, the shared one no longer reaches it.` : !own && o.own ? ' <span class="muted small">This panel has its own kit.</span>' : '';
     return `<section class="section pe-mt-5"><h3>Cabinet housekeeping</h3>
       <p class="lede">Empty counts use the spec's kit. Fans or filters follow the ventilation.${note}</p>
       <div class="form form--3">${counts}${extras}${socket}</div><div class="form form--2 pe-mt-3">${ratings}</div></section>`;
@@ -634,10 +668,12 @@
   /* ---------- Miscellaneous rows (plan M70): free text, each printed last in group H as 1 Lot ---------- */
   function miscSection(p, key, own) {
     const o = p.options.find((x) => x.key === 'misc_items'), inh = own && !o.own ? o.shared.join(', ') : '';
-    const note = !p.panel.generated ? '' : own && o.own ? ` ${badge('info', 'Own value')} Once this panel has its own rows, the shared ones no longer reach it.` : !own && o.own ? ' <span class="muted small">This panel has its own rows.</span>' : '';
+    const mirror = !!p.panel.mirror_of;  // M189
+    const note = mirror ? (o.own ? ` ${badge('info', 'Own value')} Once this panel has its own rows, ${esc(p.panel.mirror_name)}'s no longer reach it.` : '')
+      : !p.panel.generated ? '' : own && o.own ? ` ${badge('info', 'Own value')} Once this panel has its own rows, the shared ones no longer reach it.` : !own && o.own ? ' <span class="muted small">This panel has its own rows.</span>' : '';
     return `<section class="section pe-mt-5"><h3>Miscellaneous rows</h3>
       <p class="lede">Each line is a group H row, printed last with a quantity of 1 Lot.${note}</p>
-      <div class="form">${edit(key, 'Rows', area(key, { placeholder: inh ? `Shared ${inh}` :'e.g. Miscellaneous: cable ties, labels' }), 'One row per line. Empty uses none.')}</div></section>`;
+      <div class="form">${edit(key, 'Rows', area(key, { placeholder: inh ? (mirror ? asMirrored(p, inh) : `Shared ${inh}`) :'e.g. Miscellaneous: cable ties, labels' }), 'One row per line. Empty uses none.')}</div></section>`;
   }
 
   /* ---------- Document ---------- */
