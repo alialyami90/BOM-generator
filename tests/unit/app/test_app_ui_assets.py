@@ -9466,3 +9466,13 @@ def test_m175_spares_reads_its_list_again_when_the_page_is_opened_again(tmp_path
     )
     assert "spares" in snaps["open"]["calls"]  # the first visit reads the list
     assert "spares" in snaps["open-last"]["calls"]  # and so does the second
+
+
+def test_m186_loose_material_redraws_through_the_shells_delayed_redraw() -> None:
+    """A changed field redraws once the key or the press that made it is over (the shell's
+    `renderSoon`, G5). Loose material redrew in a microtask of the change event: a click on
+    Save changes straight after typing lost its button, and Tab left the focus on the page
+    (seen in Edge on v0.8.0, as the device editor before M174)."""
+    loose = (UI_DIR / "screens-loose.js").read_text(encoding="utf-8")
+    assert "if (r || t.id === 'lm-host') App.renderSoon();" in loose
+    assert "queueMicrotask(App.render)" not in loose
