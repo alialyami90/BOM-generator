@@ -23,14 +23,23 @@ project uses [Semantic Versioning](https://semver.org/).
 - The Move… dialog on the rack screens shows the U the unit will take in each panel (M177).
 - The panel editor's Terminals tab lists an override on a strip the panel no longer has, with
   *Clear*, so its stop can be acted on (M181).
+- Library › device editor: the "In use" banner and the delete warning count every project,
+  not only the open substation, and *Show where* opens the list (M184).
+- An open Parts row's Data group gives the reason behind its "24 V DC supply" mark (M183).
+- The Parts row menu shows the keys that move a row, Alt+↑ and Alt+↓ (M190).
+- Panels: a mirror panel's options can be edited on its Options and Terminals tabs. A value it
+  does not set shows the mirrored panel's ("As PSA Cabinet - 001: 3"); a value it sets is kept
+  for the mirror only (M189).
 
 ### Changed
 
-- One part picker on more screens: Spares › *Add a spare item* (M182), the panel editor's
-  *Add device…* on a hand-written panel (M181), and the Library's *Add device* › Start from,
-  *Parts it brings* and Catalogues › Housekeeping (M178). On Spares and in the panel editor the
-  picker does not yet offer a Parts row's as-ordered part (its part number, overrides or SFP
-  choice), which the older lists did; M183 puts that back.
+- One part picker on every screen that picks a part (plan N19): Spares › *Add a spare item*
+  (M182), the panel editor's *Add device…* (M181), the Library's *Add device* › Start from,
+  *Parts it brings*, Catalogues › Housekeeping (M178) and Successor (M184), Loose material ›
+  *Add from library…* (M187) and Panels › *Add hand-written panel…* (M188). Where a part is
+  picked for a substation (Spares, the panel editor, Loose material, a new panel), a Parts
+  row's part as ordered, with its part number, overrides and SFP choice, comes first under "As
+  ordered on Parts" (M183). The picker lives in its own file, `picker.js`.
 - The rack screens: the "Keys:" line is built from the list the Keys and words dialog shows, and
   the drag line reads "Drag over a panel to place …", "Drop to pin … to panels 1 and 2, U 30."
   and "Cannot drop here: …" on both screens (M177).
@@ -48,6 +57,13 @@ project uses [Semantic Versioning](https://semver.org/).
   part (M176).
 - A CSV import whose only edit is who or when previews as no change, as the save treats it
   (M178, ADR 0037).
+- Loose material: a click on *Save changes* straight after typing in a field was lost, and Tab
+  out of a changed field left the focus on the page (M186). It is in v0.8.0 and earlier.
+- Project › Documents: each band's *Add* sits beside the band's name, in view at 1280 px; and
+  the page no longer scrolls sideways in a window narrower than about 1160 px, which a 1280 px
+  window at 125 % scaling is (M185).
+- A substation file keeps the blank line after a block when the app adds a comment such as
+  `# ASSUMED` to the block's last line (#564).
 
 ## [0.8.0] - 2026-11-29
 

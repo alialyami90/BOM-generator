@@ -17,7 +17,12 @@ rather than copy it.
   `HousekeepingBranch.rule_rating_a` 0 for no rule, `ac_dist.kit_loads`,
   `terminals.StrayStripOverridesError`, `stray_strips` on the panel page; `supply_note` on
   a Parts row; a `line` beside `does` on the racks' registered key rows; the `spares`
-  reply without `parts`.
+  reply without `parts`. Then M183 to M190 (#564, #566 to #572): the picker in `picker.js`
+  with `App.substationParts` (endpoint `substation_part_picker`, `parts.as_ordered_options`)
+  beside `App.allParts`; `App.partUsage` and `App.showWhereUsed` (the editor and the Library
+  share one usage scan per visit); `App.rowMenu` items take a `key`; Loose material's page
+  without `data_quality`; the `panel_parts` endpoint and `library_device`'s `part_names` are
+  gone; `round_trip.set_comment` ends a new comment's line.
 - **v0.8.0 is released** (#555, 2026-11-29, `fbd76b8`) with `bomgen-setup-0.8.0.exe` and the
   same shipped library as v0.7.0: https://github.com/alialyami90/BOM-generator/releases/tag/v0.8.0. It ships M162 to M175 (#534 to #553; changelog
   section #554): the check and stop messages in words (ADR 0045), the Keys and words dialog
