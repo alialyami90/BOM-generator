@@ -266,6 +266,16 @@ replaced entry "superseded by …".
   cleanup matched `serve.py` with "876" in the command line and stopped the lead's harness
   servers too. The session scratchpad and the PC are shared by every agent.
 
+- **A node test script leaves only after its output is written.** `console.log(big);
+  process.exit(0)` loses everything past 64 KB on Linux, where a pipe is written in pieces; the
+  same test passes on Windows. #526 failed in CI with a JSON error for that reason. Use
+  `process.stdout.write(text, () => process.exit(0))`; the three drivers in
+  `test_app_ui_assets.py` do since #526.
+- **An agent that stops at a design rule has done its job.** M159 built the side bar the fix list
+  asked for, saw the test of "no coloured side stripes" fail and the dark theme's contrast fall
+  under 3:1, took the bar out and put the choice to Ali. The other way round, a guard edited to
+  let a row through, would have gone unseen.
+
 ### Reviewing a PR
 
 1. `git fetch -q origin main refs/pull/N/head:refs/remotes/pr/N` (wrap in `timeout 90` with retries;

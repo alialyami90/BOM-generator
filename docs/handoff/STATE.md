@@ -10,7 +10,7 @@ rather than copy it.
 ## 1. Overview (2026-11-04)
 
 - **2026-11-28: main is ahead of v0.6.0 by the unreleased M96 to M100 and the gap closure's
-  work** (#445 to #521, CHECKPOINT.md has the list; `CHANGELOG.md` `[Unreleased]` has every
+  work** (#445 to #528, CHECKPOINT.md has the list; `CHANGELOG.md` `[Unreleased]` has every
   entry). psa-devices is 1.30.0, written once in `data/library/VERSION` with its notes in
   `data/library/NOTES.md` (N5). New since v0.6.0, in short: the checks `supply`, `sfp_make`,
   `sfp_choice` and `ac_main`, and `dc_main`'s branch warning; `App.failure` (the failure block),
@@ -33,7 +33,9 @@ rather than copy it.
   (M149); the shared spacing classes and the style-attribute ratchet test (M145); a model
   error worded by kind in `io/errors.py`, with a sentence for every pattern a model uses
   (M156); `reason` and `detail` on every reply that can carry an engine stop (M151);
-  `PanelFill.away_from_waist` and `engine.layout.unit_names` (M152). The
+  `PanelFill.away_from_waist` and `engine.layout.unit_names` (M152); `App.rowMenu` and
+  `toastLane` in `ui.js` (M157, M161); the loader's reference messages in words, with
+  `unknown_busbar` shared by the loader (M158). The
   sections below are
   not rewritten for these yet.
 - Repo `alialyami90/BOM-generator`, default branch `main`, at `6bc9721` (#392, the v0.5.0

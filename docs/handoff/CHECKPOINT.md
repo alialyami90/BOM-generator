@@ -3,6 +3,25 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-11-29, third entry: the polish list is done; the next step is Ali's (Lead)
+
+- **Base:** main after #528.
+- **Merged since the last entry:** #522 (docs batch 8), #523 (M161: the toasts' lane, two icons,
+  the logo), #524 (M160: the panel editor's banner and button name), #525 (L11: the PDF fix),
+  #526 (M157: one row menu), #527 (M159: selection against focus), #528 (M158: the loader's
+  reference messages).
+- **Open:** drafts #475 (G13) and #495 (N14), both waiting for Ali; the ninth docs batch with
+  this entry.
+- **Main after #528:** the whole gate: 5170 passed, 7 skipped; ruff, the format check and mypy clean; the walk
+  over all twelve screens in Edge with no JavaScript error and no page stuck or failed.
+- **Seen in Edge:** M161 (the logo, the icons, four toasts leaving three and the page's end
+  scrolling clear); M157 with real keys and clicks on both screens.
+- **Changed on review:** M158 was sent back for two messages that said their panel and field
+  twice and for the loader's own old texts, and the lead added the labels of the three
+  housekeeping parts; #526 failed on Linux only, where a test's output over 64 KB was cut.
+- **Running when written:** no agent.
+- **Next:** NEXT.md "Start here": Ali's decisions.
+
 ## 2026-11-29, second entry: the last round that does not need Ali (Lead)
 
 - **Base:** main after #521.
