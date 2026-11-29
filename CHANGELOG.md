@@ -7,8 +7,41 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Keys and words**: one window lists the keys the app answers to and the twenty words it uses
+  with a fixed meaning (what a check says, whether you can issue, panels, parts and the library).
+  It opens from the "?" button in the top bar and from the `?` key on any screen, with the
+  current screen's keys first. A key is listed only where a screen handles it (M169, D7).
+- Library: the Devices list finds a part by every word typed, in its make, model, ordering code,
+  description or tags; a *Filters* button narrows it by level, supply, dual feed, −40 °C,
+  rack-mount, port count, speed and medium, each shown as a chip that can be removed; Device,
+  Ports, Supply and Data sort from their headings; on a narrow window a part's details open as
+  their own view with *Back* (N2, M166).
+- Library › Device editor: set a part's lowest and highest input voltage, inrush duration, tag
+  pattern, cable media and length, and a note on the last change. Each shows where it applies or
+  when the part already holds a value, and a wrong value is explained in words under the field
+  (N12, M167).
+- Build: after an issue, *Start the next revision…* sets a new revision and issue date on every
+  document of the substation in one step. The next revision follows the form of the current one
+  (02 → 03, A → B, P1 → P2), the app asks where it cannot tell, and Undo puts the register back.
+  The workbook's file name now follows a new revision (N15, M170).
+
 ### Changed
 
+- Parts: a row at rest is its summary and its part, part number and quantity; one row at a time
+  shows its details. Move, remove, add, pin and the accessory, IED and link rows work while
+  values are unsaved: the changes stay on their row, and a removed row's changes come back with
+  Undo (N10, M165).
+- The Panels board and Panel layout draw one rack, with one selection bar and one set of keys on
+  both: Alt+arrows move, P pins, U unpins, O opens the row on Parts, Delete deletes, Ctrl+Z undoes
+  from one history, Esc clears. Panel layout can delete a device, the board names each unit by
+  its row and BOM tag, and a pin on either screen is saved as a panel and a U (N9, M164).
+- When the checks stop inside the app, the reason names the substation or the cabinet, the part
+  by make and model and the field by its label, and says where to fix it ("PSA Cabinet - 003:
+  Change-over diodes is set to No, but these single-fed loads need them: … Set Change-over diodes
+  to Automatic under Panels › PSA Cabinet - 003 › Options."). The panel editor's Terminals tab no
+  longer says "engine" when the automatic values have stopped (M172, ADR 0045).
 - Checks, Build and Panel layout: the engine's check messages name things as the screens do. A
   part is named by its make and model, a cabinet by its name and a field by its label, with no
   input key, plan number or id: "The main MCB is set to 16 A, but the rule gives 10 A for ΣQ
