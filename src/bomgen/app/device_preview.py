@@ -70,5 +70,6 @@ def device_preview_page(
         "panel_files": len(loaded.panels),  # none yet: the screen offers to lay them out
         "overrides": layout["overrides"],
         "removed": layout["removed"],
+        "reserved_u": loaded.spares.rack_u_reserved,  # the rack's reserve, as on the board
     }
     return page | preview | extra

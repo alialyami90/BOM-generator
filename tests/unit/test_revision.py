@@ -11,7 +11,12 @@ import pytest
 from bomgen.io.errors import InputError
 from bomgen.models.bom import BomLine, BuildResult, Column, Group, LooseTable, PanelBom, Qty, QtySum
 from bomgen.models.report import PreviousIssue, PreviousTable, RevisionChange, RevisionKind
-from bomgen.revision import compare_with_previous, read_previous_issue, render_revisions
+from bomgen.revision import (
+    compare_with_previous,
+    next_rev,
+    read_previous_issue,
+    render_revisions,
+)
 
 HEADERS = ("SR.NO", "ITEM DESIGNATION", "DESCRIPTION", "QUANTITY", "MAKE", "MODEL", "ORDERING CODE")
 ALL: frozenset[Column] = frozenset("BCDEFGH")  # type: ignore[arg-type]
@@ -243,3 +248,29 @@ def test_revisions_render_one_line_per_change() -> None:
         "removed  1  Q2  4A MCB",
         "against rev0.xlsx: 1 changed, 1 added, 1 removed",
     ]
+
+
+# -- The next revision (plan M170, gap-closure N15) --
+
+
+@pytest.mark.parametrize(
+    ("rev", "after"),
+    [
+        ("02", "03"),  # the example's BOM
+        ("00", "01"),  # the example's calculation sheets
+        ("09", "10"),
+        ("99", "100"),
+        ("7", "8"),
+        ("A", "B"),
+        ("c", "d"),
+        ("P1", "P2"),
+        ("C09", "C10"),
+    ],
+)
+def test_m170_the_next_revision_keeps_the_form_of_the_last(rev: str, after: str) -> None:
+    assert next_rev(rev) == after
+
+
+@pytest.mark.parametrize("rev", ["Z", "z", "AB", "1.0", "2a", "Rev 3", "B-1", "é"])
+def test_m170_a_revision_no_rule_advances_has_no_next(rev: str) -> None:
+    assert next_rev(rev) is None

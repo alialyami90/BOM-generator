@@ -244,7 +244,9 @@ def test_m81_function_tags_are_edited_and_searched() -> None:
     parts = (UI_DIR / "screens-parts.js").read_text(encoding="utf-8")
     assert "['tags', 'Function tags', 'tags'" in edit
     assert "if (kind === 'tags') return [t.split" in edit  # none is an empty list, not null
-    assert "[d.id, d.make, d.model, ...d.tags].join(' ')" in library
+    assert (
+        "...(p.tags || [])].map(norm).join('|')" in library
+    )  # plan N2: one search with the picker
     assert "...(o.tags || [])].join(' ')" in parts
 
 
@@ -346,7 +348,8 @@ def test_equipment_rows_are_edited_on_parts_and_removing_one_offers_undo() -> No
     js = (UI_DIR / "screens-parts.js").read_text(encoding="utf-8")
     for name in ("add_equipment", "remove_equipment", "move_equipment"):
         assert f"Bridge.call('{name}'" in js
-    assert "toast(`Removed ${label}`, 'trash', () =>" in js
+    assert "toast(removed(label, n), 'trash', () =>" in js
+    assert "`Removed ${name}${n ? ` and its ${plural(n, 'unsaved change')}` : ''}." in js
 
 
 def test_substation_settings_are_edited_through_the_shared_draft_form() -> None:
@@ -1901,7 +1904,7 @@ def test_the_panels_board_drags_with_pointer_events_not_html5_drag_and_drop() ->
     assert "setPointerCapture" in js
     assert "elementFromPoint" in js
     css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
-    assert re.search(r"\.dev\.is-movable \{[^}]*touch-action: none", css)
+    assert re.search(r"\.eu\.is-movable \{[^}]*touch-action: none", css)  # one rack (N9)
     assert re.search(r"body\.is-dragging-dev[^{]*\{[^}]*user-select: none", css)
 
 
@@ -2040,7 +2043,7 @@ def test_a_part_change_and_a_proposal_name_the_part_by_make_and_model() -> None:
     assert "`Every project on the library uses ${esc(name)}; once the library change" in js
     assert "toast(`Proposed for ${rowPart(sub().page(), r)}, pending in the library`" in js
     assert (
-        "toast(`Added ${nameOf(c.choices.find((o) => o.part_id === part) || { part_id: part })}`"
+        "toast(`Added ${nameOf(c.choices.find((o) => o.part_id === part) || { part_id: part })}."
         in js
     )
     for raw in ("Changed to ${value}", "Proposed for ${r.part_id}", "toast(`Added ${row.id}`"):
@@ -2106,7 +2109,7 @@ def test_board_and_preview_load_the_shared_drag_helper() -> None:
     for needle in ("setPointerCapture", "lostpointercapture", "pointercancel", "< 4)", "'Escape'"):
         assert needle in drag
     panels = (UI_DIR / "screens-panels.js").read_text(encoding="utf-8")
-    assert "App.pointerDrag({ handle: '.dev.is-movable[data-uid]'" in panels
+    assert "App.pointerDrag({ handle: '.board .eu.is-movable[data-uid]'" in panels
     assert "setPointerCapture" not in panels
 
 
@@ -2121,9 +2124,14 @@ def test_device_preview_draws_only_what_the_engine_gives() -> None:
     assert "d.waist_u" in js
     assert "rating_a" in js  # MCBs as the engine sized them
     assert "at_minimum" in js
-    assert "Bridge.call('set_layout_overrides'" in js
     assert "Bridge.call('check_layout'" in js
     assert "App.pointerDrag({" in js
+    # the writes are the rack's, shared with the board (plan N9): a pin is written at its U
+    assert "App.rack.pin(SC, " in js
+    rack = (UI_DIR / "drag.js").read_text(encoding="utf-8")
+    assert "Bridge.call('pin_layout'" in rack
+    assert "Bridge.call('set_layout_overrides'" in rack
+    assert "Bridge.call('rack_steps'" in rack
 
 
 def test_device_preview_rail_item_follows_parts() -> None:
@@ -2136,13 +2144,13 @@ def test_device_preview_rail_item_follows_parts() -> None:
     assert index.index('src="drag.js"') < index.index('src="screens-device-preview.js"')
 
 
-def test_parts_rows_collapse_to_a_one_line_summary_at_20_or_more() -> None:
-    """components.md "Part row", state Collapsed (20 or more rows)."""
+def test_n10_parts_rows_have_no_20_row_strip_every_row_is_a_summary() -> None:
+    """components.md "Part row", state 20 or more rows: no special case since plan N10."""
     js = (UI_DIR / "screens-parts.js").read_text(encoding="utf-8")
-    assert "rows.length >= 20" in js
-    assert 'data-action="pp-expand"' in js
-    assert "ACTIONS['pp-expand']" in js
-    assert "override${n === 1 ? '' : 's'}" in js  # "1 U · 15 W · 125 VDC · 2 overrides"
+    assert "rows.length >= 20" not in js
+    assert "pp-expand" not in js
+    assert "UI.expanded" not in js
+    assert "plural(ov, 'override')" in js  # "1 U · 15 W · 125 V DC · 2 overrides"
 
 
 def test_a_category_with_more_than_12_parts_opens_the_device_picker() -> None:
@@ -2166,7 +2174,13 @@ def test_device_preview_shows_the_ac_branch_mcb_like_any_other() -> None:
 
 def _layout_page(generated: bool, issues: list[dict[str, object]]) -> dict[str, object]:
     """A device_preview reply with two empty panels, as the bridge returns it."""
-    panel: dict[str, object] = {"used_u": 20, "overflow_u": 0, "base_frame_mm": None, "units": []}
+    panel: dict[str, object] = {
+        "used_u": 20,
+        "overflow_u": 0,
+        "base_frame_mm": None,
+        "units": [],
+        "blocks": [],
+    }
     return {
         "problems": [],
         "reason": None,
@@ -2208,6 +2222,7 @@ def _layout_screen(page: dict[str, object], tmp_path: Path, steps: str = "") -> 
         "    `<div class=\"banner banner--${k}\">${html}${act || ''}</div>`,\n"
         "  pageHead: (t, lede, act) => `<h1>${t}</h1><p>${lede}</p>${act || ''}` };\n"
         f"const Bridge = {{ call: () => Promise.resolve({json.dumps(page)}) }};\n"
+        f"{(UI_DIR / 'drag.js').read_text(encoding='utf-8')}\n"  # the rack (plan N9)
         f"{DEVICE_PREVIEW.read_text(encoding='utf-8')}\n"
         "const CSS = { escape: (s) => s };\n"
         "SCREENS['device-preview']();\n"
@@ -2420,7 +2435,7 @@ def _board_run(replies: dict[str, Any], steps: str, tmp_path: Path) -> Any:
     script.write_text(
         "const keys = [], toasts = [], focused = [];\n"
         "const document = { addEventListener: (t, f) => { if (t === 'keydown') keys.push(f); },\n"
-        "  querySelector: () => null,\n"
+        "  querySelector: () => null, getElementById: () => null,\n"
         "  querySelectorAll: () => [] }, SCREENS = {}, ACTIONS = {}, dialogs = [];\n"
         "const CSS = { escape: (s) => s };\n"
         'const icon = (n) => `<svg data-icon="${n}"></svg>`;\n'
@@ -2445,6 +2460,7 @@ def _board_run(replies: dict[str, Any], steps: str, tmp_path: Path) -> Any:
         "  pageHead: (t, lede, act) => `<h1>${t}</h1><p>${lede}</p>${act || ''}` };\n"
         f"const replies = {json.dumps(replies)};\n"
         "const Bridge = { call: (m) => Promise.resolve(replies[m]) };\n"
+        f"{(UI_DIR / 'drag.js').read_text(encoding='utf-8')}\n"  # the rack (plan N9)
         f"{(UI_DIR / 'screens-panels.js').read_text(encoding='utf-8')}\n"
         "const board = () => SCREENS.panels(), card = () => App.network.resultCard();\n"
         "const out = (value) => console.log(JSON.stringify(value));\n"
@@ -2569,25 +2585,30 @@ def test_n11_39_l1_9_a_selected_board_unit_shows_its_part_by_name_and_a_check(
     steps = "ACTIONS['pv-select-dev']({ dataset: { uid: '1:l1#2:A' } }); out(board());"
     html = _board_run(_example_layout_replies(tmp_path), steps, tmp_path)
     bar = html[html.index('<div class="sel-bar">') : html.index('<span class="sp">')]
-    assert "<b>L1 switch (2 of 3)</b> Siemens RST-2228 · Side A" in bar
+    # N9: the name, the BOM tag, then the part by make and model, as before
+    assert (
+        '<b>L1 switch (2 of 3)</b> <span class="mono muted">PSA1-L1-ESW-A12</span> '
+        "Siemens RST-2228 · Side A"
+    ) in bar
     assert "RST2228" not in bar
     block = html[html.index('data-uid="1:l1#2:A"') :]
-    block = block[: block.index("</div>")]
+    block = block[: block.index("</button>")]
     assert (
-        '<span class="dev-sel"><svg data-icon="check"></svg></span>'
-        '<span class="dev-main"><b>L1 switch (2 of 3)</b>'
+        '<span class="eu-sel"><svg data-icon="check"></svg></span>'
+        '<span class="eu-name">L1 switch (2 of 3)</span>'
     ) in block
-    assert 'title="Siemens RST-2228"' in block
+    assert 'title="PSA1-L1-ESW-A12 · Siemens RST-2228"' in block
     first = html[html.index('data-uid="1:l1#1:A"') :]
     assert 'data-icon="check"' not in first[: first.index("data-uid=", 10)]
 
 
-def test_n11_39_a_tall_board_block_prints_make_and_model_on_its_second_line() -> None:
-    js = (UI_DIR / "screens-panels.js").read_text(encoding="utf-8")
-    assert (
-        "u.height_u >= 2 && part(u) ? `<span class=\"dev-part\">${esc(part(u))}</span>` : ''" in js
-    )
+def test_q135_7_a_tall_unit_prints_its_bom_tag_on_its_second_line() -> None:
+    """Was N11.39's make and model on the board's second line: both screens print the tag
+    from 2 U (Q135 (7)), and the part by make and model stays in the tooltip and the name."""
+    js = (UI_DIR / "drag.js").read_text(encoding="utf-8")
+    assert ('u.height_u >= 2 && u.tag ? `<span class="eu-main">${own}<span class="eu-tag"') in js
     assert '<span class="mono">${esc(u.part_id)}</span>' not in js
+    assert "dev-part" not in (UI_DIR / "screens-panels.js").read_text(encoding="utf-8")
 
 
 def test_l1_6_a_drag_on_the_board_says_where_it_drops_in_words() -> None:
@@ -2601,8 +2622,9 @@ def test_l1_6_a_drag_on_the_board_says_where_it_drops_in_words() -> None:
     drag = (UI_DIR / "drag.js").read_text(encoding="utf-8")
     assert "App.dragSay = (id, kind, text) =>" in drag
     css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
-    assert re.search(r"\.bcol\.drop-bad, \.elev\.drop-bad \{[^}]*border-style: dashed", css)
-    assert re.search(r"\.bcol\.drop-bad, \.elev\.drop-bad \{[^}]*repeating-linear-gradient", css)
+    # N9: the board's columns are the shared rack's .elev
+    assert re.search(r"\n\.elev\.drop-bad \{[^}]*border-style: dashed", css)
+    assert re.search(r"\n\.elev\.drop-bad \{[^}]*repeating-linear-gradient", css)
 
 
 def test_l1_7_a_refused_ghost_on_panel_layout_says_why() -> None:
@@ -2619,21 +2641,19 @@ def test_l1_7_a_refused_ghost_on_panel_layout_says_why() -> None:
 _N16_KBD = '<kbd class="kbd">{}</kbd>'.format
 _N16_UP, _N16_DOWN = "\N{UPWARDS ARROW}", "\N{DOWNWARDS ARROW}"
 _N16_LEFT, _N16_RIGHT = "\N{LEFTWARDS ARROW}", "\N{RIGHTWARDS ARROW}"
-_N16_BOARD_KEYS = (
-    f'<p class="board-keys" id="pv-keys">Keys: {_N16_KBD("Enter")} or {_N16_KBD("Space")} '
-    "selects a device or clears the selection. "
-    f"{_N16_KBD('Alt+' + _N16_UP)} or {_N16_KBD('Alt+' + _N16_DOWN)} moves it up or down in "
-    f"its panel, {_N16_KBD('Alt+' + _N16_LEFT)} or {_N16_KBD('Alt+' + _N16_RIGHT)} to the "
-    "panel or pair before or after; a move pins it. "
-    f"{_N16_KBD('Delete')} deletes the selected device from the BOM. "
-    f"{_N16_KBD('Ctrl+Z')} undoes. {_N16_KBD('Esc')} cancels a drag.</p>"
+# N9 (M164): one key map, so one keys line on both screens, each with its own id
+_N16_RACK_KEYS = (
+    '<p class="board-keys" id="{}">Keys: '
+    f"{_N16_KBD('Enter')} or {_N16_KBD('Space')} selects a unit or clears the selection. "
+    f"{_N16_KBD('Alt+' + _N16_UP)} or {_N16_KBD('Alt+' + _N16_DOWN)} moves it up or down one "
+    f"place in its panel, {_N16_KBD('Alt+' + _N16_LEFT)} or {_N16_KBD('Alt+' + _N16_RIGHT)} to "
+    "the panel or pair before or after; a move pins it. "
+    f"{_N16_KBD('P')} pins it where it is, {_N16_KBD('U')} unpins it, {_N16_KBD('O')} opens its "
+    f"row on Parts. {_N16_KBD('Delete')} deletes it from the BOM. {_N16_KBD('Ctrl+Z')} undoes. "
+    f"{_N16_KBD('Esc')} cancels a drag or clears the selection.</p>"
 )
-_N16_LAYOUT_KEYS = (
-    f'<p class="board-keys" id="dp-keys">Keys: {_N16_KBD("Enter")} or {_N16_KBD("Space")} '
-    "selects a unit or clears the selection. On the selected unit in a front view, "
-    f"{_N16_KBD(_N16_UP)} or {_N16_KBD(_N16_DOWN)} moves it 1 U and pins it, when the bar "
-    f"offers Up 1 U or Down 1 U. {_N16_KBD('Esc')} cancels a drag.</p>"
-)
+_N16_BOARD_KEYS = _N16_RACK_KEYS.format("pv-keys")
+_N16_LAYOUT_KEYS = _N16_RACK_KEYS.format("dp-keys")
 
 
 def _n16_board(tmp_path: Path, gone: tuple[str, int], written: bool = True) -> dict[str, Any]:
@@ -2643,7 +2663,13 @@ def _n16_board(tmp_path: Path, gone: tuple[str, int], written: bool = True) -> d
     page = replies["substation_layout"] | {"generated": True}
     after = json.loads(json.dumps(page))
     for p in after["panels"]:
-        p["units"] = [u for u in p["units"] if (u["device"], u["n"]) != gone]
+        kept = [i for i, u in enumerate(p["units"]) if (u["device"], u["n"]) != gone]
+        p["units"] = [p["units"][i] for i in kept]
+        p["blocks"] = [  # the rack's unit blocks name the units left by their new index
+            b | {"unit": None if b["unit"] is None else kept.index(b["unit"])}
+            for b in p["blocks"]
+            if b["unit"] is None or b["unit"] in kept
+        ]
     reply = (
         {"written": True, "page": after, "issues": []}
         if written
@@ -2671,18 +2697,18 @@ def test_n16_a_selected_unit_shows_the_keys_that_act_on_it(tmp_path: Path) -> No
     # beside the selection bar, not in its live region, so a selection does not read it out
     before = html[html.index('<div class="board-bar"') : html.index('id="pv-keys"')]
     assert before.count("<div") == before.count("</div>")
-    tag = html[html.rindex("<div", 0, html.index('data-uid="1:l1#2:A"')) :]
+    tag = html[html.rindex("<button", 0, html.index('data-uid="1:l1#2:A"')) :]
     tag = tag[: tag.index(">")]
     assert 'aria-pressed="true"' in tag
-    assert 'aria-describedby="pv-keys"' in tag
+    assert 'aria-describedby="rack-tag-1-l1-2-A pv-keys"' in tag  # the tag, then the keys
 
 
 def test_n16_with_nothing_selected_every_unit_carries_the_keys(tmp_path: Path) -> None:
     html = _board_run(_n16_board(tmp_path, ("l1", 2)), "out(board());", tmp_path)
     assert _N16_BOARD_KEYS in html
-    units = re.findall(r'<div class="dev [^>]*>', html)
+    units = re.findall(r'<button class="eu[ "][^>]*>', html)
     assert len(units) == 17
-    assert all('aria-describedby="pv-keys"' in u for u in units)
+    assert all(re.search(r'aria-describedby="[^"]*pv-keys"', u) for u in units)
 
 
 def test_n16_a_read_only_board_shows_no_keys(tmp_path: Path) -> None:
@@ -2695,7 +2721,7 @@ def test_n16_a_delete_is_announced_with_undo_and_the_focus_goes_to_the_next_unit
 ) -> None:
     steps = (
         "ACTIONS['pv-select-dev']({ dataset: { uid: '1:l1#2:A' } }); focused.length = 0;\n"
-        "ACTIONS['pv-delete'](); await new Promise((r) => setTimeout(r, 0));\n"
+        "ACTIONS['rack-delete'](); await new Promise((r) => setTimeout(r, 0));\n"
         "out({ toasts: toasts.map(([t, i, u]) => [t, i, typeof u]), focused });"
     )
     run = _board_run(_n16_board(tmp_path, ("l1", 2)), steps, tmp_path)
@@ -2713,7 +2739,7 @@ def test_n16_a_delete_is_announced_with_undo_and_the_focus_goes_to_the_next_unit
 def test_n16_deleting_a_panels_last_unit_focuses_the_unit_above(tmp_path: Path) -> None:
     steps = (
         "ACTIONS['pv-select-dev']({ dataset: { uid: '1:hwio#1:' } }); focused.length = 0;\n"
-        "ACTIONS['pv-delete'](); await new Promise((r) => setTimeout(r, 0));\n"
+        "ACTIONS['rack-delete'](); await new Promise((r) => setTimeout(r, 0));\n"
         "out({ toasts: toasts.map(([t]) => t), focused });"
     )
     run = _board_run(_n16_board(tmp_path, ("hwio", 1)), steps, tmp_path)
@@ -2724,21 +2750,22 @@ def test_n16_deleting_a_panels_last_unit_focuses_the_unit_above(tmp_path: Path) 
 def test_n16_deleting_a_panels_only_unit_focuses_the_panel(tmp_path: Path) -> None:
     replies = _n16_board(tmp_path, ("hwio", 1))
     for page in (replies["substation_layout"], replies["set_layout_removed"]["page"]):
-        page["panels"][0]["units"] = [
-            u for u in page["panels"][0]["units"] if u["device"] == "hwio"
-        ]
+        first = page["panels"][0]
+        kept = [i for i, u in enumerate(first["units"]) if u["device"] == "hwio"]
+        first["units"] = [first["units"][i] for i in kept]
+        first["blocks"] = [b | {"unit": 0} for b in first["blocks"] if b["unit"] in kept]
     steps = (
         "ACTIONS['pv-select-dev']({ dataset: { uid: '1:hwio#1:' } }); focused.length = 0;\n"
-        "ACTIONS['pv-delete'](); await new Promise((r) => setTimeout(r, 0));\n"
+        "ACTIONS['rack-delete'](); await new Promise((r) => setTimeout(r, 0));\n"
         "out(focused);"
     )
-    assert _board_run(replies, steps, tmp_path) == ['.bcol[data-panel="1"] .bcol-name']
+    assert _board_run(replies, steps, tmp_path) == ['.elev[data-panel="1"] .elev-name']
 
 
 def test_n16_a_refused_delete_keeps_the_focus_on_the_unit(tmp_path: Path) -> None:
     steps = (
         "ACTIONS['pv-select-dev']({ dataset: { uid: '1:l1#2:A' } }); focused.length = 0;\n"
-        "ACTIONS['pv-delete'](); await new Promise((r) => setTimeout(r, 0));\n"
+        "ACTIONS['rack-delete'](); await new Promise((r) => setTimeout(r, 0));\n"
         "out({ toasts, focused, html: board() });"
     )
     run = _board_run(_n16_board(tmp_path, ("l1", 2), written=False), steps, tmp_path)
@@ -2776,9 +2803,10 @@ def test_n16_panel_layout_shows_the_keys_its_units_take(tmp_path: Path) -> None:
     assert _N16_LAYOUT_KEYS in html
     unit = html[html.index('<button class="eu') :]
     # M139: after the tag, which design ruling 4 of M135 makes the unit's description
-    assert 'aria-describedby="dp-tag-1-l1-1-a dp-keys"' in unit[: unit.index(">")]
-    assert html.index('class="elev-strip"') < html.index('id="dp-keys"')
-    assert html.index('id="dp-keys"') < html.index('class="row dp-filter"')
+    assert 'aria-describedby="rack-tag-1-l1-1-a dp-keys"' in unit[: unit.index(">")]
+    # N9: the selection bar and the keys are above the racks, as on the board
+    assert html.index('class="board-bar"') < html.index('id="dp-keys"')
+    assert html.index('id="dp-keys"') < html.index('class="elev-strip"')
 
 
 def test_n16_a_read_only_panel_layout_shows_no_keys(tmp_path: Path) -> None:
@@ -2792,6 +2820,300 @@ def test_n16_the_keys_line_is_small_muted_text_with_key_caps() -> None:
     assert rule is not None
     assert "font-size: var(--type-small-size);" in rule.group(1)
     assert "color: var(--color-text-muted);" in rule.group(1)
+
+
+# N9 (M164; docs/ui/editing.md "Racks: one component and one key map"): one rack, one bar and one
+# key map on the board and Panel layout. Keys act on the focused unit, else the selected one.
+
+_M164_WRITTEN = {
+    "written": True,
+    "issues": [],
+    "page": {"overrides": [], "removed": [], "panels": []},
+}
+
+
+def _m164_key(key: str, uid: str | None = None, alt: bool = False, ctrl: bool = False) -> str:
+    """JavaScript that presses ``key`` with the focus on the unit ``uid``, or on the page."""
+    target = f"{{ tagName: 'BUTTON', dataset: {{ uid: '{uid}' }} }}" if uid else "null"
+    return (
+        f"keys.forEach((f) => f({{ key: '{key}', altKey: {str(alt).lower()}, ctrlKey: "
+        f"{str(ctrl).lower()}, metaKey: false, preventDefault: () => {{}}, stopPropagation: () => "
+        f"{{}}, target: {{ closest: (q) => (q === '[data-uid]' ? {target} : null) }} }}));\n"
+        "await new Promise((r) => setTimeout(r, 0)); await new Promise((r) => setTimeout(r, 0));\n"
+    )
+
+
+def _m164_calls(writes: dict[str, Any]) -> str:
+    """JavaScript that records each bridge call and answers the writes with ``writes``."""
+    return (
+        "const calls = [], went = []; const asked = Bridge.call; App.go = (h) => went.push(h);\n"
+        f"const writes = {json.dumps(writes)};\n"
+        "Bridge.call = (m, ...a) => { calls.push([m, ...a]);"
+        " return m in writes ? Promise.resolve(writes[m]) : asked(m, ...a); };\n"
+    )
+
+
+def _m164_layout_run(page: dict[str, object], steps: str, tmp_path: Path) -> Any:
+    """Runs the rack (drag.js) and screens-device-preview.js in node on one device_preview
+    reply, as ``_board_run`` does for the board; ``draw()`` draws the screen."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    script = tmp_path / "layout_run.js"
+    script.write_text(
+        "const keys = [], toasts = [], focused = [];\n"
+        "const document = { addEventListener: (t, f) => { if (t === 'keydown') keys.push(f); },\n"
+        "  getElementById: () => null, querySelectorAll: () => [] }, SCREENS = {}, ACTIONS = {};\n"
+        "const CSS = { escape: (s) => s };\n"
+        'const icon = (n) => `<svg data-icon="${n}"></svg>`;\n'
+        "const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')"
+        ".replace(/\"/g, '&quot;');\n"
+        "const S = { backend: 'yes', project: { file: 'p.yaml', real: true }, sub: 'gis01' };\n"
+        "const App = { esc, S, ACTIONS, SCREENS, toast: (...a) => toasts.push(a), go: () => {},\n"
+        "  $: (q) => (q.startsWith('#overlay') || q === '#main' ? null\n"
+        "    : { focus: () => focused.push(q), scrollIntoView: () => {} }),\n"
+        "  $$: () => [], onDiskChange: () => {}, fixButtons: () => '', render: () => {},\n"
+        "  network: { reload: () => {} }, route: () => ({ a: 'device-preview' }),\n"
+        "  curSub: () => null, dialog: () => {}, closeDialog: () => {},\n"
+        "  banner: (k, html, act) =>\n"
+        "    `<div class=\"banner banner--${k}\">${html}${act || ''}</div>`,\n"
+        "  pageHead: (t, lede, act) => `<h1>${t}</h1><p>${lede}</p>${act || ''}` };\n"
+        f"const Bridge = {{ call: () => Promise.resolve({json.dumps(page)}) }};\n"
+        f"{(UI_DIR / 'drag.js').read_text(encoding='utf-8')}\n"
+        f"{DEVICE_PREVIEW.read_text(encoding='utf-8')}\n"
+        "const draw = () => SCREENS['device-preview']();\n"
+        "const out = (v) => process.stdout.write(JSON.stringify(v), () => process.exit(0));\n"
+        "draw();\n"
+        f"setTimeout(async () => {{ {steps}\n}}, 0);\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    return json.loads(run.stdout)
+
+
+def _m164_board(tmp_path: Path) -> dict[str, Any]:
+    replies = _n16_board(tmp_path, ("l1", 2))
+    return replies | {"pin_layout": replies["set_layout_overrides"]}
+
+
+def test_n9_p_pins_the_focused_unit_at_its_panel_and_u(tmp_path: Path) -> None:
+    steps = _m164_calls({}) + _m164_key("p", "1:hwio#1:") + "out({ calls, toasts });"
+    run = _board_run(_m164_board(tmp_path), steps, tmp_path)
+    [(name, _file, _sub, overrides)] = [c for c in run["calls"] if c[0] != "rack_steps"]
+    assert name == "pin_layout"  # the bridge writes it at the U the layout gives (Q135 (6))
+    assert overrides == [{"device": "hwio", "unit": 1, "side": None, "panel": 1, "top_u": 14}]
+    assert run["toasts"][0][:2] == ["Pinned I/O rack to panel 1, U 14", "pin"]
+
+
+def test_n9_u_unpins_and_a_unit_that_is_not_pinned_says_so(tmp_path: Path) -> None:
+    replies = _m164_board(tmp_path)
+    page = replies["substation_layout"]
+    hwio = next(u for u in page["panels"][0]["units"] if u["device"] == "hwio")
+    hwio["pinned"] = True
+    page["overrides"] = [{"device": "hwio", "unit": 1, "side": None, "panel": 1, "top_u": 14}]
+    steps = (
+        _m164_calls({})
+        + "const said = []; App.dragSay = (id, k, t) => said.push(t);\n"
+        + _m164_key("u", "1:gps#1:")
+        + _m164_key("u", "1:hwio#1:")
+        + "out({ calls, said, toasts });"
+    )
+    run = _board_run(replies, steps, tmp_path)
+    assert run["said"] == ["Not pinned."]
+    assert [c[0] for c in run["calls"]] == ["set_layout_overrides"]
+    assert run["calls"][0][3] == []
+    assert run["toasts"][0][0] == "Unpinned I/O rack. The layout places it again."
+
+
+def test_n9_o_opens_the_units_row_on_parts(tmp_path: Path) -> None:
+    steps = _m164_calls({}) + _m164_key("o", "1:l1#2:A") + "out(went);"
+    assert _board_run(_m164_board(tmp_path), steps, tmp_path) == ["#/parts/l1"]
+
+
+def test_n9_delete_acts_on_the_focused_unit_not_only_the_selected_one(tmp_path: Path) -> None:
+    steps = (
+        "ACTIONS['pv-select-dev']({ dataset: { uid: '1:gps#1:' } });\n"
+        + _m164_calls({})
+        + _m164_key("Delete", "1:l1#2:A")
+        + "out({ calls, toasts: toasts.map(([t]) => t) });"
+    )
+    run = _board_run(_m164_board(tmp_path), steps, tmp_path)
+    removed = [c[3] for c in run["calls"] if c[0] == "set_layout_removed"]
+    assert removed == [[{"device": "l1", "unit": 2}]]
+    assert run["toasts"] == [
+        "Deleted L1 switch (2 of 3, Siemens RST-2228, both units) from the BOM. "
+        "Press Ctrl+Z to undo."
+    ]
+
+
+def test_n9_alt_up_writes_the_place_the_engine_finds(tmp_path: Path) -> None:
+    up = [{"pair": "l1", "unit": 2, "panel": [1, 2], "position": None, "top_u": 26}]
+    steps = (
+        _m164_calls({"rack_steps": {"up": up, "down": None}})
+        + _m164_key("ArrowUp", "1:l1#2:A", alt=True)
+        + "out({ calls, toasts: toasts.map(([t]) => t) });"
+    )
+    run = _board_run(_m164_board(tmp_path), steps, tmp_path)
+    names = [c[0] for c in run["calls"]]
+    assert names[0] == "rack_steps"
+    assert run["calls"][0][3] == {"device": "l1", "n": 2, "side": "a"}
+    pin = next(c for c in run["calls"] if c[0] == "pin_layout")
+    assert pin[3] == up
+    assert run["toasts"] == ["Pinned L1 switch (2 of 3, pair) to panels 1 and 2, U 26"]
+
+
+def test_n9_alt_down_with_no_place_writes_nothing_and_says_so(tmp_path: Path) -> None:
+    steps = (
+        _m164_calls({"rack_steps": {"up": None, "down": None}})
+        + "const said = []; App.dragSay = (id, k, t) => said.push(t);\n"
+        + _m164_key("ArrowDown", "1:gps#1:", alt=True)
+        + "out({ calls: calls.map((c) => c[0]), said });"
+    )
+    run = _board_run(_m164_board(tmp_path), steps, tmp_path)
+    assert "pin_layout" not in run["calls"]
+    assert run["said"] == ["There is no place below it in this panel."]
+
+
+def test_n9_alt_right_moves_a_pair_to_the_next_pair_at_the_u_the_layout_gives(
+    tmp_path: Path,
+) -> None:
+    steps = _m164_calls({}) + _m164_key("ArrowRight", "1:l1#2:A", alt=True) + "out(toasts);"
+    run = _board_run(_m164_board(tmp_path), steps, tmp_path)
+    assert run[0][:2] == ["There is no panel after this pair.", "info"]  # the example has one pair
+
+
+def test_n9_esc_clears_the_selection_and_plain_arrows_are_the_pages(tmp_path: Path) -> None:
+    steps = (
+        "ACTIONS['pv-select-dev']({ dataset: { uid: '1:l1#2:A' } });\n"
+        + _m164_calls({})
+        + _m164_key("ArrowUp", "1:l1#2:A")
+        + "const still = board().includes('aria-pressed=\"true\"');\n"
+        + _m164_key("Escape")
+        + "out({ still, after: board().includes('aria-pressed=\"true\"'),"
+        " calls: calls.filter((c) => c[0] !== 'rack_steps') });"
+    )
+    run = _board_run(_m164_board(tmp_path), steps, tmp_path)
+    assert run == {"still": True, "after": False, "calls": []}
+
+
+def test_n9_ctrl_z_undoes_on_either_screen_from_one_history() -> None:
+    rack = (UI_DIR / "drag.js").read_text(encoding="utf-8")
+    assert "if (R.hist.key !== key()) R.hist = { key: key(), list: [] };" in rack  # per substation
+    assert "ACTIONS['pv-undo'] = () => App.rack.undo(SC);" in (
+        UI_DIR / "screens-panels.js"
+    ).read_text(encoding="utf-8")
+    assert 'data-action="rack-undo"' in DEVICE_PREVIEW.read_text(encoding="utf-8")
+
+
+def test_n9_panel_layout_pins_deletes_and_undoes_with_the_boards_keys(tmp_path: Path) -> None:
+    """Q135 (5) (a): Delete is offered on Panel layout with the board's rules; P writes a panel
+    and a U; Ctrl+Z writes back what was there before."""
+    page = _layout_with_units(True, _preview_unit())
+    pin = {"pair": "l1", "unit": 1, "panel": [1, 2], "top_u": 30}
+    pinned = page | {"overrides": [pin]}  # the page read again after the pin
+    steps = (
+        _m164_calls(
+            {
+                "pin_layout": _M164_WRITTEN,
+                "set_layout_overrides": _M164_WRITTEN,
+                "set_layout_removed": _M164_WRITTEN,
+                "device_preview": pinned,
+            }
+        )
+        + _m164_key("p", "1:l1#1:a")
+        + _m164_key("z", ctrl=True)
+        + _m164_key("Delete", "1:l1#1:a")
+        + "out({ calls: calls.filter((c) => c[0] !== 'device_preview' && c[0] !== 'rack_steps'),"
+        " toasts: toasts.map(([t]) => t) });"
+    )
+    run = _m164_layout_run(page, steps, tmp_path)
+    assert [c[0] for c in run["calls"]] == [
+        "pin_layout",
+        "set_layout_overrides",  # Ctrl+Z
+        "set_layout_overrides",  # Delete releases the unit's pin, then deletes it
+        "set_layout_removed",
+    ]
+    assert run["calls"][0][3] == [pin]
+    assert run["calls"][1][3] == []  # the overrides before the pin
+    assert run["calls"][2][3] == []
+    assert run["calls"][3][3] == [{"device": "l1", "unit": 1}]
+    assert run["toasts"] == [
+        "Pinned L1 switch (pair) to panels 1 and 2, U 30",
+        "Change undone",
+        "Deleted L1 switch (Siemens RST-2228, both units) from the BOM. Press Ctrl+Z to undo.",
+    ]
+
+
+def test_n9_one_selection_bar_above_the_racks_with_the_designs_actions(tmp_path: Path) -> None:
+    page = _layout_with_units(True, _preview_unit())
+    steps = (
+        _m164_calls({"rack_steps": {"up": [{"device": "x"}], "down": None}})
+        + "ACTIONS['dp-sel']({ dataset: { uid: '1:l1#1:a' }, tagName: 'BUTTON' });\n"
+        + "draw(); await new Promise((r) => setTimeout(r, 0)); out(draw());"
+    )
+    html = _m164_layout_run(page, steps, tmp_path)
+    bar = html[
+        html.index('<div class="sel-bar">') : html.index("</div>", html.index('class="sel-bar"'))
+    ]
+    assert html.index('class="sel-bar"') < html.index('class="elev-strip"')
+    assert (
+        '<b>L1 switch</b> <span class="mono muted">PSA1-L1-ESW-A11</span> Siemens RST-2228 · '
+        "Side A · PSA Cabinet - 001 · U 29 to 30 · 1 U + 1 U cable manager</span>"
+    ) in bar
+    actions = re.findall(r'data-action="(rack-[\w-]+)"[^>]*aria-keyshortcuts="([^"]*)"', bar)
+    assert actions == [
+        ("rack-step", "Alt+ArrowUp"),  # only Up: the engine found no place below
+        ("rack-move", "Alt+ArrowLeft Alt+ArrowRight"),
+        ("rack-pin", "P"),
+        ("rack-open", "O"),
+        ("rack-delete", "Delete"),
+        ("rack-clear", "Escape"),
+    ]
+    assert 'data-action="rack-move" data-alone="1"' in bar  # Move this unit only…
+    assert ">Delete pair</button>" in bar
+
+
+def test_n9_with_nothing_selected_the_bar_is_the_one_hint(tmp_path: Path) -> None:
+    html = _board_run(_m164_board(tmp_path), "out(board());", tmp_path)
+    assert (
+        '<span class="muted small">Select a unit to see its tag, drag it to a panel or a '
+        "position, or pin it.</span>"
+    ) in html  # "Press ? for the keys." joins it with the app's Keys and words (M169)
+    layout = _layout_screen(_layout_with_units(True, _preview_unit()), tmp_path)
+    assert "Select a unit to see its tag, drag it to a panel or a position, or pin it." in layout
+    read_only = _layout_screen(_layout_with_units(False, _preview_unit()), tmp_path)
+    assert '<span class="muted small">Select a unit to see its tag.</span>' in read_only
+
+
+def test_n9_the_racks_keys_join_the_apps_keys_and_words_and_leave_the_question_mark() -> None:
+    """M169 builds the dialog that ? opens; the racks register their block when it is there."""
+    rack = (UI_DIR / "drag.js").read_text(encoding="utf-8")
+    assert "if (App.registerKeys) {" in rack
+    assert (
+        "App.registerKeys({ id: 'racks', title: 'Panels and Panel layout: the racks', route:"
+        in rack
+    )
+    assert "route: ['panels', 'device-preview']" in rack
+    assert "'?'" not in rack
+    for screen in ("screens-panels.js", "screens-device-preview.js"):
+        assert "'?'" not in (UI_DIR / screen).read_text(encoding="utf-8")
+
+
+def test_n9_one_rack_on_both_screens_with_blocks_from_the_engine(tmp_path: Path) -> None:
+    board = _board_run(_m164_board(tmp_path), "out(board());", tmp_path)
+    first = board[board.index('<section class="elev" data-panel="1"') :]
+    first = first[: first.index("</section>")]
+    assert (
+        '<div class="plate" style="top:18px;height:18px" title="Blank plate (not in the BOM)"'
+        in first
+    )
+    assert ">9 U free</div>" in first  # the free run under the I/O rack
+    assert '<div class="reserve" style="top:576px;height:180px"><span>10 U kept free' in first
+    assert '<div class="elev-base" aria-hidden="true">Base frame' in first
+    assert '<span class="elev-key">waist 1000 mm</span>' in first
+    assert '<div class="elev-waist" style="top:270px" aria-hidden="true"></div>' in first
+    assert "grip" not in first  # no grip icon: the grab cursor says it (components.md "Rack")
+    assert not re.search(r'class="(dev|bcol|rack)[ "]', first)  # the board's old column is gone
 
 
 def _preview_unit(**kw: Any) -> dict[str, Any]:
@@ -2829,9 +3151,16 @@ def _preview_unit(**kw: Any) -> dict[str, Any]:
 
 
 def _layout_with_units(generated: bool, *units: dict[str, Any]) -> dict[str, object]:
+    """Panel 1 with ``units``, each placed as a unit block of the engine's rack (plan N9)."""
     page = _layout_page(generated, [])
     panels: Any = page["panels"]
-    panels[0] = panels[0] | {"units": list(units)}
+    blocks = [
+        {"kind": "unit", "top_u": u["top_u"], "height_u": u["height_u"] + u["cable_manager_u"],
+         "unit": i}
+        for i, u in enumerate(units)
+        if u["top_u"] is not None
+    ]  # fmt: skip
+    panels[0] = panels[0] | {"units": list(units), "blocks": blocks}
     return page
 
 
@@ -2844,7 +3173,11 @@ def test_n11_39_panel_layouts_part_column_is_make_and_model_with_the_id_under_it
         '<td class="nowrap">Siemens RST-2228<span class="cell-sub mono">RST2228-L1-24MM</span></td>'
         in row
     )
-    assert 'aria-label="L1 switch, Siemens RST-2228, U 29\N{EN DASH}30' in html
+    # N9: one accessible name on both screens: name, part, side, U, height, marks
+    assert (
+        'aria-label="L1 switch, Siemens RST-2228, side A, U 29 to 30, 1 U and a 1 U cable manager"'
+        in html
+    )
     assert 'title="PSA1-L1-ESW-A11 · Siemens RST-2228"' in html
 
 
@@ -2857,13 +3190,13 @@ def test_m135_ruling_4_a_tall_block_on_panel_layout_prints_its_tag_under_its_nam
     html = _layout_screen(_layout_with_units(True, tall), tmp_path)
     assert (
         '<span class="eu-main"><span class="eu-name">L1 switch</span>'
-        '<span class="eu-tag" id="dp-tag-1-l1-1-a">PSA1-L1-ESW-A11</span></span>'
+        '<span class="eu-tag" id="rack-tag-1-l1-1-a">PSA1-L1-ESW-A11</span></span>'
     ) in html
     short = _layout_screen(_layout_with_units(True, _preview_unit()), tmp_path)
     assert "eu-part" not in short
     assert (
         '<span class="eu-name">L1 switch</span>'
-        '<span class="sr-only" id="dp-tag-1-l1-1-a">PSA1-L1-ESW-A11</span>'
+        '<span class="sr-only" id="rack-tag-1-l1-1-a">PSA1-L1-ESW-A11</span>'
     ) in short
 
 
@@ -2898,8 +3231,9 @@ def _m159_declarations(selector: str) -> dict[str, str]:
     return found
 
 
-@pytest.mark.parametrize("unit", [".dev", ".eu"])
+@pytest.mark.parametrize("unit", [".eu"])  # N9: the board's units are the rack's too
 def test_l1_8_a_selected_unit_has_no_outline_and_a_focused_one_keeps_its_ring(unit: str) -> None:
+    assert ".dev" not in (UI_DIR / "styles.css").read_text(encoding="utf-8")
     selected = _m159_declarations(f"{unit}.is-sel")
     assert "outline" not in selected
     assert "outline-offset" not in selected
@@ -2913,12 +3247,10 @@ def test_l1_8_a_selected_unit_has_no_outline_and_a_focused_one_keeps_its_ring(un
 
 def test_l1_8_a_focused_unit_draws_its_ring_over_the_units_beside_it() -> None:
     """Units touch (no gap), so a ring 2 px outside lies on the neighbours: the focused unit is
-    lifted over them, or the next unit down hides the ring's bottom edge."""
-    board = _m159_declarations(".dev:focus-visible")
-    assert board["position"] == "relative"
-    assert int(board["z-index"]) >= 1
+    lifted over them, or the next unit down hides the ring's bottom edge. N9: both screens draw
+    the rack's absolute units."""
     layout = _m159_declarations(".eu:focus-visible")
-    assert "position" not in layout  # a front-view unit stays absolute
+    assert "position" not in layout  # a rack unit stays absolute
     assert int(layout["z-index"]) > int(_m159_declarations(".eu")["z-index"])
     assert int(layout["z-index"]) < int(_m159_declarations(".elev-ghost")["z-index"])
 
@@ -2936,7 +3268,7 @@ def test_l1_8_a_selected_unit_is_pressed_for_a_screen_reader(tmp_path: Path) -> 
     steps = "ACTIONS['pv-select-dev']({ dataset: { uid: '1:l1#2:A' } }); out(board());"
     html = _board_run(_example_layout_replies(tmp_path), steps, tmp_path)
     for uid, pressed in (("1:l1#2:A", "true"), ("1:l1#1:A", "false")):
-        start = html.rindex("<div", 0, html.index(f'data-uid="{uid}"'))
+        start = html.rindex("<button", 0, html.index(f'data-uid="{uid}"'))
         tag = html[start : html.index(">", start)]
         assert f'aria-pressed="{pressed}"' in tag, uid
         assert (', selected"' in tag) == (pressed == "true"), uid
@@ -2982,7 +3314,7 @@ def test_l1_28_the_board_and_panel_layout_keep_inline_styles_only_for_geometry()
 
 def test_l1_1_text_on_the_board_and_the_front_view_is_12_px_or_more() -> None:
     css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
-    assert ".dev-u, .freeu, .reserve, .dev-cm { font-size: var(--type-small-size); }" in css
+    assert ".freeu, .reserve { font-size: var(--type-small-size); }" in css  # N9: one rack
     assert (
         ".eu, .elev-ruler, .elev-base, .elev-ghost, .pin-tag, .eu-cm "
         "{ font-size: var(--type-small-size); }"
@@ -3369,7 +3701,7 @@ def test_panels_header_has_undo_and_reset_and_rows_open_the_editor() -> None:
     panels = (UI_DIR / "screens-panels.js").read_text(encoding="utf-8")
     head = panels[panels.index("function headActions(d)") : panels.index("function board(d)")]
     assert 'data-action="pv-undo"' in head
-    assert "history.length && !busy ? '' : 'disabled'" in head
+    assert "hist.length && !isBusy() ? '' : 'disabled'" in head  # one history (N9)
     assert 'data-action="pv-reset"' in head
     assert 'href="#/panels/${esc(p.id)}"' in panels
     assert "if (b) return App.panelEditor(b);" in panels
@@ -3436,7 +3768,7 @@ def test_parts_rows_edit_the_l2_link_and_the_rtac_com_ports() -> None:
     assert "['10M', '100M', '1G', '10G']" in link
     assert "['MM', 'SM', 'RJ45']" in link
     assert "r.serial_ports == null ? ''" in link  # only an RTAC row has COM ports
-    assert "${linkRow(r)}${sfpRows(r)}" in js
+    assert "${group('Link to the L2 switch', linkRow(r))}${group('SFPs', sfpRows(r))}" in js
     assert "'eofcl'.includes(k[0])" in js  # the row shows its unsaved mark
 
 
@@ -3912,8 +4244,7 @@ def test_n17_12_parts_and_the_substation_rows_use_one_row_menu() -> None:
 def test_n17_12_a_parts_row_menu_keeps_its_items_order_and_words(tmp_path: Path) -> None:
     """Move up (off on the first row), Move down (off on the last), a rule and Remove in danger
     colour; a row the sizing makes has no Remove. Opening puts the focus on the first item that
-    is on; the "⋯" button is off, with its reason and no menu, while the page has unsaved
-    changes."""
+    is on; the "⋯" button stays on while the page has unsaved changes (plan N10, M165)."""
     steps = """
     const closed = await visit('#/parts');
     T.focused.splice(0);
@@ -3924,9 +4255,9 @@ def test_n17_12_a_parts_row_menu_keeps_its_items_order_and_words(tmp_path: Path)
     await open('pp-more-8');
     const last = main();
     await change('p-e.0.qty', '3');
-    out([closed, first, focused, sized, last, main(), App.rowMenu('pp-more-8', 'x', [])]);
+    out([closed, first, focused, sized, last, main()]);
     """
-    closed, first, focused, sized, last, dirty, saved = _m157_parts(tmp_path, steps)
+    closed, first, focused, sized, last, dirty = _m157_parts(tmp_path, steps)
 
     assert (
         '<button class="btn btn--ghost btn--icon btn--sm" id="pp-more-0" data-action="row-menu"'
@@ -3951,12 +4282,11 @@ def test_n17_12_a_parts_row_menu_keeps_its_items_order_and_words(tmp_path: Path)
     assert "Remove" not in menu
     assert "<hr>" not in menu
     assert 'data-d="1" disabled>Move down</button>' in _m157_menu(last, "pp-more-8")
-    assert (  # the open menu shuts once its button is off
-        'id="pp-more-8" data-action="row-menu" aria-haspopup="menu" aria-expanded="false"'
-        ' aria-label="More for I/O rack" disabled title="Save or discard the changes first">'
+    assert (  # a draft leaves the button on and its menu open (plan N10)
+        'id="pp-more-8" data-action="row-menu" aria-haspopup="menu" aria-expanded="true"'
+        ' aria-label="More for I/O rack">'
     ) in dirty
-    assert 'role="menu"' not in dirty
-    assert 'role="menu"' not in saved  # nor opens again once the button is back on
+    assert "Save or discard the changes first" not in dirty
 
 
 def test_n17_12_arrows_wrap_home_and_end_jump_and_an_off_item_is_skipped(tmp_path: Path) -> None:
@@ -4097,6 +4427,325 @@ def test_n17_12_an_item_can_be_off_with_its_reason(tmp_path: Path) -> None:
         '<button role="menuitem" id="t-more-item-0" data-action="t-merge" disabled'
         ' title="Only one panel.">Merge<span class="muted small">Only one panel.</span></button>'
     ) in html
+
+
+# -- M165: plan N10, Parts rows (editing.md "Parts rows: focus and unsaved changes";
+# components.md "Part row"): one focused row shows its details; add, remove and move write at
+# once and keep the unsaved draft on its row ---------------------------------------------------
+
+# Steps' helpers on top of _M157_STEPS: `sum(i)` is row i's summary button, `inDetails(i)` a
+# control in row i's details, `press(i)` a pointer press on a field of row i.
+_M165_STEPS = r"""
+const sum = (i) => ({ id: `pp-sum-${i}`, dataset: { i: String(i) },
+  closest(sel) { return sel === '.prow-sum' ? this : null; } });
+const inDetails = (i) => ({ id: 'x', dataset: {},
+  closest(sel) { return sel === '.prow-details' ? { id: `prow-d-${i}` } : null; } });
+const press = async (i) => {
+  const row = { id: `prow-${i}`, dataset: { row: String(i) } };
+  const target = { id: `p-e.${i}.ordering_code`, dataset: {},
+    closest(sel) { return sel === '.prow[data-row]' ? row : null; } };
+  (T.docL.pointerdown || []).forEach((f) => f({ target }));
+  (T.docL.pointerup || []).forEach((f) => f({ target })); await tick();
+};
+const altKey = (k, target) => (T.docL.keydown || []).forEach((f) => f({ key: k, altKey: true,
+  target, preventDefault() {} }));
+const toasts = () => T.toasts.splice(0).map((t) => t.replace(/<[^>]+>/g, ''));
+"""
+
+
+def _m165_parts(tmp_path: Path, steps: str) -> Any:
+    """The example's Parts page in node. `move_equipment` answers the page with the External
+    switch (row 3) moved down; `remove_equipment` answers the removal of the Gateway (row 4),
+    and `REPLIES.m165_gone` holds the Parts page after it (set it as `parts_page` first)."""
+    api, project = _m141_example(tmp_path)
+    page = api.parts_page(project, "gis01")["data"]
+    moved = api.move_equipment(project, "gis01", 3, 4)["data"]
+    api.move_equipment(project, "gis01", 4, 3)
+    removed = api.remove_equipment(project, "gis01", 4)["data"]
+    gone = api.parts_page(project, "gis01")["data"]
+    replies = {
+        "parts_page": page,
+        "move_equipment": moved,
+        "remove_equipment": removed,
+        "m165_gone": gone,
+    }
+    scripts = (
+        "screens-substation.js",
+        "screens-parts.js",
+        "drag.js",
+        "screens-panels.js",
+        "screens-device-preview.js",
+    )
+    return _m141_run(tmp_path, scripts, replies, _M157_STEPS + _M165_STEPS + steps)
+
+
+def test_n10_a_parts_row_at_rest_is_its_summary_and_its_three_fields(tmp_path: Path) -> None:
+    """At rest a row holds five controls: the summary button, the part, the part number, the
+    quantity and the row menu. Everything else waits in the focused row's details."""
+    html = _m165_parts(tmp_path, "out(await visit('#/parts'));")
+
+    assert 'class="prow-details"' not in html
+    assert html.count('class="prow-sum"') == 9
+    assert html.count('data-action="pp-toggle"') == 9
+    gateway = html[html.index('id="prow-4"') : html.index('id="prow-5"')]
+    assert (
+        '<button type="button" class="prow-sum" id="pp-sum-4" data-action="pp-toggle" data-i="4"'
+        ' aria-expanded="false" aria-controls="prow-d-4" aria-describedby="prow-m-4"'
+        ' aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"'
+        ' aria-label="Gateway: 3 U, 73 W, 125 V DC, A and B">'
+    ) in gateway
+    assert '<span class="prow-facts">3 U · 73 W · 125 V DC · A and B</span>' in gateway
+    for at_rest in ("p-e.4.ordering_code", "p-e.4.qty", "pp-more-4"):
+        assert f'id="{at_rest}"' in gateway, at_rest
+    for in_details in ("p-e.4.redundant", "p-l.4.l2_ports", "p-e.4.priority"):
+        assert f'id="{in_details}"' not in html, in_details
+    assert 'id="p-e.1.cable_manager"' not in html  # the L2 switch's switch is in Options
+    assert 'data-action="pp-edit"' not in html.split('class="prows"')[1].split("</section>")[0]
+    sized = html[html.index('id="prow-2"') : html.index('id="prow-3"')]
+    assert '<span class="prow-facts">1 U · 77 W · 125 V DC · A and B</span>' in sized
+    assert "Sized</span>" in sized
+
+
+def test_n10_the_summary_opens_one_row_and_closes_the_one_that_was_open(tmp_path: Path) -> None:
+    steps = """
+    await visit('#/parts');
+    T.focused.splice(0);
+    await act('pp-toggle', { i: '4' });
+    const one = main(), focused = [T.focused.splice(0).pop()];
+    await act('pp-toggle', { i: '3' });
+    const two = main();
+    focused.push(T.focused.splice(0).pop());
+    await act('pp-toggle', { i: '3' });
+    focused.push(T.focused.splice(0).pop());
+    out([one, two, main(), focused]);
+    """
+    one, two, none, focused = _m165_parts(tmp_path, steps)
+
+    assert one.count('class="prow-details"') == 1
+    assert (
+        '<div class="prow-details" id="prow-d-4" role="group" aria-label="Details of Gateway">'
+    ) in one
+    assert 'id="pp-sum-4" data-action="pp-toggle" data-i="4" aria-expanded="true"' in one
+    assert 'class="prow is-open" id="prow-4"' in one
+    details = one[one.index('id="prow-d-4"') :]
+    groups = re.findall(r'<div class="pd-group" role="group" aria-label="([^"]+)">', details)
+    assert groups == ["Data", "Options", "Placement", "Link to the L2 switch", "BOM text"]
+    for control in ("p-e.4.redundant", "p-l.4.l2_ports", "p-e.4.alarm_on_branch_mcb"):
+        assert f'id="{control}"' in details, control
+    assert 'data-action="pp-edit" data-key="o.4.unit_power_w"' in details
+    assert 'id="prow-d-3"' in two
+    assert 'id="prow-d-4"' not in two
+    assert 'class="prow-details"' not in none
+    assert focused == ["pp-sum-4", "pp-sum-3", "pp-sum-3"]  # the focus stays on the button
+
+
+def test_n10_a_press_in_a_row_focuses_it_and_tab_does_not(tmp_path: Path) -> None:
+    """Q135 (3) (a): only a press (or Enter and Space on the summary) opens a row; the
+    focus moving into a field does not."""
+    steps = """
+    await visit('#/parts');
+    const row = { id: 'prow-6', dataset: { row: '6' } };
+    (T.docL.focusin || []).forEach((f) => f({ target: { id: 'p-e.6.qty', dataset: {},
+      closest: (s) => (s === '.prow[data-row]' ? row : null) } }));
+    await tick();
+    const tabbed = main().includes('class="prow-details"');
+    await press(6);
+    const pressed = main();
+    await press(6);
+    out([tabbed, pressed, main()]);
+    """
+    tabbed, pressed, again = _m165_parts(tmp_path, steps)
+
+    assert tabbed is False
+    assert 'id="prow-d-6"' in pressed
+    assert 'id="prow-d-6"' in again  # a press inside the focused row never closes it
+
+
+def test_n10_the_summary_keys_move_the_focus_and_alt_moves_the_row(tmp_path: Path) -> None:
+    steps = """
+    await visit('#/parts');
+    T.focused.splice(0);
+    for (const k of ['ArrowDown', 'ArrowUp', 'Home', 'End']) key(k, sum(4));
+    key('ArrowUp', sum(0));
+    const moves = T.focused.splice(0), opened = main().includes('class="prow-details"');
+    altKey('ArrowDown', sum(3)); await tick();
+    const calls = T.calls.splice(0);
+    await act('pp-toggle', { i: '4' });
+    T.focused.splice(0);
+    key('Escape', inDetails(4)); await tick();
+    out([moves, opened, calls, T.focused.splice(0), main().includes('id="prow-d-')]);
+    """
+    moves, opened, calls, back, still_open = _m165_parts(tmp_path, steps)
+
+    assert moves == ["pp-sum-5", "pp-sum-3", "pp-sum-0", "pp-sum-8", "pp-sum-0"]
+    assert opened is False  # the arrows open nothing
+    assert "move_equipment" in calls
+    assert back == ["pp-sum-4"]  # Esc in the details goes back to the summary
+    assert still_open is True  # and the row stays open
+
+
+def test_n10_structural_actions_are_on_while_a_value_is_unsaved(tmp_path: Path) -> None:
+    """UI 17: no "Save or discard the changes first" on the row menu, Add a device, the
+    IED schedule, the external links, accessories or Pin; Show panel layout stays off."""
+    steps = """
+    await visit('#/parts');
+    await change('p-e.4.qty', '2');
+    await act('pp-toggle', { i: '7' });
+    out(main());
+    """
+    html = _m165_parts(tmp_path, steps)
+
+    assert "Save or discard the changes first" not in html
+    assert 'id="pp-more-4" data-action="row-menu" aria-haspopup="menu" aria-expanded="false"' in (
+        html
+    )
+    assert 'data-action="pp-add" aria-haspopup="menu" aria-expanded="false">' in html
+    assert 'data-action="pp-xl-add">' in html
+    assert 'disabled title="Save your changes first."' in html  # Show panel layout
+    gateway = html[html.index('id="prow-4"') : html.index('id="prow-5"')]
+    assert '<span class="chg-dot" aria-hidden="true"></span>' in gateway
+    assert '<span class="prow-unsaved small">1 unsaved</span>' in gateway
+    assert 'class="prow-details"' not in gateway  # a draft does not open its row
+
+
+def test_n10_a_move_keeps_the_draft_on_its_row(tmp_path: Path) -> None:
+    steps = """
+    await visit('#/parts');
+    await change('p-e.4.qty', '2');
+    T.focused.splice(0);
+    await act('pp-move', { i: '3', d: '1' });
+    out([main(), toasts(), T.focused.splice(0)]);
+    """
+    html, said, focused = _m165_parts(tmp_path, steps)
+
+    assert 'id="p-e.3.qty" value="2"' in html  # the Gateway is row 3 now
+    assert 'id="p-e.4.qty" value="1"' in html
+    assert "1 unsaved change" in html  # the save bar
+    assert said == ["Moved External switch down. Your 1 unsaved change is kept.Undo"]
+    assert focused[-1] == "pp-sum-4"  # the moved row's summary
+
+
+def test_n10_a_remove_takes_its_rows_draft_and_keeps_the_others(tmp_path: Path) -> None:
+    steps = """
+    await visit('#/parts');
+    await change('p-e.4.qty', '2');
+    await change('p-e.7.qty', '3');
+    REPLIES.parts_page = REPLIES.m165_gone;
+    T.focused.splice(0);
+    await act('pp-remove', { i: '4' });
+    out([main(), toasts(), T.focused.splice(0)]);
+    """
+    html, said, focused = _m165_parts(tmp_path, steps)
+
+    assert 'id="p-e.6.qty" value="3"' in html  # the RTAC moved up one
+    assert re.findall(r'id="p-e\.\d+\.qty" value="2"', html) == []
+    assert "<b>1 unsaved change</b>" in html
+    assert said == ["Removed Gateway and its 1 unsaved change.Undo"]
+    assert focused[-1] == "pp-sum-4"  # the next row's summary
+
+
+def test_n10_discard_after_a_move_says_the_rows_stay(tmp_path: Path) -> None:
+    steps = """
+    await visit('#/parts');
+    await change('p-e.4.qty', '2');
+    await act('pp-move', { i: '3', d: '1' });
+    toasts();
+    await act('p-discard');
+    const after = toasts();
+    await change('p-e.4.qty', '2');
+    await act('p-discard');
+    out([after, toasts(), main().includes('class="savebar')]);
+    """
+    after, plain, bar = _m165_parts(tmp_path, steps)
+
+    assert after == ["Changes discarded. Rows you moved, added or removed stay as they are."]
+    assert plain == ["Changes discarded"]
+    assert bar is False
+
+
+def test_n10_a_fix_and_the_save_bar_open_the_row_their_field_is_in(tmp_path: Path) -> None:
+    """Checks' "Go to the row" lands on the L2 link of a closed row; the save bar's "needs
+    fixing" opens the row of the first refused value. A closed row with an error shows it."""
+    steps = """
+    await visit('#/parts');
+    App.fix({ file: 'C:/p/substations/gis01/substation.yaml', location: 'equipment[4].l2_ports' });
+    await tick();
+    const fixed = main();
+    await act('pp-toggle', { i: '4' });
+    await change('p-l.7.l2_ports', 'many');
+    const marked = main();
+    await act('p-first-bad');
+    out([fixed, marked, main()]);
+    """
+    fixed, marked, opened = _m165_parts(tmp_path, steps)
+
+    assert 'id="prow-d-4"' in fixed
+    assert 'id="p-l.4.l2_ports"' in fixed
+    rtac = marked[marked.index('id="prow-7"') : marked.index('id="prow-8"')]
+    assert '<div class="prow is-bad" id="prow-7"' in marked
+    assert "Link to the L2 switch: enter a number</span>" in rtac
+    assert 'id="prow-d-7"' in opened  # the field's focus is seen in Edge: node finds no dotted id
+
+
+def test_n10_import_csv_says_which_unsaved_changes_it_discards(tmp_path: Path) -> None:
+    """The one structural action that asks: it replaces the schedule's rows."""
+    page = _m141_parts_page(tmp_path)
+    page["parts"]["ieds"] = [
+        {
+            "bay": "E01",
+            "name": "P1",
+            "qty": 2,
+            "ports_text": "1x100M MM",
+            "ports": [],
+            "attachment": "dual",
+            "lands_on": "l1",
+            "notes": None,
+        }
+    ]
+    replies: dict[str, Any] = {
+        "parts_page": page,
+        "choose_file": "C:/x.csv",
+        "import_ied_csv": {
+            "file": "x.csv",
+            "rows": [],
+            "problems": [],
+            "refused": [],
+            "replaces": 1,
+            "can_import": True,
+        },
+    }
+    steps = """
+    await visit('#/parts');
+    await change('p-i.0.qty', '3');
+    await act('pp-ied-csv');
+    out(overlay());
+    """
+    scripts = ("screens-substation.js", "screens-parts.js", "drag.js", "screens-panels.js")
+    html = _m141_run(tmp_path, scripts, replies, _M157_STEPS + steps)
+
+    assert "1 unsaved change in them is discarded." in html
+
+
+def test_n10_parts_registers_its_row_keys_with_keys_and_words() -> None:
+    """The lead's M169 dialog lists a key only where its screen registers it."""
+    js = PARTS.read_text(encoding="utf-8")
+    assert (
+        "if (App.registerKeys) App.registerKeys({ id: 'parts-rows', title: 'Parts: the rows',"
+        in (js)
+    )
+    assert "route: 'parts'," in js
+    assert "App.registerKeys({ id: 'picker', title: 'The part picker', rows: [" in js
+
+
+def test_n10_the_focused_row_and_a_row_with_an_error_have_their_borders() -> None:
+    """components.md "Part row": the focused row's border is the action text colour (its 3 px
+    bar waits on Q171 and the side-stripe rule); a closed row with an error is red."""
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    assert ".prow.is-open { border-color: var(--color-action-text); }" in css
+    assert ".prow.is-bad:not(.is-open) { border-color: var(--color-danger); }" in css
+    assert ".pd-group { display: grid; grid-template-columns: 112px minmax(0, 1fr);" in css
+    ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    assert "window.App.fixTarget = () => (fixing ? fixing.focus : null);" in ui
 
 
 def test_n11_24_the_register_names_a_document_by_its_title_else_its_number(
@@ -5473,15 +6122,86 @@ def test_g11_the_buttons_read_build_a_draft_and_build_as_issued(tmp_path: Path) 
 def test_g11_a_button_that_cannot_be_used_says_why_beside_it(tmp_path: Path) -> None:
     issued = _buttons(tmp_path, "Rev 02 is already issued; change it first.", 0)
     assert issued.count(" disabled") == 1
-    assert "Rev 02 is already issued. Change the revision in the register to issue again." in (
-        issued
-    )
+    assert "Rev 02 is already issued. Start the next revision to issue again." in issued  # M170
     assert "then records Rev 02" not in issued
     blocked = _buttons(tmp_path, None, 2)
     assert blocked.count(" disabled") == 2
     # polish-v07 L1.11: the readiness banner says why; each button is described by it
     assert blocked.count(' b-readiness"') == 2
     assert "Unavailable until" not in blocked
+
+
+def test_m170_an_issued_rev_offers_start_the_next_revision_beside_the_buttons(
+    tmp_path: Path,
+) -> None:
+    """Gap-closure N15, decision D2: the draft stays the main button; the next revision is
+    a secondary button, shown only while the register's rev is issued."""
+    issued = _buttons(tmp_path, "Rev 02 is already issued.", 0)
+    assert 'class="btn btn--primary" data-action="build-run"' in issued
+    assert (
+        '<button class="btn btn--secondary" data-action="build-next-rev" '
+        'aria-describedby="b-next-does"  id="b-next-rev">Start the next revision…</button>'
+    ) in issued
+    assert (
+        '<span class="muted small" id="b-next-does">Sets a new revision and issue date on each '
+        "document of this substation.</span>"
+    ) in issued
+    assert issued.index('data-action="build-issue"') < issued.index("build-next-rev")
+    assert "build-next-rev" not in _buttons(tmp_path, None, 0)
+
+
+def _next_rev_body(tmp_path: Path, documents: list[dict[str, Any]]) -> str:
+    stubs = """const editable = (h) => h, banner = (k, t) => t;
+const input = (id, v, o = {}) => `<input id="${id}" value="${esc(v)}"${
+  o.placeholder ? ` placeholder="${o.placeholder}"` : ''}>`;
+const field = (label, control, help) => `<label>${label}</label>${control}<span>${help}</span>`;
+"""  # fmt: skip
+    d = {"documents": documents, "today": "2026-11-29"}
+    body = stubs + f"process.stdout.write(JSON.stringify(nextRevBody({json.dumps(d)})));"
+    return _verify_js(tmp_path, "  function nextRevBody(", "  ACTIONS['build-next-rev'] = ", body)  # type: ignore[no-any-return]
+
+
+def _doc(name: str, rev: str, next_rev: str | None, doc_no: str = "D-001") -> dict[str, Any]:
+    return {"key": name, "name": name, "doc_no": doc_no, "rev": rev,
+            "issue_date": "2026-10-28", "next": next_rev, "main": False}  # fmt: skip
+
+
+def test_m170_the_next_revision_dialog_lists_each_document_now_and_next(tmp_path: Path) -> None:
+    html = _next_rev_body(
+        tmp_path, [_doc("BOM sheets", "02", "03"), _doc("D-002", "00", "01", doc_no="D-002")]
+    )
+    assert '<th scope="col">Document</th><th scope="col">Rev now</th>' in html
+    assert '<th scope="col">Date now</th><th scope="col">New rev</th>' in html
+    # a titled document shows its number under the title; one without shows the number once
+    assert 'BOM sheets<div class="small muted mono">D-001</div>' in html
+    assert html.count("D-002") == 2  # its cell and the input's label
+    assert '<td class="mono">02</td><td class="mono vf-nowrap">2026-10-28</td>' in html
+    assert '<label class="sr-only" for="nr-rev-0">New revision, BOM sheets</label>' in html
+    assert '<input id="nr-rev-0" value="03">' in html
+    assert '<input id="nr-rev-1" value="01">' in html
+    assert '<label>New issue date</label><input id="nr-date" value="2026-11-29">' in html
+    assert "Written as YYYY-MM-DD. Today unless you change it;" in html
+    assert "cannot tell" not in html
+
+
+def test_m170_a_revision_no_rule_advances_is_asked_for_not_guessed(tmp_path: Path) -> None:
+    html = _next_rev_body(tmp_path, [_doc("BOM sheets", "Z", None), _doc("Heat", "00", "01")])
+    assert '<input id="nr-rev-0" value="" placeholder="Type it">' in html
+    assert (
+        "Type the new revision where it is empty: the app cannot tell what comes after Rev Z."
+        in html
+    )
+
+
+def test_m170_start_the_next_revision_writes_once_and_offers_undo() -> None:
+    verify = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
+    assert "Bridge.call('next_revision', S.project.file, S.sub)" in verify
+    assert "Bridge.call('start_next_revision', S.project.file, S.sub, revs, " in verify
+    assert "Bridge.call('restore_revisions', S.project.file, S.sub, r.before)" in verify
+    assert "toast(`Next revision started: Rev ${r.target.revision}`, 'check', () =>" in verify
+    assert ">Start the next revision</button>" in verify  # the dialog's primary action
+    # the file name follows the new rev unless the engineer typed another
+    assert "if (B.name === B.auto) B.name = t.file_name || '';" in verify
 
 
 def test_g11_an_issue_reads_rev_issued_with_the_recorded_rev(tmp_path: Path) -> None:
@@ -5889,6 +6609,179 @@ def test_an_original_lists_its_alternatives_by_tier(tmp_path: Path) -> None:
     assert [r["sub"] for r in under] == ["Low tier", "Mid tier", "High tier"] * 2
     assert rows[at]["open"] is True
     assert rows[at + 7]["depth"] == 0
+
+
+def _shipped_list_parts() -> list[dict[str, Any]]:
+    """The shipped library's parts as `library_list` sends them (plan N2), without records."""
+    from bomgen.app.library_list import list_parts
+    from bomgen.io.loader import load_library
+
+    return list_parts(load_library(REPO / "data" / "library" / "psa-devices.yaml"), {})
+
+
+def _library_list_js(call: str, parts: list[dict[str, Any]], tmp_path: Path) -> Any:
+    """Runs `call`, a JS expression, against the Devices list's search, filters and sort in
+    screens-library.js, in node, with `all` the given `library_list` parts as the page keeps
+    them (`listParts()`)."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    js = LIBRARY.read_text(encoding="utf-8")
+    helpers = js[
+        js.index('  /* "SEL SEL-2730M" reads') : js.index("  /* ---------- data from Python")
+    ]
+    rows = js[js.index("  const once = ") : js.index("  const listParts = () => listOf(LIB.list);")]
+    script = tmp_path / "library-list.js"
+    script.write_text(
+        "const esc = (s) => String(s == null ? '' : s), App = {}, S = {};\n"
+        f"{helpers}\n{rows}\n"
+        f"const LIB = {{ list: {{ parts: {json.dumps(parts)} }} }};\n"
+        "const listParts = () => listOf(LIB.list), all = listParts();\n"
+        "const ids = (list) => list.map((d) => d.id);\n"
+        "const byFilter = (f) =>\n"
+        "  ids(all.filter((d) => figuresPass(d, { ...noFigures(), ...f })));\n"
+        "const byTag = (has) => ids(all.filter((d) => d.tags.some(has)));\n"
+        f"process.stdout.write(JSON.stringify({call}), () => process.exit(0));\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    return json.loads(run.stdout)
+
+
+def _search(query: str) -> str:
+    return f"ids(all.filter((d) => App.partFind({json.dumps(query)}, d)))"
+
+
+def test_n2_the_search_needs_every_word(tmp_path: Path) -> None:
+    """components.md "Part search": "moxa 24-port" is a Moxa part with 24 ports."""
+    found = _library_list_js(_search("moxa 24-port"), _shipped_list_parts(), tmp_path)
+
+    assert found == ["SEL-2730M-EXT.MOXA-HIGH"]  # the PT-G7728, and no other Moxa part
+
+
+def test_n2_an_ordering_code_finds_its_part_and_the_row_says_code(tmp_path: Path) -> None:
+    call = (
+        "{ found: " + _search("6GK6222-6AB00") + ", spaced: " + _search("6gk6222 6ab00") + ","
+        " why: ((d) => App.partFoundBy('6GK6222-6AB00', d, [d.make, d.model, d.role]))"
+        "(all.find((d) => d.id === 'RST2228-L2')) }"
+    )
+
+    out = _library_list_js(call, _shipped_list_parts(), tmp_path)
+
+    assert "RST2228-L2" in out["found"]
+    assert out["spaced"] == out["found"]  # case, spaces and dashes are ignored
+    assert out["why"]["kind"] == "code"
+    assert out["why"]["text"].startswith("6GK6222-6AB00")
+
+
+def test_n2_the_search_ignores_spaces_dashes_and_case(tmp_path: Path) -> None:
+    found = _library_list_js(_search("rst 2228"), _shipped_list_parts(), tmp_path)
+
+    assert {"RST2228-L2", "RST2228-L1-24MM"} <= set(found)
+
+
+def test_n2_a_part_known_only_by_its_description_is_found(tmp_path: Path) -> None:
+    found = _library_list_js(_search("fiber management spool"), _shipped_list_parts(), tmp_path)
+
+    assert "FOPP-SPOOL" in found
+
+
+def test_n2_a_part_without_tags_is_found_by_its_port_count(tmp_path: Path) -> None:
+    """A part added in the app has no tags; "28-port" is read from its ports."""
+    parts = [{**p, "tags": []} for p in _shipped_list_parts()]
+
+    found = _library_list_js(_search("28-port"), parts, tmp_path)
+
+    assert "RST2228-L1-24MM" in found
+
+
+def test_n2_the_filters_read_fields_and_agree_with_the_tags(tmp_path: Path) -> None:
+    """screens.md "The filters, by group": each filter reads the part's fields, so a part with
+    no tags is filtered as a shipped one is, and the counts agree with the M101 tags."""
+    parts = _shipped_list_parts()
+    call = (
+        "({ feed: [byFilter({ feed: true }), byTag((t) => t === 'dual feed')],"
+        " cold: [byFilter({ cold: true }), byTag((t) => t === '-40 °C')],"
+        " rack: [byFilter({ rack: true }), byTag((t) => t === 'rack')],"
+        " supply: [byFilter({ supply: ['125 V DC'] }), byTag((t) => t === '125 V DC')],"
+        " ports: [byFilter({ ports: '24' }),"
+        " byTag((t) => /^\\d+-port$/.test(t) && parseInt(t) >= 24)]"
+        " })"
+    )
+
+    out = _library_list_js(call, parts, tmp_path)
+    untagged = _library_list_js(call, [{**p, "tags": []} for p in parts], tmp_path)
+
+    for name, (by_field, by_tag) in out.items():
+        assert by_field, name
+        assert by_field == by_tag, name
+        assert untagged[name][0] == by_field, name  # no tags: the same parts
+
+
+def test_n2_a_speed_and_a_medium_mean_one_port_group_with_both(tmp_path: Path) -> None:
+    call = "[byFilter({ speed: ['1G'], medium: ['MM'] }), byTag((t) => t === '1G MM')]"
+
+    by_field, by_tag = _library_list_js(call, _shipped_list_parts(), tmp_path)
+
+    assert by_field
+    assert by_field == by_tag
+
+
+def test_n2_a_chip_counts_with_itself_the_only_one_on_in_its_group(tmp_path: Path) -> None:
+    call = (
+        "(F.f.level = ['L1'], F.f.feed = true,"
+        " [withOne(filterGroup('level'), 'L2'), withOne(filterGroup('rack'), '')])"
+    )
+
+    level, rack = _library_list_js(call, [], tmp_path)
+
+    assert (level["level"], level["feed"]) == (["L2"], True)  # other groups stay on
+    assert (rack["level"], rack["rack"]) == (["L1"], True)
+
+
+def test_n2_a_sort_puts_the_parts_that_state_nothing_last_both_ways(tmp_path: Path) -> None:
+    """components.md "Sortable column heading": empty values come last in both directions,
+    ties keep the library's order, and alternatives stay under their original."""
+    call = (
+        "['asc', 'desc'].map((dir) => { F.sort = { key: 'ports', dir };"
+        " return libraryRows(all, () => true, { cmp: sorter() })"
+        ".map((r) => [r.d.id, r.d.port_total, r.depth]); })"
+    )
+
+    for rows in _library_list_js(call, _shipped_list_parts(), tmp_path):
+        totals = [t for _, t, _ in rows]
+        stated = [t for t in totals if t is not None]
+        assert totals[: len(stated)] == stated  # every part without a total after the others
+        assert stated in (sorted(stated), sorted(stated, reverse=True))
+        assert {depth for _, _, depth in rows} == {0}  # the originals; alternatives stay folded
+
+
+def test_n2_the_list_reads_its_own_reply_and_the_narrow_pane_is_its_own_view() -> None:
+    """screens.md "Widths": below a page width of 944 px the pane replaces the list, by a
+    container query on the list's own width, with Back to the list."""
+    js = LIBRARY.read_text(encoding="utf-8")
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+
+    assert "Bridge.call('library_list')" in js
+    assert ".lib-list { container-type: inline-size; container-name: liblist; }" in css
+    assert "@container liblist (max-width: 943px) {" in css
+    assert "data-action=\"lib-back\">${icon('back')}Back to the list</button>" in js
+    assert 'placeholder="Search make, model, code, or a figure such as 24-port"' in js
+    assert 'aria-label="Remove the filter ${esc(x.label)}"' in js
+    assert (
+        'aria-haspopup="dialog"${a.length ? ` aria-label="Filters, ${a.length} on"` : \'\'}' in js
+    )
+
+
+def test_n2_the_list_registers_its_keys_with_the_keys_and_words_dialog() -> None:
+    """M169: the dialog lists a key only when the screen that handles it registers it."""
+    js = LIBRARY.read_text(encoding="utf-8")
+
+    assert "if (App.registerKeys) {" in js
+    assert "App.registerKeys({ id: 'library-list', title: 'Library: the Devices list'," in js
+    assert "route: 'library', rows: [" in js
+    for key in ("['↑', '↓', 'Home', 'End']", "['←', '→']", "['Esc']"):
+        assert key in js
 
 
 def _toast_run(steps: str, tmp_path: Path) -> Any:
@@ -6351,11 +7244,11 @@ def test_n17_10_a_derived_value_shows_it_can_be_pressed() -> None:
 
 # A screen's style attributes may only go down (polish-v07 L1.22): use a class.
 _STYLE_ATTRIBUTES = {
-    "screens-device-preview.js": 7,  # sizes computed from rack units
+    "drag.js": 9,  # the rack both screens draw (plan N9): sizes computed from rack units
+    "screens-device-preview.js": 1,  # the drag ghost, sized from rack units
     "screens-libcsv.js": 24,
     "screens-libedit.js": 29,
     "screens-library.js": 61,
-    "screens-panels.js": 6,  # sizes computed from rack units
 }
 
 
@@ -6568,7 +7461,7 @@ def test_a_library_row_is_named_by_make_and_model_not_by_its_id(tmp_path: Path) 
     ]
     js = LIBRARY.read_text(encoding="utf-8")
     assert "<th>Part ID</th>" not in js
-    assert "<th>Device</th>" in js
+    assert "${sortHead('device')}" in js  # plan N2: the Device heading sorts
     assert "of: (originalOf || {})[d.part_id] || null" in js  # row() keeps the original
     assert "<dt>Part ID</dt>" in js  # the id is in the detail pane
 
@@ -6592,7 +7485,7 @@ def test_m86_every_switch_row_shows_its_sfp_rows_or_says_why_not() -> None:
     assert "pp-edit" not in sized
     assert "Pin this switch to change its SFPs" in sized
     assert "the row then keeps this switch when the IED count changes" in sized
-    assert "${dirty ? 'disabled title=\"Save or discard the changes first\"' : ''}" in sized
+    assert "Save or discard the changes first" not in sized  # plan N10: it works with a draft
     pin = js[js.index("ACTIONS['pp-pin']") :]
     assert "Bridge.call('set_equipment_part', S.project.file, S.sub, r.index, r.pin.part_id)" in pin
     # the Spare editor opens on the automatic value, as the switch-count editor does
@@ -7083,14 +7976,14 @@ def test_m135_ruling_2_the_check_marks_only_the_selected_unit(tmp_path: Path) ->
         '<svg data-icon="waist"></svg></span>'
     ) in rest
     assert "eu-flag--ok" not in rest
-    assert 'aria-label="KVM, Raritan DKX4, U 15, 1 U, at waist height"' in rest
+    assert 'aria-label="KVM, Raritan DKX4, common, U 15, 1 U, at waist height"' in rest
 
     steps = "ACTIONS['dp-sel']({ dataset: { uid: '1:kvm#1:' }, tagName: 'TR' });"
     chosen = _m139_tile(_layout_screen(page, tmp_path, steps), "1:kvm#1:")
     assert chosen.count('data-icon="check"') == 1
     assert chosen.index('data-icon="check"') < chosen.index('class="eu-name"')
     assert chosen.index('class="eu-name"') < chosen.index('data-icon="waist"')
-    assert 'aria-label="KVM, Raritan DKX4, U 15, 1 U, at waist height, selected"' in chosen
+    assert 'aria-label="KVM, Raritan DKX4, common, U 15, 1 U, at waist height, selected"' in chosen
 
 
 def test_m135_ruling_2_a_kvm_away_from_waist_height_keeps_the_warning_flag(
@@ -7119,10 +8012,10 @@ def test_m135_ruling_4_a_panel_layout_unit_is_named_by_its_row_and_its_tag_descr
     tile = _m139_tile(html, "1:l1#2:a")
     name = re.search(r'aria-label="([^"]*)"', tile)
     assert name is not None
-    assert name.group(1).startswith("L1 switch (2 of 3), Siemens RST-2228, U 29\N{EN DASH}30,")
+    assert name.group(1).startswith("L1 switch (2 of 3), Siemens RST-2228, side A, U 29 to 30,")
     assert "PSA1-L1-ESW-A12" not in name.group(1)
-    assert 'aria-describedby="dp-tag-1-l1-2-a dp-keys"' in tile
-    assert '<span class="sr-only" id="dp-tag-1-l1-2-a">PSA1-L1-ESW-A12</span>' in tile
+    assert 'aria-describedby="rack-tag-1-l1-2-a dp-keys"' in tile
+    assert '<span class="sr-only" id="rack-tag-1-l1-2-a">PSA1-L1-ESW-A12</span>' in tile
     row = html[html.index('<tr data-uid="1:l1#2:a"') :]
     assert (
         '<td class="nowrap">L1 switch (2 of 3)<span class="cell-sub mono">PSA1-L1-ESW-A12</span>'
@@ -7135,11 +8028,11 @@ def test_m135_ruling_4_a_board_unit_is_named_n_of_count_with_its_part(
 ) -> None:
     steps = "ACTIONS['pv-select-dev']({ dataset: { uid: '1:l1#2:A' } }); out(board());"
     html = _board_run(_n16_board(tmp_path, ("l1", 2)), steps, tmp_path)
-    tile = html[html.rindex("<div", 0, html.index('data-uid="1:l1#2:A"')) :]
+    tile = html[html.rindex("<button", 0, html.index('data-uid="1:l1#2:A"')) :]
     tile = tile[: tile.index(">", tile.index("aria-label"))]
-    assert (
-        'aria-label="L1 switch (2 of 3), Siemens RST-2228, side A, 2 U including a 1 U cable '
-        'manager, selected"'
+    assert (  # N9: the accessible name Panel layout gives the same unit
+        'aria-label="L1 switch (2 of 3), Siemens RST-2228, side A, U 23 to 24, 1 U and a 1 U '
+        'cable manager, selected"'
     ) in tile
 
 
@@ -7172,39 +8065,39 @@ def _m152_board_kvm(tmp_path: Path, **marks: bool) -> tuple[dict[str, Any], str]
 
 
 def _m152_tile(html: str, uid: str) -> str:
-    start = html.rindex("<div", 0, html.index(f'data-uid="{uid}"'))
-    return html[start : html.index("</div>", start)]
+    start = html.rindex("<button", 0, html.index(f'data-uid="{uid}"'))
+    return html[start : html.index("</button>", start)]
 
 
 def test_q156_the_board_marks_a_kvm_at_waist_height(tmp_path: Path) -> None:
     replies, uid = _m152_board_kvm(tmp_path, away_from_waist=False)
     tile = _m152_tile(_board_run(replies, "out(board());", tmp_path), uid)
     waist = (
-        '<span class="dev-flag" title="Bottom edge at waist height">'
-        '<svg data-icon="waist"></svg></span><span class="dev-u">1 U</span>'
+        '<span class="eu-flag eu-flag--waist" title="Bottom edge at waist height">'
+        '<svg data-icon="waist"></svg></span><span class="eu-h">1 U</span>'
     )
     assert waist in tile  # the mark, then the height, at the right
     assert 'data-icon="warn"' not in tile
     assert 'data-icon="check"' not in tile  # the check means selected, and only that
-    assert 'aria-label="KVM, SEL SEL-2488, common, 1 U, at waist height"' in tile
+    assert 'aria-label="KVM, SEL SEL-2488, common, U 32, 1 U, at waist height"' in tile
 
     steps = f"ACTIONS['pv-select-dev']({{ dataset: {{ uid: '{uid}' }} }}); out(board());"
     chosen = _m152_tile(_board_run(replies, steps, tmp_path), uid)
-    assert chosen.index('data-icon="check"') < chosen.index("<b>KVM</b>")
-    assert chosen.index("<b>KVM</b>") < chosen.index('data-icon="waist"')
-    assert 'aria-label="KVM, SEL SEL-2488, common, 1 U, at waist height, selected"' in chosen
+    assert chosen.index('data-icon="check"') < chosen.index('<span class="eu-name">KVM</span>')
+    assert chosen.index('<span class="eu-name">KVM</span>') < chosen.index('data-icon="waist"')
+    assert 'aria-label="KVM, SEL SEL-2488, common, U 32, 1 U, at waist height, selected"' in chosen
 
 
 def test_q156_the_board_flags_a_kvm_away_from_waist_height(tmp_path: Path) -> None:
     replies, uid = _m152_board_kvm(tmp_path, away_from_waist=True, pinned=True)
     tile = _m152_tile(_board_run(replies, "out(board());", tmp_path), uid)
     assert (
-        '<span class="dev-flag dev-flag--warn" title="Pinned away from waist height">'
+        '<span class="eu-flag eu-flag--warn" title="Pinned away from waist height">'
         '<svg data-icon="warn"></svg></span>'
     ) in tile
     assert 'data-icon="waist"' not in tile
     assert tile.index('data-icon="pin"') < tile.index('data-icon="warn"')
-    assert ", pinned by an override, away from waist height" in tile
+    assert ", pinned, away from waist height" in tile
 
 
 def test_q156_a_board_unit_that_is_no_kvm_has_no_waist_mark(tmp_path: Path) -> None:
@@ -7216,7 +8109,7 @@ def test_q156_a_board_unit_that_is_no_kvm_has_no_waist_mark(tmp_path: Path) -> N
 
 def test_q156_the_boards_warning_flag_is_in_the_warning_colour() -> None:
     css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
-    assert re.search(r"^\.dev-flag--warn \{ color: var\(--color-warning\); \}", css, re.M)
+    assert ".eu-flag--warn { color: var(--color-warning); }" in css  # N9: the rack's flag
 
 
 # M169: the Keys and words dialog (docs/ui/screens.md "Keys and words"; D7, the rest of N16).
