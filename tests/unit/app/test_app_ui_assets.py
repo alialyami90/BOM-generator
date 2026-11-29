@@ -9621,14 +9621,8 @@ def test_m174_tab_out_of_a_changed_editor_field_lands_on_the_next_field(tmp_path
     task (its microtasks run) and only then moves the focus. The editor redraws after the move,
     so the redraw gives the focus to the field the Tab went to, three fields in a row."""
     part = "SEL-3555-RTAC"
-    # screens-parts.js holds App.partField, which Successor on Identity draws (M184)
-    scripts = (
-        "screens-substation.js",
-        "screens-parts.js",
-        "screens-library.js",
-        "screens-libcsv.js",
-        "screens-libedit.js",
-    )
+    # picker.js holds App.partField, which Successor on Identity draws (M184)
+    scripts = ("picker.js", "screens-library.js", "screens-libcsv.js", "screens-libedit.js")
     steps = f"""
       await visit('#/library/device/{part}');
       const shown = main().includes('id="de-make"') && main().includes('id="de-model"');
