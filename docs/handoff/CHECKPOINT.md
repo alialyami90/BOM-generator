@@ -3,6 +3,20 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-11-29, fifth entry: the draft of the check messages is up (Lead)
+
+- **Base:** main after #533.
+- **Merged since the last entry:** #532 (the after-release notes) and #533, which fixes it: #532
+  wrote the library's version into the README, `test_packaging` forbids that, and a docs-only PR
+  skips the tests. v0.7.0 was built from the commit before, where the whole suite passed.
+- **Open:** draft #534 (M162, ADR 0045 Proposed), waiting for Ali (Q175).
+- **Main after #533:** `tests/unit/test_packaging.py` 25 passed. The whole suite ran on #534's
+  branch, which holds main: 5205 passed and that one README failure, before #533 was merged in;
+  after it, lint and types clean and the golden, engine, app and packaging tests 1949 passed.
+- **Seen in Edge:** #534's Checks rows on the example, default view and Passed.
+- **Running:** no agent. **Next numbers:** ADR 0046, Q176, M163.
+- **Next:** NEXT.md "Start here": everything left waits for Ali.
+
 ## 2026-11-29, fourth entry: v0.7.0 released (Lead)
 
 - **Base:** main at `f8af61b`, tag `v0.7.0`.
