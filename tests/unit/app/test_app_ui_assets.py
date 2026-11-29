@@ -2830,16 +2830,22 @@ def test_l1_7_a_refused_ghost_on_panel_layout_says_why() -> None:
 _N16_KBD = '<kbd class="kbd">{}</kbd>'.format
 _N16_UP, _N16_DOWN = "\N{UPWARDS ARROW}", "\N{DOWNWARDS ARROW}"
 _N16_LEFT, _N16_RIGHT = "\N{LEFTWARDS ARROW}", "\N{RIGHTWARDS ARROW}"
-# N9 (M164): one key map, so one keys line on both screens, each with its own id
+# N9 (M164): one key map, so one keys line on both screens, each with its own id; M177
+# (Q186 (1) (a)): the line is the racks' block of the Keys and words dialog, row by row
 _N16_RACK_KEYS = (
     '<p class="board-keys" id="{}">Keys: '
-    f"{_N16_KBD('Enter')} or {_N16_KBD('Space')} selects a unit or clears the selection. "
-    f"{_N16_KBD('Alt+' + _N16_UP)} or {_N16_KBD('Alt+' + _N16_DOWN)} moves it up or down one "
-    f"place in its panel, {_N16_KBD('Alt+' + _N16_LEFT)} or {_N16_KBD('Alt+' + _N16_RIGHT)} to "
-    "the panel or pair before or after; a move pins it. "
-    f"{_N16_KBD('P')} pins it where it is, {_N16_KBD('U')} unpins it, {_N16_KBD('O')} opens its "
-    f"row on Parts. {_N16_KBD('Delete')} deletes it from the BOM. {_N16_KBD('Ctrl+Z')} undoes. "
-    f"{_N16_KBD('Esc')} cancels a drag or clears the selection.</p>"
+    f"{_N16_KBD('Tab')} and {_N16_KBD('Shift+Tab')} to visit the units, panel by panel, left "
+    f"to right. {_N16_KBD('Enter')} or {_N16_KBD('Space')} to select the unit, or clear the "
+    "selection. The bar above the racks names it. "
+    f"{_N16_KBD('Alt+' + _N16_UP)} or {_N16_KBD('Alt+' + _N16_DOWN)} to move it up or down one "
+    "place in its panel, and pin it. "
+    f"{_N16_KBD('Alt+' + _N16_LEFT)} or {_N16_KBD('Alt+' + _N16_RIGHT)} to move it to the panel "
+    "before or after, and pin it. A pair moves to the pair before or after. "
+    f"{_N16_KBD('P')} to pin it where it is. {_N16_KBD('U')} to unpin it: the layout places it "
+    f"again. {_N16_KBD('O')} to open its row on Parts. {_N16_KBD('Delete')} to delete it from "
+    "the BOM (a pair goes together). A message tells you and offers Undo. "
+    f"{_N16_KBD('Ctrl+Z')} to undo the last pin, unpin, move or delete. One history for both "
+    f"screens. {_N16_KBD('Esc')} to cancel a drag. Otherwise clear the selection.</p>"
 )
 _N16_BOARD_KEYS = _N16_RACK_KEYS.format("pv-keys")
 _N16_LAYOUT_KEYS = _N16_RACK_KEYS.format("dp-keys")
@@ -3277,15 +3283,22 @@ def test_n9_with_nothing_selected_the_bar_is_the_one_hint(tmp_path: Path) -> Non
 def test_n9_the_racks_keys_join_the_apps_keys_and_words_and_leave_the_question_mark() -> None:
     """M169 builds the dialog that ? opens; the racks register their block when it is there."""
     rack = (UI_DIR / "drag.js").read_text(encoding="utf-8")
-    assert "if (App.registerKeys) {" in rack
-    assert (
-        "App.registerKeys({ id: 'racks', title: 'Panels and Panel layout: the racks', route:"
-        in rack
-    )
+    assert "const KEYS = { id: 'racks', title: 'Panels and Panel layout: the racks', route:" in rack
+    assert "if (App.registerKeys) App.registerKeys(KEYS);" in rack
     assert "route: ['panels', 'device-preview']" in rack
     assert "'?'" not in rack
     for screen in ("screens-panels.js", "screens-device-preview.js"):
         assert "'?'" not in (UI_DIR / screen).read_text(encoding="utf-8")
+
+
+def test_m177_the_keys_line_is_built_from_the_registered_block_so_a_key_is_written_once() -> None:
+    """Q186 (1) (a): the "Keys:" line above both racks reads the rows the racks register for
+    the Keys and words dialog, so the two cannot drift."""
+    rack = (UI_DIR / "drag.js").read_text(encoding="utf-8")
+    line = rack[rack.index("const keysLine") :]
+    line = line[: line.index("\n")]
+    assert "KEYS.rows.map(" in line
+    assert "kbd('" not in line  # no key of its own
 
 
 def test_n9_one_rack_on_both_screens_with_blocks_from_the_engine(tmp_path: Path) -> None:

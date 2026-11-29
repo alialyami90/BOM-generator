@@ -59,7 +59,7 @@
   const upper = (side) => (side ? String(side).toUpperCase() : '');
   const lower = (side) => (side ? String(side).toLowerCase() : null);
   const sentence = (t) => { const x = String(t).replace(/^./, (m) => m.toUpperCase()); return /[.!?]$/.test(x) ? x : x + '.'; };
-  const kbd = (k) => `<kbd class="kbd">${k}</kbd>`;
+  const kbd = (k) => `<kbd class="kbd">${esc(k)}</kbd>`;
   const R = { screens: [], busy: false, hist: { key: '', list: [] }, steps: null, seen: {} };
   const key = () => `${S.project && S.project.file}#${S.sub}`;
   const history = () => { if (R.hist.key !== key()) R.hist = { key: key(), list: [] }; return R.hist.list; };
@@ -135,7 +135,8 @@
 
   /* ---------- the selection bar above the racks, and the keys line beside it ---------- */
   const HELP = 'Blank plates are the gaps under a device that has no cable manager below it. They are not in the BOM. A switch, firewall or patch panel counts with its 1 U cable manager.';
-  const keysLine = (id) => `<p class="board-keys" id="${id}">Keys: ${kbd('Enter')} or ${kbd('Space')} selects a unit or clears the selection. ${kbd('Alt+↑')} or ${kbd('Alt+↓')} moves it up or down one place in its panel, ${kbd('Alt+←')} or ${kbd('Alt+→')} to the panel or pair before or after; a move pins it. ${kbd('P')} pins it where it is, ${kbd('U')} unpins it, ${kbd('O')} opens its row on Parts. ${kbd('Delete')} deletes it from the BOM. ${kbd('Ctrl+Z')} undoes. ${kbd('Esc')} cancels a drag or clears the selection.</p>`;
+  /* The "Keys:" line is the racks' block of the Keys and words dialog (KEYS, below), row by row, so a key is written once (Q186 (1) (a)). */
+  const keysLine = (id) => `<p class="board-keys" id="${id}">Keys: ${KEYS.rows.map((r) => `${r.keys.map(kbd).join(r.join === 'or' ? ' or ' : ' and ')} to ${esc(r.does.replace(/^./, (m) => m.toLowerCase()))}`).join(' ')}</p>`;
   const btn = (act, ic, text, keys, tip, more = '') => `<button class="btn btn--ghost btn--sm" data-action="${act}"${more} aria-keyshortcuts="${keys}" title="${tip}">${icon(ic)}${text}</button>`;
   function bar(sc, end = '') {
     const d = sc.data(), hit = sc.sel() && sc.find(sc.sel()), can = sc.editable();
@@ -336,20 +337,19 @@
     const verb = plain && { p: 'pin', u: 'unpin', o: 'open', Delete: 'delete' }[k];
     if (verb) { e.preventDefault(); act[verb](sc, hit); }
   });
-  /* The app's Keys and words dialog (M169) lists this block when it is there. */
-  if (App.registerKeys) {
-    App.registerKeys({ id: 'racks', title: 'Panels and Panel layout: the racks', route: ['panels', 'device-preview'], rows: [
-      { keys: ['Tab', 'Shift+Tab'], does: 'Visit the units, panel by panel, left to right.' },
-      { keys: ['Enter', 'Space'], join: 'or', does: 'Select the unit, or clear the selection. The bar above the racks names it.' },
-      { keys: ['Alt+↑', 'Alt+↓'], join: 'or', does: 'Move it up or down one place in its panel, and pin it.' },
-      { keys: ['Alt+←', 'Alt+→'], join: 'or', does: 'Move it to the panel before or after, and pin it. A pair moves to the pair before or after.' },
-      { keys: ['P'], does: 'Pin it where it is.' },
-      { keys: ['U'], does: 'Unpin it: the layout places it again.' },
-      { keys: ['O'], does: 'Open its row on Parts.' },
-      { keys: ['Delete'], does: 'Delete it from the BOM (a pair goes together). A message tells you and offers Undo.' },
-      { keys: ['Ctrl+Z'], does: 'Undo the last pin, unpin, move or delete. One history for both screens.' },
-      { keys: ['Esc'], does: 'Cancel a drag. Otherwise clear the selection.' }] });
-  }
+  /* The app's Keys and words dialog (M169) lists this block when it is there; the keys line above the racks is built from it. */
+  const KEYS = { id: 'racks', title: 'Panels and Panel layout: the racks', route: ['panels', 'device-preview'], rows: [
+    { keys: ['Tab', 'Shift+Tab'], does: 'Visit the units, panel by panel, left to right.' },
+    { keys: ['Enter', 'Space'], join: 'or', does: 'Select the unit, or clear the selection. The bar above the racks names it.' },
+    { keys: ['Alt+↑', 'Alt+↓'], join: 'or', does: 'Move it up or down one place in its panel, and pin it.' },
+    { keys: ['Alt+←', 'Alt+→'], join: 'or', does: 'Move it to the panel before or after, and pin it. A pair moves to the pair before or after.' },
+    { keys: ['P'], does: 'Pin it where it is.' },
+    { keys: ['U'], does: 'Unpin it: the layout places it again.' },
+    { keys: ['O'], does: 'Open its row on Parts.' },
+    { keys: ['Delete'], does: 'Delete it from the BOM (a pair goes together). A message tells you and offers Undo.' },
+    { keys: ['Ctrl+Z'], does: 'Undo the last pin, unpin, move or delete. One history for both screens.' },
+    { keys: ['Esc'], does: 'Cancel a drag. Otherwise clear the selection.' }] };
+  if (App.registerKeys) App.registerKeys(KEYS);
 
   App.rack = {
     PX, draw, bar, keysLine, refusal, partner, learn, describe, unitName, named, part, moveOf, others, places, pairPanels, sideFits, write, pin, undo, history,
