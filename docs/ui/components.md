@@ -192,8 +192,8 @@ and next to a unit, left-aligned elsewhere), with a unit suffix (an attached
 
 ### Select
 Native `<select>` styled like the text input with a chevron; same states. Used
-for short fixed lists. A list of library parts, long or short, is never a select: it uses the part picker (N19, proposed;
-the device picker until it is approved).
+for short fixed lists. A list of library parts, long or short, is never a select: it uses the part picker (N19, built on Parts in M168; the
+screens that still hold a select of parts are listed under "Part picker" below and are being moved onto it).
 
 **The first option of a select (design ruling for N17, M135, 2026-11-28).** A select whose first option stands for "no choice here,
 use the fallback" says where the fallback comes from, then the value, **with a colon**: "Default: Fans", "Shared: Network
@@ -222,9 +222,9 @@ dot). Label is part of the target. Group labels use a `label` element above.
 34 × 18 px track, 14 px thumb. For settings that apply immediately or are
 simple on/off options. Always has a text label to its right; `role` is checkbox.
 
-### Device picker (combobox)
-*Plan N19 proposes to replace this with the **Part picker** below, for every screen. Until Ali approves it, this section
-describes what is built.* Opens from a part cell (built on the Parts page). A popover with a search input (`role="combobox"`),
+### Device picker (combobox; replaced by the Part picker, M168)
+*Replaced on Parts by the **Part picker** below (M168, #548); no screen draws this one any more and its style rules are gone. The section stays as the record of what
+the Part picker changed (its last paragraph, "What changes from the built Device picker", says what).* Opened from a part cell on the Parts page. A popover with a search input (`role="combobox"`),
 a listbox of up to 8 matches, and a hint line ("Showing 8 of 20. Type to narrow the list. From
 psa-devices 1.20.0. ↑ ↓ to move, Enter to pick, Esc to close."). Keyboard: type to filter, ↑ ↓ to
 move, Enter to pick, Esc to close and return focus. Source is always the active library version,
@@ -263,11 +263,23 @@ the voltage text shows always; the picker compares nothing, it shows `supply_not
   uses a plain select with the same option text; every other row uses the picker. The *Add a device*
   dialog is a select of the category's own list, without Search all parts.
 
-### Part picker (plan N19, proposed)
+### Part picker (plan N19; built on Parts in M168)
 
-**Proposed, not approved.** Ali has not seen it; nothing is built from it until he has. It replaces the Device picker
-above and the eight other ways the app picks a part today (`screens.md` "Part picking everywhere"). Prototype:
-**Prototype states ▸ Part picker and where used**, and every part field on Parts and in *Add a hand-written panel*.
+**Built as designed (Ali, "Build all as designed", 2026-11-29; #548, M168, in `screens-parts.js`)** for every part field on the Parts page: a row's part, the set-up card's rows, an SFP choice, an accessory and the *Add a device*
+dialog. The API answers what a row offers and why it leaves a part out (`parts.py` `offer_refusal`, `picker_option`, the `part_picker` endpoint); the picker shows it. It replaces the Device picker above. **The other screens have not adopted it yet**
+(M176 to M178 are doing so): see "Where it is used" below. Where the build departs from the text that follows, the sentence says so, and `screens.md` "Departures in the built app" lists them. Prototype: **Prototype states ▸ Part picker and where used**
+(unchanged), and every part field on Parts and in *Add a hand-written panel*.
+
+**The departures, each from the built answer.**
+
+| Where | Designed | Built |
+| --- | --- | --- |
+| Chips | One row of five chips, then a dashed "3 more filters" chip | The row wraps (five chips and the "N more filters" chip do not fit 480 px on one line); the "N more filters" chip turns into "Fewer filters" |
+| The temperature chip | "-40 °C" | **"Rated to −40 °C"** (the API's label for the tag "-40 °C", with the true minus sign) |
+| A part with no make or model | Its id | Named by its **description** with the make or model after it, as the Library names it (`shortName`; Q84) |
+| The supply mark | Shown when the engine says the part's supply differs from the station's (`supply_note`) | The API compares the listed part's supply with **the supply of the row's saved part** (`supply_marks`; Q136 (3) (a)): a row with no saved part, or a part with no supply, gets no mark. A pick not yet saved does not change what the marks compare with |
+| *Add a device* | The dialog's part field, first required field, the picker open with the dialog | As designed, **and the field starts empty** (it used to start on the first part of the list, so *Add* worked at once). *Add* on an empty field says "Pick a part from the library." and the focus goes back to the field |
+| First option of a set-up card row | "The sizing picks the switch" on the sized L1 row | As designed; **a row that holds a part also gets "No part"** ("Leave this device out. Its row is not saved.") so the select's old empty choice is not lost |
 
 One component in two pieces: the **part field**, which holds a part, and the **popover** it opens. An add flow does not get
 a different picker: its dialog has a part field like any other field.
@@ -285,7 +297,7 @@ radius and shadow, rising 8 px over 240 ms. Top to bottom:
 | Region | What it holds |
 | --- | --- |
 | Search | A search input, `role="combobox"`, 32 px, placeholder "Search make, model, code, or a figure such as 24-port" |
-| Filter chips | At most one row: five chips, then a dashed "3 more filters" chip. Absent when no tag would narrow the list |
+| Filter chips | Five chips, then a dashed "3 more filters" chip (**built: the row wraps** rather than staying on one line, and the dashed chip turns into "Fewer filters"). Absent when no tag would narrow the list |
 | Rule line | `surfaceSunken`, 12 px: what the row offers and how many ("L2 switches, and the alternatives of the row's part · 5 parts"; "of 5" when a search or chip narrows it) |
 | List | `role="listbox"`, scrolls inside the popover, at least 120 px high. Every offered part is in it: no "Showing 8 of 20" cut-off |
 | Foot | `surfaceSunken`, 12 px: the library and its version at the left, "↑ ↓ move · Enter picks · Esc closes" at the right |
@@ -301,7 +313,7 @@ them and nothing else the row shows ("Part ID RST2228-L2", "Code 6GK6222-6AB00")
 | Mark | Kind | When |
 | --- | --- | --- |
 | Not on the list | `warn` | the project's vendor list does not allow the make (the part is still offered, listed after those that are on it) |
-| 24 V DC supply | `warn` | the engine says the part's supply differs from the station's (G14); the sentence is the API's `supply_note`, shown only then |
+| 24 V DC supply | `warn` | the part's supply differs from the supply of the row's saved part (**built**: the API compares them, `supply_marks`; the design said the station's, `supply_note`); the words are the API's, "<voltage> supply", shown only then |
 | Assumed power, Assumed inrush, Assumed ports, Assumed mounting, or Assumed figures | `warn` | a sized figure rests on an `assumed` source (ADR 0037); one figure names itself, several say "Assumed figures" and the tooltip lists them. The Library list says "Assumed" alone (`Assumed mark`) |
 | Draft, Reviewed | `warn`, `info` | the part's state; a released part shows nothing |
 | Obsolete | `bad` | the part's state; its reason line names the successor |
@@ -313,7 +325,7 @@ Plan L9 later makes them one; N19 only stops the one hiding the other.
 
 **Search.** Every word typed must match somewhere in the part's make, model, ordering code, part id, **description**, role or tags (so "moxa 24-port"
 works). Matching ignores case, spaces, dashes and dots, so "rst2228" finds "RST-2228" and "-40" finds "-40 °C". The list keeps the order the API gave: the current part first,
-then the parts on the vendor list, then the rest by make and model. **Plan M140 (proposed) amends this paragraph:** the description, with each `{placeholder}` removed, is searched (it was left out
+then the parts on the vendor list, then the rest by make and model. **Plan M140 (built, M166 and M168) amended this paragraph:** the description, with each `{placeholder}` removed, is searched (it was left out
 because it is a template, "LAN-{lan} Industrial Ethernet switch"), and the search is the one function the Library shares ("Part search" below).
 
 **Tags and chips.** The tags are the library's (M101): category and level, ports by speed and medium, the port count, supply, dual
@@ -326,9 +338,9 @@ classification and the UI decides nothing.
 | Level | "L1 switch", "L2 switch" | only when the list spans levels |
 | Ports | "1G SFP", "10G SFP", "100M MM", "1G RJ45", "1G MM" | yes |
 | Port count | "24-port" | no: it has too many values; typing "24-port" finds it |
-| Supply | "125 V DC", "24 V DC", "230 V AC", "Dual supply" (M140: "Dual feed" is its own yes-or-no chip, as in the Library) | yes |
-| Temperature | "-40 °C" | yes |
-| Mounting | "Rack" | yes |
+| Supply | "125 V DC", "24 V DC", "230 V AC" (**built:** "Dual feed" is its own yes-or-no chip, as in the Library, M140-10) | yes |
+| Temperature | the tag "-40 °C", **drawn as "Rated to −40 °C"** (built) | yes |
+| Mounting | "Rack", **drawn as "Rack-mount"** (built, M140-10) | yes |
 
 A chip is a toggle (`aria-pressed`) with the number of listed parts that carry its tag. It is drawn when some, not all, of the listed parts carry it,
 or while it is pressed, so a chip that cannot narrow the list never appears. Inside a group the chips add (1G SFP or 100M MM); across groups they narrow
@@ -356,8 +368,8 @@ A list that offers every part (Spares, Loose material, a new library device's "S
 | State | What the popover shows |
 | --- | --- |
 | Reading | "Reading the parts…" in the list, `aria-busy`; the search is usable |
-| Nothing in the category | "The library has no KVM parts yet. Add one in the Library." No search, no chips. A row of that category is disabled where it is added, with the same sentence (built today) |
-| No library installed | "No library is installed. Import one in Library › Import update." |
+| Nothing in the category | **Built as a line on the row, not in the popover** (the field is not drawn, so nothing opens): "The library has no KVM parts yet." (the design added "Add one in the Library."). A category with no part is disabled in *Add a device* with the same words |
+| No library installed | "No library is installed. Import one in Library › Import update." **Not built in the picker** (the top bar's library chip and the Library say it; whether Parts and the picker should too is not checked here) |
 | No match | "No part matches "xyz"." and one recovery: *Show them* (parts not offered match), *Clear the filters* (chips are on), or "Check the spelling, or search by make, model, ordering code or a figure such as 24-port or 125 V DC. If the library lacks the part, add it in the Library first." |
 | Could not read | The failure block in small form: "The parts could not be read." and *Try again* |
 
@@ -381,9 +393,26 @@ sits in colour or in a tooltip only. The count is a `status`. With reduced motio
 parts* becomes the group with reasons; the data-quality badge shows only when it is not confirmed, and the model's assumed figures and a part's state
 show for the first time; the sub-line's supply voltage stays; search and chips are new; the picker opens inside dialogs.
 
+**Where it is used** (read from the code at v0.8.0, `origin/main` `92f2699`; the rows are those of `screens.md` "Part picking everywhere").
+
+| # | Where | State |
+| --- | --- | --- |
+| 1 | Parts, the part of every row, and the set-up card's rows | **Built** (M168) |
+| 2 | Parts › *Add a device* | **Built** (M168), the field starts empty |
+| 3 | Parts › the SFP choices and the accessory | **Built** (M168) |
+| 4 | Panel editor › *Add device* on a hand-written panel | Not yet: a select grouped by category (`ph-add-part`) |
+| 5 | Panels › *Add hand-written panel…* › First device | Not yet: a select grouped by category (`ap-part`) |
+| 6 | Loose material › *Add from library…* | Not yet: a search box over a radio list (`lm-part`) |
+| 7 | Spares › *Add item…* › Library part | Not yet: a select (`sa-part`) |
+| 8 | Library › *Add device…* › Start from | Not yet: a select (`ad-from`) |
+| 9 | Library › Device editor › Parts it brings and Successor; Catalogues › Housekeeping | Not yet: text inputs with a datalist of ids; a select |
+| 10 | Library › Alternatives and *Use this instead* | Stays as designed (the same row in a list, not a part field) |
+
+Rows 4 to 9 are being moved onto it in M176 to M178, each with one call to `App.partField` (its comment in `screens-parts.js` lists the settings) and `App.openPartPicker`; `App.allParts` loads every library part for a field that offers any.
+
 ### Part search (plans N2 and N19, M140: one behaviour)
 
-**The Library's side is built (M166, plan N2); the picker's side is still proposed (plan N19, not approved).** Workflow finding 13: a part cannot be found by what it does. The Library's search box and the part picker's search box are **one function, written once** (`App.partFind(query, part)`), so a word that finds a part in one finds it in the other. The function lives in `screens-library.js`, where the Library list calls it; the picker will call the same one when it is built. The picker's own search paragraph above says what it matched on; this section is the rule.
+**Built on both sides (the Library's M166, plan N2; the picker's M168, plan N19).** Workflow finding 13: a part cannot be found by what it does. The Library's search box and the part picker's search box are **one function, written once** (`App.partFind(query, part)`), so a word that finds a part in one finds it in the other. The function lives in `screens-library.js`, where the Library list calls it; the picker on Parts calls the same one (`find` in `screens-parts.js`). The picker's own search paragraph above says what it matched on; this section is the rule.
 
 | Rule | Behaviour |
 | --- | --- |
@@ -398,7 +427,7 @@ show for the first time; the sub-line's supply voltage stays; search and chips a
 
 **What differs, on purpose.** The picker keeps the API's order (the row's part first, then the vendor list) and shows the reasons a part is not offered; the Library keeps the library's order or the sort and folds alternatives
 under their original, opening one that only an alternative matched. The picker's chips are tags in groups; the Library's filters read the same facts from fields, so the two agree wherever a part has tags, and the Library is right for a part
-that has none. **Two words change in the picker's chip table** (question M140-10): "Dual supply" becomes the single chip "Dual feed", and "Rack" becomes "Rack-mount", each its own yes-or-no chip across groups, because the tags read
+that has none. **Two words changed in the picker's chip table** (question M140-10, built): "Dual supply" becomes the single chip "Dual feed", and "Rack" becomes "Rack-mount", each its own yes-or-no chip across groups, because the tags read
 "dual feed" and "rack" and a "Dual supply" chip inside the Supply group would mean "125 V DC or dual".
 
 **Tests (`library-parts`, `parts-network`):** both screens call the one function; "moxa 24-port" finds the one Moxa part with 24 ports in 1.28.0 (SEL-2730M-EXT.MOXA-HIGH, the PT-G7728) and no other Moxa part; "6GK6222-6AB00" finds by code and the row says "Code"; "rst 2228" finds "RST-2228"; a part with
@@ -723,9 +752,9 @@ keeps its normal fill and border, so an error state still reads.
 Marks a value the app filled in and the engineer has not confirmed. A `warn` badge (20 px, 12 px medium
 text, 12 px `warn` icon) reading **Assumed**; it is the same badge as "Assumed date", "Assumed power" and
 "Assumed inrush". It sits at the right end of the field's label row, so the control keeps its normal
-fill and border and an error state still reads. It never changes the control. **Proposed until #544 (M163, a draft that waits for ADR 0046) merges. As built there: the badge and the *Confirm* button sit
-beside the field's `<label>`, not inside it** (inside, a screen reader read them as part of the field's name), and the badge **describes the field** (`aria-describedby`: "DC supply voltage, V", described by "Assumed"). Still to build elsewhere (#544 records them): the
-"Confirm the design basis" step of the Parts setup card and the clause on Build's issue line.
+fill and border and an error state still reads. It never changes the control. **Built (#544, M163; ADR 0046 accepted by Ali, 2026-11-29), with one departure: the badge and the *Confirm* button sit
+beside the field's `<label>`, not inside it** (inside, a screen reader read them as part of the field's name; `App.assumedRow` in `screens-projects.js` draws it for the dialog and for Settings), still at the right end of the label row, and the badge **describes the field**
+(`aria-describedby`: "DC supply voltage, V", described by "Assumed"). **Still to build elsewhere** (#544 records them): the "Confirm the design basis" step of the Parts setup card (M176) and the clause on Build's issue line.
 
 | Place | Behaviour |
 | --- | --- |
@@ -737,8 +766,9 @@ beside the field's `<label>`, not inside it** (inside, a screen reader read them
 It is never yellow (the revised-cell yellow is for the workbook) and never a seventh check state
 (`states.md` section 2).
 
-**On a library part (plan N19, proposed; the Library list's Data column is built, M166).** The same badge names the sized figure that rests on an `assumed` source (ADR 0037):
-"Assumed power", "Assumed inrush", "Assumed ports", "Assumed mounting", and "Assumed figures" when several (the tooltip lists them). It shows
+**On a library part (plan N19, built: the Library list's Data column in M166, the picker and the detail pane in M168).** The same badge names the sized figure that rests on an `assumed` source (ADR 0037):
+"Assumed power", "Assumed inrush", "Assumed ports", "Assumed mounting", and "Assumed figures" when several (the tooltip lists them). **The picker's names are "Assumed power", "Assumed inrush", "Assumed ports", "Assumed mounting" and "Assumed input voltage"
+(`_ASSUMED` in `parts.py`; the highest input voltage can carry a source too).** It shows
 in the part picker, and as "Assumed" on the figure's own row in the detail pane. In the Library list's Data column, beside the data-quality badge, it is the short word
 "Assumed" with the figures in its tooltip: the column is narrow, and at 1280 px the longer words squeezed the Supply column onto two lines (measured in the prototype).
 
@@ -804,11 +834,13 @@ Any input that overrides an engine rule (main MCB, HWIO points, terminal
 quantities) shows a warning-coloured help line saying what it overrides and how
 to return to the rule, and appears as a warning in Checks.
 
-### Figures the engine uses (plan N19, proposed)
+### Figures the engine uses (plan N19; built, M168)
 
-**Proposed, not approved.** The first section of the Library detail pane's Overview: every figure the engine sizes with, and
+**Built as designed (Ali, 2026-11-29; #550, in `screens-library.js` `figuresBlock`, the figures from `library_detail.py` `part_figures`, one call per selected part, `library_part_figures`).** The first section of the Library detail pane's Overview: every figure the engine sizes with, and
 beside each where it came from, so the engineer judging a part does not open *Edit device* to see them. Prototype: **Prototype
-states ▸ Part picker and where used ▸ Library: figures and sources**.
+states ▸ Part picker and where used ▸ Library: figures and sources**. **One departure:** "Not given" is written for **every powered part** (one not left out of the power total) on its
+input range, inrush and mounting when it lacks them, where the design said "when the API says the part's category needs it". On psa-devices 1.31.0 that is mostly the inrush of a switch or firewall; a fan, a lamp or a relay with no input range also reads "Not given" there. The words of the built rows are in the
+table: "Input range" reads "88 to 300 V", "88 V or more" or "up to 300 V"; "Inrush" reads "3 A for 10 ms"; "Rated power" reads "77 W, continuous" (the load type in lower case).
 
 A list (`role="list"`, labelled "Figures the engine uses, with their sources"), one hairline-separated row per figure, in this order, each
 only when the part gives the figure or the API says the part's category needs it:
@@ -839,20 +871,22 @@ figures have no source."). The device-database record's own sources (the Datashe
 
 **Numbers come from the library.** The pane formats; it computes nothing. It shows the active version's figures, and says so; edits waiting in the pending set show in *Edit device*.
 
-### Where used (plan N19, proposed)
+### Where used (plan N19; built, M168)
 
-**Proposed, not approved.** A section of the Library detail pane's Overview, after the figures: which projects and substations use the part. It is a section, not a fourth tab: the pane is 400 px,
+**Built as designed (Ali, 2026-11-29; #550, `screens-library.js` `usedSection`, one call per visit, `library_part_usage`, in `library_detail.py`).** **Departures:** *Where used* also lists the places an **SFP choice** and a **Spares extra** use the part ("Parts: L1 switch, SFP" and "Spares: 1 item" are among the link words, beside "Parts: L1 switch",
+"WS Console, hand-written: 1 device" and "Loose material: 1 item"); a link to a Parts row scrolls to the row but **leaves the focus on the page heading** (being fixed in M176); and Library health's "obsolete and still used" still reads its **older scan** (being moved onto this one in M178). The
+scan runs off the page thread, takes about 44 ms on 3 projects and about 1.1 s on 40 the first time, and never fails the pane: a project or substation whose files do not load is listed with the reason and counted in "N could not be read". A section of the Library detail pane's Overview, after the figures: which projects and substations use the part. It is a section, not a fourth tab: the pane is 400 px,
 four tabs measured 338 px in the 330 px inside it (`getBoundingClientRect`, prototype at 1440 px), with the count still to add. Prototype: **Prototype states ▸ Part picker and where used ▸ Library: where used**.
 
 - **Closed:** a heading, one line, and *Show where*: "Used in **3 substations** of 2 projects." / "No project uses this part directly." (the part is brought by another) / "No project on this PC uses this part."
-  While the scan runs the line reads "Reading 5 substations in 3 projects…" (`aria-busy`). The scan covers the projects Home lists; the app reads it once for every part, not once per selected row, and again after a project saves.
+  While the scan runs the line reads "Reading 5 substations in 3 projects…" (`aria-busy`). The scan covers the projects Home lists; the app reads it once for every part, not once per selected row, and **again on each visit to the Library** (built: leaving the Library drops it, so a project saved meanwhile is counted).
 - **Open** (`aria-expanded`, the list `aria-controls`): one group per project, headed by its name with its folder under it in muted 12 px, and "built with psa-devices 1.3.2" when its library is not the active one. Under it, each substation that uses the part: its name, an
   *Open* ghost button at the right, and one link per place it is used, in words: "Parts: L1 switch", "WS Console, hand-written: 1 device", "Loose material: 1 item". A substation the app could not read is named with its reason ("Its files have 2 errors, so its rows were not read. Open Checks there.") and no link.
   After the projects, **Brought by other parts**: the parts whose child or loose parts include this one, by make and model with "comes with it", each selecting that part in the table.
 - **A click** opens that project and substation at that place: *Open* and a link close the Library and go to the screen the use is on (Parts with the row's part field focused, the panel editor's Devices tab, Loose material). If another project is open the app switches to it, after the usual
   "Save your changes?" dialog when it has unsaved changes. The Library remembers its part and opens on it again from the rail. The Library never edits another project: replacing a part in a project goes through that project's Parts page, as *Use this instead* does.
 - **The foot** says what was counted: "Counts the 3 projects Home lists, 5 substations; 1 could not be read. A project in a folder the app has not listed is not counted. Nothing here changes a project."
-- Health's "Obsolete and still used" reads the same scan, so it stops missing a part on a hand-written panel, in loose material or as a child.
+- Health's "Obsolete and still used" is meant to read the same scan, so it stops missing a part on a hand-written panel, in loose material or as a child. **Built: it still reads its older scan** (M178 moves it).
 
 ### Rack (plan N9, M127; built in M164: one component for the Panels board and Panel layout)
 **Built as designed (Ali, 2026-11-29; `App.rack` in `drag.js`).** The departures are listed under "Departures in the built app" in
@@ -866,7 +900,7 @@ this section, **this section wins**. What each screen did before is in the table
 
 **Anatomy**, top to bottom, in a bordered box (`surface`, 4 px radius, 12 px padding, **232 px wide** on both
 screens, 8 px between the two racks of a pair and 20 px between pairs on the board, 24 px between racks on Panel
-layout (**built: 24 px, `space.5`, between pairs on the board as well**); 1 U is 18 px on both, so 32 U are 576 px):
+layout (**built: 24 px, `space.5`, between pairs on the board as well**; **as the stylesheet has it today:** `.board` 24 px between pairs, `.pair-cols` 8 px between the two racks of a pair, `.elev-strip` 24 px on Panel layout. This is the stylesheet's value, not a measurement of the drawn racks: M177 is measuring the gap with `getBoundingClientRect` and reports it; this line is corrected then if it differs); 1 U is 18 px on both, so 32 U are 576 px):
 
 1. **Header:** the panel name as a **link to the panel editor** (13.5 px, heading colour, underline on hover;
    one click opens the panel on both screens) and the side badge ("Side A", `plain`).
@@ -944,8 +978,8 @@ keys.", a `help` icon whose tooltip explains blank plates and the cable manager,
 a popover of the key map, and `?` opened the same popover. Built, the button and the popover are gone: `?` opens the app's **Keys and
 words dialog** on the block "Panels and Panel layout: the racks" ("Keys and words dialog" below), which the racks register with
 `App.registerKeys`, so the app has one list of keys (question M140-6 (a)). The dialog is the legend. What stays above the racks is the
-one muted sentence that starts "Keys:" (M136), the units' `aria-describedby`; it is written in `drag.js` (`keysLine`), not read from
-the registry, so it is a second copy of the key map: a key that changes must change in both.
+one muted sentence that starts "Keys:" (M136), the units' `aria-describedby`; at v0.8.0 it is written in `drag.js` (`keysLine`), not read from
+the registry, so it is a second copy of the key map: a key that changes must change in both. **M177 is building it from the registry**, so a key is written once; this paragraph is shortened when it reports.
 
 **Read-only racks.** With hand-written panels both screens draw the same rack with no grip, no drop target and
 no Pin, Unpin, Move or Delete, under the existing one-line banner.
@@ -953,7 +987,7 @@ no Pin, Unpin, Move or Delete, under the existing one-line banner.
 ### Panel column (board)
 The column the Panels board puts a rack in (the rack itself is the section above).
 232 px wide, one per generated panel, `color.surface` with a hairline border and
-4 px radius; two columns of a pair sit 8 px apart, pairs 20 px apart under a
+4 px radius; two columns of a pair sit 8 px apart, pairs 20 px apart (**built: 24 px**, see "Rack") under a
 "Pair n · panels 2n−1 and 2n" label. Header: panel name (links to the panel
 editor) and a side badge. Under it, the **U meter**: a 6 px bar, `action` fill,
 `warning` fill when fewer than 3 U remain, with the text "21 of 32 U used · 11 U
@@ -1021,10 +1055,8 @@ unsaved changes".
    before the marks, never wrapped. At its right, outside the button, the **attention marks** (below) and
    the row menu button.
 2. **Fields line**, a three-column grid shared by every row so the columns line up under one muted header
-   ("Library part · Part number on the BOM · Qty"): the **part select**, a select of the parts the row offers,
-   each named by its make and model (and, for an alternative, "Low-tier alternative to <original>"; M83,
-   Q82), in mono, the library id never shown (the Device picker replaces it above 12 parts or when the row
-   offers fewer than its category holds, and then carries *Search all parts*); the **part number** box, mono,
+   ("Library part · Part number on the BOM · Qty"): the **part field** (the Part picker, M168: a button drawn as a select that names the part by its make and model, in the text font, the library id never shown; the popover offers the parts the row offers,
+   an alternative with its "Low-tier alternative to <original>" line, and the parts not offered with their reasons; the first design had a plain select up to 12 parts); the **part number** box, mono,
    placeholder "Prints <library part id>" (free text printed in the BOM's ORDERING CODE column; disabled until
    a part is picked); **Qty** (number, or "Sized" in muted text on L1 and L2 rows).
 
@@ -1079,13 +1111,13 @@ Options, and a word in the facts only when it differs from the default. Override
 muted line (the derived-value rule, "Below the automatic value: give a reason" with *Give a reason…*, "The
 sizing picked X. Pinning writes it to this row"); at rest only the consequence shows, as a mark. The
 supply-voltage chip (G14): the mark "24 V DC supply" at rest, the reason line in Data, and the badge in the
-Device picker option; never a control.
+Part picker option (**built in the picker; the mark at rest is not drawn**, the page's data has no row-level sentence for it); never a control.
 
 | State | Appearance |
 | --- | --- |
-| No part yet | Part select reads "Pick a part" in muted text; Data reads "Pick a part to see its data." On a new substation the select is marked required on save, not before. |
+| No part yet | Part field reads "Pick a part" in muted text; Data reads "Pick a part to see its data." On a new substation the select is marked required on save, not before. |
 | Part not in the library | Part id in danger colour with the error line "Not in psa-devices 1.1.0. Pick another part."; Data empty; the mark and the `danger` border at rest. |
-| Sized switch, no part | Part select reads "The sizing picks the switch"; Data reads "Pick the switch to change its data." No detail values. |
+| Sized switch, no part | Part field reads "The sizing picks the switch"; Data reads "Pick the switch to change its data." No detail values. |
 | Changed | Changed marker before the role label (the rule in "Changed marker") and "N unsaved" among the marks. A changed field of the three always-visible ones keeps its own marker. |
 | Invalid | The mark at rest; in the details the input with the danger border and the sentence under it. The save bar's "1 field needs fixing" opens the row and focuses the field. |
 | 20 or more rows | No special case. The collapsed one-line strip of M23 and the rule "an opened row stays open until the page is left" are gone: every row is a summary and one is open. |
@@ -1165,14 +1197,14 @@ and a Moxa 100M multimode link, which has no mid tier, falls back to its -40 °C
 One line per media and speed in the group (a 112 px label column, then the select); no part number box, no overrides. The SFP total, spare and extra are derived values on a line under it. At rest the row shows only a mark when a link has no SFP to take, and counts a chosen SFP among its overrides.
 
 ### Accessory sub-row
-In the Accessories group of the time server row: part select (accessories category), quantity, remove. Ends with *Add
+In the Accessories group of the time server row: part field (accessories category; the Part picker since M168), quantity, remove. Ends with *Add
 accessory* (ghost, small). Accessories go to loose material; the sub-row says so once, in muted text.
 
 ### Add a device
 A secondary button under the last part row. It opens a menu (`role="menu"`) of categories: Fibre
 patch panel, Firewall, External switch, Gateway, RTAC, I/O rack, Other. Picking one adds a part row of
-that category with no part yet and focuses its part select; the row is the focused row. The built app picks the part
-in a dialog first, so a row is never empty. Adding writes at once and keeps an unsaved draft ([`editing.md`](editing.md)
+that category with no part yet and focuses its part field; the row is the focused row. The built app picks the part
+in a dialog first, so a row is never empty (**the dialog's part field starts empty and the picker opens with the dialog**, M168). Adding writes at once and keeps an unsaved draft ([`editing.md`](editing.md)
 "Parts rows: focus and unsaved changes").
 
 ### Disclosure (Network fine tuning)
