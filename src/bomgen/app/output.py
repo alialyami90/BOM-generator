@@ -12,6 +12,7 @@ import dataclasses
 import io
 import os
 from collections.abc import Mapping, Sequence
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -38,12 +39,13 @@ from bomgen.engine.network import unserved_links
 from bomgen.engine.overrides import risky_notes
 from bomgen.engine.pipeline import build as build_bom
 from bomgen.engine.summary import summarize
-from bomgen.io.errors import InputError, Issue
+from bomgen.io.errors import InputError, Issue, Loc
+from bomgen.io.fields import assumed_fields, set_fields
 from bomgen.io.loader import LoadedProject, LoadedSubstation
 from bomgen.io.yaml_source import read_yaml
 from bomgen.library_store.store import LibraryStore
 from bomgen.models.bom import BuildResult
-from bomgen.models.project import _FILE_NAME_FORBIDDEN
+from bomgen.models.project import _FILE_NAME_FORBIDDEN, RegisterEntry
 from bomgen.models.report import CheckReport, CheckStatus, PreviousIssue
 from bomgen.models.substation import IssueRecord
 from bomgen.revision import (
@@ -51,6 +53,7 @@ from bomgen.revision import (
     compare_with_previous,
     edited_since,
     inputs_sha256,
+    next_rev,
     previous_from_record,
     read_previous_issue,
     record_warning,
@@ -538,6 +541,130 @@ def build_file(
         "inputs": inputs,  # plan G11: what it was built from, as build_target gives it
         "readiness": readiness(problems_of(project_file, found, store), report),  # plan G9
     }
+
+
+# -- Start the next revision (plan M170, gap-closure N15) --
+
+
+def _documents(
+    project_file: Path, substation_id: str, store: LibraryStore
+) -> tuple[LoadedSubstation, list[tuple[int, RegisterEntry]]]:
+    """The substation, and its register entries with their place in the register."""
+    found = resolve(project_file, substation_id, store)
+    if found.loaded is None:
+        raise OutputRefusedError("has_errors", f"{_errors(found)} block a new revision.")
+    entries = enumerate(found.loaded.project.documents)
+    return found.loaded, [(i, d) for i, d in entries if d.key in found.loaded.documents]
+
+
+def _name(document: RegisterEntry) -> str:
+    return document.title or document.doc_no  # ADR 0045: the title, else the number
+
+
+def next_revision(project_file: Path, substation_id: str, store: LibraryStore) -> dict[str, Any]:
+    """Each document of the substation with its revision and date now and the revision
+    after it, None where no rule advances it; and today's date, the default."""
+    loaded, documents = _documents(project_file, substation_id, store)
+    return {
+        "documents": [
+            {
+                "key": d.key,
+                "name": _name(d),
+                "doc_no": d.doc_no,
+                "rev": d.rev,
+                "issue_date": d.issue_date.isoformat(),
+                "next": next_rev(d.rev),
+                "main": d.key == loaded.substation.document,
+            }
+            for _, d in documents
+        ],
+        "today": date.today().isoformat(),
+    }
+
+
+def _write_revisions(
+    project_file: Path, store: LibraryStore, rows: Sequence[tuple[int, str, date, bool]]
+) -> None:
+    """Write each (register place, rev, issue date, assumed) in one edit."""
+    values: dict[Loc, Any] = {}
+    for index, rev, day, _ in rows:
+        values |= {("documents", index, "rev"): rev, ("documents", index, "issue_date"): day}
+    marks: dict[Loc, bool] = {("documents", i, "issue_date"): a for i, _, _, a in rows}
+    result = set_fields(project_file, values, assumed=marks, store=store)
+    if not result.written:
+        raise OutputRefusedError("edit_refused", " ".join(i.message for i in result.issues))
+
+
+def start_next_revision(
+    project_file: Path,
+    substation_id: str,
+    store: LibraryStore,
+    revs: Mapping[str, str],
+    issue_date: str,
+) -> dict[str, Any]:
+    """Set each document's new revision (``revs`` by key) and one issue date, which the
+    engineer states, so its Assumed mark goes; refused, with nothing written, when the main
+    document's revision is already issued. Returns the Build target and the register's
+    values before, for Undo."""
+    loaded, documents = _documents(project_file, substation_id, store)
+    if set(revs) != {d.key for _, d in documents}:
+        raise OutputRefusedError(
+            "register_changed",
+            "The register changed since this dialog opened. Close it and open it again.",
+        )
+    try:
+        day = date.fromisoformat(issue_date.strip())
+    except ValueError:
+        today = date.today().isoformat()
+        raise OutputRefusedError(
+            "bad_date", f"Type the issue date as YYYY-MM-DD, for example {today}."
+        ) from None
+    issued = {record.rev for record in loaded.substation.issues}
+    for _, d in documents:
+        rev = revs[d.key].strip()
+        if not rev:
+            raise OutputRefusedError("bad_revision", f"Type the new revision of {_name(d)}.")
+        if d.key == loaded.substation.document and rev in issued:
+            raise OutputRefusedError(
+                "already_issued",
+                f"Rev {rev} of {_name(d)} is already issued. Give it a revision not issued yet.",
+            )
+    assumed = set(assumed_fields(project_file))
+    before = [
+        {
+            "key": d.key,
+            "rev": d.rev,
+            "issue_date": d.issue_date.isoformat(),
+            "assumed": ("documents", i, "issue_date") in assumed,
+        }
+        for i, d in documents
+    ]
+    _write_revisions(
+        project_file, store, [(i, revs[d.key].strip(), day, False) for i, d in documents]
+    )
+    return {"target": build_target(project_file, substation_id, store), "before": before}
+
+
+def restore_revisions(
+    project_file: Path, substation_id: str, store: LibraryStore, rows: Sequence[Mapping[str, Any]]
+) -> dict[str, Any]:
+    """Undo: write back the values ``start_next_revision`` gave as before."""
+    _, documents = _documents(project_file, substation_id, store)
+    place = {d.key: i for i, d in documents}
+    if any(row["key"] not in place for row in rows):
+        raise OutputRefusedError(
+            "register_changed",
+            "The register changed since. Set the revisions on Project \u203a Documents.",
+        )
+    _write_revisions(
+        project_file,
+        store,
+        [
+            (place[r["key"]], r["rev"], date.fromisoformat(r["issue_date"]), r["assumed"])
+            for r in rows
+        ],
+    )
+    return {"target": build_target(project_file, substation_id, store)}
 
 
 def _issued_workbook(workbook: Path) -> Path:

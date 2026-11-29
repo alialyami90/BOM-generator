@@ -5389,15 +5389,86 @@ def test_g11_the_buttons_read_build_a_draft_and_build_as_issued(tmp_path: Path) 
 def test_g11_a_button_that_cannot_be_used_says_why_beside_it(tmp_path: Path) -> None:
     issued = _buttons(tmp_path, "Rev 02 is already issued; change it first.", 0)
     assert issued.count(" disabled") == 1
-    assert "Rev 02 is already issued. Change the revision in the register to issue again." in (
-        issued
-    )
+    assert "Rev 02 is already issued. Start the next revision to issue again." in issued  # M170
     assert "then records Rev 02" not in issued
     blocked = _buttons(tmp_path, None, 2)
     assert blocked.count(" disabled") == 2
     # polish-v07 L1.11: the readiness banner says why; each button is described by it
     assert blocked.count(' b-readiness"') == 2
     assert "Unavailable until" not in blocked
+
+
+def test_m170_an_issued_rev_offers_start_the_next_revision_beside_the_buttons(
+    tmp_path: Path,
+) -> None:
+    """Gap-closure N15, decision D2: the draft stays the main button; the next revision is
+    a secondary button, shown only while the register's rev is issued."""
+    issued = _buttons(tmp_path, "Rev 02 is already issued.", 0)
+    assert 'class="btn btn--primary" data-action="build-run"' in issued
+    assert (
+        '<button class="btn btn--secondary" data-action="build-next-rev" '
+        'aria-describedby="b-next-does"  id="b-next-rev">Start the next revision…</button>'
+    ) in issued
+    assert (
+        '<span class="muted small" id="b-next-does">Sets a new revision and issue date on each '
+        "document of this substation.</span>"
+    ) in issued
+    assert issued.index('data-action="build-issue"') < issued.index("build-next-rev")
+    assert "build-next-rev" not in _buttons(tmp_path, None, 0)
+
+
+def _next_rev_body(tmp_path: Path, documents: list[dict[str, Any]]) -> str:
+    stubs = """const editable = (h) => h, banner = (k, t) => t;
+const input = (id, v, o = {}) => `<input id="${id}" value="${esc(v)}"${
+  o.placeholder ? ` placeholder="${o.placeholder}"` : ''}>`;
+const field = (label, control, help) => `<label>${label}</label>${control}<span>${help}</span>`;
+"""  # fmt: skip
+    d = {"documents": documents, "today": "2026-11-29"}
+    body = stubs + f"process.stdout.write(JSON.stringify(nextRevBody({json.dumps(d)})));"
+    return _verify_js(tmp_path, "  function nextRevBody(", "  ACTIONS['build-next-rev'] = ", body)  # type: ignore[no-any-return]
+
+
+def _doc(name: str, rev: str, next_rev: str | None, doc_no: str = "D-001") -> dict[str, Any]:
+    return {"key": name, "name": name, "doc_no": doc_no, "rev": rev,
+            "issue_date": "2026-10-28", "next": next_rev, "main": False}  # fmt: skip
+
+
+def test_m170_the_next_revision_dialog_lists_each_document_now_and_next(tmp_path: Path) -> None:
+    html = _next_rev_body(
+        tmp_path, [_doc("BOM sheets", "02", "03"), _doc("D-002", "00", "01", doc_no="D-002")]
+    )
+    assert '<th scope="col">Document</th><th scope="col">Rev now</th>' in html
+    assert '<th scope="col">Date now</th><th scope="col">New rev</th>' in html
+    # a titled document shows its number under the title; one without shows the number once
+    assert 'BOM sheets<div class="small muted mono">D-001</div>' in html
+    assert html.count("D-002") == 2  # its cell and the input's label
+    assert '<td class="mono">02</td><td class="mono vf-nowrap">2026-10-28</td>' in html
+    assert '<label class="sr-only" for="nr-rev-0">New revision, BOM sheets</label>' in html
+    assert '<input id="nr-rev-0" value="03">' in html
+    assert '<input id="nr-rev-1" value="01">' in html
+    assert '<label>New issue date</label><input id="nr-date" value="2026-11-29">' in html
+    assert "Written as YYYY-MM-DD. Today unless you change it;" in html
+    assert "cannot tell" not in html
+
+
+def test_m170_a_revision_no_rule_advances_is_asked_for_not_guessed(tmp_path: Path) -> None:
+    html = _next_rev_body(tmp_path, [_doc("BOM sheets", "Z", None), _doc("Heat", "00", "01")])
+    assert '<input id="nr-rev-0" value="" placeholder="Type it">' in html
+    assert (
+        "Type the new revision where it is empty: the app cannot tell what comes after Rev Z."
+        in html
+    )
+
+
+def test_m170_start_the_next_revision_writes_once_and_offers_undo() -> None:
+    verify = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
+    assert "Bridge.call('next_revision', S.project.file, S.sub)" in verify
+    assert "Bridge.call('start_next_revision', S.project.file, S.sub, revs, " in verify
+    assert "Bridge.call('restore_revisions', S.project.file, S.sub, r.before)" in verify
+    assert "toast(`Next revision started: Rev ${r.target.revision}`, 'check', () =>" in verify
+    assert ">Start the next revision</button>" in verify  # the dialog's primary action
+    # the file name follows the new rev unless the engineer typed another
+    assert "if (B.name === B.auto) B.name = t.file_name || '';" in verify
 
 
 def test_g11_an_issue_reads_rev_issued_with_the_recorded_rev(tmp_path: Path) -> None:
