@@ -1,6 +1,6 @@
 # 0045. A check names things as the screens do
 
-- Status: Proposed
+- Status: Accepted (Ali, 2026-11-29)
 - Date: 2026-11-29
 - Spec sections: Data model and generation order (step 15)
 
@@ -78,5 +78,3 @@ Left as they are: the messages of a passed check ("Q1/Q2 6 A for ΣQ 1.49 A"), "
 the BOM prints the library model", and the sentences that already follow the rule. Not part of
 this decision: the engine's stops (plan Q161 (3)), about twenty sentences in the engine's
 modules, which follow under rule 1 in a milestone of their own.
-
-Only Ali accepts this decision.
