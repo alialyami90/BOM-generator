@@ -35,6 +35,7 @@ from bomgen.engine.names import row_names
 from bomgen.engine.network import cable_managers, port_plan
 from bomgen.engine.pipeline import build
 from bomgen.engine.rules_text import cable_manager_rule, grounding_rule
+from bomgen.engine.terminals import StrayStripOverridesError
 from bomgen.engine.units import DeviceRow, expand_devices
 from bomgen.io.edit import panel_options
 from bomgen.io.errors import Issue, Loc
@@ -281,6 +282,8 @@ def panel_page(
         "panel": None,
         # refused values in the panel's options, on their fields (plans M106, M124)
         "refused": [],
+        # overrides on strips the panel does not have, which stop the values (M181)
+        "stray_strips": [],
     }
     found, refused = _without_refused(project_file, substation_id, found, store)
     loaded = found.loaded
@@ -328,6 +331,8 @@ def panel_page(
     except EngineError as exc:
         page["reason"] = stopped("automatic values for this substation")  # M160: as on Checks
         page["detail"] = str(exc)
+        if isinstance(exc, StrayStripOverridesError) and exc.panel_id == panel.id:
+            page["stray_strips"] = _strays(panel, exc)
     busbars = loaded.library.catalogues.busbars
     chosen = [busbars[k].tag or k for k in panel.options.grounding_busbars if k in busbars]
     tagging = _tagging(loaded, panel)
@@ -479,6 +484,23 @@ def panel_page(
         number = board["number"] if board else None
         page["refused"] = _written_refused(page["options"], refused, held, number)
     return page
+
+
+STRAY_LABELS = {"terminal_overrides": "Quantity", "terminal_block_overrides": "Block type"}
+
+
+def _strays(panel: Panel, stop: StrayStripOverridesError) -> list[dict[str, Any]]:
+    """Each override the stop names, with its field's label on the Terminals tab and the
+    value written, so the tab can list it to clear while the values are stopped (M181)."""
+    return [
+        {
+            "field": field,
+            "label": STRAY_LABELS[field],
+            "code": code,
+            "value": getattr(panel.options, field)[code],
+        }
+        for field, code in stop.strays
+    ]
 
 
 def _ratings(panel: Panel, kit: Sequence[HousekeepingBranch], *, stopped: bool) -> dict[str, Any]:

@@ -561,7 +561,7 @@
       + (eff && subject ? reasonLine(PE.page, subject, eff, d.value, name) : '');
   }
   function terminals(p) {
-    if (!p.terminals.length) return `<p class="muted">${p.reason ? 'The strips cannot show while the automatic values for this substation are stopped. The note above says why.' : 'This panel has no terminal strips.'}</p>`;
+    if (!p.terminals.length) return `<p class="muted">${p.reason ? 'The strips cannot show while the automatic values for this substation are stopped. The note above says why.' : 'This panel has no terminal strips.'}</p>${strays(p)}`;
     const gen = p.panel.generated, own = gen && S.optScope === 'own', pre = gen ? `${own ? p.panel.number : 'all'}.` : '';
     const ov = p.options.find((x) => x.key === 'terminal_overrides'), bo = p.options.find((x) => x.key === 'terminal_block_overrides');
     const inherited = (o, code) => (own && !o.own ? str(o.shared[code]) : '');  // this panel's own list replaces the shared one
@@ -573,6 +573,30 @@
       return stripQty(key, s.qty, inherited(ov, s.code), 'Quantity', '', `terminals.${s.code}`, `Terminal strip ${s.code}`) + (bad ? `<span class="err small">${icon('error')}<span>${esc(bad)}</span></span>` : '');
     }, (s) => `t.${pre}${s.code}` in F.draft || `tb.${pre}${s.code}` in F.draft);
   }
+
+  /* Overrides on strips the panel does not have (M181, Q180 (3) (a)): they stop the values, so they are listed even
+     then, where they are written (a generated panel's own list, or the shared one), each with Clear, which drafts
+     its removal for the save bar as emptying its field would */
+  function strays(p) {
+    if (!p.stray_strips.length) return '';
+    const gen = p.panel.generated;
+    const rows = p.stray_strips.map((s) => {
+      const o = p.options.find((x) => x.key === s.field), shared = gen && !o.own;
+      const key = `${s.field === 'terminal_overrides' ? 't' : 'tb'}.${gen ? `${shared ? 'all' : p.panel.number}.` : ''}${s.code}`, cleared = F.draft[key] === '';
+      return `<tr${cleared ? ' class="is-changed"' : ''}><td><span class="mono">${esc(s.code)}</span></td><td>${esc(s.label)}${shared ? '<span class="cell-sub">Shared by every generated panel</span>' : ''}</td><td class="mono">${esc(String(s.value))}</td>
+        <td>${cleared ? '<span class="muted small">Cleared. Save to apply.</span>' : `<button class="btn btn--secondary btn--sm" id="pe-stray-${esc(key)}" data-action="pe-stray-clear" data-key="${esc(key)}" aria-label="Clear the ${esc(s.label)} of strip ${esc(s.code)}">Clear</button>`}</td></tr>`;
+    }).join('');
+    return `<section class="section pe-mt-5"><h3>Overrides on strips this panel does not have</h3>
+      <p class="lede">They stop the automatic values. Clear them and save, or give the panel the strip again.</p>
+      <div class="table-wrap"><table class="table"><thead><tr><th>Strip</th><th>Sets</th><th>Value</th><th class="pe-w-190"><span class="sr-only">Action</span></th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+  }
+  ACTIONS['pe-stray-clear'] = (el) => {  // the pressed button leaves the page: the focus goes to the next Clear, else to Save
+    const all = [...document.querySelectorAll('[data-action="pe-stray-clear"]')], at = all.findIndex((b) => b.dataset.key === el.dataset.key);
+    const next = all[at + 1] || all[at - 1];
+    F.set(el.dataset.key, ''); S.dirty = true; App.render();
+    const n = (next && document.querySelector(`[data-action="pe-stray-clear"][data-key="${next.dataset.key}"]`)) || document.querySelector('.savebar .btn--primary');
+    if (n) n.focus();
+  };
 
   /* ---------- Cabinet housekeeping (ADR 0032): the kit's counts, heater and hygrostat, each load's breaker ---------- */
   const KIT = [['lamps', 'Lamps'], ['fans', 'Fans', 'With fans'], ['thermostats_forced', 'Thermostats with fans'], ['thermostats_natural', 'Thermostats with filters'], ['filters', 'Vent filters', 'With filters']];

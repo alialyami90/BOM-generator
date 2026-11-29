@@ -1114,3 +1114,124 @@ def test_m181_a_mirror_reads_its_branch_ratings_without_an_automatic_value_in_wo
     assert "<dt>Heater breaker</dt><dd>Not known while the values are stopped</dd>" in before
     assert "<dt>Heater breaker</dt><dd>6 A</dd>" in after
     assert "null" not in before + after
+
+
+@pytest.fixture
+def stray_strips(app: api.Api, project: Path) -> Path:
+    """psa1's Terminals tab sets a Quantity and a Block type for strips it does not have."""
+    options = ["options"]
+    ok(
+        app.set_panel_field(
+            str(project), "gis01", "psa1", [*options, "terminal_overrides"], {"XYZ": 2}
+        )
+    )
+    blocks = {"XQ": "UT-16"}
+    ok(
+        app.set_panel_field(
+            str(project), "gis01", "psa1", [*options, "terminal_block_overrides"], blocks
+        )
+    )
+    return project
+
+
+def test_m181_the_page_lists_overrides_on_strips_the_panel_does_not_have(
+    app: api.Api, stray_strips: Path
+) -> None:
+    """Q180 (3) (a): they stop the values, so the page carries them for the Terminals tab."""
+    page = ok(app.panel_page(str(stray_strips), "gis01", "psa1"))
+
+    assert page["detail"].startswith(
+        "PSA Cabinet - 001: the Terminals tab sets a Quantity for strip XYZ and a Block type for "
+        "strip XQ, which this panel does not have. Clear them under Panels \u203a "
+    )
+    assert page["terminals"] == []
+    assert page["stray_strips"] == [
+        {"field": "terminal_overrides", "label": "Quantity", "code": "XYZ", "value": 2},
+        {
+            "field": "terminal_block_overrides",
+            "label": "Block type",
+            "code": "XQ",
+            "value": "UT-16",
+        },
+    ]
+
+
+def test_m181_a_running_panel_has_no_stray_strip_overrides(app: api.Api, project: Path) -> None:
+    assert ok(app.panel_page(str(project), "gis01", "psa1"))["stray_strips"] == []
+
+
+def test_m181_the_terminals_tab_lists_each_stray_override_with_clear_while_stopped(
+    app: api.Api, stray_strips: Path, tmp_path: Path
+) -> None:
+    """Clear drafts its removal through the save bar, as emptying the field does."""
+    page = ok(app.panel_page(str(stray_strips), "gis01", "psa1"))
+    steps = (
+        "const before = await view('psa1', 'terminals');\n"
+        "ACTIONS['pe-stray-clear']({ dataset: { key: 't.XYZ' } });\n"
+        "out([before, forms[1].draft, App.panelEditor('psa1')]);"
+    )
+    before, draft, after = _editor_run({"psa1": page}, steps, tmp_path)
+
+    assert "The strips cannot show while the automatic values" in before
+    assert "<h3>Overrides on strips this panel does not have</h3>" in before
+    assert '<span class="mono">XYZ</span>' in before
+    assert '<span class="mono">XQ</span>' in before
+    assert (
+        'data-action="pe-stray-clear" data-key="t.XYZ" aria-label="Clear the Quantity of strip '
+        'XYZ">Clear</button>'
+    ) in before
+    assert 'data-key="tb.XQ" aria-label="Clear the Block type of strip XQ"' in before
+    assert draft == {"t.XYZ": ""}
+    assert "Cleared. Save to apply." in after
+    assert 'data-key="t.XYZ"' not in after
+    assert 'data-key="tb.XQ"' in after
+
+
+def test_m181_clear_moves_the_focus_to_the_next_clear_then_to_save(
+    app: api.Api, stray_strips: Path, tmp_path: Path
+) -> None:
+    """The pressed button leaves the page, so the focus goes on rather than to the body."""
+    page = ok(app.panel_page(str(stray_strips), "gis01", "psa1"))
+    steps = (
+        "await view('psa1', 'terminals');\n"
+        "const button = (key) => ({ dataset: { key }, focus: () => said.push(['focus', key]) });\n"
+        "let shown = [button('t.XYZ'), button('tb.XQ')];\n"
+        "const save = { focus: () => said.push(['focus', 'save']) };\n"
+        "document.querySelectorAll = () => shown;\n"
+        "document.querySelector = (s) => (s.includes('savebar') ? save\n"
+        '  : shown.find((b) => s.includes(`"${b.dataset.key}"`)) || null);\n'
+        "ACTIONS['pe-stray-clear'](shown[0]); shown = [shown[1]];\n"
+        "ACTIONS['pe-stray-clear'](shown[0]); shown = [];\n"
+        "out(said.filter((x) => x[0] === 'focus'));"
+    )
+    focus = _editor_run({"psa1": page}, steps, tmp_path)
+
+    assert focus == [["focus", "tb.XQ"], ["focus", "save"]]
+
+
+def test_m181_a_generated_panels_stray_override_clears_where_it_is_written(
+    app: api.Api, generated: Path, tmp_path: Path
+) -> None:
+    """A shared override is cleared in the shared options, and says it is shared."""
+    ok(app.set_panel_option(str(generated), "gis01", "terminal_overrides", {"XYZ": 2}, None))
+    page = ok(app.panel_page(str(generated), "gis01", "psa1"))
+    assert page["stray_strips"] == [
+        {"field": "terminal_overrides", "label": "Quantity", "code": "XYZ", "value": 2}
+    ]
+    html = _editor_run({"psa1": page}, "out(await view('psa1', 'terminals'));", tmp_path)
+
+    assert 'data-key="t.all.XYZ"' in html
+    assert "Shared by every generated panel" in html
+
+
+def test_m181_saving_the_cleared_overrides_clears_the_stop(
+    app: api.Api, stray_strips: Path
+) -> None:
+    """What Save writes for each cleared row: None on its path, which removes it."""
+    file = str(stray_strips)
+    ok(app.set_panel_field(file, "gis01", "psa1", ["options", "terminal_overrides", "XYZ"], None))
+    path = ["options", "terminal_block_overrides", "XQ"]
+    page = ok(app.set_panel_field(file, "gis01", "psa1", path, None))
+
+    assert (page["reason"], page["stray_strips"]) == (None, [])
+    assert page["terminals"]
