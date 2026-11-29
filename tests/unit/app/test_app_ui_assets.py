@@ -244,7 +244,9 @@ def test_m81_function_tags_are_edited_and_searched() -> None:
     parts = (UI_DIR / "screens-parts.js").read_text(encoding="utf-8")
     assert "['tags', 'Function tags', 'tags'" in edit
     assert "if (kind === 'tags') return [t.split" in edit  # none is an empty list, not null
-    assert "[d.id, d.make, d.model, ...d.tags].join(' ')" in library
+    assert (
+        "...(p.tags || [])].map(norm).join('|')" in library
+    )  # plan N2: one search with the picker
     assert "...(o.tags || [])].join(' ')" in parts
 
 
@@ -5805,6 +5807,179 @@ def test_an_original_lists_its_alternatives_by_tier(tmp_path: Path) -> None:
     assert rows[at + 7]["depth"] == 0
 
 
+def _shipped_list_parts() -> list[dict[str, Any]]:
+    """The shipped library's parts as `library_list` sends them (plan N2), without records."""
+    from bomgen.app.library_list import list_parts
+    from bomgen.io.loader import load_library
+
+    return list_parts(load_library(REPO / "data" / "library" / "psa-devices.yaml"), {})
+
+
+def _library_list_js(call: str, parts: list[dict[str, Any]], tmp_path: Path) -> Any:
+    """Runs `call`, a JS expression, against the Devices list's search, filters and sort in
+    screens-library.js, in node, with `all` the given `library_list` parts as the page keeps
+    them (`listParts()`)."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    js = LIBRARY.read_text(encoding="utf-8")
+    helpers = js[
+        js.index('  /* "SEL SEL-2730M" reads') : js.index("  /* ---------- data from Python")
+    ]
+    rows = js[js.index("  const once = ") : js.index("  const listParts = () => listOf(LIB.list);")]
+    script = tmp_path / "library-list.js"
+    script.write_text(
+        "const esc = (s) => String(s == null ? '' : s), App = {}, S = {};\n"
+        f"{helpers}\n{rows}\n"
+        f"const LIB = {{ list: {{ parts: {json.dumps(parts)} }} }};\n"
+        "const listParts = () => listOf(LIB.list), all = listParts();\n"
+        "const ids = (list) => list.map((d) => d.id);\n"
+        "const byFilter = (f) =>\n"
+        "  ids(all.filter((d) => figuresPass(d, { ...noFigures(), ...f })));\n"
+        "const byTag = (has) => ids(all.filter((d) => d.tags.some(has)));\n"
+        f"process.stdout.write(JSON.stringify({call}), () => process.exit(0));\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    return json.loads(run.stdout)
+
+
+def _search(query: str) -> str:
+    return f"ids(all.filter((d) => App.partFind({json.dumps(query)}, d)))"
+
+
+def test_n2_the_search_needs_every_word(tmp_path: Path) -> None:
+    """components.md "Part search": "moxa 24-port" is a Moxa part with 24 ports."""
+    found = _library_list_js(_search("moxa 24-port"), _shipped_list_parts(), tmp_path)
+
+    assert found == ["SEL-2730M-EXT.MOXA-HIGH"]  # the PT-G7728, and no other Moxa part
+
+
+def test_n2_an_ordering_code_finds_its_part_and_the_row_says_code(tmp_path: Path) -> None:
+    call = (
+        "{ found: " + _search("6GK6222-6AB00") + ", spaced: " + _search("6gk6222 6ab00") + ","
+        " why: ((d) => App.partFoundBy('6GK6222-6AB00', d, [d.make, d.model, d.role]))"
+        "(all.find((d) => d.id === 'RST2228-L2')) }"
+    )
+
+    out = _library_list_js(call, _shipped_list_parts(), tmp_path)
+
+    assert "RST2228-L2" in out["found"]
+    assert out["spaced"] == out["found"]  # case, spaces and dashes are ignored
+    assert out["why"]["kind"] == "code"
+    assert out["why"]["text"].startswith("6GK6222-6AB00")
+
+
+def test_n2_the_search_ignores_spaces_dashes_and_case(tmp_path: Path) -> None:
+    found = _library_list_js(_search("rst 2228"), _shipped_list_parts(), tmp_path)
+
+    assert {"RST2228-L2", "RST2228-L1-24MM"} <= set(found)
+
+
+def test_n2_a_part_known_only_by_its_description_is_found(tmp_path: Path) -> None:
+    found = _library_list_js(_search("fiber management spool"), _shipped_list_parts(), tmp_path)
+
+    assert "FOPP-SPOOL" in found
+
+
+def test_n2_a_part_without_tags_is_found_by_its_port_count(tmp_path: Path) -> None:
+    """A part added in the app has no tags; "28-port" is read from its ports."""
+    parts = [{**p, "tags": []} for p in _shipped_list_parts()]
+
+    found = _library_list_js(_search("28-port"), parts, tmp_path)
+
+    assert "RST2228-L1-24MM" in found
+
+
+def test_n2_the_filters_read_fields_and_agree_with_the_tags(tmp_path: Path) -> None:
+    """screens.md "The filters, by group": each filter reads the part's fields, so a part with
+    no tags is filtered as a shipped one is, and the counts agree with the M101 tags."""
+    parts = _shipped_list_parts()
+    call = (
+        "({ feed: [byFilter({ feed: true }), byTag((t) => t === 'dual feed')],"
+        " cold: [byFilter({ cold: true }), byTag((t) => t === '-40 °C')],"
+        " rack: [byFilter({ rack: true }), byTag((t) => t === 'rack')],"
+        " supply: [byFilter({ supply: ['125 V DC'] }), byTag((t) => t === '125 V DC')],"
+        " ports: [byFilter({ ports: '24' }),"
+        " byTag((t) => /^\\d+-port$/.test(t) && parseInt(t) >= 24)]"
+        " })"
+    )
+
+    out = _library_list_js(call, parts, tmp_path)
+    untagged = _library_list_js(call, [{**p, "tags": []} for p in parts], tmp_path)
+
+    for name, (by_field, by_tag) in out.items():
+        assert by_field, name
+        assert by_field == by_tag, name
+        assert untagged[name][0] == by_field, name  # no tags: the same parts
+
+
+def test_n2_a_speed_and_a_medium_mean_one_port_group_with_both(tmp_path: Path) -> None:
+    call = "[byFilter({ speed: ['1G'], medium: ['MM'] }), byTag((t) => t === '1G MM')]"
+
+    by_field, by_tag = _library_list_js(call, _shipped_list_parts(), tmp_path)
+
+    assert by_field
+    assert by_field == by_tag
+
+
+def test_n2_a_chip_counts_with_itself_the_only_one_on_in_its_group(tmp_path: Path) -> None:
+    call = (
+        "(F.f.level = ['L1'], F.f.feed = true,"
+        " [withOne(filterGroup('level'), 'L2'), withOne(filterGroup('rack'), '')])"
+    )
+
+    level, rack = _library_list_js(call, [], tmp_path)
+
+    assert (level["level"], level["feed"]) == (["L2"], True)  # other groups stay on
+    assert (rack["level"], rack["rack"]) == (["L1"], True)
+
+
+def test_n2_a_sort_puts_the_parts_that_state_nothing_last_both_ways(tmp_path: Path) -> None:
+    """components.md "Sortable column heading": empty values come last in both directions,
+    ties keep the library's order, and alternatives stay under their original."""
+    call = (
+        "['asc', 'desc'].map((dir) => { F.sort = { key: 'ports', dir };"
+        " return libraryRows(all, () => true, { cmp: sorter() })"
+        ".map((r) => [r.d.id, r.d.port_total, r.depth]); })"
+    )
+
+    for rows in _library_list_js(call, _shipped_list_parts(), tmp_path):
+        totals = [t for _, t, _ in rows]
+        stated = [t for t in totals if t is not None]
+        assert totals[: len(stated)] == stated  # every part without a total after the others
+        assert stated in (sorted(stated), sorted(stated, reverse=True))
+        assert {depth for _, _, depth in rows} == {0}  # the originals; alternatives stay folded
+
+
+def test_n2_the_list_reads_its_own_reply_and_the_narrow_pane_is_its_own_view() -> None:
+    """screens.md "Widths": below a page width of 944 px the pane replaces the list, by a
+    container query on the list's own width, with Back to the list."""
+    js = LIBRARY.read_text(encoding="utf-8")
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+
+    assert "Bridge.call('library_list')" in js
+    assert ".lib-list { container-type: inline-size; container-name: liblist; }" in css
+    assert "@container liblist (max-width: 943px) {" in css
+    assert "data-action=\"lib-back\">${icon('back')}Back to the list</button>" in js
+    assert 'placeholder="Search make, model, code, or a figure such as 24-port"' in js
+    assert 'aria-label="Remove the filter ${esc(x.label)}"' in js
+    assert (
+        'aria-haspopup="dialog"${a.length ? ` aria-label="Filters, ${a.length} on"` : \'\'}' in js
+    )
+
+
+def test_n2_the_list_registers_its_keys_with_the_keys_and_words_dialog() -> None:
+    """M169: the dialog lists a key only when the screen that handles it registers it."""
+    js = LIBRARY.read_text(encoding="utf-8")
+
+    assert "if (App.registerKeys) {" in js
+    assert "App.registerKeys({ id: 'library-list', title: 'Library: the Devices list'," in js
+    assert "route: 'library', rows: [" in js
+    for key in ("['↑', '↓', 'Home', 'End']", "['←', '→']", "['Esc']"):
+        assert key in js
+
+
 def _toast_run(steps: str, tmp_path: Path) -> Any:
     """Runs ui.js's ``toast`` in node on a small stand-in page with a clock the test moves.
     ``steps`` is JavaScript that calls ``toast``, ``tick(ms)``, ``fire(type)`` and ``click(sel)``
@@ -6482,7 +6657,7 @@ def test_a_library_row_is_named_by_make_and_model_not_by_its_id(tmp_path: Path) 
     ]
     js = LIBRARY.read_text(encoding="utf-8")
     assert "<th>Part ID</th>" not in js
-    assert "<th>Device</th>" in js
+    assert "${sortHead('device')}" in js  # plan N2: the Device heading sorts
     assert "of: (originalOf || {})[d.part_id] || null" in js  # row() keeps the original
     assert "<dt>Part ID</dt>" in js  # the id is in the detail pane
 
