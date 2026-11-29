@@ -243,9 +243,6 @@ class LibraryEditor:
             "brought_by": brought_by(library, part_id),  # the In use banner's library line
             "choices": CHOICES,
             "part_ids": sorted(d.part_id for d in library.devices),
-            "part_names": {
-                d.part_id: " ".join(filter(None, (d.make, d.model))) for d in library.devices
-            },
         }
 
     def check(self, part_id: str, key: str, value: object) -> str | None:

@@ -255,6 +255,21 @@ def test_n19_the_librarys_part_fields_are_the_one_part_picker() -> None:
     assert 'id="cat-${i}-part_id"' not in library
 
 
+def test_m184_successor_is_the_one_part_picker_with_none_first() -> None:
+    """Q194, M178's open end: Successor was the last text field with the parts datalist."""
+    edit = LIBEDIT.read_text(encoding="utf-8")
+
+    assert (
+        "else if (kind === 'part') html = App.libraryPartField(id, { label, value: v == null ?"
+        " '' : String(v), none: { text: 'None' }," in edit
+    )
+    assert "dl-parts" not in edit
+    # its refusals stay: a part of the library, not the part itself, only for an obsolete part
+    assert "v === ED.key ? 'A part cannot be its own successor.'" in edit
+    assert "`There is no part ${v} in the library.`" in edit
+    assert "'Only an obsolete part names a successor." in edit
+
+
 def test_m184_in_use_reads_the_where_used_scan_once_per_visit() -> None:
     """editing.md "Device editor", plan N19: the banner and the delete warning read the
     Library's Where used scan of every project Home lists, not the open substation."""
@@ -768,11 +783,6 @@ def test_deleting_a_device_not_applied_yet_drops_it_from_the_pending_changes() -
     assert "data-new=\"${isNew ? 1 : ''}\"" in edit
     assert "It is not in the library yet, so it goes at once" in edit
     assert "dropped from the pending changes" in edit
-
-
-def test_the_parts_datalist_shows_make_and_model() -> None:
-    edit = (UI_DIR / "screens-libedit.js").read_text(encoding="utf-8")
-    assert "label=\"${esc(names[p] || '')}\"" in edit
 
 
 def test_loose_material_follows_the_design_review_notes() -> None:
@@ -9520,7 +9530,14 @@ def test_m174_tab_out_of_a_changed_editor_field_lands_on_the_next_field(tmp_path
     task (its microtasks run) and only then moves the focus. The editor redraws after the move,
     so the redraw gives the focus to the field the Tab went to, three fields in a row."""
     part = "SEL-3555-RTAC"
-    scripts = ("screens-library.js", "screens-libcsv.js", "screens-libedit.js")
+    # screens-parts.js holds App.partField, which Successor on Identity draws (M184)
+    scripts = (
+        "screens-substation.js",
+        "screens-parts.js",
+        "screens-library.js",
+        "screens-libcsv.js",
+        "screens-libedit.js",
+    )
     steps = f"""
       await visit('#/library/device/{part}');
       const shown = main().includes('id="de-make"') && main().includes('id="de-model"');
