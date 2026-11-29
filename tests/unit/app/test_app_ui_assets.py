@@ -4852,12 +4852,35 @@ def test_n10_a_row_reached_by_its_id_from_another_screen_opens_and_takes_the_foc
     focused, opened, hash, reopened = _m165_parts(tmp_path, steps)
 
     assert reopened is False  # it opens once: the row can be closed again
-
     # the heading first, then the row's part, which each redraw while the page loads keeps
     assert focused[0] == "h1"
     assert set(focused[1:]) == {"p-e.4.part_id"}
     assert opened is True
     assert hash == "#/parts"
+
+
+def test_q178_a_row_off_the_station_supply_shows_the_mark_at_rest(tmp_path: Path) -> None:
+    """Plan Q178 (3) (a), components.md "Part row": the API's supply_note as an attention mark
+    on the summary line, its sentence the badge's title; no other row of the example has one."""
+    overridden = (
+        "    l2_ports: 1  # ASSUMED\n",
+        "    l2_ports: 1\n    overrides: { voltage_v: 24 }\n",
+    )
+    page = _m141_parts_page(tmp_path, overridden)
+    scripts = ("screens-substation.js", "screens-parts.js", "drag.js", "screens-panels.js")
+    html: str = _m141_run(tmp_path, scripts, {"parts_page": page}, "out(await visit('#/parts'));")
+
+    def marks(i: int) -> str:
+        start = html.index(f'id="prow-m-{i}"')
+        return html[start : html.index(f'id="pp-more-{i}"', start)]
+
+    assert [i for i in range(9) if "supply" in marks(i)] == [4]
+    assert re.match(
+        r'id="prow-m-4"><span title="SEL SEL-3555 takes 24 V DC; the station supply is 125 V DC">'
+        r'<span class="badge badge--warn"><svg[^>]*>.*?</svg>24 V DC supply</span></span>',
+        marks(4),
+        re.S,
+    )
 
 
 def test_n10_structural_actions_are_on_while_a_value_is_unsaved(tmp_path: Path) -> None:

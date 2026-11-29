@@ -331,6 +331,9 @@
     const noSfps = [...(r.link && r.link.no_sfp ? [[r.link.l2_speed, r.link.l2_media]] : []), ...r.sfp.filter((f) => !f.candidates.length).map((f) => [f.speed, f.media])];
     noSfps.forEach(([s, m]) => out.push(['bad', `No ${s} ${m} SFP in the library`, 'error']));
     if (r.duplicate) out.push(['bad', 'Duplicate tag', 'error']);
+    /* Q178 (3) (a): the saved part off the station's supply, as the engine's check says; the sentence is the title */
+    const sn = r.supply_note;
+    if (sn && shown(`e.${i}.part_id`) === r.part_id) out.push([sn.kind, sn.text, sn.kind === 'bad' ? 'error' : 'warn', sn.title]);
     (r.assumed || []).forEach((a) => out.push(['warn', ASSUMED[a.field], 'warn']));
     if (r.on_list === false) out.push(['warn', 'Not on the vendor list', 'warn']);
     return out;
@@ -342,7 +345,7 @@
     const pn = `e.${r.index}.ordering_code`, qty = `e.${r.index}.qty`;
     const factLine = fx.map(esc).join(' · ') + (ov ? `${fx.length ? ' · ' : ''}<i class="ov-dot" aria-hidden="true"></i>${plural(ov, 'override')}` : '');
     const name = `${r.label}: ${[...fx, ...(ov ? [plural(ov, 'override')] : [])].join(', ')}`;
-    const markLine = ms.slice(0, 2).map(([k, t, ic]) => App.badge(k, t, ic)).join('') + (ms.length > 2 ? `<span class="muted small">+${ms.length - 2} more</span>` : '')
+    const markLine = ms.slice(0, 2).map(([k, t, ic, title]) => (title ? `<span title="${esc(title)}">${App.badge(k, t, ic)}</span>` : App.badge(k, t, ic))).join('') + (ms.length > 2 ? `<span class="muted small">+${ms.length - 2} more</span>` : '')
       + (changed ? `<span class="prow-unsaved small">${changed} unsaved</span>` : '');
     return `<div class="prow${open ? ' is-open' : ''}${ms.some((m) => m[0] === 'bad') ? ' is-bad' : ''}" id="prow-${r.index}" data-row="${r.index}" role="group" aria-label="${esc(r.label)}${r.part_id ? ', ' + esc(rowPart(p, r)) : ', no part yet'}">
       <div class="prow-top">
