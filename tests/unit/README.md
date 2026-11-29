@@ -104,6 +104,7 @@ A milestone with several modules may group them in a subfolder,
 | `engine/test_engine_summary.py`, `sheets/test_summary_sheet.py` | M63 | the Summary BOM: lines consolidated by ordering code across panels and loose material, and its sheet (ADR 0035) |
 | `engine/test_engine_spares.py`, `sheets/test_spares_sheet.py`, `app/test_app_spares_api.py` | M64 | the spares list: quantities from the policy (Q65), then overrides, exclusions and extras; its sheet and the Spares page |
 | `engine/test_engine_cables.py`, `sheets/test_cable_sheet.py` | M65 | cable suggestions from the port plans, one cord per link at its upper end (Q66, Q71), and the Cable Schedule sheet |
+| `engine/test_fibre_cores.py` | M176 | the fibre links that leave the cabinets, two cores each, against the patch panels' cores (plan N20): a warning when they outnumber them, Skipped for a patch panel with no cores, no item when they fit; accepted cable rows still count |
 | `test_recorded_issue.py`, `test_cli_issue.py`, `sheets/test_history_sheet.py` | M66 | recorded issues (ADR 0036): the previous issue from the record, `bomgen build --issue`, and the Revision History sheet |
 | `test_ied_csv.py` | M60 | the IED schedule CSV's port text (ADR 0034 item 5): count, speed and media read, defaulted, refused and round-tripped |
 | `library_store/test_health.py` | M68 | library health: parts by state, assumed sources, parts without an alternative, obsolete parts projects use |
