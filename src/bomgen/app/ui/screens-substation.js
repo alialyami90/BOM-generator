@@ -79,7 +79,10 @@
   const ST = App.draftForm({
     prefix: 'st-', screen: 'settings', file: 'substation.yaml', label: 'Save settings', spec: stSpec, saved: stSaved,
     check: (path, value) => Bridge.call('check_substation_field', S.project.file, S.sub, path, value),
-    write: (path, value) => Bridge.call('set_substation_field', S.project.file, S.sub, path, value),
+    /* plan N8: Confirm writes only the confirmation; a changed value that was assumed is confirmed with it (ADR 0046) */
+    write: (path, value) => (path[0] === 'confirm' ? Bridge.call('confirm_design_basis', S.project.file, S.sub, [path[2]])
+      : Bridge.call('set_substation_field', S.project.file, S.sub, path, value)
+        .then((page) => (wasAssumed(path) ? Bridge.call('confirm_design_basis', S.project.file, S.sub, [path[1]]) : page))),
     done: (page, keys) => {
       SUB.page = page; App.network.reload();
       const row = keys.includes('name') && S.project.substations.find((x) => x.id === S.sub);
@@ -103,6 +106,8 @@
   const PLATES = [['network_switch', 'Switches'], ['firewall', 'Firewalls'], ['gateway', 'Gateways'], ['redbox', 'RedBoxes'], ['media_converter', 'Media converters'], ['patch_panel', 'Patch panels'], ['gps_clock', 'GPS clocks'], ['rtac', 'RTACs'], ['io_chassis', 'I/O chassis'], ['workstation', 'Workstations'], ['monitor', 'Monitors'], ['kvm', 'KVMs'], ['console', 'Consoles']];
   /* plan M123: the spares policy's kinds of part (every library category) and the cord lengths of Suggest cables */
   const SPARE_KINDS = [['network_switch', 'switches'], ['firewall', 'firewalls'], ['gateway', 'gateways'], ['redbox', 'RedBoxes'], ['media_converter', 'media converters'], ['sfp', 'SFPs'], ['patch_panel', 'patch panels'], ['gps_clock', 'GPS clocks'], ['rtac', 'RTACs'], ['io_chassis', 'I/O chassis'], ['workstation', 'workstations'], ['monitor', 'monitors'], ['kvm', 'KVMs'], ['console', 'consoles'], ['peripheral', 'keyboards and mice'], ['cable', 'cables and cords'], ['serial_cable', 'serial cables'], ['cable_manager', 'cable managers'], ['annunciator', 'annunciators'], ['relay', 'relays'], ['fan', 'fans'], ['vent_filter', 'vent filters'], ['thermostat', 'thermostats'], ['lamp', 'cabinet lamps'], ['door_switch', 'door switches'], ['socket', 'sockets'], ['change_over_diode', 'change-over diodes'], ['component', 'other components'], ['accessory', 'accessories'], ['software', 'software']];
+  /* plan N8 (M163): the values a new substation may start with assumed, named as the Confirm button names them */
+  const ASSUMABLE = [['dc_voltage_v', 'DC supply voltage'], ['ac_voltage_v', 'AC supply voltage'], ['time_sync', 'Time synchronisation'], ['purdue_scope', 'Purdue scope'], ['vendor_list', 'Vendor list']];
   const CORDS = [['in_cabinet_m', 'Patch cord length inside a cabinet', 'Between two devices in the same cabinet.'], ['inter_cabinet_m', 'Patch cord length between cabinets', 'Between devices in two cabinets of the line-up.'], ['external_m', 'Cord length to the L3 network and external links', 'Used when an external link on Parts gives no cable length. Empty: those cords get no length and stay free text.']];
   const DB = {
     dc_voltage_v: [['design_basis', 'dc_voltage_v'], 'num'], ac_voltage_v: [['design_basis', 'ac_voltage_v'], 'num'],
@@ -114,7 +119,8 @@
     side_letters: [['design_basis', 'tagging', 'side_letters'], 'list'], notes: [['design_basis', 'notes'], 'text'],
     vendor_list: [['design_basis', 'vendor_list'], 'choice'],
     ...Object.fromEntries(LEVELS.map((l) => [`first_${l}`, [['design_basis', 'tagging', 'first_numbers', l], 'int']])),
-    ...Object.fromEntries(PLATES.map(([c]) => [`nameplate_pattern_${c}`, [['design_basis', 'tagging', 'nameplate_pattern', c], 'text']]))
+    ...Object.fromEntries(PLATES.map(([c]) => [`nameplate_pattern_${c}`, [['design_basis', 'tagging', 'nameplate_pattern', c], 'text']])),
+    ...Object.fromEntries(ASSUMABLE.map(([k]) => [`confirm_${k}`, [['confirm', 'design_basis', k], 'text']]))  // plan N8: a confirmation is a change
   };
   const SCOPE_ORDER = ['L1', 'L2', 'EXT'];
   function dbSaved(p, rest) {
@@ -160,16 +166,40 @@
   };
   const SCOPES = [['', 'Not stated'], ['L1,L2', 'L1 and L2'], ['L1,L2,EXT', 'L1, L2 and EXT'], ['L2', 'L2 only'], ['L2,EXT', 'L2 and EXT']];
   const SYNC = [['', 'Not stated'], ['gps_clock', 'GPS clock'], ['ptp_from_clock', 'PTP from the clock'], ['none', 'None']];
+  /* plan N8 (M163), components.md "Assumed mark": a value the app filled in carries the badge and Confirm until it is
+     confirmed or changed; both are drafts like any edit, and the mark then reads Confirmed with the Changed marker. */
+  const assumed = (p) => p.design_basis.assumed || [];
+  const wasAssumed = (path) => path.length === 2 && path[0] === 'design_basis' && !!SUB.page && assumed(SUB.page).includes(path[1]);
+  const stillAssumed = (p) => assumed(p).filter((k) => !(`db_confirm_${k}` in ST.draft) && !(`db_${k}` in ST.draft));
+  function dbMark(p, k) {
+    if (!assumed(p).includes(k)) return '';
+    if (!stillAssumed(p).includes(k)) return '<span class="ns-mark"><span class="muted small">Confirmed</span></span>';
+    const name = ASSUMABLE.find(([x]) => x === k)[1];
+    return `<span class="ns-mark">${badge('warn', 'Assumed', 'warn')}<button class="btn btn--ghost btn--sm" data-action="st-db-confirm" data-k="${k}" aria-label="Confirm ${name}">Confirm</button></span>`;
+  }
+  const basisEdit = (p, k, label, html, help) => {
+    const mark = dbMark(p, k), out = edit(`db_${k}`, mark ? `${label} ${mark}` : label, html, help);
+    return `db_confirm_${k}` in ST.draft && !(`db_${k}` in ST.draft) ? App.changedField(out) : out;
+  };
+  function assumedBanner(p) {
+    const n = stillAssumed(p).length, one = n === 1;
+    if (!n) return '';
+    const how = p.design_basis.filled_in || 'filled in';
+    return `<div class="mb-4">${banner('warn', `<b>${n} ${one ? 'value is' : 'values are'} assumed.</b> ${one ? 'It was' : 'They were'} ${esc(how)} when this substation was created. Confirm ${one ? 'it' : 'each one'}, or change it. Checks warns until none is left.`, '<button class="btn btn--secondary btn--sm" data-action="st-db-confirm-all">Confirm all</button>')}</div>`;
+  }
+  const confirmed = (keys) => { keys.forEach((k) => ST.set(`db_confirm_${k}`, 'yes')); App.render(); const c = keys.length && document.getElementById(`st-db_${keys[0]}`); if (c) c.focus(); };
+  ACTIONS['st-db-confirm'] = (el) => confirmed([el.dataset.k]);
+  ACTIONS['st-db-confirm-all'] = () => confirmed(stillAssumed(SUB.page));
   const feedLine = (p, key) => { const f = p.design_basis.feeds[key]; return f === 'substation' ? 'This substation sets its own value under Design constants, which wins.' : 'Design constants use it unless this substation sets its own.'; };
-  const basis = (p) => { const tg = p.design_basis.tagging; return `<p class="lede muted lede-block">What the client asked for. It only sets defaults: a value this substation sets itself wins, and Checks compares the substation with it. Empty a field to leave it unstated.</p>
-    <div class="form form--2">
+  const basis = (p) => { const tg = p.design_basis.tagging; return `${assumedBanner(p)}<p class="lede muted lede-block">What the client asked for. It only sets defaults: a value this substation sets itself wins, and Checks compares the substation with it. Empty a field to leave it unstated.</p>
+    <div class="form form--2${assumed(p).length ? ' basis-marks' : ''}">
     <div class="span-2">${edit('db_notes', 'Notes', text('db_notes', { placeholder: 'For example, the client specification and its revision' }))}</div>
-    ${edit('db_dc_voltage_v', 'DC supply voltage, V', text('db_dc_voltage_v', { num: true, mono: true, placeholder: 'Not stated' }), feedLine(p, 'dc_voltage_v'))}
-    ${edit('db_ac_voltage_v', 'AC supply voltage, V', text('db_ac_voltage_v', { num: true, mono: true, placeholder: 'Not stated' }), feedLine(p, 'ac_voltage_v'))}
+    ${basisEdit(p, 'dc_voltage_v', 'DC supply voltage, V', text('db_dc_voltage_v', { num: true, mono: true, placeholder: 'Not stated' }), feedLine(p, 'dc_voltage_v'))}
+    ${basisEdit(p, 'ac_voltage_v', 'AC supply voltage, V', text('db_ac_voltage_v', { num: true, mono: true, placeholder: 'Not stated' }), feedLine(p, 'ac_voltage_v'))}
     ${field('LAN redundancy', ro(input('db-redundancy', 'Duplicated LAN, A and B')), 'PRP and HSR are not supported yet.')}
-    ${edit('db_time_sync', 'Time synchronisation', choice('db_time_sync', SYNC))}
-    ${edit('db_purdue_scope', 'Purdue scope', choice('db_purdue_scope', SCOPES), 'The levels the client asked for. It changes no quantity.')}
-    ${edit('db_vendor_list', 'Vendor list', choice('db_vendor_list', [['', 'None'], ...p.design_basis.vendor_lists.map((v) => [v.key, v.name])]), p.design_basis.vendor_lists.length ? 'Parts outside it still build; Parts marks them and Checks warns.' : 'The project has no vendor list yet.')}
+    ${basisEdit(p, 'time_sync', 'Time synchronisation', choice('db_time_sync', SYNC))}
+    ${basisEdit(p, 'purdue_scope', 'Purdue scope', choice('db_purdue_scope', SCOPES), 'The levels the client asked for. It changes no quantity.')}
+    ${basisEdit(p, 'vendor_list', 'Vendor list', choice('db_vendor_list', [['', 'None'], ...p.design_basis.vendor_lists.map((v) => [v.key, v.name])]), p.design_basis.vendor_lists.length ? 'Parts outside it still build; Parts marks them and Checks warns.' : 'The project has no vendor list yet.')}
     <div class="span-2 section db-section"><h3 id="db-spares" tabindex="-1">Spare parts</h3><p class="lede">What the Spare Parts sheet gives each ticked kind of library part: the percentage of the installed quantity, rounded up, and never fewer than the minimum. Breakers and terminal blocks get spares on the Spares page.</p>
       <div class="form form--2">${edit('db_spares_minimum', 'Minimum spares per part', text('db_spares_minimum', { num: true, mono: true, placeholder: `Default ${p.design_basis.defaults.spares_policy.minimum_per_part}` }), 'Each part of a ticked kind gets at least this many.')}</div>
       ${sparesTable(p)}</div>

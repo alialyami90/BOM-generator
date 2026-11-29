@@ -74,6 +74,7 @@ from bomgen.app.substations import (
     Resolved,
     SubstationNotFoundError,
     check_settings_yaml,
+    new_substation_basis,
     resolve,
     substation_page,
 )
@@ -890,6 +891,28 @@ class Api:
         ``from_template`` starts a blank one from a project template (plan M55)."""
         made = self._new_substation(Path(project_file), name, copy_from, setup, from_template)
         return {"id": made}
+
+    @endpoint
+    def new_substation_basis(self, project_file: str) -> dict[str, Any]:
+        """The New substation dialog's design basis step (plan N8): the values it fills in,
+        each with its source, and the project's vendor lists."""
+        return new_substation_basis(Path(project_file))
+
+    @endpoint
+    def check_new_substation_basis(self, values: dict[str, Any]) -> dict[str, str]:
+        """The message in words for each design basis value of the dialog that is refused."""
+        return lifecycle.check_design_basis(values)
+
+    @endpoint
+    def confirm_design_basis(
+        self, project_file: str, substation_id: str, names: Sequence[str]
+    ) -> dict[str, Any]:
+        """Drop the Assumed mark from design basis values (plan N8); returns the page."""
+        file, store = Path(project_file), self._library_store()
+        with self._substation(substation_id), _edit_refusals():
+            result = lifecycle.confirm_design_basis(file, substation_id, names, store=store)
+        _written(result)
+        return substation_page(file, substation_id, store)
 
     @endpoint
     def list_templates(self, project_file: str) -> list[dict[str, Any]]:

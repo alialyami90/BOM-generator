@@ -290,6 +290,34 @@ def test_project_creation_is_live_and_deleting_a_project_asks_for_its_name() -> 
     assert "field(`Type ${esc(p.name)} to confirm`" in js  # polish-v07 N17.3
 
 
+def test_n8_new_substation_is_two_steps_and_asks_for_the_design_basis() -> None:
+    """Plan N8 (M163), docs/ui/editing.md "New substation: two steps" and components.md
+    "Two-step dialog": the name first; a copy or a template is created from step 1; a blank
+    one goes on to its design basis, each value filled in and marked Assumed."""
+    js = (UI_DIR / "screens-projects.js").read_text(encoding="utf-8")
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    assert "Bridge.call('new_substation_basis', p.file)" in js
+    assert "Bridge.call('check_new_substation_basis', NS.values)" in js
+    assert js.index("field('Name', input('ns-name'") < js.index("field('Start from'")
+    assert 'const stepTag = (n) => ` <span class="step">Step ${n} of 2</span>`;' in js
+    assert "data-action=\"${blank ? 'ns-next' : 'ns-create-copy'}\">${blank ? 'Next'" in js
+    assert '<button class="btn btn--ghost foot-left" data-action="ns-back">' in js
+    assert "Enter a name, for example GIS Substation 04." in js
+    assert "${esc(NS.name)}: design basis${stepTag(2)}" in js
+    assert "badge('warn', 'Assumed', 'warn')" in js
+    assert 'id="ns-say" aria-live="polite"' in js
+    assert 'data-action="ns-confirm-all"' in js
+    assert "and ${one ? 'stays' : 'stay'} marked until you confirm" in js
+    assert "$('#overlay').dataset.typed = '1';" in js  # step 2 never closes on a click beside it
+    assert "design ${left === 1 ? 'value is' : 'values are'} assumed: confirm" in js
+    # plan Q135 (1) (a): the enclosure and the documents left the dialog
+    assert "ns-enc-" not in js
+    assert "ns-doc-" not in js
+    assert "Both are marked Assumed: change them on a panel's Enclosure tab" in js
+    for rule in (".dialog h2 .step {", ".dialog .foot .foot-left {", ".field > label .ns-mark {"):
+        assert rule in css
+
+
 def test_project_overview_edits_client_logo_defaults_and_brands_in_the_app() -> None:
     js = (UI_DIR / "screens-projects.js").read_text(encoding="utf-8")
     assert "cannot be edited in the app yet" not in js
@@ -893,6 +921,45 @@ def test_l1_18_the_design_basis_tab_reads_notes_first_and_the_tags_last(tmp_path
     ]
     at = [html.index(m) for m in marks]
     assert at == sorted(at)
+
+
+def test_n8_settings_marks_each_assumed_value_and_confirm_is_a_change_to_save(
+    tmp_path: Path,
+) -> None:
+    """Plan N8 (M163), components.md "Assumed mark": the banner with Confirm all, the badge
+    and a Confirm button per value; Confirm turns the mark into Confirmed with the Changed
+    marker, and Save writes the confirmation, after which the marks are gone."""
+    page = _m141_parts_page(tmp_path)
+    page["design_basis"] |= {
+        "assumed": ["dc_voltage_v", "time_sync"],
+        "filled_in": "filled in from GIS 01",
+    }
+    done = json.loads(json.dumps(page))
+    done["design_basis"] |= {"assumed": [], "filled_in": "filled in from GIS 01"}
+    steps = (
+        "const first = await visit('#/settings/basis');\n"
+        "await act('st-db-confirm', { k: 'dc_voltage_v' }); const second = main();\n"
+        "App.network = { reload() {} }; T.calls.length = 0;\n"
+        "await act('st-save'); out([first, second, T.calls.slice(), main()]);"
+    )
+    replies = {"parts_page": page, "confirm_design_basis": done}
+    first, second, calls, saved = _m141_run(tmp_path, ("screens-substation.js",), replies, steps)
+
+    assert (
+        "<b>2 values are assumed.</b> They were filled in from GIS 01 when this substation was "
+        "created. Confirm each one, or change it. Checks warns until none is left." in first
+    )
+    assert 'data-action="st-db-confirm-all">Confirm all</button>' in first
+    assert first.count("Assumed</span>") == 2
+    assert 'aria-label="Confirm DC supply voltage">Confirm</button>' in first
+    assert 'aria-label="Confirm Time synchronisation">Confirm</button>' in first
+    assert first.index("<b>2 values are assumed.</b>") < first.index('<p class="lede muted')
+    assert "<b>1 value is assumed.</b> It was filled in from GIS 01" in second
+    assert '<div class="field is-changed"><label for="st-db_dc_voltage_v">' in second
+    assert '<span class="muted small">Confirmed</span>' in second
+    assert "confirm_design_basis" in calls
+    assert "assumed.</b>" not in saved
+    assert "Assumed</span>" not in saved
 
 
 def test_n17_2_settings_placeholders_say_default_before_the_value(tmp_path: Path) -> None:

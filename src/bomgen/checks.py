@@ -24,6 +24,7 @@ from bomgen.engine.network import (
 from bomgen.engine.overrides import override_checks
 from bomgen.engine.units import DeviceRow, expand_devices
 from bomgen.io.derived import derived_id
+from bomgen.io.lifecycle import BASIS_FIELDS, FILLED_IN, AssumedBasis, assumed_design_basis
 from bomgen.io.loader import LoadedSubstation
 from bomgen.io.parts_edit import CATEGORY_LINKS
 from bomgen.library_store.store import LibraryRef, library_mismatch
@@ -102,6 +103,8 @@ def check_report(loaded: LoadedSubstation, result: BuildResult) -> CheckReport:
     items += part_state_checks(on_bom, loaded.library)
     basis = loaded.substation.design_basis
     items += design_basis_checks(picked_parts(loaded), loaded.library, basis)
+    if basis is not None:  # plan N8: the values the app filled in for a new substation
+        items += assumed_basis_checks(assumed_design_basis(loaded.file))
     avl = loaded.project.vendor_list(basis.vendor_list) if basis is not None else None
     if avl is not None:
         choice = merge_defaults(
@@ -1196,6 +1199,34 @@ def design_basis_checks(
         message = "the parts match the design basis"
         items.append(_basis_item(CheckStatus.PASS, "Design basis", message, "dc_voltage_v"))
     return [*items, *([skipped] if skipped else [])]
+
+
+def assumed_basis_checks(assumed: AssumedBasis) -> list[CheckItem]:
+    """One warning for the design basis values a new substation was given and nobody has
+    confirmed (plan N8, ADR 0046); it runs no check of its own and is not Skipped. Once the
+    last is confirmed it is a pass, for a design basis that was filled in."""
+    if not assumed.fields:
+        if assumed.filled_in is None:
+            return []
+        message = "Design basis confirmed: no value is assumed"
+        return [CheckItem(check="design_basis", status=CheckStatus.PASS, message=message)]
+    n = len(assumed.fields)
+    names = _and([BASIS_FIELDS[f] for f in assumed.fields])
+    one = n == 1
+    how = assumed.filled_in or f"{FILLED_IN} when this substation was created"
+    message = (
+        f"Design basis not confirmed: {n} value{'' if one else 's'} {'is' if one else 'are'} "
+        f"assumed. {names[0].upper()}{names[1:]} {'was' if one else 'were'} {how}. "
+        f"Confirm {'it' if one else 'them'} or change {'it' if one else 'them'}"
+    )
+    return [
+        CheckItem(
+            check="design_basis",
+            status=CheckStatus.WARN,
+            message=message,
+            values={"field": f"design_basis.{assumed.fields[0]}", "assumed": n},
+        )
+    ]
 
 
 def picked_parts(loaded: LoadedSubstation) -> set[str]:

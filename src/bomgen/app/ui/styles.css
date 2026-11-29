@@ -321,6 +321,14 @@ table.table { width: 100%; border-collapse: separate; border-spacing: 0; font-si
 .dialog .body { padding: 0 var(--space-5) var(--space-4); color: var(--color-text); flex: 1 1 auto; min-height: 0; overflow: auto; }
 .dialog h2, .dialog .foot { flex: none; }
 .dialog .foot { display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-5); border-top: 1px solid var(--color-border); background: var(--color-surface-sunken); border-radius: 0 0 var(--radius-md) var(--radius-md); }
+/* plan N8 (M163): the two-step dialog and the Assumed mark (components.md) */
+.dialog h2 .step { margin-left: var(--space-2); font-size: 12px; font-weight: var(--weight-regular); color: var(--color-text-muted); }
+.dialog .foot .foot-left { margin-right: auto; }
+.form.ns-form { max-width: none; }
+.basis-marks > .field > label, .basis-marks > .span-2 > .field > label { min-height: 26px; }
+.field > label .ns-mark { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-2); font-weight: var(--weight-regular); }
+.ns-say { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.ns-say p { margin: 0; }
 @keyframes fade { from { opacity: 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 .popover { position: absolute; z-index: 40; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-popover); animation: rise var(--duration-base) var(--ease-out); }
