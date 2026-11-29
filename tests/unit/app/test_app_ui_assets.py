@@ -4328,7 +4328,7 @@ def test_checks_leads_a_design_basis_item_to_its_field() -> None:
     """Plan M54: the Design basis group and its Go to the field button."""
     verify = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
     assert "design_basis: 'Design basis'" in verify
-    assert 'data-action="checks-field" data-loc="${esc(i.values.field)}">Go to the field' in verify
+    assert 'data-action="checks-field" data-loc="${esc(i.values.field)}">${go}</button>' in verify
     ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
     assert "hash: '#/settings/basis', focus: id(`st-db_${f}`)" in ui
 
@@ -4536,6 +4536,56 @@ def test_c1_c4_checks_is_one_table_in_states_words_by_state(tmp_path: Path) -> N
     assert "1 check passed." in html
     for key in ("psa1", "psa2", "substation.yaml", "dc_voltage_v", "main_mcb<", ":12"):
         assert key not in html, key
+
+
+_G13_SKIPPED = _m133_item(
+    "skipped",
+    check="design_basis",
+    message=(
+        "Design basis not stated: 3 checks skipped (Purdue scope, time sync, vendor list). "
+        "State the design basis to run them"
+    ),
+    values={"field": "design_basis.time_sync", "skipped": 3, "checks": "Purdue scope"},
+)
+
+
+def test_g13_a_skipped_check_is_a_row_of_its_own_that_leads_to_design_basis(
+    tmp_path: Path,
+) -> None:
+    """Plan G13 (ADR 0044), docs/ui/states.md 5.1 and 6.3: the engine's Skipped item is a row
+    with the Skipped badge and the engine's sentence unchanged, named once; its action reads
+    "Go to Design basis"; the banner counts the checks, the chip the rows."""
+    reply = _m133_checks(
+        [],
+        {"run": True, "failed": False, "items": [_G13_SKIPPED, _M133_ITEMS[0]]},
+        readiness={
+            "state": "partly_checked",
+            "counts": {"errors": 0, "failed": 0, "warnings": 0, "skipped": 3},
+        },
+    )
+    snaps = _failed_load(tmp_path, ("screens-verify.js",), "#/checks", {"run_checks": [reply]})
+    html = snaps["open"]["html"]
+
+    assert _m133_rows(html) == [
+        "Skipped | Design basis | Design basis not stated: 3 checks skipped (Purdue scope, time"
+        " sync, vendor list). State the design basis to run them | Go to Design basis"
+    ]
+    assert (
+        'aria-label="Go to Design basis: Design basis" data-action="checks-field"'
+        ' data-loc="design_basis.time_sync">Go to Design basis</button>'
+    ) in html
+    assert "<b>3 checks skipped.</b> The others passed or are listed below." in html
+    chips = re.findall(r'data-action="checks-level" data-v="(\w+)">([^<]*)<', html)
+    assert chips == [("all", "All 1"), ("skipped", "Skipped 1"), ("passed", "Passed 1")]
+    assert "Accept…" not in html  # a skipped check cannot be accepted
+
+
+def test_g13_builds_check_report_draws_a_skipped_check_with_the_info_icon(tmp_path: Path) -> None:
+    """A skipped check is not a warning: Build's list after a build marks it as information."""
+    result = _built(0)
+    result["checks"]["items"] = [_G13_SKIPPED]
+    html = _build_js(result, tmp_path)["html"]
+    assert '<li class=""><i data-icon="info"></i><span>Design basis: Design basis not' in html
 
 
 def test_c10_every_action_names_the_field_and_where_for_a_screen_reader(tmp_path: Path) -> None:

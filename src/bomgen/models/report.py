@@ -13,6 +13,7 @@ class CheckStatus(StrEnum):
     PASS = "pass"
     WARN = "warn"
     FAIL = "fail"
+    SKIPPED = "skipped"  # the check could not run: what it needs is not stated (plan G13)
 
 
 class CheckItem(OutputModel):

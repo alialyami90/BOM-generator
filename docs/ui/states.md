@@ -195,7 +195,7 @@ together, because the engineer's question is the same ("what needs me?").
   the chip **Passed 12** shows them.
 - **Filter chips:** `All 9`, `Errors 2`, `Failed 3`, `Warnings 4`, `Skipped 1`, `Accepted 2`,
   `Passed 12`. A chip with a zero count is left out. All covers everything except Passed.
-- **Skipped rows** say what they need and where to state it: "Design basis not stated: 4 checks
+- **Skipped rows** say what they need and where to state it: "Design basis not stated: 3 checks
   skipped" with the action "Go to Design basis" (section 6.3).
 - **Not checked rows** while errors exist collapse to one: "9 checks are not checked until the 2
   errors are fixed" with the state Not checked. They are listed in full once the run has happened.
@@ -347,9 +347,10 @@ Written here so G10, G11, G13 and G17 do not reword anything. Text in quotes is 
 
 The engine writes one item for the whole group; the UI shows its text unchanged.
 
-- Item: "Design basis". State: **Skipped**. Message: "**Design basis not stated: 4 checks skipped.**"
-  then, in muted text, the names of those checks ("Purdue scope, time sync, vendor list, supply
-  voltage") and the recovery "State the design basis to run them."
+- Item: "Design basis". State: **Skipped**. Message: "**Design basis not stated: 3 checks skipped.**"
+  then, in muted text, the names of those checks ("Purdue scope, time sync, vendor list") and the
+  recovery "State the design basis to run them." The supply voltage check is not among them: it
+  compares with the station's voltage where the design basis states none (ADR 0044).
 - Action: "Go to Design basis" (opens Settings, Design basis, on the first empty field).
 - The same pattern serves every future skipped group: "<What is missing> not stated: N checks
   skipped." The engine owner writes the sentence; the screens show it.

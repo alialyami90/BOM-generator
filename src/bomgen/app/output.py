@@ -228,7 +228,8 @@ def readiness(problems: Sequence[Mapping[str, Any]], report: CheckReport | None)
     it: ``{"state": "blocked" | "do_not_issue" | "partly_checked" | "ready", "counts":
     {"errors", "failed", "warnings", "skipped"}}``. Without a report the engine did not
     check and the build cannot run, so its stop counts as an error. A ``skipped`` check
-    (plan G13) keeps a substation from Ready."""
+    (plan G13) keeps a substation from Ready; an item that stands for a group counts the
+    checks it names (``values["skipped"]``, ADR 0044)."""
     items = report.items if report is not None else ()
     errors = sum(1 for p in problems if p["level"] == "error")
     counts = {
@@ -236,7 +237,7 @@ def readiness(problems: Sequence[Mapping[str, Any]], report: CheckReport | None)
         "failed": sum(1 for i in items if i.status == CheckStatus.FAIL),
         "warnings": sum(1 for p in problems if p["level"] == "warning")
         + (report.open_warnings if report is not None else 0),
-        "skipped": sum(1 for i in items if i.status == "skipped"),
+        "skipped": sum(int(i.values.get("skipped", 1)) for i in items if i.status == "skipped"),
     }
     state = (
         "blocked"

@@ -183,6 +183,12 @@ def test_an_engine_error_is_one_issue(
     ]
 
 
+def test_g13_a_skipped_check_is_not_a_layout_issue(example: LoadedSubstation) -> None:
+    """ADR 0044: the example states no design basis; its Skipped item is no warning here."""
+    assert example.substation.design_basis is None
+    assert not [i for i in device_preview(example).issues if i.kind == "design_basis"]
+
+
 def test_preview_takes_candidate_overrides_without_writing(example: LoadedSubstation) -> None:
     before = EXAMPLE.read_text("utf-8")
     moved = LayoutInputs(overrides=[DeviceMove(device="gps", panel=2)])

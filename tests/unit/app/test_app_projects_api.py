@@ -110,7 +110,8 @@ def test_g9_a_substation_row_is_the_readiness_its_checks_give(app: api.Api, exam
 
     assert project["substations"][0]["readiness"] == checks["readiness"]
     assert page["substations"][0]["readiness"] == checks["readiness"]
-    assert checks["readiness"]["state"] == "ready"
+    # the example states no design basis, so three of its checks are skipped (ADR 0044)
+    assert checks["readiness"]["state"] == "partly_checked"
 
 
 @pytest.mark.parametrize(
@@ -248,7 +249,8 @@ def test_g9_a_library_out_of_date_is_one_warning_not_a_status(
     (project,) = ok(app.list_projects())
 
     assert project["status"] == {"level": "warn", "text": "1 warning", "errors": 0}
-    assert project["readiness"]["state"] == "ready"
+    # a warning never changes readiness; the example's is Partly checked (ADR 0044)
+    assert project["readiness"]["state"] == "partly_checked"
     assert project["readiness"]["counts"]["warnings"] == (
         first["counts"]["warnings"] + second["counts"]["warnings"] - 1
     )
