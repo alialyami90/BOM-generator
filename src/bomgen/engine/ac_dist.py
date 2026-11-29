@@ -157,7 +157,7 @@ def housekeeping_branches(
     branches = []
     for n, (load, key, parts) in enumerate(plan, start=1):
         tag = f"{panel.tag_prefix}-C{n}"
-        rule_a, rule = _housekeeping_rating(panel, tag, key, parts, mcb, constants)
+        rule_a, rule = _housekeeping_rating(panel, tag, key, parts, mcb, constants, own.get(key))
         branches.append(
             HousekeepingBranch(
                 panel_id=panel.id,
@@ -179,8 +179,10 @@ def _housekeeping_rating(
     parts: list[tuple[DeviceType, int]],
     mcb: McbCatalogue,
     constants: DesignConstants,
+    own: int | None = None,
 ) -> tuple[int, str]:
-    """The part's watts when it gives them, never below the spec's fixed rating (ADR 0032)."""
+    """The part's watts when it gives them, never below the spec's fixed rating (ADR 0032).
+    With neither, the panel's ``own`` rating stands alone: 0 and the reason (M181)."""
     fixed = FIXED_A.get(key)
     powered = [(d, q) for d, q in parts if d.unit_power_w and d.supply_type is SupplyType.VAC]
     if powered:
@@ -192,8 +194,28 @@ def _housekeeping_rating(
         return fixed, f"{fixed} A: the spec's {key} rating; the parts draw {running:.2f} A"
     if fixed is None:
         names = ", ".join(make_model(d) for d, _q in parts)
+        why = f"the {key} part, {names}, gives no rated power on an AC supply"
+        if own is not None:
+            return 0, f"No automatic rating: {why}"
         raise EngineError(
-            f"{panel.cabinet_name}: the {key} part, {names}, gives no rated power on an AC "
-            "supply, so its breaker cannot be sized. Set its Rated power in the Library."
+            f"{panel.cabinet_name}: {why}, so its breaker cannot be sized. Set its Rated power "
+            f"in the Library, or type the {key.capitalize()} breaker rating under "
+            f"Panels \u203a {panel.cabinet_name} \u203a Options."
         )
     return fixed, f"{fixed} A: the spec's {key} rating"
+
+
+def kit_loads(panel: Panel) -> list[HousekeepingLoad]:
+    """The breakers ``housekeeping_branches`` can give the panel, in its order, without the
+    heat calculation: an automatic ventilation may give either kit (M181, for the editor
+    while the values are stopped)."""
+    chosen = panel.options.ventilation
+    either = [Ventilation.FORCED, Ventilation.NATURAL] if chosen is Ventilation.AUTO else [chosen]
+    kits = [kit_counts(panel, ventilation) for ventilation in either]
+    present: dict[HousekeepingLoad, bool] = {
+        "lamp": any(k.lamps for k in kits),
+        "fan": any(k.fans for k in kits),
+        "thermostat": any(k.thermostats > k.fans or k.hygrostat for k in kits),
+        "heater": any(k.heater for k in kits),
+    }
+    return [key for key, has in present.items() if has]

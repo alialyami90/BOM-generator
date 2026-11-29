@@ -542,6 +542,63 @@ def test_parts_edits_the_network_inputs_with_a_setup_card_for_a_new_substation()
     assert ".setup li.done svg" in css
 
 
+def _m176_setup_steps(tmp_path: Path, confirm: list[str] | None) -> list[str]:
+    """The Parts setup card's steps of a new blank substation whose DC voltage is assumed
+    (plan N8): each step's title, text and action as one line; ``confirm`` confirms values
+    first, None draws the example's gis01, which never had an assumed value."""
+    api, project = _m141_example(tmp_path)
+    setup = {
+        "cabinet_name": "SCADA Cabinet {n}",
+        "design_basis": {"dc_voltage_v": "125", "ac_voltage_v": "230"},
+        "confirmed": ["ac_voltage_v"],
+    }
+    made: Any = api.create_substation(project, "GIS 02", None, setup)["data"]
+    if confirm:
+        api.confirm_design_basis(project, made["id"], confirm)
+    page: Any = api.parts_page(project, made["id"])["data"]
+    if confirm is None:  # the example's own basis, with its equipment taken away
+        example: Any = api.parts_page(project, "gis01")["data"]
+        page = example | {"equipment": []}
+    scripts = ("screens-substation.js", "screens-parts.js", "drag.js", "screens-panels.js")
+    html = _m141_run(tmp_path, scripts, {"parts_page": page}, "out(await visit('#/parts'));")
+    card = html[html.index('class="setup pp-setup"') : html.index("</ol>")]
+    steps = []
+    for li in card.split("<li")[1:]:
+        state, body = re.match(r' class="([^"]*)">(.*)', li, re.S).groups()  # type: ignore[union-attr]
+        words = [w.strip() for w in re.split(r"<[^>]+>", body) if w.strip()]
+        steps.append(f"{state or 'todo'}: {' | '.join(words)}")
+    return steps
+
+
+def test_n8_the_parts_setup_card_asks_to_confirm_the_assumed_design_basis(tmp_path: Path) -> None:
+    """editing.md "New substation: two steps" and states.md 6.5: the card's third step says what
+    is assumed and where it came from, and leads to Settings, Design basis."""
+    steps = _m176_setup_steps(tmp_path, [])
+
+    assert len(steps) == 4
+    assert steps[2] == (
+        "todo: Confirm the design basis | 1 value is assumed. It was filled in with the "
+        "standard values. Confirm it or change it. | Open Design basis"
+    )
+    assert steps[3].endswith("Look at the panels | Check the layout, then run Checks and build.")
+
+
+def test_n8_the_design_basis_step_is_done_once_nothing_is_assumed(tmp_path: Path) -> None:
+    steps = _m176_setup_steps(tmp_path, ["dc_voltage_v"])
+
+    assert steps[2] == (
+        "done: Confirm the design basis | Every value was confirmed. Checks compares "
+        "the parts with them."
+    )
+
+
+def test_n8_a_substation_that_assumed_nothing_has_no_design_basis_step(tmp_path: Path) -> None:
+    steps = _m176_setup_steps(tmp_path, None)
+
+    assert [s for s in steps if "design basis" in s] == []
+    assert len(steps) == 3
+
+
 def test_equipment_rows_are_edited_on_parts_and_removing_one_offers_undo() -> None:
     js = (UI_DIR / "screens-parts.js").read_text(encoding="utf-8")
     for name in ("add_equipment", "remove_equipment", "move_equipment"):
@@ -2828,9 +2885,7 @@ def test_l1_6_a_drag_on_the_board_says_where_it_drops_in_words() -> None:
     """A caption in a live region above the board; a refused column is hatched, not only red."""
     js = (UI_DIR / "screens-panels.js").read_text(encoding="utf-8")
     assert '<div class="drag-say" id="pv-drag-say" role="status" aria-live="polite"></div>' in js
-    assert "`Drop in ${where}, position ${spot}`" in js
-    assert "`${cabinet(n)} cannot take it: a side ${u.side} unit goes in" in js
-    assert "App.dragSay('pv-drag-say', '', 'Checking…')" in js
+    assert "drag.why[n] = `A side ${u.side} unit goes in" in js  # M177: words in says.cannot
     assert "App.dragSay('pv-drag-say', '', cancelled ? 'Move cancelled' : '')" in js
     drag = (UI_DIR / "drag.js").read_text(encoding="utf-8")
     assert "App.dragSay = (id, kind, text) =>" in drag
@@ -2843,8 +2898,7 @@ def test_l1_6_a_drag_on_the_board_says_where_it_drops_in_words() -> None:
 def test_l1_7_a_refused_ghost_on_panel_layout_says_why() -> None:
     js = DEVICE_PREVIEW.read_text(encoding="utf-8")
     assert '<div class="drag-say" id="dp-drag-say" role="status" aria-live="polite"></div>' in js
-    assert "`Drop in ${p ? p.name : 'panel ' + drag.at.n}, U ${drag.at.top}`" in js
-    assert "Cannot go here: ${esc(why)}" in js
+    assert "Cannot go here: ${esc(why)}" in js  # the ghost; the line is M177's says.cannot
     assert "App.dragSay('dp-drag-say', '', cancelled ? 'Move cancelled' : '')" in js
 
 
@@ -2854,17 +2908,20 @@ def test_l1_7_a_refused_ghost_on_panel_layout_says_why() -> None:
 _N16_KBD = '<kbd class="kbd">{}</kbd>'.format
 _N16_UP, _N16_DOWN = "\N{UPWARDS ARROW}", "\N{DOWNWARDS ARROW}"
 _N16_LEFT, _N16_RIGHT = "\N{LEFTWARDS ARROW}", "\N{RIGHTWARDS ARROW}"
-# N9 (M164): one key map, so one keys line on both screens, each with its own id
+# N9 (M164): one key map, so one keys line on both screens, each with its own id; M177
+# (Q186 (1) (a)): the line is the racks' block of the Keys and words dialog, row by row
 _N16_RACK_KEYS = (
     '<p class="board-keys" id="{}">Keys: '
+    f"{_N16_KBD('Tab')} and {_N16_KBD('Shift+Tab')} visit the units. "
     f"{_N16_KBD('Enter')} or {_N16_KBD('Space')} selects a unit or clears the selection. "
     f"{_N16_KBD('Alt+' + _N16_UP)} or {_N16_KBD('Alt+' + _N16_DOWN)} moves it up or down one "
-    f"place in its panel, {_N16_KBD('Alt+' + _N16_LEFT)} or {_N16_KBD('Alt+' + _N16_RIGHT)} to "
-    "the panel or pair before or after; a move pins it. "
-    f"{_N16_KBD('P')} pins it where it is, {_N16_KBD('U')} unpins it, {_N16_KBD('O')} opens its "
+    "place and pins it. "
+    f"{_N16_KBD('Alt+' + _N16_LEFT)} or {_N16_KBD('Alt+' + _N16_RIGHT)} moves it to the panel "
+    "or pair before or after and pins it. "
+    f"{_N16_KBD('P')} pins it where it is. {_N16_KBD('U')} unpins it. {_N16_KBD('O')} opens its "
     f"row on Parts. {_N16_KBD('Delete')} deletes it from the BOM. {_N16_KBD('Ctrl+Z')} undoes. "
     f"{_N16_KBD('Esc')} cancels a drag or clears the selection.</p>"
-)
+)  # M177 review: each row's short `line`; the dialog keeps the full `does`
 _N16_BOARD_KEYS = _N16_RACK_KEYS.format("pv-keys")
 _N16_LAYOUT_KEYS = _N16_RACK_KEYS.format("dp-keys")
 
@@ -3301,15 +3358,112 @@ def test_n9_with_nothing_selected_the_bar_is_the_one_hint(tmp_path: Path) -> Non
 def test_n9_the_racks_keys_join_the_apps_keys_and_words_and_leave_the_question_mark() -> None:
     """M169 builds the dialog that ? opens; the racks register their block when it is there."""
     rack = (UI_DIR / "drag.js").read_text(encoding="utf-8")
-    assert "if (App.registerKeys) {" in rack
-    assert (
-        "App.registerKeys({ id: 'racks', title: 'Panels and Panel layout: the racks', route:"
-        in rack
-    )
+    assert "const KEYS = { id: 'racks', title: 'Panels and Panel layout: the racks', route:" in rack
+    assert "if (App.registerKeys) App.registerKeys(KEYS);" in rack
     assert "route: ['panels', 'device-preview']" in rack
     assert "'?'" not in rack
     for screen in ("screens-panels.js", "screens-device-preview.js"):
         assert "'?'" not in (UI_DIR / screen).read_text(encoding="utf-8")
+
+
+def test_m177_the_keys_line_is_built_from_the_registered_block_so_a_key_is_written_once() -> None:
+    """Q186 (1) (a): the "Keys:" line above both racks reads the rows the racks register for
+    the Keys and words dialog, so the two cannot drift."""
+    rack = (UI_DIR / "drag.js").read_text(encoding="utf-8")
+    line = rack[rack.index("const keysLine") :]
+    line = line[: line.index("\n")]
+    assert "KEYS.rows.map(" in line
+    assert "r.line" in line  # the row's short form; the dialog shows its `does`
+    assert "kbd('" not in line  # no key of its own
+    block = rack[
+        rack.index("const KEYS = {") : rack.index("if (App.registerKeys) App.registerKeys")
+    ]
+    rows = re.findall(r"\{ keys: \[[^\]]*\][^\n]*", block)
+    assert len(rows) == 10
+    assert all("line: '" in r and "does: '" in r for r in rows)
+
+
+def test_m177_the_drag_line_reads_as_the_design_has_it(tmp_path: Path) -> None:
+    """Q179's open end: components.md "Rack", "Drag feedback in words"; the drop names the
+    unit, panels and U as the "Pinned …" toast that follows it does."""
+    steps = (
+        "const p = replies.substation_layout.panels[0];\n"
+        "const l1 = p.units.find((x) => x.device === 'l1' && x.n === 2 && x.side === 'A');\n"
+        "const hwio = p.units.find((x) => x.device === 'hwio');\n"
+        "const w = App.rack.says;\n"
+        "out([w.nothing(l1, false), w.nothing(l1, true), w.nothing(hwio, false),"
+        " w.checking(3), w.fits(App.rack.moveOf(l1, 1, { top_u: 26 }, false)),"
+        " w.fits(App.rack.moveOf(l1, 1, { top_u: 26 }, true)),"
+        " w.fits(App.rack.moveOf(l1, 1, { top_u: App.rack.landed([24, 26]) }, false)),"
+        " w.fits(App.rack.moveOf(hwio, 1, { position: 2 }, false)),"
+        " w.cannot('panel 1 needs 34 U, only 32 U may be used'),"
+        " w.cannot('A side A unit goes in an odd panel.'),"
+        " w.cannot('PSA Cabinet - 002 cannot take L1 switch (2 of 3)'),"
+        " [App.rack.landed([32, 32]), App.rack.landed([]), App.rack.landed([5, null])]]);"
+    )
+    assert _board_run(_m164_board(tmp_path), steps, tmp_path) == [
+        "Drag over a panel to place L1 switch (2 of 3, pair). Esc cancels.",
+        "Drag over a panel to place L1 switch (2 of 3, side A). Esc cancels.",
+        "Drag over a panel to place I/O rack. Esc cancels.",
+        "Checking panel 3…",
+        "Drop to pin L1 switch (2 of 3, pair) to panels 1 and 2, U 26.",
+        "Drop to pin L1 switch (2 of 3, side A) to panel 1, U 26.",
+        "Drop to pin L1 switch (2 of 3, pair) to panels 1 and 2, U 24 and 26.",  # each side
+        "Drop to pin I/O rack to panel 1, position 2.",  # no U from the engine
+        "Cannot drop here: Panel 1 needs 34 U, only 32 U may be used.",
+        "Cannot drop here: a side A unit goes in an odd panel.",  # lower case after the colon
+        "Cannot drop here: PSA Cabinet - 002 cannot take L1 switch (2 of 3).",  # a name keeps it
+        ["32", None, None],
+    ]
+
+
+def test_m177_both_screens_write_the_drag_line_from_the_rack() -> None:
+    board = (UI_DIR / "screens-panels.js").read_text(encoding="utf-8")
+    layout = DEVICE_PREVIEW.read_text(encoding="utf-8")
+    for js, say in ((board, "pv-drag-say"), (layout, "dp-drag-say")):
+        assert f"App.dragSay('{say}', '', drag ? says.nothing(drag.u, drag.alone) : '')" in js
+        assert f"App.dragSay('{say}', 'ok', says.fits(" in js
+        assert f"App.dragSay('{say}', 'bad', says.cannot(" in js
+        assert f"App.dragSay('{say}', '', says.checking(" in js
+        assert "Drop in" not in js
+    # the board asks the engine for the U its drop would pin, as Panel layout knows it
+    assert "Bridge.call('rack_place', S.project.file, S.sub," in board
+    assert "App.rack.moveOf(d.u, n, { position: spot }, d.alone)" in board
+    assert "d.tops[k] = App.rack.landed(r.tops)" in board
+
+
+def test_m177_the_move_dialog_shows_the_u_the_unit_takes_in_each_panel(tmp_path: Path) -> None:
+    """Q179's open end: editing.md "Racks", the Move… dialog lists each panel with the
+    resulting U; the U follows the Position choice."""
+    replies = _m164_board(tmp_path)
+    numbers = [p["number"] for p in replies["substation_layout"]["panels"]]
+    check = {
+        "fits": True,
+        "issues": [],
+        "panels": [{"number": n, "used_u": 20, "capacity_u": 32} for n in numbers],
+    }
+    steps = (
+        "ACTIONS['pv-select-dev']({ dataset: { uid: '1:hwio#1:' } });\n"
+        + _m164_calls({"check_layout": check, "rack_place": {"tops": [14]}})
+        + f"const lis = {json.dumps(numbers)}.map((n) => {{ const why = {{ textContent: '' }};"
+        " return { dataset: { n: String(n) }, why, classList: { toggle: () => {} },"
+        " querySelector: (q) => (q === 'button' ? {} : why) }; });\n"
+        "document.querySelectorAll = (q) => (q === '.mv-dests li[data-n]' ? lis : []);\n"
+        "const tick = async () => { for (let i = 0; i < 4; i++)"
+        " await new Promise((r) => setTimeout(r, 0)); };\n"
+        "ACTIONS['rack-move'](); await tick();\n"
+        "const auto = lis[0].why.textContent;\n"
+        "ACTIONS['rack-move-where']({ value: 'top' }); await tick();\n"
+        "out({ auto, top: lis[0].why.textContent, asked: calls.filter((c) => c[0] ==="
+        " 'rack_place' && c[3].at(-1).panel === 1).map((c) => c[3].at(-1)) });"
+    )
+    run = _board_run(replies, steps, tmp_path)
+    assert run["auto"] == "At U 14 · After: 20 U of 32 U"
+    assert run["top"] == "At U 14 · After: 20 U of 32 U"
+    assert run["asked"] == [
+        {"device": "hwio", "unit": 1, "side": None, "panel": 1},
+        {"device": "hwio", "unit": 1, "side": None, "panel": 1, "position": 1},
+    ]
 
 
 def test_n9_one_rack_on_both_screens_with_blocks_from_the_engine(tmp_path: Path) -> None:
@@ -4843,6 +4997,59 @@ def test_n10_the_summary_keys_move_the_focus_and_alt_moves_the_row(tmp_path: Pat
     assert "move_equipment" in calls
     assert back == ["pp-sum-4"]  # Esc in the details goes back to the summary
     assert still_open is True  # and the row stays open
+
+
+def test_n10_a_row_reached_by_its_id_from_another_screen_opens_and_takes_the_focus(
+    tmp_path: Path,
+) -> None:
+    """M176: the Library's Where used (M168) and Panel layout open #/parts/<row id>. The shell
+    puts the focus on the heading of a screen just opened, and the page loads after it; the
+    row still opens and its part field takes the focus (editing.md: "Script moves focus to a
+    field in that row, and the row opens"). The hash loses the id at once, as the browser's
+    history.replaceState does."""
+    steps = """
+    history.replaceState = (_s, _t, hash) => { location.hash = hash; };
+    const own = document.getElementById;  // the stand-in finds no id with a dot in it
+    document.getElementById = (id) => own(id)
+      || (main().includes(`id="${id}"`) ? focusable(id) : null);
+    await visit('#/parts/gw');
+    const landed = [T.focused.splice(0), main().includes('id="prow-d-4"'), location.hash];
+    await act('pp-toggle', { i: '4' });
+    App.render(); await tick();
+    out([...landed, main().includes('id="prow-d-4"')]);
+    """
+    focused, opened, hash, reopened = _m165_parts(tmp_path, steps)
+
+    assert reopened is False  # it opens once: the row can be closed again
+    # the heading first, then the row's part, which each redraw while the page loads keeps
+    assert focused[0] == "h1"
+    assert set(focused[1:]) == {"p-e.4.part_id"}
+    assert opened is True
+    assert hash == "#/parts"
+
+
+def test_q178_a_row_off_the_station_supply_shows_the_mark_at_rest(tmp_path: Path) -> None:
+    """Plan Q178 (3) (a), components.md "Part row": the API's supply_note as an attention mark
+    on the summary line, its sentence the badge's title; no other row of the example has one."""
+    overridden = (
+        "    l2_ports: 1  # ASSUMED\n",
+        "    l2_ports: 1\n    overrides: { voltage_v: 24 }\n",
+    )
+    page = _m141_parts_page(tmp_path, overridden)
+    scripts = ("screens-substation.js", "screens-parts.js", "drag.js", "screens-panels.js")
+    html: str = _m141_run(tmp_path, scripts, {"parts_page": page}, "out(await visit('#/parts'));")
+
+    def marks(i: int) -> str:
+        start = html.index(f'id="prow-m-{i}"')
+        return html[start : html.index(f'id="pp-more-{i}"', start)]
+
+    assert [i for i in range(9) if "supply" in marks(i)] == [4]
+    assert re.match(
+        r'id="prow-m-4"><span title="SEL SEL-3555 takes 24 V DC; the station supply is 125 V DC">'
+        r'<span class="badge badge--warn"><svg[^>]*>.*?</svg>24 V DC supply</span></span>',
+        marks(4),
+        re.S,
+    )
 
 
 def test_n10_structural_actions_are_on_while_a_value_is_unsaved(tmp_path: Path) -> None:

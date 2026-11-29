@@ -80,7 +80,7 @@ def _sfp_items(panel: Panel, row: DeviceRow, library: Library) -> list[BomItem]:
     for allocation in (*plan.uplinks_l3, *plan.uplinks, *plan.downlinks):
         if allocation.media is Media.RJ45:
             continue
-        part = _sfp_for(row, allocation, library)
+        part = _sfp_for(panel, row, allocation, library)
         parts[part.part_id] = part
         counts = terms.setdefault((part.part_id, allocation.media), [])
         counts.append(allocation.count)
@@ -114,27 +114,42 @@ def _sfp_items(panel: Panel, row: DeviceRow, library: Library) -> list[BomItem]:
     return items
 
 
-def _sfp_for(row: DeviceRow, allocation: PortAllocation, library: Library) -> DeviceType:
+def _sfp_for(
+    panel: Panel, row: DeviceRow, allocation: PortAllocation, library: Library
+) -> DeviceType:
     """The SFP serving ``allocation``: the host's choice for its speed and media (ADR 0024),
-    else the automatic pick (``automatic_sfp``)."""
+    else the automatic pick (``automatic_sfp``). A stop names the cabinet, the host by its
+    tag and make and model, and one fix (ADR 0045)."""
+    ports = f"{allocation.speed.value} {allocation.media.value}"
+    name = _name(row.device)
+    host = f"{row.tag} ({name})" if row.tag else name
     choice = _choice(row, allocation)
     chosen = choice.part_id if choice is not None else None
     if chosen is not None:
         part = library.get(chosen)
         if part is None or not _serves(part, allocation.speed, allocation.media):
-            host = row.tag or row.device.part_id
+            wrong = (
+                f"{chosen}, is not in the library"
+                if part is None
+                else (f"{_name(part)}, is not a {ports} SFP")
+            )
             raise EngineError(
-                f"{host}: SFP {chosen} is not {allocation.speed.value} {allocation.media.value}"
+                f"{panel.cabinet_name}: the SFP chosen for the {ports} ports of {host}, "
+                f"{wrong}. Choose another SFP for them on Parts."
             )
         return part
     part = automatic_sfp(row.device, allocation.speed, allocation.media, library)
     if part is None:
-        host = row.tag or row.device.part_id
         raise EngineError(
-            f"{host}: no SFP in the library for {allocation.speed.value} "
-            f"{allocation.media.value} ports"
+            f"{panel.cabinet_name}: {host} has {ports} ports, but the library has no {ports} "
+            "SFP. Add one to the Library."
         )
     return part
+
+
+def _name(part: DeviceType) -> str:
+    """A part by its make and model, as the screens name it (ADR 0045)."""
+    return " ".join(x for x in (part.make, part.model) if x) or part.part_id
 
 
 def automatic_sfp(
@@ -216,6 +231,9 @@ def _commodity(panel: Panel, library: Library, category: Category, qty: int) -> 
     part = commodity_part(library, category)
     if part is None:
         words = category.value.replace("_", " ")
-        raise EngineError(f"{panel.id}: the library has no {words} part")
+        raise EngineError(
+            f"{panel.cabinet_name}: the panel takes {qty} {words}{'' if qty == 1 else 's'}, "
+            f"but the library has no {words} part. Add one to the Library."
+        )
     (row,) = expand_devices(panel, library, [DeviceInstance(part_id=part.part_id, qty=qty)])
     return device_item(row, library, Group.C)

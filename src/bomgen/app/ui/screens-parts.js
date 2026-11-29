@@ -331,6 +331,9 @@
     const noSfps = [...(r.link && r.link.no_sfp ? [[r.link.l2_speed, r.link.l2_media]] : []), ...r.sfp.filter((f) => !f.candidates.length).map((f) => [f.speed, f.media])];
     noSfps.forEach(([s, m]) => out.push(['bad', `No ${s} ${m} SFP in the library`, 'error']));
     if (r.duplicate) out.push(['bad', 'Duplicate tag', 'error']);
+    /* Q178 (3) (a): the saved part off the station's supply, as the engine's check says; the sentence is the title */
+    const sn = r.supply_note;
+    if (sn && shown(`e.${i}.part_id`) === r.part_id) out.push([sn.kind, sn.text, sn.kind === 'bad' ? 'error' : 'warn', sn.title]);
     (r.assumed || []).forEach((a) => out.push(['warn', ASSUMED[a.field], 'warn']));
     if (r.on_list === false) out.push(['warn', 'Not on the vendor list', 'warn']);
     return out;
@@ -342,7 +345,7 @@
     const pn = `e.${r.index}.ordering_code`, qty = `e.${r.index}.qty`;
     const factLine = fx.map(esc).join(' · ') + (ov ? `${fx.length ? ' · ' : ''}<i class="ov-dot" aria-hidden="true"></i>${plural(ov, 'override')}` : '');
     const name = `${r.label}: ${[...fx, ...(ov ? [plural(ov, 'override')] : [])].join(', ')}`;
-    const markLine = ms.slice(0, 2).map(([k, t, ic]) => App.badge(k, t, ic)).join('') + (ms.length > 2 ? `<span class="muted small">+${ms.length - 2} more</span>` : '')
+    const markLine = ms.slice(0, 2).map(([k, t, ic, title]) => (title ? `<span title="${esc(title)}">${App.badge(k, t, ic)}</span>` : App.badge(k, t, ic))).join('') + (ms.length > 2 ? `<span class="muted small">+${ms.length - 2} more</span>` : '')
       + (changed ? `<span class="prow-unsaved small">${changed} unsaved</span>` : '');
     return `<div class="prow${open ? ' is-open' : ''}${ms.some((m) => m[0] === 'bad') ? ' is-bad' : ''}" id="prow-${r.index}" data-row="${r.index}" role="group" aria-label="${esc(r.label)}${r.part_id ? ', ' + esc(rowPart(p, r)) : ', no part yet'}">
       <div class="prow-top">
@@ -637,11 +640,21 @@
   }
   function setupCard(p, rows) {
     const hasIed = !!((+shown('n.ied_count') && !PF.errors['n.ied_count']) || p.parts.ieds.length), picked = rows.filter((d) => d.part_id).length;
-    const step = (done, now, title, text) => `<li class="${done ? 'done' : now ? 'now' : ''}">${icon(done ? 'check' : 'info')}<div><b>${title}</b><div class="muted small">${text}</div></div></li>`;
+    const step = (done, now, title, text, action = '') => `<li class="${done ? 'done' : now ? 'now' : ''}">${icon(done ? 'check' : 'info')}<div><b>${title}</b><div class="muted small">${text}</div></div>${action}</li>`;
     return `<div class="setup pp-setup"><h3>Set up ${esc(p.name)}</h3><p class="muted small pp-setup-lede">Pick a part for each device. The panels are laid out from the picks.</p>
       <ol>${step(hasIed, !hasIed, 'Enter the number of field IEDs', 'It sizes the L1 switches. It is never listed in the BOM.')}
       ${step(false, hasIed, 'Pick a part for each device', `${picked} of ${rows.length} picked. L1 can be left to the sizing; the L2 switch is needed.`)}
+      ${basisStep(p, step)}
       ${step(false, false, 'Look at the panels', 'Check the layout, then run Checks and build.')}</ol></div>`;
+  }
+  /* editing.md "New substation: two steps", states.md 6.5 (plan N8): the design values the app filled in, until each
+     is confirmed or changed on Settings › Design basis; none for a substation that never had one filled in. */
+  function basisStep(p, step) {
+    const n = p.design_basis.assumed.length, one = n === 1, how = p.design_basis.filled_in;
+    if (!n) return how ? step(true, false, 'Confirm the design basis', 'Every value was confirmed. Checks compares the parts with them.') : '';
+    const it = one ? 'it' : 'them';
+    const text = `${n} ${one ? 'value is' : 'values are'} assumed.${how ? ` ${one ? 'It was' : 'They were'} ${esc(how)}.` : ''} Confirm ${it} or change ${it}.`;
+    return step(false, false, 'Confirm the design basis', text, '<a class="btn btn--secondary btn--sm" href="#/settings/basis">Open Design basis</a>');
   }
 
   /* ---------- the network inputs ---------- */
@@ -724,12 +737,17 @@
      that row is the focused one, so the control is drawn (plan N10). */
   let landed = null;  // the fix whose row was opened: once, so the row can still be closed while the fix waits
   function landing(p) {
-    const want = decodeURIComponent(App.route().b || ''), to = App.fixTarget ? App.fixTarget() : null, m = to !== landed && to && /^\[id="p-[eofcl]\.(\d+)[."]/.exec(to);
+    const to = App.fixTarget ? App.fixTarget() : null, m = to !== landed && to && /^\[id="p-[eofcl]\.(\d+)[."]/.exec(to);
     landed = to;
-    const r = want ? p.parts.rows.find((x) => x.id === want) : m ? p.parts.rows[+m[1]] : null;
+    let r = m ? p.parts.rows[+m[1]] : null;
+    if (goRow && !goRow.until) {  // the row of #/parts/<row id>, once the page has it; an id it lacks is dropped
+      r = p.parts.rows.find((x) => x.id === goRow.id);
+      if (r) goRow.until = Date.now() + 3000; else goRow = null;
+    }
     if (r) UI.focus = r.id;
   }
   SCREENS.parts = () => {
+    wantRow();
     if (!sub().real()) return `<div class="page">${pageHead('Parts')}<div class="empty"><b>Open a substation first.</b></div></div>`;
     const p = sub().page(); if (!p) return sub().waiting('Parts');
     if (!p.parts) { if (p.network) sub().reload(); return `<div class="page">${pageHead('Parts', 'Pick a library part for each device.')}${sub().problems(p)}</div>`; }
@@ -778,17 +796,25 @@
       ${UI.addOpen ? `<div class="menu prow-add-menu" role="menu">${p.parts.add_categories.map((c, i) => { const n = c.choices.length; return `<button role="menuitem" data-action="pp-add-cat" data-i="${i}" ${n ? '' : `disabled title="The library has no ${esc(c.label)} parts yet."`}>${esc(c.label)}${n ? '' : `<span class="muted small">The library has no ${esc(c.label)} parts yet.</span>`}</button>`; }).join('')}</div>` : ''}</div>`;
   }
 
-  /* "Go to the row" from Device preview: #/parts/<device> scrolls to the row and focuses its part. The page
+  /* "Go to the row" from Panel layout and the Library's Where used: #/parts/<row id> opens the row (landing), scrolls
+     to it and focuses its part. The id leaves the hash on the first draw and waits in goRow, as the page may load
+     after it (M176): a screen just opened has the focus on its heading by then, which the field takes. The page
      re-renders as its parts load (the Result card), so the focus is put back on the row for a few seconds. */
-  let goRow = null;  // { id, until, scrolled }
-  SCREENS.partsAfter = () => {
+  let goRow = null;  // { id, until, scrolled }: until is set when the page has the row
+  function wantRow() {
     const want = decodeURIComponent(App.route().b || '');
-    if (want) { goRow = { id: want, until: Date.now() + 3000, scrolled: false }; history.replaceState(null, '', '#/parts'); }
-    const p = goRow && Date.now() < goRow.until && sub().page(); if (!p || !p.parts) return;
+    if (want) { goRow = { id: want, until: null, scrolled: false }; history.replaceState(null, '', '#/parts'); }
+  }
+  SCREENS.partsAfter = () => {
+    const p = goRow && goRow.until && Date.now() < goRow.until && sub().page(); if (!p || !p.parts) return;
     const r = p.parts.rows.find((x) => x.id === goRow.id), el = r && document.getElementById(`p-e.${r.index}.part_id`);
     if (!el) return;
-    if (!goRow.scrolled) { el.closest('.prow').scrollIntoView({ block: 'center' }); goRow.scrolled = true; }
-    if (document.activeElement === document.body) el.focus({ preventScroll: true });
+    if (!goRow.scrolled) {  // after the shell's own scroll to the top on a screen change
+      goRow.scrolled = true;
+      setTimeout(() => { const row = document.getElementById(`prow-${r.index}`); if (row) row.scrollIntoView({ block: 'center' }); }, 0);
+    }
+    const at = document.activeElement;
+    if (!at || at === document.body || at === document.querySelector('#main h1')) el.focus({ preventScroll: true });
   };
 
   /* ---------- actions ---------- */

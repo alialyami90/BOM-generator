@@ -225,7 +225,7 @@ class HousekeepingBranch(OutputModel):
     load: str
     key: Literal["lamp", "fan", "thermostat", "heater"]  # the branch_ratings entry
     rating_a: PositiveInt  # the panel's own rating when it sets one
-    rule_rating_a: PositiveInt
+    rule_rating_a: NonNegativeInt  # 0: no rule gives one, the panel's own stands (M181)
     rule: str
 
 

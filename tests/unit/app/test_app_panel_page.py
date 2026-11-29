@@ -474,7 +474,8 @@ def _editor_run(pages: dict[str, Any], steps: str, tmp_path: Path) -> Any:
         "  querySelector: () => null, querySelectorAll: () => [] };\n"
         'const icon = (n) => `<svg data-icon="${n}"></svg>`;\n'
         f"{parts}\n"
-        "const said = [], forms = [], replies = {}, route = { a: 'panels', c: '' };\n"
+        "const said = [], forms = [], replies = {}, calls = [], fields = {};\n"
+        "const route = { a: 'panels', c: '' };\n"
         "const S = { project: { file: 'p.yaml' }, sub: 'gis01', tab: {}, dirty: false };\n"
         "const draftForm = (o) => { const D = { draft: {}, errors: {},\n"
         "  err: (k) => D.errors[k] || '', mark: (k, h) => h,\n"
@@ -488,15 +489,18 @@ def _editor_run(pages: dict[str, Any], steps: str, tmp_path: Path) -> Any:
         "  onDiskChange: () => {}, sub: { resets: [], reload: () => {} },\n"
         "  network: { reload: () => {} }, devicePreview: { reload: () => {}, select: () => {} },\n"
         "  route: () => route, render: () => {}, fixButtons: () => '', fix: () => {},\n"
-        "  go: () => {}, curSub: () => null };\n"
+        "  go: () => {}, curSub: () => null, allParts: () => Promise.resolve([]),\n"
+        "  partField: (id, cfg) => { fields[id] = cfg;\n"
+        '    return `<button class="select partfield" id="${id}">${cfg.label}</button>`; },\n'
+        "  openPartPicker: (id) => said.push(['picker', id]) };\n"
         f"const pages = {json.dumps(pages)};\n"
-        "const Bridge = { call: (name, ...a) => Promise.resolve(name === 'panel_page'\n"
-        "  ? pages[a[2]] : replies[name]) };\n"
+        "const Bridge = { call: (name, ...a) => { calls.push([name, ...a]);\n"
+        "  return Promise.resolve(name === 'panel_page' ? pages[a[2]] : replies[name]); } };\n"
         f"{(UI / 'screens-panel-editor.js').read_text(encoding='utf-8')}\n"
         "const tick = () => new Promise((r) => setTimeout(r, 0));\n"
         "const view = async (id, tab = '') => { route.c = tab; App.panelEditor(id);\n"
         "  await tick(); return App.panelEditor(id); };\n"
-        "const out = (v) => console.log(JSON.stringify(v));\n"
+        "const out = (v) => process.stdout.write(JSON.stringify(v), () => process.exit(0));\n"
         f"(async () => {{\n{steps}\n}})();\n",
         encoding="utf-8",
     )
@@ -587,7 +591,7 @@ def test_m131_hand_written_devices_lead_with_make_and_model(
         "ACTIONS['ph-dev-remove']({ dataset: { i: '1' } });\n"
         "ACTIONS['ph-dev-move']({ dataset: { i: '3', by: '-1' } });\n"
         "document.getElementById = () => ({ value: 'SEL-2488' });\n"
-        "ACTIONS['ph-dev-add']();\n"
+        "ACTIONS['ph-dev-add-do']();\n"
         "await tick();\n"
         "out([html, said.map((x) => x[1])]);"
     )
@@ -600,7 +604,6 @@ def test_m131_hand_written_devices_lead_with_make_and_model(
     assert 'for="ph-d.1.qty">Quantity of Siemens RST-2228</label>' in html
     assert 'class="btn btn--ghost btn--icon btn--sm btn--del" data-action="ph-dev-remove"' in html
     assert re.search(r'aria-label="Remove Siemens RST-2228" (disabled|>)', html)
-    assert '<option value="SEL-2488">SEL SEL-2488 · SEL-2488</option>' in html
     assert sorted(toasts) == sorted(
         ["Removed Siemens RST-2228", "Moved SEL SEL-2730M up", "Added SEL SEL-2488"]
     )
@@ -970,3 +973,265 @@ def test_m172_the_terminals_tab_of_a_stopped_panel_says_why_without_the_engine(
     ) in html
     js = (UI / "screens-panel-editor.js").read_text(encoding="utf-8")
     assert "once the engine runs" not in js
+
+
+# -- M181: the panel editor's follow-ups after v0.8.0 (plan N19, Q180) --
+
+
+def test_m181_add_device_opens_the_one_part_picker_on_every_library_part(
+    hand_pages: dict[str, Any], tmp_path: Path
+) -> None:
+    """plan N19: Add device is a dialog whose part field is the one part picker, open with
+    the dialog and loaded with every part of the substation's library; no select."""
+    steps = (
+        "const html = await view('psa1', 'devices');\n"
+        "ACTIONS['ph-dev-add']();\n"
+        "const f = fields['ph-add-part'];\n"
+        "out([html, said, f.label, f.load === App.allParts, f.value]);"
+    )
+    html, said, label, every, value = _editor_run(hand_pages, steps, tmp_path)
+
+    assert "<select" not in html[: html.index('data-action="ph-dev-add"')]
+    assert "optgroup" not in html
+    assert [x[0] for x in said] == ["dialog", "picker"]  # the picker opens with the dialog
+    assert said[0][1] == "Add a device to PSA Cabinet - 001"
+    assert 'id="ph-add-part"' in said[0][2]
+    assert said[1] == ["picker", "ph-add-part"]
+    assert (label, every, value) == ("Device to add", True, "")
+
+
+def test_m181_add_device_writes_the_picked_part_last_and_refuses_no_pick(
+    hand_pages: dict[str, Any], tmp_path: Path
+) -> None:
+    """What a pick writes is unchanged: the whole list with ``{part_id}`` last, then the
+    toast by make and model; Add with no part picked says so and writes nothing."""
+    replies = json.dumps({"set_panel_field": hand_pages["psa1"]})
+    steps = (
+        f"Object.assign(replies, {replies});\n"
+        "await view('psa1', 'devices');\n"
+        "ACTIONS['ph-dev-add']();\n"
+        "const err = { innerHTML: '' }, part = { value: '', focus: () => said.push(['focus']) };\n"
+        "document.getElementById = (id) => (id === 'ph-add-err' ? err : part);\n"
+        "ACTIONS['ph-dev-add-do'](); await tick();\n"
+        "const writes = () => calls.filter((c) => c[0] === 'set_panel_field');\n"
+        "const refused = [err.innerHTML, writes().length];\n"
+        "part.value = 'SEL-2488';\n"
+        "ACTIONS['ph-dev-add-do'](); await tick();\n"
+        "out([refused, writes(), said]);"
+    )
+    refused, writes, said = _editor_run(hand_pages, steps, tmp_path)
+
+    assert "Pick a part from the library." in refused[0]
+    assert refused[1] == 0
+    assert ["focus"] in said
+    (write,) = writes
+    assert write[4] == ["devices"]
+    assert write[5][-1] == {"part_id": "SEL-2488"}
+    assert len(write[5]) == len(hand_pages["psa1"]["devices"]) + 1
+    assert ["toast", "Added SEL SEL-2488"] in said
+
+
+@pytest.fixture
+def heater_stop(app: api.Api, project: Path) -> Path:
+    """psa1 asks for a heater whose part gives no rated power: the values stop."""
+    library = project.parent / "library.yaml"
+    text = library.read_text("utf-8")
+    anchor = "    thermostat: { part_id: SK3110-TH }\n"
+    assert text.count(anchor) == 1
+    heater = "    heater: { part_id: IPR-BASE-2900934 }\n"
+    library.write_text(text.replace(anchor, anchor + heater), "utf-8")
+    path = ["options", "housekeeping", "heater"]
+    ok(app.set_panel_field(str(project), "gis01", "psa1", path, True))
+    return project
+
+
+_HEATER_RATING = ["options", "housekeeping", "branch_ratings", "heater"]
+
+
+def test_m181_the_heater_stop_offers_the_heater_breaker_rating_again(
+    app: api.Api, heater_stop: Path
+) -> None:
+    """Q180 (1) (a): the field it names is on the page while the values are stopped."""
+    page = ok(app.panel_page(str(heater_stop), "gis01", "psa1"))
+
+    assert page["detail"] == (
+        "PSA Cabinet - 001: the heater part, Phoenix 2900934, gives no rated power on an AC "
+        "supply, so its breaker cannot be sized. Set its Rated power in the Library, or type "
+        "the Heater breaker rating under Panels \u203a PSA Cabinet - 001 \u203a Options."
+    )
+    ratings = page["housekeeping"]["ratings"]
+    assert list(ratings) == ["lamp", "fan", "thermostat", "heater"]  # automatic ventilation
+    assert all(r["value"] is None and r["override"] is None for r in ratings.values())
+
+
+def test_m181_the_branch_ratings_show_while_stopped_without_an_automatic_value(
+    app: api.Api, heater_stop: Path, tmp_path: Path
+) -> None:
+    page = ok(app.panel_page(str(heater_stop), "gis01", "psa1"))
+    html = _editor_run({"psa1": page}, "out(await view('psa1', 'options'));", tmp_path)
+
+    for label in ("Lamp breaker", "Fan and thermostat breaker", "Heater breaker"):
+        assert f">{label}</label>" in html
+    assert 'id="ph-hk.branch_ratings.heater"' in html
+    assert 'data-key="hk.branch_ratings.heater"' not in html  # no derived value to click
+    kit = html[html.index("Cabinet housekeeping") :].split("Miscellaneous")[0]
+    assert "dv-lib" not in kit  # no automatic value beside a rating
+    at = kit.index('id="ph-hk.branch_ratings.heater"')
+    assert 'placeholder="Automatic"' in kit[kit.rindex("<input", 0, at) : kit.index(">", at)]
+    assert "null" not in html
+
+
+def test_m181_a_typed_heater_rating_clears_the_stop(
+    app: api.Api, heater_stop: Path, tmp_path: Path
+) -> None:
+    """The typed rating is the breaker's; there is still no automatic value beside it, and
+    the field says why."""
+    page = ok(app.set_panel_field(str(heater_stop), "gis01", "psa1", _HEATER_RATING, 6))
+
+    assert (page["reason"], page["detail"]) == (None, None)
+    heater = page["housekeeping"]["ratings"]["heater"]
+    assert (heater["value"], heater["override"]) == (None, 6)
+    assert heater["rule"] == (
+        "No automatic rating: the heater part, Phoenix 2900934, gives no rated power on an "
+        "AC supply"
+    )
+    html = _editor_run({"psa1": page}, "out(await view('psa1', 'options'));", tmp_path)
+    at = html.index('id="ph-hk.branch_ratings.heater"')
+    assert 'value="6"' in html[html.rindex("<input", 0, at) : html.index(">", at)]
+    assert "No automatic rating: the heater part, Phoenix 2900934" in html
+
+
+def test_m181_a_mirror_reads_its_branch_ratings_without_an_automatic_value_in_words(
+    app: api.Api, heater_stop: Path, tmp_path: Path
+) -> None:
+    stopped = ok(app.panel_page(str(heater_stop), "gis01", "psa2"))
+    ok(app.set_panel_field(str(heater_stop), "gis01", "psa1", _HEATER_RATING, 6))
+    running = ok(app.panel_page(str(heater_stop), "gis01", "psa2"))
+    steps = "out([await view('stopped', 'options'), await view('running', 'options')]);"
+    pages = {"stopped": stopped, "running": running}
+    before, after = _editor_run(pages, steps, tmp_path)
+
+    assert "<dt>Heater breaker</dt><dd>Not known while the values are stopped</dd>" in before
+    assert "<dt>Heater breaker</dt><dd>6 A</dd>" in after
+    assert "null" not in before + after
+
+
+@pytest.fixture
+def stray_strips(app: api.Api, project: Path) -> Path:
+    """psa1's Terminals tab sets a Quantity and a Block type for strips it does not have."""
+    options = ["options"]
+    ok(
+        app.set_panel_field(
+            str(project), "gis01", "psa1", [*options, "terminal_overrides"], {"XYZ": 2}
+        )
+    )
+    blocks = {"XQ": "UT-16"}
+    ok(
+        app.set_panel_field(
+            str(project), "gis01", "psa1", [*options, "terminal_block_overrides"], blocks
+        )
+    )
+    return project
+
+
+def test_m181_the_page_lists_overrides_on_strips_the_panel_does_not_have(
+    app: api.Api, stray_strips: Path
+) -> None:
+    """Q180 (3) (a): they stop the values, so the page carries them for the Terminals tab."""
+    page = ok(app.panel_page(str(stray_strips), "gis01", "psa1"))
+
+    assert page["detail"].startswith(
+        "PSA Cabinet - 001: the Terminals tab sets a Quantity for strip XYZ and a Block type for "
+        "strip XQ, which this panel does not have. Clear them under Panels \u203a "
+    )
+    assert page["terminals"] == []
+    assert page["stray_strips"] == [
+        {"field": "terminal_overrides", "label": "Quantity", "code": "XYZ", "value": 2},
+        {
+            "field": "terminal_block_overrides",
+            "label": "Block type",
+            "code": "XQ",
+            "value": "UT-16",
+        },
+    ]
+
+
+def test_m181_a_running_panel_has_no_stray_strip_overrides(app: api.Api, project: Path) -> None:
+    assert ok(app.panel_page(str(project), "gis01", "psa1"))["stray_strips"] == []
+
+
+def test_m181_the_terminals_tab_lists_each_stray_override_with_clear_while_stopped(
+    app: api.Api, stray_strips: Path, tmp_path: Path
+) -> None:
+    """Clear drafts its removal through the save bar, as emptying the field does."""
+    page = ok(app.panel_page(str(stray_strips), "gis01", "psa1"))
+    steps = (
+        "const before = await view('psa1', 'terminals');\n"
+        "ACTIONS['pe-stray-clear']({ dataset: { key: 't.XYZ' } });\n"
+        "out([before, forms[1].draft, App.panelEditor('psa1')]);"
+    )
+    before, draft, after = _editor_run({"psa1": page}, steps, tmp_path)
+
+    assert "The strips cannot show while the automatic values" in before
+    assert "<h3>Overrides on strips this panel does not have</h3>" in before
+    assert '<span class="mono">XYZ</span>' in before
+    assert '<span class="mono">XQ</span>' in before
+    assert (
+        'data-action="pe-stray-clear" data-key="t.XYZ" aria-label="Clear the Quantity of strip '
+        'XYZ">Clear</button>'
+    ) in before
+    assert 'data-key="tb.XQ" aria-label="Clear the Block type of strip XQ"' in before
+    assert draft == {"t.XYZ": ""}
+    assert "Cleared. Save to apply." in after
+    assert 'data-key="t.XYZ"' not in after
+    assert 'data-key="tb.XQ"' in after
+
+
+def test_m181_clear_moves_the_focus_to_the_next_clear_then_to_save(
+    app: api.Api, stray_strips: Path, tmp_path: Path
+) -> None:
+    """The pressed button leaves the page, so the focus goes on rather than to the body."""
+    page = ok(app.panel_page(str(stray_strips), "gis01", "psa1"))
+    steps = (
+        "await view('psa1', 'terminals');\n"
+        "const button = (key) => ({ dataset: { key }, focus: () => said.push(['focus', key]) });\n"
+        "let shown = [button('t.XYZ'), button('tb.XQ')];\n"
+        "const save = { focus: () => said.push(['focus', 'save']) };\n"
+        "document.querySelectorAll = () => shown;\n"
+        "document.querySelector = (s) => (s.includes('savebar') ? save\n"
+        '  : shown.find((b) => s.includes(`"${b.dataset.key}"`)) || null);\n'
+        "ACTIONS['pe-stray-clear'](shown[0]); shown = [shown[1]];\n"
+        "ACTIONS['pe-stray-clear'](shown[0]); shown = [];\n"
+        "out(said.filter((x) => x[0] === 'focus'));"
+    )
+    focus = _editor_run({"psa1": page}, steps, tmp_path)
+
+    assert focus == [["focus", "tb.XQ"], ["focus", "save"]]
+
+
+def test_m181_a_generated_panels_stray_override_clears_where_it_is_written(
+    app: api.Api, generated: Path, tmp_path: Path
+) -> None:
+    """A shared override is cleared in the shared options, and says it is shared."""
+    ok(app.set_panel_option(str(generated), "gis01", "terminal_overrides", {"XYZ": 2}, None))
+    page = ok(app.panel_page(str(generated), "gis01", "psa1"))
+    assert page["stray_strips"] == [
+        {"field": "terminal_overrides", "label": "Quantity", "code": "XYZ", "value": 2}
+    ]
+    html = _editor_run({"psa1": page}, "out(await view('psa1', 'terminals'));", tmp_path)
+
+    assert 'data-key="t.all.XYZ"' in html
+    assert "Shared by every generated panel" in html
+
+
+def test_m181_saving_the_cleared_overrides_clears_the_stop(
+    app: api.Api, stray_strips: Path
+) -> None:
+    """What Save writes for each cleared row: None on its path, which removes it."""
+    file = str(stray_strips)
+    ok(app.set_panel_field(file, "gis01", "psa1", ["options", "terminal_overrides", "XYZ"], None))
+    path = ["options", "terminal_block_overrides", "XQ"]
+    page = ok(app.set_panel_field(file, "gis01", "psa1", path, None))
+
+    assert (page["reason"], page["stray_strips"]) == (None, [])
+    assert page["terminals"]

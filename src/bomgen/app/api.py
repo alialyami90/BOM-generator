@@ -46,7 +46,7 @@ from bomgen.app.library_detail import brought_by, part_figures, part_usage
 from bomgen.app.library_edit import EditRefusedError, LibraryEditor, PendingEdits, in_use
 from bomgen.app.library_list import list_parts
 from bomgen.app.loose import loose_page
-from bomgen.app.network import layout_page, pinned_overrides, rack_steps
+from bomgen.app.network import landing, layout_page, pinned_overrides, rack_steps
 from bomgen.app.output import (
     OutputRefusedError,
     build_file,
@@ -2051,6 +2051,17 @@ class Api:
                 Path(project_file), substation_id, self._library_store(), overrides
             )
         return self._layout_edit(project_file, substation_id, overrides=pinned)
+
+    @endpoint
+    def rack_place(
+        self, project_file: str, substation_id: str, overrides: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        """The top U each unit of the last of ``overrides`` would land at, in panel order: the
+        drag line and the Move… dialog name it before ``pin_layout`` writes (M177). Nothing
+        is written."""
+        with self._substation(substation_id):
+            tops = landing(Path(project_file), substation_id, self._library_store(), overrides)
+        return {"tops": tops}
 
     @endpoint
     def generate_panels(self, project_file: str, substation_id: str) -> dict[str, Any]:
