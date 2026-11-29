@@ -333,7 +333,8 @@ def test_options_carry_what_the_device_picker_shows(project: Path, store: Librar
     switches = parts(project, store)["options"]["network_switch"]
 
     l2 = next(o for o in switches if o["part_id"] == "RST2228-L2")
-    assert l2 == {
+    # plan N19 adds what the one part picker shows (test_app_part_picker.py)
+    shown = {
         "part_id": "RST2228-L2",
         "make": "Siemens",
         "model": "RST-2228",
@@ -346,6 +347,7 @@ def test_options_carry_what_the_device_picker_shows(project: Path, store: Librar
         "level": "L2 switch",  # a switch says its level
         "replaces": None,
     }
+    assert l2.items() >= shown.items()
 
 
 def test_m119_an_option_says_its_supply_voltage(project: Path, store: LibraryStore) -> None:

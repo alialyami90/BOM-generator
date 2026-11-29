@@ -1397,6 +1397,102 @@ def test_g13_a_skipped_item_is_counted_on_its_own_in_text_and_json() -> None:
     assert (data["failed"], data["items"][1]["status"]) == (False, "skipped")
 
 
+# Plan N8 (M163, ADR 0046), docs/ui/states.md 6.5: the design values the app filled in for a
+# new substation are one warning until the engineer confirms them.
+
+
+def _assumed(fields: tuple[str, ...], filled_in: str | None) -> list[CheckItem]:
+    from bomgen.checks import assumed_basis_checks
+    from bomgen.io.lifecycle import AssumedBasis
+
+    return assumed_basis_checks(AssumedBasis(fields, filled_in))
+
+
+def test_n8_assumed_design_values_are_one_warning_naming_them_and_their_source() -> None:
+    four = ("dc_voltage_v", "time_sync", "purdue_scope", "vendor_list")
+    (item,) = _assumed(four, "filled in from GIS Substation 01")
+    assert (item.check, item.status, item.subject, item.label) == (
+        "design_basis",
+        CheckStatus.WARN,
+        None,
+        None,
+    )
+    assert item.message == (
+        "Design basis not confirmed: 4 values are assumed. DC voltage, time sync, Purdue "
+        "scope and vendor list were filled in from GIS Substation 01. Confirm them or change "
+        "them"
+    )
+    assert item.values == {"field": "design_basis.dc_voltage_v", "assumed": 4}
+
+
+def test_n8_one_assumed_value_reads_in_the_singular() -> None:
+    (item,) = _assumed(("time_sync",), "filled in with the standard values")
+    assert item.message == (
+        "Design basis not confirmed: 1 value is assumed. Time sync was filled in with the "
+        "standard values. Confirm it or change it"
+    )
+    assert item.values["field"] == "design_basis.time_sync"  # Go to Design basis lands on it
+
+
+def test_n8_a_mark_with_no_source_says_when_it_was_filled_in() -> None:
+    (item,) = _assumed(("ac_voltage_v",), None)
+    assert item.message.endswith(
+        "AC voltage was filled in when this substation was created. Confirm it or change it"
+    )
+
+
+def test_n8_the_last_value_confirmed_turns_the_warning_into_a_pass() -> None:
+    (item,) = _assumed((), "filled in from GIS Substation 01")
+    assert (item.check, item.status, item.message) == (
+        "design_basis",
+        CheckStatus.PASS,
+        "Design basis confirmed: no value is assumed",
+    )
+    assert _assumed((), None) == []  # a design basis nobody filled in: nothing to say
+
+
+def test_n8_a_check_report_warns_once_and_still_skips_what_is_not_stated(
+    tmp_path: Any,
+) -> None:
+    """A new substation's voltages are the standard ones, assumed; the engine has no
+    standard for the rest, which stay not stated and keep the Skipped item of G13."""
+    import shutil
+    from pathlib import Path
+
+    from bomgen.checks import check_report
+    from bomgen.engine.pipeline import build
+    from bomgen.io.loader import load_substation
+
+    shutil.copytree(Path(__file__).resolve().parents[3] / "examples", tmp_path / "p")
+    file = tmp_path / "p" / "substations" / "gis01" / "substation.yaml"
+    file.write_text(
+        file.read_text("utf-8") + "\ndesign_basis:  # filled in with the standard values\n"
+        "  dc_voltage_v: 125  # ASSUMED\n  ac_voltage_v: 230  # ASSUMED\n",
+        "utf-8",
+    )
+    loaded = load_substation(file)
+    report = check_report(loaded, build(loaded))
+    basis = [(i.status, i.message) for i in report.items if i.check == "design_basis"]
+    assert [s for s, _ in basis].count(CheckStatus.WARN) >= 1
+    (warning,) = [m for s, m in basis if m.startswith("Design basis not confirmed")]
+    assert warning.startswith(
+        "Design basis not confirmed: 2 values are assumed. DC voltage and AC voltage were "
+        "filled in with the standard values."
+    )
+    (skipped,) = [m for s, m in basis if s is CheckStatus.SKIPPED]
+    assert skipped.startswith("Purdue scope, time synchronisation and vendor list not stated")
+
+
+def test_n8_a_substation_with_no_design_basis_gets_no_assumed_item() -> None:
+    from bomgen.checks import check_report
+    from bomgen.engine.pipeline import build
+
+    loaded = _example()
+    report = check_report(loaded, build(loaded))
+    words = ("Design basis not confirmed", "Design basis confirmed")
+    assert not [i for i in report.items if i.message.startswith(words)]
+
+
 # Plan M119 (G14, D3 (a)): every picked part against the station supply, with or without a
 # design basis, as a warning that names the row by its BOM tag and the part by make and model.
 

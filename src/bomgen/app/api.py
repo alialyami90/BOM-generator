@@ -60,7 +60,7 @@ from bomgen.app.output import (
     start_next_revision,
 )
 from bomgen.app.panel_page import PanelNotFoundError, panel_page, part_list
-from bomgen.app.parts import parts_page, sfp_basis
+from bomgen.app.parts import parts_page, picker_page, sfp_basis
 from bomgen.app.preview import preview_page
 from bomgen.app.projects import (
     RecentProjects,
@@ -78,6 +78,7 @@ from bomgen.app.substations import (
     Resolved,
     SubstationNotFoundError,
     check_settings_yaml,
+    new_substation_basis,
     resolve,
     substation_page,
 )
@@ -916,6 +917,28 @@ class Api:
         return {"id": made}
 
     @endpoint
+    def new_substation_basis(self, project_file: str) -> dict[str, Any]:
+        """The New substation dialog's design basis step (plan N8): the values it fills in,
+        each with its source, and the project's vendor lists."""
+        return new_substation_basis(Path(project_file))
+
+    @endpoint
+    def check_new_substation_basis(self, values: dict[str, Any]) -> dict[str, str]:
+        """The message in words for each design basis value of the dialog that is refused."""
+        return lifecycle.check_design_basis(values)
+
+    @endpoint
+    def confirm_design_basis(
+        self, project_file: str, substation_id: str, names: Sequence[str]
+    ) -> dict[str, Any]:
+        """Drop the Assumed mark from design basis values (plan N8); returns the page."""
+        file, store = Path(project_file), self._library_store()
+        with self._substation(substation_id), _edit_refusals():
+            result = lifecycle.confirm_design_basis(file, substation_id, names, store=store)
+        _written(result)
+        return substation_page(file, substation_id, store)
+
+    @endpoint
     def list_templates(self, project_file: str) -> list[dict[str, Any]]:
         """The project's substation templates (plan M55), by name."""
         return _templates(Path(project_file))
@@ -1358,6 +1381,13 @@ class Api:
         """The substation page with its Parts rows, part options and default rows."""
         with self._substation(substation_id):
             return parts_page(Path(project_file), substation_id, self._library_store())
+
+    @endpoint
+    def part_picker(self, project_file: str, substation_id: str) -> dict[str, Any]:
+        """Every library part as the part picker shows it (plan N19), for the screens
+        outside Parts that pick from any part."""
+        with self._substation(substation_id):
+            return picker_page(Path(project_file), substation_id, self._library_store())
 
     def _parts_write(
         self, project_file: str, substation_id: str, write: Callable[..., EditResult]

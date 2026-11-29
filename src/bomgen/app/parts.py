@@ -8,6 +8,8 @@ the screen only shows it.
 
 from __future__ import annotations
 
+import re
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -47,19 +49,21 @@ from bomgen.io.loader import LoadedSubstation
 from bomgen.io.parts_edit import ROLE_IDS, SfpBasis, has_l2_link
 from bomgen.io.references import NETWORK_DEVICES
 from bomgen.io.yaml_source import read_yaml
+from bomgen.library_store.device_db import DeviceRecord
 from bomgen.library_store.store import LibraryStore
 from bomgen.models.library import (
     Category,
     DeviceType,
     Library,
     Media,
+    PortKind,
     PortSpeed,
     PurdueLevel,
     SupplyType,
 )
 from bomgen.models.output import Derived
 from bomgen.models.panel import Panel
-from bomgen.models.project import Project
+from bomgen.models.project import Project, VendorList
 from bomgen.models.substation import Equipment, EquipmentRole, Side, Substation
 
 # the design §3 rows a new substation starts with, in order
@@ -131,20 +135,277 @@ def row_choices(
     """The parts a row of ``role`` offers (plan M83, Q74 (a)): its category, at the role's
     level for a switch; an alternative only of the current part's group; no obsolete part;
     and the current part always."""
-    own = library.get(current) if current else None
-    group = own.alt_group if own is not None else None
-    level = ROLE_LEVEL.get(role)
     return [
         d
         for d in _parts(library)
         if d.part_id == current
-        or (
-            d.category is category
-            and (level is None or d.purdue_level is level)
-            and (d.tier is None or (group is not None and d.alt_group == group))
-            and d.state != "obsolete"
-        )
+        or (d.category is category and offer_refusal(library, role, current, d) is None)
     ]
+
+
+def not_offered(
+    library: Library, role: EquipmentRole, category: Category, current: str | None
+) -> list[tuple[DeviceType, str]]:
+    """The parts of ``category`` a row of ``role`` does not offer, each with its reason
+    (plan N19: the picker's "Not offered for this row")."""
+    return [
+        (d, reason)
+        for d in _parts(library)
+        if d.category is category and (reason := offer_refusal(library, role, current, d))
+    ]
+
+
+def part_name(part: DeviceType) -> str:
+    """A part as the screens name it: its make and model, else its id (Q82)."""
+    return " ".join(x for x in (part.make, part.model) if x) or part.part_id
+
+
+def _original(library: Library, part: DeviceType) -> DeviceType | None:
+    """The part an alternative replaces: its group's untiered member."""
+    if part.alt_group is None:
+        return None
+    return next((d for d in library.alt_group(part.alt_group) if d.tier is None), None)
+
+
+def _obsolete(library: Library, part: DeviceType) -> str:
+    successor = library.get(part.successor) if part.successor else None
+    if successor is not None:
+        return f"Obsolete. {part_name(successor)} replaces it."
+    if part.successor:
+        return f"Obsolete. {part.successor} replaces it."
+    return "Obsolete. The library names no successor."
+
+
+def offer_refusal(
+    library: Library, role: EquipmentRole, current: str | None, part: DeviceType
+) -> str | None:
+    """Why a row of ``role`` holding ``current`` does not offer ``part`` of its category, in
+    the picker's words; ``None`` when it does (plan M83; N19 gives each its reason)."""
+    if part.part_id == current:
+        return None
+    level = ROLE_LEVEL.get(role)
+    if level is not None and part.purdue_level is not level:
+        what = (
+            f"An {part.purdue_level.value} switch"
+            if part.purdue_level
+            else "A switch with no level"
+        )
+        return f"{what}. This row takes {level.value} switches."
+    own = library.get(current) if current else None
+    group = own.alt_group if own is not None else None
+    if part.tier is not None and (group is None or part.alt_group != group):
+        original = _original(library, part)
+        of = part_name(original) if original is not None else "another part"
+        return f"A {part.tier}-tier alternative to {of}, not to this row's part."
+    if part.state == "obsolete":
+        return _obsolete(library, part)
+    return None
+
+
+def offer_rule(
+    library: Library, role: EquipmentRole, category: Category, current: str | None
+) -> str:
+    """What a row offers, for the picker's rule line: "L2 switches, and the alternatives of
+    the row's part" (plan N19)."""
+    level = ROLE_LEVEL.get(role)
+    if level is not None:
+        what = f"{level.value} switches"
+    else:
+        what = f"{CATEGORY_LABEL.get(category, label_of(role, category))} parts"
+    own = library.get(current) if current else None
+    if own is not None and own.alt_group is not None and len(library.alt_group(own.alt_group)) > 1:
+        what += ", and the alternatives of the row's part"
+    return what
+
+
+_PLACEHOLDER = re.compile(r"\s*\{\w+\}")
+_TIER = {"low": "Low", "mid": "Mid", "high": "High"}
+_ASSUMED = {
+    "unit_power_w": "power",
+    "inrush_a": "inrush",
+    "ports": "ports",
+    "height_u": "mounting",
+    "input_v_max": "input voltage",
+}
+_SEVERITY = {"bad": 0, "warn": 1, "info": 2, "plain": 3}
+_MEDIA_WORD = {"MM": "multi-mode", "SM": "single-mode", "RJ45": "RJ45"}
+# the M101 tags by what they state (data/library/build.py); a port count is typed, not a chip
+_TAG_GROUPS = (
+    (re.compile(r"(L1|L2|L3|EXT) switch"), "Level", None),
+    (re.compile(r"\d+-port"), None, None),
+    (re.compile(r"\S+ (SFP|MM|SM|RJ45)"), "Ports", None),
+    (re.compile(r"\d+ V (DC|AC)"), "Supply", None),
+    (re.compile(r"dual feed"), "Dual feed", "Dual feed"),
+    (re.compile(r"-40 °C"), "Temperature", "Rated to \u221240 °C"),
+    (re.compile(r"rack"), "Rack-mount", "Rack-mount"),
+)
+
+
+def _role(part: DeviceType) -> str:
+    """What a part is for: a switch by its level, any other part by its category."""
+    if part.category is Category.NETWORK_SWITCH and part.purdue_level is not None:
+        return f"{part.purdue_level.value} switch"
+    if part.category in CATEGORY_LABEL:
+        return CATEGORY_LABEL[part.category]
+    return (
+        "SFP"
+        if part.category is Category.SFP
+        else part.category.value.replace("_", " ").capitalize()
+    )
+
+
+def _facts(part: DeviceType, original: DeviceType | None) -> list[str]:
+    """What tells parts apart on the picker's second line, in order: an alternative's tier
+    line, the supply, the power, the height and the first port group."""
+    facts = []
+    if part.tier is not None and original is not None:
+        facts.append(f"{_TIER[part.tier]}-tier alternative to {part_name(original)}")
+    if (supply := supply_text(part)) is not None:
+        facts.append(supply)
+        if part.unit_power_w is not None:
+            facts.append(f"{part.unit_power_w:g} W")
+    if part.height_u:
+        facts.append(f"{part.height_u} U")
+    elif part.height_u == 0 and part.supply_type is not None:
+        facts.append("DIN rail")
+    if part.ports:
+        g = part.ports[0]
+        kind = "SFP" if g.kind is PortKind.SFP_SLOT or g.media is None else g.media.value
+        facts.append(f"{g.count} \u00d7 {g.speed.value} {kind}")
+    return facts
+
+
+def _chips(part: DeviceType) -> list[dict[str, str]]:
+    """The part's tags, each with the group its chip sits in (plan N19, M140-10); the first
+    tag names the category."""
+    chips = []
+    for i, tag in enumerate(part.tags):
+        found = next(((g, label) for rx, g, label in _TAG_GROUPS if rx.fullmatch(tag)), None)
+        if found is None and i == 0:
+            found = ("Category", tag)
+        if found is not None and found[0] is not None:
+            chips.append({"group": found[0], "label": found[1] or tag})
+    return chips
+
+
+def _marks(
+    part: DeviceType, grade: str | None, on_list: bool, obsolete: str
+) -> list[dict[str, str]]:
+    """What needs a person, worst first: the state, the vendor list, the assumed figures and
+    the record's grade; a confirmed record and a released part show nothing (Q153 (2) (a))."""
+    marks = []
+    if part.state == "obsolete":
+        marks.append({"kind": "bad", "text": "Obsolete", "title": obsolete})
+    if not on_list:
+        marks.append(
+            {
+                "kind": "warn",
+                "text": "Not on the list",
+                "title": "The project's vendor list does not allow this part. It still builds; "
+                "Checks warns.",
+            }
+        )
+    assumed = [(f, s.ref) for f, s in part.sources.items() if s.kind == "assumed"]
+    if assumed:
+        text = f"Assumed {_ASSUMED[assumed[0][0]]}" if len(assumed) == 1 else "Assumed figures"
+        said = "; ".join(f"the {_ASSUMED[f]}: {ref}" for f, ref in assumed)
+        marks.append({"kind": "warn", "text": text, "title": f"The library assumes {said}."})
+    if part.state == "draft":
+        marks.append({"kind": "warn", "text": "Draft", "title": "A draft, not yet reviewed."})
+    if part.state == "reviewed":
+        marks.append({"kind": "info", "text": "Reviewed", "title": "Reviewed, not yet released."})
+    if grade in ("partial", "unverified"):
+        marks.append(
+            {
+                "kind": "plain",
+                "text": f"{grade.capitalize()} record",
+                "title": f"The device database has a {grade} record for this part.",
+            }
+        )
+    return sorted(marks, key=lambda m: _SEVERITY[m["kind"]])
+
+
+def picker_option(
+    part: DeviceType,
+    *,
+    grade: str | None,
+    on_list: bool,
+    original: DeviceType | None,
+    obsolete: str = "Obsolete. The library names no successor.",
+) -> dict[str, Any]:
+    """What the part picker shows of a part (plan N19; docs/ui/screens.md "What the API
+    returns for the picker"): ``grade`` is its device record's, ``on_list`` whether the
+    vendor list allows it, ``original`` the part an alternative replaces, ``obsolete`` the
+    sentence of an obsolete part. An alternative names the part it replaces (M83)."""
+    total = sum(g.count for g in part.ports)
+    replaced = original if part.tier is not None else None
+    return {
+        "part_id": part.part_id,
+        "make": part.make,
+        "model": part.model,
+        "tags": part.tags,
+        "supply": supply_text(part),  # plan M119: "125 V DC", "230 V AC"
+        "unit_power_w": part.unit_power_w,
+        "data_quality": grade,
+        "on_list": on_list,
+        "tier": part.tier,
+        # two switches may share a make and model: the level tells them apart (Q82)
+        "level": f"{part.purdue_level.value} switch"
+        if part.category is Category.NETWORK_SWITCH and part.purdue_level is not None
+        else None,
+        "replaces": None
+        if replaced is None
+        else {"part_id": replaced.part_id, "make": replaced.make, "model": replaced.model},
+        # plan N19: what the picker shows, searches and filters by
+        "role": _role(part),
+        "category": part.category.value,
+        "ordering_code": part.ordering_code,
+        "description": " ".join(_PLACEHOLDER.sub("", part.description_template).split()),
+        "port_total": total if total and part.category is not Category.SFP else None,
+        "state": part.state,
+        "facts": _facts(part, replaced),
+        "chips": _chips(part),
+        "marks": _marks(part, grade, on_list, obsolete),
+    }
+
+
+def supply_marks(
+    part: DeviceType | None, listed: list[dict[str, Any]]
+) -> dict[str, list[dict[str, str]]]:
+    """The listed parts whose supply differs from the row's ``part``, each with its mark
+    (plan M119, Q136 (3) (a): the picker compares with the row's part)."""
+    mine = supply_text(part) if part is not None else None
+    if part is None or mine is None:
+        return {}
+    return {
+        o["part_id"]: [
+            {
+                "kind": "warn",
+                "text": f"{o['supply']} supply",
+                "title": f"The row's part, {part_name(part)}, runs on {mine}; "
+                f"this one on {o['supply']}.",
+            }
+        ]
+        for o in listed
+        if o["supply"] and o["supply"] != mine
+    }
+
+
+def picker_options(
+    library: Library, records: Mapping[str, DeviceRecord], avl: VendorList | None
+) -> dict[str, dict[str, Any]]:
+    """Every own part of ``library`` as the picker shows it, by id, in the library's order;
+    ``records`` give the data quality, ``avl`` the vendor list (plan M53)."""
+    return {
+        d.part_id: picker_option(
+            d,
+            grade=records[d.part_id].verified if d.part_id in records else None,
+            on_list=avl is None or avl.allows(d.part_id, d.make),
+            original=_original(library, d),
+            obsolete=_obsolete(library, d),
+        )
+        for d in _parts(library)
+    }
 
 
 def supply_text(part: DeviceType) -> str | None:
@@ -441,6 +702,7 @@ def _sfp(
         "total": used + spare + extra,
         "quantity": quantity.model_dump(mode="json"),
         "rule": sfp_rule(used, spare, extra),
+        "picker": {"rule": f"SFPs for {speed} {_MEDIA_WORD.get(media, media)}"},  # plan N19
         # M87: the BOM rows that carry these SFPs, each with what it prints; the typed total
         # is computed on ``on``, and the spare it implies goes on every row
         "on": on,
@@ -527,6 +789,7 @@ def _row(
             "added": [x for x in loose if x["part_id"] in linked],
             "parts": sorted(linked),
             "host_panel": host_panel,
+            "picker": {"rule": f"The accessories of {part_name(part)} and their alternatives"},
             # polish-v07 N11.34: each accessory as the picker names it, by its id
             "names": {
                 i: named[i]
@@ -652,42 +915,31 @@ def parts_page(project_file: Path, substation_id: str, store: LibraryStore) -> d
         part = library.get(part_id) if library is not None and part_id else None
         return avl is None or part is None or avl.allows(part.part_id, part.make)
 
-    originals = {d.alt_group: d for d in own if d.alt_group is not None and d.tier is None}
-
-    def option(d: DeviceType) -> dict[str, Any]:
-        """What the picker shows of a part; an alternative names the part it replaces (M83)."""
-        replaced = originals.get(d.alt_group) if d.tier is not None and d.alt_group else None
-        return {
-            "part_id": d.part_id,
-            "make": d.make,
-            "model": d.model,
-            "tags": d.tags,
-            "supply": supply_text(d),  # plan M119: "125 V DC", "230 V AC"
-            "unit_power_w": d.unit_power_w,
-            "data_quality": records[d.part_id].verified if d.part_id in records else None,
-            "on_list": on_list(d.part_id),
-            "tier": d.tier,
-            # two switches may share a make and model: the level tells them apart (Q82)
-            "level": f"{d.purdue_level.value} switch"
-            if d.category is Category.NETWORK_SWITCH and d.purdue_level is not None
-            else None,
-            "replaces": None
-            if replaced is None
-            else {"part_id": replaced.part_id, "make": replaced.make, "model": replaced.model},
-        }
-
-    opts = {d.part_id: option(d) for d in own}
+    opts = picker_options(library, records, avl) if library is not None else {}
 
     def first(d: DeviceType) -> bool:  # the list's parts first
         return not opts[d.part_id]["on_list"]
 
-    def choices(
+    def offer(
         role: EquipmentRole, category: Category | None, current: str | None
-    ) -> list[dict[str, Any]]:
+    ) -> dict[str, Any]:
+        """A row's ``choices`` (M83) and its ``picker``: the rule line, the parts it does
+        not offer with their reasons, and the marks of the parts on that row (plan N19)."""
         if library is None or category is None:
-            return []
-        found = row_choices(library, role, category, current)
-        return [opts[d.part_id] for d in sorted(found, key=first)]
+            return {"choices": [], "picker": {"rule": "", "others": [], "marks": {}}}
+        offered = sorted(row_choices(library, role, category, current), key=first)
+        left = sorted(not_offered(library, role, category, current), key=lambda x: first(x[0]))
+        found = [opts[d.part_id] for d in offered]
+        listed = found + [opts[d.part_id] for d, _ in left]
+        part = library.get(current) if current else None
+        return {
+            "choices": found,
+            "picker": {
+                "rule": offer_rule(library, role, category, current),
+                "others": [{"part_id": d.part_id, "reason": reason} for d, reason in left],
+                "marks": supply_marks(part, listed),
+            },
+        }
 
     def row_category(entry: Equipment) -> Category | None:
         return category_of(
@@ -714,10 +966,10 @@ def parts_page(project_file: Path, substation_id: str, store: LibraryStore) -> d
                 )
                 | {"tags": tags.get(e.id, []), "duplicate": duplicates.get(e.id)}
                 | {"on_list": on_list(e.part_id)}
-                | {"choices": choices(e.role, row_category(e), e.part_id)}  # M83
+                | offer(e.role, row_category(e), e.part_id)  # M83, N19
                 for i, e in enumerate(substation.equipment)
             ],
-            # the whole category, for "Search all parts"
+            # the whole category: the names of every part a row shows (plan N19)
             "options": {
                 c.value: [opts[d.part_id] for d in sorted(own, key=first) if d.category is c]
                 for c in sorted(categories)
@@ -729,7 +981,7 @@ def parts_page(project_file: Path, substation_id: str, store: LibraryStore) -> d
                     "role": r.value,
                     "label": ROLE_LABEL[r],
                     "category": ROLE_CATEGORY[r].value,
-                    "choices": choices(r, ROLE_CATEGORY[r], None),
+                    **offer(r, ROLE_CATEGORY[r], None),
                     "ab": offers_ab(r),  # M90
                 }
                 for r in DEFAULT_ROWS
@@ -742,7 +994,7 @@ def parts_page(project_file: Path, substation_id: str, store: LibraryStore) -> d
                     "label": ROLE_LABEL[r],
                     "role": r.value,
                     "id": ROLE_IDS[r],
-                    "choices": choices(r, ROLE_CATEGORY[r], None),
+                    **offer(r, ROLE_CATEGORY[r], None),
                     "ab": offers_ab(r),
                 }
                 for r in ADD_ROLES
@@ -755,7 +1007,7 @@ def parts_page(project_file: Path, substation_id: str, store: LibraryStore) -> d
                     "label": CATEGORY_LABEL[c],
                     "role": (role := ADD_ROLE.get(c, EquipmentRole.OTHER)).value,
                     "id": None,
-                    "choices": choices(role, c, None),
+                    **offer(role, c, None),
                     "ab": offers_ab(role),
                 }
                 for c in ADD_CATEGORIES
@@ -765,3 +1017,18 @@ def parts_page(project_file: Path, substation_id: str, store: LibraryStore) -> d
     }
     numbered_labels(found["parts"]["rows"])
     return found
+
+
+def picker_page(project_file: Path, substation_id: str, store: LibraryStore) -> dict[str, Any]:
+    """Every own part of the substation's library as the part picker shows it, for the
+    screens that pick from any part (plan N19: the panel editor, Panels, Loose material,
+    Spares): ``{"library", "rule", "parts"}``; no parts when the library cannot be read."""
+    substation, library, _loaded, project = _source(project_file, substation_id, store)
+    basis = substation.design_basis if substation is not None else None
+    avl = project.vendor_list(basis.vendor_list) if basis is not None else None
+    found = picker_options(library, _records(project, store), avl) if library else {}
+    return {
+        "library": {"name": project.library.name, "version": project.library.version},
+        "rule": "Any library part",
+        "parts": list(found.values()),
+    }

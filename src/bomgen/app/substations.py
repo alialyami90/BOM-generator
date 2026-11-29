@@ -24,6 +24,7 @@ from bomgen.engine.names import category_of, label_of, numbered_labels
 from bomgen.io.edit import substation_file
 from bomgen.io.errors import InputError, Issue
 from bomgen.io.fields import check_yaml
+from bomgen.io.lifecycle import BASIS_FIELDS, assumed_design_basis, new_substation_prefill
 from bomgen.io.loader import LoadedSubstation, load_library, with_design_basis
 from bomgen.io.references import ALL_GENERATED, BRANCH_LABELS, RATING_FIELDS, ROLE_FIELDS
 from bomgen.io.yaml_source import read_yaml
@@ -202,7 +203,7 @@ def _page(
         },
         "constants": _rows(constants, defaults_c, substation.constants),
         "spares": _rows(spares, defaults_s, substation.spares),
-        "design_basis": _design_basis(substation)
+        "design_basis": _design_basis(substation, file)
         | {  # the lists its vendor_list can name (plan M53)
             "vendor_lists": [
                 {"key": v.key, "name": v.name} for v in (project.vendor_lists if project else [])
@@ -230,10 +231,11 @@ def _page(
     return page
 
 
-def _design_basis(substation: Substation) -> dict[str, Any]:
+def _design_basis(substation: Substation, file: Path) -> dict[str, Any]:
     """What the substation writes in its design basis, the tagging in force, and which
-    constants it feeds or the substation's own values override (ADR 0031), and the spares
-    policy and cord lengths an emptied field leaves (plan M123)."""
+    constants it feeds or the substation's own values override (ADR 0031), the spares
+    policy and cord lengths an emptied field leaves (plan M123), and the values still
+    assumed with where they came from (plan N8, ADR 0046)."""
     basis = substation.design_basis
     written = basis.model_dump(mode="json", exclude_unset=True) if basis else {}
     own = substation.constants.model_fields_set if substation.constants else set()
@@ -243,14 +245,34 @@ def _design_basis(substation: Substation) -> dict[str, Any]:
         if basis is not None and getattr(basis, key) is not None
     }
     tagging = basis.tagging if basis else Tagging()
+    assumed = assumed_design_basis(file) if basis else None
     return {
         "written": written,
+        "assumed": list(assumed.fields) if assumed else [],
+        "filled_in": assumed.filled_in if assumed else None,
         "tagging": tagging.model_dump(mode="json"),
         "feeds": feeds,
         "defaults": {
             "spares_policy": SparesPolicy().model_dump(mode="json"),
             "cables": CableDefaults().model_dump(mode="json"),
         },
+    }
+
+
+def new_substation_basis(project_file: Path) -> dict[str, Any]:
+    """The New substation dialog's step 2 (plan N8): each design basis value with where it
+    came from ("previous", "standard" or None: not stated), the previous substation's name,
+    whose enclosure a blank one takes, and the project's vendor lists."""
+    prefill = new_substation_prefill(project_file)
+    lists = read_yaml(project_file).data.get("vendor_lists") or []
+    return {
+        "previous": prefill.previous,
+        "enclosure_from": prefill.enclosure_from,
+        "design_basis": {
+            key: {"value": prefill.values.get(key), "source": prefill.sources.get(key)}
+            for key in BASIS_FIELDS
+        },
+        "vendor_lists": [{"key": v.get("key"), "name": v.get("name")} for v in lists],
     }
 
 

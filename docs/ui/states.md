@@ -10,6 +10,10 @@ sections 7.1 and 7.2 were written after the build, to say what it does and why (
 the engine's stop and a label that carries its subject); section 9 question 7 is new. Everything else stays a
 proposal until Ali has read it, as above.
 
+**Status, 2026-11-29 (M173).** Ali said "Build all as designed" and the screens that were proposals are built. For this page that is: the refusal sentence under *Build as issued…* and the new action
+*Start the next revision…* (section 5.5, and `components.md`, `editing.md`); the design-basis skip counted as **3 checks**, not 4, after ADR 0044 and G14 (sections 5.1, 5.5, 6.1, 6.3); and the check messages and the engine's stops in the
+engineer's words after ADR 0045 (section 7 and 7.1). Section 6.5 (N8) is built as a draft (#544) and waits for ADR 0046.
+
 Where this page and an older sentence in `screens.md`, `components.md` or the code differ, this page
 wins. Colours are the existing tokens in [`tokens.json`](tokens.json); nothing here adds one.
 
@@ -76,6 +80,10 @@ Notes that apply to the table.
 Counts are written in this order, most serious first, zero counts left out, separated by ` · `:
 `2 errors · 3 failed · 4 warnings · 5 skipped`. One of each is `1 error`, `1 failed`, `1 warning`,
 `1 skipped`. Passed is counted only on Checks (the chip, and "12 checks passed" in a footer).
+
+**A skipped item stands for several checks (ADR 0044, built in M118).** The engine writes one item for the design basis checks that could not run ("Design basis not stated: 3 checks skipped"). The **app counts the checks an item stands for**
+("3 skipped" on the rail, the status bar, the lists and Checks' banner), so the count agrees with the row's own "3 checks skipped"; the Checks chips and the command line's count line count items ("Skipped 1", "1 skipped"). Plan Q174 holds
+the other choice.
 
 ### How a state is drawn
 
@@ -174,7 +182,7 @@ the counts of the last run of the checks on the saved files, in this order, firs
 | --- | --- | --- | --- |
 | Blocked | `bad` | "**2 errors block the build.** Fix them below; the checks run again when you save." | none |
 | Do not issue | `bad` | "**3 checks failed. Do not issue.** You can still build a draft." | Go to Build |
-| Partly checked | `info` | "**4 checks skipped.** The others passed or are listed below. A skipped check says what it needs." | none |
+| Partly checked | `info` | "**3 checks skipped.** The others passed or are listed below. A skipped check says what it needs." | none |
 | Ready | `ok` | "**Ready.** No errors, no failed checks." and, when any, " 2 warnings to read first." | Go to Build (primary) |
 | Not checked | `info` | "**Not checked yet.** Run the checks to see whether this substation is ready." | Run the checks (primary) |
 | Checking | none | The page keeps its content; the Run button is busy ("Checking…") | |
@@ -265,7 +273,7 @@ Two sentences sit above the form, under the title, before any button.
 | --- | --- |
 | Blocked | `bad`: "**2 errors block the build.** Fix them under Checks, then come back." |
 | Do not issue | `bad`: "**3 checks failed. Do not issue.** You can build a draft; Build as issued… will refuse." |
-| Partly checked | `info`: "**4 checks skipped.** Build a draft to read the full report." |
+| Partly checked | `info`: "**3 checks skipped.** Build a draft to read the full report." |
 | Ready | none (a ready screen needs no banner; the status line below says the rest) |
 | Not checked | `info`: "**Not checked yet.** The build runs its own check report." |
 | Checking | `info`: "**Checking…**" |
@@ -292,7 +300,10 @@ cannot be used is shown disabled, and the reason is on the page, not repeated be
 | --- | --- |
 | Both, Blocked | **No sentence beside the buttons.** The readiness line above the form already says it ("2 errors block the build. Fix them under Checks, then come back."), and each button's `aria-describedby` names its own line and the line's container (`#b-readiness`), so the reason is read when the button is focused. A second sentence ("Unavailable until the 2 errors are fixed.") said the same thing twice and went stale when the count changed (built in M143, polish L1.11) |
 | Both, building | The busy label "Building…" |
-| Build as issued…, already issued | "Rev B is already issued. Change the revision in the register to issue again." The one-line note under each button (what it does) becomes this sentence for *Build as issued…*; it is the button's `aria-describedby` |
+| Build as issued…, already issued | "Rev B is already issued. Start the next revision to issue again." (built: "Rev 02 is already issued. …"; it read "… Change the revision in the register to issue again." before M170). The one-line note under each button (what it does) becomes this sentence for *Build as issued…*; it is the button's `aria-describedby`. **Start the next revision…** appears beside it for that case (below) |
+
+**Start the next revision…** (plan N15, M170; built, no design before it). While the register's revision is already issued, a secondary button of that name follows the two Build buttons, with the muted note "Sets a new revision and issue
+date on each document of this substation." Its dialog, toast and refusals: `components.md` "Start the next revision" and `editing.md` "Start the next revision". It is not offered while the revision is not issued, and it never writes a draft or an issue.
 
 Each button has a muted note beside it that says what it does and is its description: "Writes the workbook to
 check or share. Nothing is recorded." and "Writes the workbook, then records Rev B as issued." (the second reads
@@ -320,7 +331,7 @@ Written here so G10, G11, G13 and G17 do not reword anything. Text in quotes is 
 
 | Case | Banner | Text | Actions |
 | --- | --- | --- | --- |
-| Draft written, no failed check | `ok` | "**Draft written.** 118 KB · 7 sheets" and, when any, " · 2 warnings · 4 skipped" | Open workbook (primary), Show in folder |
+| Draft written, no failed check | `ok` | "**Draft written.** 118 KB · 7 sheets" and, when any, " · 2 warnings · 3 skipped" | Open workbook (primary), Show in folder |
 | Draft written, `N` failed checks | `bad`, `role="alert"` | "**Written with 3 failed checks. Do not issue.**" | Show in folder, Open workbook (secondary) |
 | Issued | `ok` | "**Rev B issued.** The next build compares with it." | as the draft |
 | Issued refused, `N` failed checks | `bad`, `role="alert"` | "**Written with 3 failed checks. Do not issue.** Rev B was not recorded as issued." | as above |
@@ -351,6 +362,10 @@ The engine writes one item for the whole group; the UI shows its text unchanged.
   then, in muted text, the names of those checks ("Purdue scope, time sync, vendor list") and the
   recovery "State the design basis to run them." The supply voltage check is not among them: it
   compares with the station's voltage where the design basis states none (ADR 0044).
+- **As built (M118, ADR 0044):** the engine's text is "Design basis not stated: 3 checks skipped (Purdue scope, time sync, vendor list). State the design basis to run them". The item has **no subject** beside its check
+  name, so the Item column prints "Design basis" once. A design basis with fields left empty names those fields: "Purdue scope and vendor list not stated: 2 checks skipped. State them under Design basis to run them". The checks that
+  are skipped are three, not four: the supply voltage check left the list when G14 made it compare with the station's voltage where the design basis states none. A skipped item is not a pass, a warning or a failure: it cannot be accepted, does not fail
+  the report and does not stop a build or an issue (Q116 (a)).
 - Action: "Go to Design basis" (opens Settings, Design basis, on the first empty field).
 - The same pattern serves every future skipped group: "<What is missing> not stated: N checks
   skipped." The engine owner writes the sentence; the screens show it.
@@ -381,6 +396,9 @@ Plan N8, decision D8 (a). A new blank substation starts with its design basis fi
 substation of the project (else from the engine's standard values), and every filled-in value is marked
 **Assumed** until the engineer confirms or changes it (`editing.md` "New substation: two steps"). Checks
 says so with one row. The engine writes the row; the screens show its words.
+
+**Status (M173):** built as a draft in #544 (M163), which waits for ADR 0046 (how an assumed value is stored). Its Checks row reads one Warning, "Design basis not confirmed: N values are assumed. … Confirm them or change them", with the action
+**Go to Design basis** and no *Accept…*. Not built there, and still to do by their owners: the "Confirm the design basis" step of the Parts setup card and the clause on Build's issue line below.
 
 | Part | Text |
 | --- | --- |
@@ -426,6 +444,30 @@ Before and after, from the plan's examples.
 | "internal" | Something went wrong inside the app while reading the panel. Nothing was changed. Try again, and if it happens again copy the details and send them to the person who supports this app. |
 | `A RUGGEDCOM part: SFP of another make` | SEL SEL-2743 (PSA1-SW-01) takes SFPs of another make (Siemens 6GK6000-8FG51-0AA0). Pick an SFP from the same make, or accept this warning with a reason. |
 
+**Built (M162, ADR 0045; M172).** The rule is the one above, applied to every check's message and every stop of the engine. A check's message names a part by make and model, a cabinet by its name, a field by its label on
+the screen where it is set, and the place to fix it as a path of screens ("Project › Documents"); it has no input key, no file name, no id and no plan, question or ADR number. Where the Item cell's subject is a key (a Parts row's id, a part id,
+a document key) the check carries `subject_name` and the screen prints it, because an acceptance and an override's reason are stored under the key. Examples of a check, as built:
+
+> The main MCB is set to 16 A, but the rule gives 10 A for ΣQ 7.05 A. Remove the override, or accept it with a reason.
+>
+> 2 device units share this tag (PSA Cabinet - 001, PSA Cabinet - 002): give each its own.
+>
+> The document number is still TBD. Type it on Project › Documents before issuing.
+
+Examples of the engine's stops, as built (what Checks shows under "The checks stopped inside the app. Nothing was changed." and what the command line prints):
+
+| Stop | Sentence |
+| --- | --- |
+| A substation with no panels | GIS Substation has no panels yet. Add its equipment on Parts, or add a panel on Panels. |
+| A first number below its level's | PSA Cabinet - 001: Ruggedcom RST-2228 has First number 5, below 11, the first number of its level. Raise it or clear it. |
+| A part the library lacks | "NOPE" is not in this library. Pick another part. |
+| Single-fed loads without diodes | PSA Cabinet - 003: Change-over diodes is set to No, but these single-fed loads need them: Annunciator Ultraview NAP-K55. Set Change-over diodes to Automatic under Panels › PSA Cabinet - 003 › Options. |
+| An unknown busbar | PSA Cabinet - 001: "earth_bar" is not one of the library's busbars. Choose the grounding busbars from the list under Panels › PSA Cabinet - 001 › Options. |
+| No MCB rating large enough | PSA Cabinet - 001, PSA1-Q1 and PSA1-Q2: The Schneider Acti9 2P MCB set has no rating of at least 17.30 A; its largest is 16 A. Add a larger rating under Library › Catalogues › MCBs. |
+
+The rest are in the pull requests' tables. One stop is a backstop: the loader refuses an unknown busbar, a housekeeping part the library lacks and a rating the set lacks before the engine runs, so the app seldom reaches them. The panel editor's Terminals tab,
+which used to say "The strips show once the engine runs on this substation.", says "The strips cannot show while the automatic values for this substation are stopped. The note above says why." (plan Q172 (2)).
+
 **What the app owners build.** The engine and the API must hand each message the parts it needs (panel
 name, device make and model with the BOM tag, field label), not the id or key; the screen puts them
 together and never looks a name up from a key itself. A message that arrives with only a key is a bug
@@ -441,14 +483,16 @@ it the same way. The rule, for every screen that shows an engine's answer and ma
    On Spares "The spares list stopped inside the app. Nothing was changed." The pattern is "The *what* stopped
    inside the app. Nothing was changed." It never says "engine", "exception", "internal" or "error" (section 7
    "Never"), and it says that nothing was written, because that is what the engineer fears.
-2. **The engine's own sentence stays on the screen, under it, as a muted 12 px line** ("busbar 'x' is not in the
-   library catalogue"), **and goes with the Copy details button.** The reason is practical: the engine's sentence
+2. **The engine's own sentence stays on the screen, under it, as a muted 12 px line** (`PSA Cabinet - 001: "earth_bar" is not one
+   of the library's busbars. Choose the grounding busbars from the list under Panels › PSA Cabinet - 001 › Options.`), **and goes with the Copy details button.** The reason is practical: the engine's sentence
    very often *names what to fix* (the part, the busbar, the rule), and a screen that hid it behind the fixed
    sentence would leave the engineer with "something went wrong" and no next step. This is the one place a raw
    engine sentence is shown. It is allowed because it is a sentence the engine wrote to be read, not a key, a
    path or a stack; section 7 "Never" still holds for everything else (no file name, `file:line` or exception
    class). If the engine's text is such a thing, it is a bug in the engine's message, reported through Copy
-   details, not a reason to hide the rest.
+   details, not a reason to hide the rest. **Since M172 (ADR 0045) every stop is written by the rule of section 7**: the cabinet by its name, the part by make
+   and model, the field by its label, and where to fix it as a path of screens; the old sentences that led with a panel id or a key ("psa1: busbar 'earth_bar' is not in the library catalogue") are gone. The built sentences are
+   in the tables of ADR 0045 and of the two milestone pull requests (#538 the lead's modules, #543 the panel's kit, breakers, terminals and busbars); examples are below.
 3. **Copy details copies both lines** (the fixed sentence, then the engine's), says "Copied" in a toast, and is
    shown only when the engine gave a sentence.
 4. **Where it sits.** On Checks: one row of the table, Item "Engine checks", State **Not checked**, the fixed
@@ -548,7 +592,7 @@ names they were written with.
    the one Item column is the plan's own ask.
 3. **Should a skipped check stop "Build as issued…"?** (a) No: it warns in the dialog. (b) Yes, as a
    failed check does. **Recommended: (a)**, because the engine decides what stops an issue and the
-   plan does not ask for a change; the issue dialog repeats "4 checks were skipped".
+   plan does not ask for a change; the issue dialog repeats "3 checks were skipped".
 4. **The rail's longest tail** ("Checks could not run" beside "Build"). If 216 px cannot hold it, the
    fallback is "Could not run". Decide on the built app at 125 % scaling.
 5. **Copy details** on the failure block is a new small capability. If Ali prefers no clipboard action, the

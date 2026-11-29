@@ -247,7 +247,7 @@ def test_m81_function_tags_are_edited_and_searched() -> None:
     assert (
         "...(p.tags || [])].map(norm).join('|')" in library
     )  # plan N2: one search with the picker
-    assert "...(o.tags || [])].join(' ')" in parts
+    assert "App.partFind(q, o)" in parts  # plan N19: the picker calls the Library's one search
 
 
 def test_adr_0042_the_device_editor_edits_the_operating_temperature_as_two_ends() -> None:
@@ -464,6 +464,41 @@ def test_project_creation_is_live_and_deleting_a_project_asks_for_its_name() -> 
     for name in ("create_project", "create_substation", "rename_project", "rename_substation"):
         assert f"Bridge.call('{name}'" in js
     assert "field(`Type ${esc(p.name)} to confirm`" in js  # polish-v07 N17.3
+
+
+def test_n8_new_substation_is_two_steps_and_asks_for_the_design_basis() -> None:
+    """Plan N8 (M163), docs/ui/editing.md "New substation: two steps" and components.md
+    "Two-step dialog": the name first; a copy or a template is created from step 1; a blank
+    one goes on to its design basis, each value filled in and marked Assumed."""
+    js = (UI_DIR / "screens-projects.js").read_text(encoding="utf-8")
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    assert "Bridge.call('new_substation_basis', p.file)" in js
+    assert "Bridge.call('check_new_substation_basis', NS.values)" in js
+    assert js.index("field('Name', input('ns-name'") < js.index("field('Start from'")
+    assert 'const stepTag = (n) => ` <span class="step">Step ${n} of 2</span>`;' in js
+    assert "data-action=\"${blank ? 'ns-next' : 'ns-create-copy'}\">${blank ? 'Next'" in js
+    assert '<button class="btn btn--ghost foot-left" data-action="ns-back">' in js
+    assert "Enter a name, for example GIS Substation 04." in js
+    assert "${esc(NS.name)}: design basis${stepTag(2)}" in js
+    assert "badge('warn', 'Assumed', 'warn')" in js
+    assert 'id="ns-say" aria-live="polite"' in js
+    assert 'data-action="ns-confirm-all"' in js
+    assert "and ${one ? 'stays' : 'stay'} marked until you confirm" in js
+    assert "$('#overlay').dataset.typed = '1';" in js  # step 2 never closes on a click beside it
+    assert "design ${left === 1 ? 'value is' : 'values are'} assumed: confirm" in js
+    # plan Q135 (1) (a): the enclosure and the documents left the dialog
+    assert "ns-enc-" not in js
+    assert "ns-doc-" not in js
+    assert "Both are marked Assumed: change them on a panel's Enclosure tab" in js
+    for rule in (".dialog h2 .step {", ".dialog .foot .foot-left {", ".field > .label-row {"):
+        assert rule in css
+    assert ".field > label .ns-mark" not in css  # the mark is beside the label, not in it
+    # the old step's grids went with it
+    assert ".pr-enc-grid" not in css
+    assert ".pr-doc-grid" not in css
+    # the mark is the label's sibling, and its badge describes the field
+    assert "App.assumedRow(field(NS_BASIS.find(([x]) => x === k)[1], ctl," in js
+    assert "nsAssumed(k) ? `ns-m-${k}` : ''" in js
 
 
 def test_project_overview_edits_client_logo_defaults_and_brands_in_the_app() -> None:
@@ -1070,6 +1105,57 @@ def test_l1_18_the_design_basis_tab_reads_notes_first_and_the_tags_last(tmp_path
     ]
     at = [html.index(m) for m in marks]
     assert at == sorted(at)
+
+
+def test_n8_settings_marks_each_assumed_value_and_confirm_is_a_change_to_save(
+    tmp_path: Path,
+) -> None:
+    """Plan N8 (M163), components.md "Assumed mark": the banner with Confirm all, the badge
+    and a Confirm button per value; Confirm turns the mark into Confirmed with the Changed
+    marker, and Save writes the confirmation, after which the marks are gone."""
+    page = _m141_parts_page(tmp_path)
+    page["design_basis"] |= {
+        "assumed": ["dc_voltage_v", "time_sync"],
+        "filled_in": "filled in from GIS 01",
+    }
+    done = json.loads(json.dumps(page))
+    done["design_basis"] |= {"assumed": [], "filled_in": "filled in from GIS 01"}
+    steps = (
+        "const first = await visit('#/settings/basis');\n"
+        "await act('st-db-confirm', { k: 'dc_voltage_v' }); const second = main();\n"
+        "App.network = { reload() {} }; T.calls.length = 0;\n"
+        "await act('st-save'); out([first, second, T.calls.slice(), main()]);"
+    )
+    replies = {"parts_page": page, "confirm_design_basis": done}
+    scripts = ("screens-projects.js", "screens-substation.js")  # App.assumedRow is in the first
+    first, second, calls, saved = _m141_run(tmp_path, scripts, replies, steps)
+
+    # the mark is the label's sibling on its row: the label names the field alone, and the
+    # badge describes the field (M163 review)
+    assert (
+        '<div class="label-row"><label for="st-db_dc_voltage_v">DC supply voltage, V</label>'
+        '<span class="ns-mark"><span id="st-db_dc_voltage_v-assumed">' in first
+    )
+    assert 'aria-describedby="st-db_dc_voltage_v-assumed st-db_dc_voltage_v-help"' in first
+    assert '<select aria-describedby="st-db_time_sync-assumed" class="select' in first
+    assert not re.search(r"<label[^>]*>(?:(?!</label>).)*<button", first, re.S)
+
+    assert (
+        "<b>2 values are assumed.</b> They were filled in from GIS 01 when this substation was "
+        "created. Confirm each one, or change it. Checks warns until none is left." in first
+    )
+    assert 'data-action="st-db-confirm-all">Confirm all</button>' in first
+    assert first.count("Assumed</span>") == 2
+    assert 'aria-label="Confirm DC supply voltage">Confirm</button>' in first
+    assert 'aria-label="Confirm Time synchronisation">Confirm</button>' in first
+    assert first.index("<b>2 values are assumed.</b>") < first.index('<p class="lede muted')
+    assert "<b>1 value is assumed.</b> It was filled in from GIS 01" in second
+    row = '<div class="label-row"><label for="st-db_dc_voltage_v">'
+    assert f'<div class="field is-changed">{row}' in second
+    assert '<span class="muted small">Confirmed</span>' in second
+    assert "confirm_design_basis" in calls
+    assert "assumed.</b>" not in saved
+    assert "Assumed</span>" not in saved
 
 
 def test_n17_2_settings_placeholders_say_default_before_the_value(tmp_path: Path) -> None:
@@ -2062,14 +2148,21 @@ def _parts_accessories_html(row: dict[str, Any], page: dict[str, Any], tmp_path:
     if node is None:
         pytest.skip("node is not installed")
     js = PARTS.read_text(encoding="utf-8")
-    names = js[js.index("  const TIER = ") : js.index("  /* The row offers its own choices")]
+    names = js[js.index("  const TIER = ") : js.index("  /* Every part field on Parts is the one")]
     draw = js[js.index("  const accName = ") : js.index("  /* M59: purpose")]
+    # plan N19: the accessory to add is the one part picker's field
+    picker = js[
+        js.index("  /* ---------- the part picker (plan N19") : js.index("  /* ---------- a new")
+    ]
     script = tmp_path / "parts-accessories.js"
     script.write_text(
         'const icon = (n) => `<i data-icon="${n}"></i>`, PF = { dirty: () => false };\n'
         "const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')"
         ".replace(/\"/g, '&quot;');\n"
-        f"{names}\n{draw}\n"
+        "const document = { addEventListener: () => {} };\n"
+        "const window = { addEventListener: () => {} };\n"
+        "const App = {}, ACTIONS = {}, UI = { acc: '' };\n"
+        f"{names}\n{picker}\n{draw}\n"
         f"console.log(JSON.stringify(accessories({json.dumps(page)}, {json.dumps(row)})));\n",
         encoding="utf-8",
     )
@@ -2105,8 +2198,10 @@ def test_time_accessories_on_parts_are_named_by_make_and_model_and_the_id_is_the
     assert "Accessory Acme Cable 25 m" in html
     assert 'aria-label="Quantity of Acme Cable 25 m"' in html
     assert 'aria-label="Remove Acme Cable 25 m"' in html
-    assert '<option value="ACC-1">Acme Antenna 5</option>' in html
-    assert re.findall(r"ACC-\d", html) == ["ACC-1", "ACC-2"]  # the add list's values only
+    # plan N19: the part field holds the first accessory, named by make and model
+    assert 'id="pp-acc-part" value="ACC-1"' in html
+    assert 'aria-label="Accessory to add: Acme Antenna 5"' in html
+    assert re.findall(r"ACC-\d", html) == ["ACC-1"]  # the field's value only
     js = PARTS.read_text(encoding="utf-8")
     assert "toast(`Added ${accName(gps.accessories, part)} to loose material`, 'check')" in js
     assert "toast(`Removed ${accName(gps.accessories, item.part_id)}`, 'trash'," in js
@@ -2115,7 +2210,11 @@ def test_time_accessories_on_parts_are_named_by_make_and_model_and_the_id_is_the
 def test_a_parts_row_is_titled_by_its_label_without_its_row_id() -> None:
     """polish-v07 N11.32: the API numbers rows that share a label (test_app_parts_api)."""
     js = PARTS.read_text(encoding="utf-8")
-    row = js[js.index("  function partRow(p, r, last) {") : js.index("  /* ---------- the Device")]
+    row = js[
+        js.index("  function partRow(p, r, last) {") : js.index(
+            "  /* ---------- the part picker (plan N19"
+        )
+    ]
     assert "r.id" not in row
     assert "<span class=\"sr-only\">changed, </span>' : ''}${esc(r.label)}</span>" in row
 
@@ -2241,17 +2340,19 @@ def test_n10_parts_rows_have_no_20_row_strip_every_row_is_a_summary() -> None:
     assert "plural(ov, 'override')" in js  # "1 U · 15 W · 125 V DC · 2 overrides"
 
 
-def test_a_category_with_more_than_12_parts_opens_the_device_picker() -> None:
-    """components.md "Device picker (combobox)" and "Part row"."""
+def test_n19_every_part_field_on_parts_is_the_one_part_picker() -> None:
+    """components.md "Part picker"; Q153 (4) (a): a short list uses the picker too, and the
+    list scrolls with no cut-off (plan M168)."""
     js = (UI_DIR / "screens-parts.js").read_text(encoding="utf-8")
-    assert "opts.length > 12" in js
+    assert "opts.length > 12" not in js
+    assert "found.slice(0, 8)" not in js  # the 8-match cap goes: the list scrolls
     assert 'role="combobox"' in js
     assert 'role="listbox"' in js
-    assert ".slice(0, 8)" in js  # up to 8 matches
-    assert "App.verified(o.data_quality)" in js
-    assert "No device matches. Check the spelling, or install a library that has it." in js
-    # the pick goes through the same change handlers as the select it replaces
-    assert "dispatchEvent(new Event('change', { bubbles: true }))" in js
+    assert '<select class="select prow-part' not in js
+    assert "No device matches." not in js
+    assert "Check the spelling, or search by make, model, ordering code or a figure" in js
+    # the pick goes through the same change handlers as the select it replaced
+    assert "b.dispatchEvent(new Event('change', { bubbles: true }))" in js
 
 
 def test_device_preview_shows_the_ac_branch_mcb_like_any_other() -> None:
@@ -5113,7 +5214,8 @@ def test_parts_marks_parts_off_the_vendor_list() -> None:
     """Plan M53: the row chip, the picker badge, the Design basis select, Checks labels."""
     js = PARTS.read_text(encoding="utf-8")
     assert "${r.on_list === false ? offList() : ''}" in js
-    assert "o.on_list === false ? App.badge('warn', 'Not on the list', 'warn')" in js
+    # plan N19: the picker shows the API's mark (test_app_part_picker.py), and decides none
+    assert "'Not on the list'" not in js
     sub = (UI_DIR / "screens-substation.js").read_text(encoding="utf-8")
     assert "vendor_list: [['design_basis', 'vendor_list'], 'choice']" in sub
     verify = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
@@ -5124,12 +5226,11 @@ def test_m119_the_picker_shows_the_supply_and_marks_another_one() -> None:
     """Plan M119 (G14): the option's line says "24 V DC"; a chip only where the supply differs
     from the row's part (gap-closure rule 4: no new control on the row)."""
     js = PARTS.read_text(encoding="utf-8")
-    assert "altLine(o), o.supply, o.unit_power_w != null" in js
-    assert (
-        "const otherSupply = (o) => !!(cur && cur.supply && o.supply && o.supply !== cur.supply);"
-        in js
-    )
-    assert "${otherSupply(o) ? App.badge('warn', `Not ${cur.supply}`, 'warn') : ''}" in js
+    # plan N19: the supply is one of the API's facts and the comparison is the API's mark
+    # (test_app_part_picker.py); the picker shows both and compares nothing
+    assert "...(o.facts || [])" in js
+    assert "(pk.list.marks || {})[o.part_id]" in js
+    assert "otherSupply" not in js
     assert "FMT.supply_type(o.supply_type)" not in js
 
 
@@ -5407,6 +5508,35 @@ def test_g13_a_skipped_check_is_a_row_of_its_own_that_leads_to_design_basis(
     chips = re.findall(r'data-action="checks-level" data-v="(\w+)">([^<]*)<', html)
     assert chips == [("all", "All 1"), ("skipped", "Skipped 1"), ("passed", "Passed 1")]
     assert "Accept…" not in html  # a skipped check cannot be accepted
+
+
+def test_n8_the_assumed_values_row_leads_to_design_basis_and_cannot_be_accepted(
+    tmp_path: Path,
+) -> None:
+    """docs/ui/states.md 6.5 (M163): the one Warning for assumed design values has the action
+    "Go to Design basis"; Accept… is not offered, as confirming the value is the fix and an
+    acceptance would hide a guess. Another warning keeps its Accept…."""
+    assumed = _m133_item(
+        "warn",
+        check="design_basis",
+        message="Design basis not confirmed: 2 values are assumed.",
+        values={"field": "design_basis.dc_voltage_v", "assumed": 2},
+    )
+    other = _m133_item("warn", check="airflow", panel_id="psa1", panel_name="PSA Cabinet - 001")
+    reply = _m133_checks(
+        [],
+        {"run": True, "failed": False, "items": [assumed, other]},
+        readiness={
+            "state": "ready",
+            "counts": {"errors": 0, "failed": 0, "warnings": 2, "skipped": 0},
+        },
+    )
+    snaps = _failed_load(tmp_path, ("screens-verify.js",), "#/checks", {"run_checks": [reply]})
+    rows = _m133_rows(snaps["open"]["html"])
+
+    assert rows[0].endswith("| Go to Design basis")
+    assert rows[1].endswith("| Accept…")
+    assert snaps["open"]["html"].count("Accept…") == 2  # the button's text and its name, once
 
 
 def test_g13_builds_check_report_draws_a_skipped_check_with_the_info_icon(tmp_path: Path) -> None:
@@ -6641,12 +6771,15 @@ def test_the_part_picker_offers_the_rows_own_choices_by_make_and_model() -> None
     assert "`${TIER[o.tier]}-tier alternative to ${nameOf(o.replaces)}`" in js
     assert "${esc(o.part_id)}${o.make" not in js  # the library id is not the name
     assert '<span class="mono">${esc(o.part_id)}' not in js
-    assert "own = r.choices" in js
-    assert "own = d.choices" in js
-    assert "p.parts.rows[+btn.dataset.row].choices" in js
-    assert "'Search all parts'" in js
-    assert "wide ? all : own" in js
-    assert "wide ? o.level : ''" in js  # the whole list tells two RST-2228 apart by level
+    # plan N19: the row's choices, then the parts it does not offer with the API's reasons,
+    # which replace Search all parts (Q153 (3) (a))
+    assert "rowList(opts, r.choices, r.picker, shown(key), libName())" in js
+    assert "rowList(opts, d.choices, d.picker, UI.fresh[j].part_id, libName())" in js
+    assert "'Search all parts'" not in js
+    assert "`Show ${plural2(n)} not offered for this row`" in js
+    assert "esc(o.reason)" in js
+    # two parts that share a make and model show their ids (Q82), and a role when it spans
+    assert "dup[name] > 1" in js
     # Add a device: the API gives the role and the parts (a Switch makes an EXT switch)
     assert "opts = c.choices" in js
     assert "ROLE_OF" not in js
@@ -7606,7 +7739,9 @@ def test_m86_every_switch_row_shows_its_sfp_rows_or_says_why_not() -> None:
     # the automatic option and every other option are named by make and model (Q82)
     assert "(f.auto ? `Automatic: ${nameOf(sfpOpt(f.auto))}` : 'Automatic')" in js
     assert "sub().page().parts.options.sfp" in js  # the API's names, never the id alone
-    assert "[['', autoText(f)], ...f.candidates.map((c) => [c, partText(sfpOpt(c))])]" in rows
+    # plan N19: a part field whose first option is the automatic one
+    assert "none: { text: autoText(f)," in rows
+    assert "f.candidates.map(sfpOpt)" in rows
     assert "Automatic: same make first" not in js
     sized = js[js.index("function sizedSfpRows(r)") : js.index("function sfpRows(r)")]
     assert "select(" not in sized  # read-only
@@ -7825,7 +7960,11 @@ def test_m90_a_parts_row_draws_only_the_controls_the_page_offers() -> None:
     ``bom_text``, ``cable_manager``, ``alarm``); the screen draws only what it is sent
     and never decides by role or height itself."""
     js = PARTS.read_text(encoding="utf-8")
-    row = js[js.index("function partRow(p, r, last)") : js.index("function pickButton(")]
+    row = js[
+        js.index("function partRow(p, r, last)") : js.index(
+            "  /* ---------- the part picker (plan N19"
+        )
+    ]
     assert "${empty || !r.ab ? '' : `<label class=\"check prow-ab\">" in row
     assert "${r.alarm ? `<label" in row
     fresh = js[js.index("function freshRow(p, d, j)") : js.index("function setupCard(")]

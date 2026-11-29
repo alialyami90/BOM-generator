@@ -199,9 +199,9 @@ with the save bar; everything on it is saved together.
      Rows that share a label are all numbered ("Monitor 1", "Monitor 2"), from 1 in this order, and Panel layout and the board use the same names
      (design ruling, M135: `components.md` "Part row", "Names of rows").
      Every row has a **Rack priority** select (M76): Automatic (its category's) or 1 to 4.
-     **A row is a summary, and one row at a time is open (plan N10, M125).** At rest a row shows its role, a
+     **A row is a summary, and one row at a time is open (plan N10, M125; built in M165).** At rest a row shows its role, a
      one-line summary of the part (height, power, supply, A and B, the overrides counted), at most two attention
-     marks (an error, "24 V DC supply", "Not on the vendor list"…), and the part, part number and quantity
+     marks (an error, "Duplicate tag", "Not on the vendor list"…; the "24 V DC supply" mark of the design is not drawn), and the part, part number and quantity
      fields. The **focused row** also shows its details: the library values, A and B, Cable manager, Alarm on
      branch MCB trip, Rack priority and Panel, the L2 link, the SFP rows (on every row with fibre, M88), BOM
      text and accessories. Components and focus rules: `components.md` "Part row", `editing.md` "Parts rows:
@@ -236,7 +236,7 @@ with the save bar; everything on it is saved together.
   an unsaved draft on rows that are not focused; overrides present; an override that is invalid (the error mark
   at rest, the inline error in the details and the save bar's sentence); a row whose part is not in the active
   library (the mark and a `danger` border at rest, the id in error and "Pick another part" in the details); a part
-  for another supply voltage (the mark "24 V DC supply"); 20 or more rows (the same model; the save bar never
+  for another supply voltage (the mark "24 V DC supply" is designed and not drawn); 20 or more rows (the same model; the save bar never
   covers the last row).
 
 ### Panels
@@ -254,7 +254,7 @@ with the save bar; everything on it is saved together.
   column.
 - **Select, move, pin, delete:** selecting a device shows its tag and an action bar above the racks (the same
   bar as on Panel layout, `components.md` "Rack"): Up 1 U and Down 1 U, "Move pair…", "Move this unit only…",
-  **Pin here** or **Unpin**, **Open on Parts**, "Delete pair", **Keys**. A device that has no
+  **Pin here** or **Unpin**, **Open on Parts**, "Delete pair" (the design also had a **Keys** button; it is not built, `?` does its work). A device that has no
   partner shows "Move…" and "Delete". The partner of the selection is outlined.
   Dragging does the same as "Move pair…" and also sets the position; Alt+drag moves only the unit. A pair
   moves to panels (2n−1, 2n); a single A unit moves only to odd panels and a
@@ -271,7 +271,7 @@ with the save bar; everything on it is saved together.
   deletions are removed, and can be undone.
 - **Keyboard:** the one key map of both rack screens (`editing.md` "Racks: one component and one key map"): Enter
   or Space selects, Alt+arrows move, P pins, U unpins, O opens the row on Parts, Delete deletes (announced, with
-  Undo), Ctrl+Z undoes, `?` and the **Keys** button show the keys. "Move…" opens the destination list.
+  Undo), Ctrl+Z undoes, `?` shows the keys (the Keys and words dialog, on the racks' block). "Move…" opens the destination list.
 - **List tab:** the panels as a table (sheet, cabinet, name, written by, side,
   rack space, status), including the hand-written ones.
 - **Boundary:** the board only writes `layout.overrides` and `removed` and shows
@@ -332,7 +332,8 @@ with the save bar; everything on it is saved together.
     reads "12 of 94 devices" (originals).
   - **List every part:** a flat list of every matching part, each its own row with its role and tier;
     the count reads "40 of 381 parts".
-- **Plan N2 (M140, proposed, not approved)** replaces the toolbar and the columns above with a search by every word, a Filters popover, sortable headings, a Ports column and a detail pane that becomes its own view on a narrow
+- **Plan N2 (M140; built in M166)** replaced the toolbar and the columns above with a search by every word, a Filters popover, sortable headings, a Ports column and a detail pane that becomes its own view on a narrow
+  page: see "Library list: search, filters and sort" below, which is the list as built (the lines above it describe the older toolbar, which the list no longer has).
   page: see "Library list: search, filters and sort" below.
 - **Review tab (M68):** the draft and reviewed parts, pending edits applied: part, state badge, missing
   sources, last change (date, who, note) and actions *Mark reviewed* (draft), *Send back…* (reviewed; a
@@ -358,7 +359,7 @@ with the save bar; everything on it is saved together.
      link that opens that substation at the place. It is a section, not a fourth tab, because four tabs do not fit the 400 px pane.
   3. **Identity**: the key-value list that was there (Part ID, make, model, ordering code, category, function tags, tag, branch MCB).
   The list's **Data** column keeps the data-quality badge and adds the Assumed mark ("Assumed", the figures in its tooltip) beside it when a sized figure is assumed, so a part whose power is assumed no longer
-  reads only "Confirmed" (finding 20). The two systems stay two (the device database's grade of the record, the model's source of a figure); plan L9 joins them. The Datasheet tab and its "Sources" list are the
+  reads only "Confirmed" (finding 20). **This one line is built** (M166, with the list; its tooltip is a general sentence, "Departures in the built app"). The two systems stay two (the device database's grade of the record, the model's source of a figure); plan L9 joins them. The Datasheet tab and its "Sources" list are the
   device-database record's and are unchanged. The part picker's tags are also the Library filters of plan N2 (`components.md` "Part picker").
 - **Catalogues tab:** a segmented switch (MCBs, Aux contacts, Terminal blocks, Busbars, Housekeeping); brand
   tabs with a *Default* badge, *Make default*, *Add brand…*; an editable table with *Add row* and per-row
@@ -405,13 +406,13 @@ already put make and model on the part names of Parts, the panel editor and Pane
 **What the API returns for the picker** (one list per field; the UI adds no rule): per part `part_id`, `make`, `model`, `role`, `ordering_code`, `facts` (strings), `tags` (each with its group),
 `marks` (each `kind` and text and tooltip), `current`; per part not offered also `reason`; per list `rule` (the sentence), the library name and version, and which categories it spans.
 
-### Library list: search, filters and sort (plan N2, M140, proposed)
+### Library list: search, filters and sort (plan N2, M140; built in M166)
 
-**Proposed, not approved.** Ali has not seen it; the built list stays as it is until he has. It answers workflow findings 13 and 15, UI critique 31 and
-conflict C3 of the gap-closure list, and it replaces the Devices toolbar and columns described under "Library" above. Prototype: **Prototype states ▸
-Library list (N2, proposed)**, which runs on every part of psa-devices 1.28.0 (417 parts, 113 of them originals) with the strings the library really holds.
+**Built as designed (Ali, 2026-11-29)**, in `screens-library.js`, with the reply of a new call, `library_list`; the departures are listed under "Departures in the built app". It answers workflow findings 13 and 15, UI critique 31 and
+conflict C3 of the gap-closure list, and it replaced the Devices toolbar and columns described under "Library" above. Prototype: **Prototype states ▸
+Library list (N2, proposed)** (its label is the prototype's, which is not changed), which runs on every part of psa-devices 1.28.0 (417 parts, 113 of them originals) with the strings the library really holds.
 
-**What is wrong today.** The search matches the part id, make, model and tags as one substring, so "moxa 24-port" finds nothing and an ordering code from a
+**What was wrong before M166.** The search matches the part id, make, model and tags as one substring, so "moxa 24-port" finds nothing and an ordering code from a
 quotation finds nothing; the filters are category, data quality, "Has alternatives" and "Assumed values", so a client's specification ("24 port, fibre, -40 °C,
 125 V DC") means opening parts one by one; no column sorts; and `library_overview` sends 1.1 MB (43 fields of every part plus every device record) for a list that
 shows about ten of them.
@@ -523,7 +524,7 @@ Counts are the parts of the shipped library in 1.28.0, for the whole list with n
 
 #### The list's field set (conflict C3)
 
-`library-parts` trims the reply to exactly these fields and no others; the order of the reply is the library's order. The call that carries them is the Devices tab's (today `library_overview`, which also
+The reply holds exactly these fields and no others; the order of the reply is the library's order. **Built: a new call, `library_list`, carries them** (the design had them trimmed out of `library_overview`, which also
 carries the library facts, the catalogues and every device record). The pane reads the rest for the selected part with `library_device`, which exists.
 
 | # | Field | Type | Shown | Searched | Filters | Sorts |
@@ -551,7 +552,7 @@ carries the library facts, the catalogues and every device record). The pane rea
 | 21 | `has_alternatives` | true or false | no | no | Has alternatives | |
 | 22 | `assumed` | true or false | the Assumed mark | no | Assumed values | |
 
-- **22 fields, against 43 and the device records.** On the prototype's data (every part of 1.28.0) the 417 parts are about 225 KB of compact JSON, a fifth of today's 1.1 MB; `library-parts` measures the real reply.
+- **22 fields, against 43 and the device records.** On the prototype's data (every part of 1.28.0) the 417 parts are about 225 KB of compact JSON, a fifth of 1.1 MB. **Measured on the built reply** (psa-devices 1.31.0): 226 KB in 24 ms, and the list draws in 14 ms for the tree and 36 ms for every part, in Edge. **The older overview reply (1.33 MB) is still loaded as well, because the detail pane reads it; it is trimmed when N19 moves the pane onto calls per part (M168).**
 - **`port_total` is the API's number**, the one the "N-port" tag carries, so the UI sums nothing. **`description`** loses each `{placeholder}` and the spaces round it; what is left around it ("for", "LAN-") is harmless for search
   and is shown only for a part with no make and no model.
 - **Not in the list, read for the selected part:** the figures with their sources, where used, the datasheet, the alternatives, `tag_type`, `min_branch_mcb_a`, `hwio_points`, the children and every `sources` entry.
@@ -564,6 +565,7 @@ carries the library facts, the catalogues and every device record). The pane rea
   in both directions; the counts agree with the filtered list; the narrow layout at 944 px.
 - **`parts-network`:** calls the same search function from the picker (the search paragraph changes there, `components.md`).
 - **Order:** N4 (the cache) first, as the plan says; the trim goes with this change, not before it.
+- **State after M166:** `library-parts` built its side (the reply, the filters, the sort, the narrow layout, the kept state, the search as `App.partFind`, the registered keys). `parts-network` still has to call `App.partFind` from the part picker (plan N19, not built).
 
 ### Device editor
 - **Route:** `#/library/device/<part id>`, or the same page for a new device. Breadcrumb Library › part id.
@@ -701,7 +703,7 @@ front view. The Workbook preview (above) is unchanged.
   several units adds "(1 of 2)" after it (`components.md` "Part row", "Names of rows").
 - **Keyboard:** the same key map as the Panels board (`editing.md` "Racks: one component and one key map"); the
   selection bar is above the front views and offers the board's actions (Up 1 U, Down 1 U, Move…, Pin here or
-  Unpin, Open on Parts, Delete, Keys). Plain arrow keys no longer move a unit.
+  Unpin, Open on Parts, Delete). Plain arrow keys no longer move a unit.
 - **States:** clean; warnings; a panel that overflows (an error banner above the front views with the
   trial layout's sentence and the fix, and the panel's count in red, "35 of 32 U used"; units are
   never drawn outside the rack); a KVM that cannot sit at waist height (the same banner, the KVM drawn
@@ -730,48 +732,49 @@ front view. The Workbook preview (above) is unchanged.
   for confirmation in a dialog before it is replaced.
 - **Recorded issues (ADR 0036):** **Build as issued…** beside Build asks for a
   description, builds, then records the register's rev, unless a check failed.
-  It is disabled with the reason when that rev is already recorded ("Rev B is already issued. Change the
-  revision in the register to issue again."). With no
+  It is disabled with the reason when that rev is already recorded ("Rev B is already issued. Start the next
+  revision to issue again."; it read "… Change the revision in the register to issue again." before M170). With no
   previous issue chosen, the build compares with the last recorded issue; the
   options say which, or warn when its file is missing or changed.
+- **Start the next revision (plan N15, M170; built, no design before it):** while the register's revision is already
+  issued, a second action, **Start the next revision…**, sits beside the two Build buttons with its own note. Its
+  dialog lists each document of the substation with its revision and date now and the new revision, and asks one new
+  issue date; confirming writes them all in one edit and the toast "Next revision started: Rev 03" offers Undo.
+  The button, the dialog and its words: `components.md` "Start the next revision"; the rules and the refusals: `editing.md` "Start the next revision".
 - **PDF export (ADR 0039, plan M78):** **Export PDF…** after a build lists the
   workbook's sheets, all ticked, and the renderer: Built-in (default, no Excel
   needed, pages close to Excel's) or Use Excel (exact pages; disabled with the
   reason off Windows or without Excel). It writes `<workbook>.pdf` next to the
   workbook, warns before replacing one, and opens it.
 
-### Keys and words (the Help button; plans D7 and N16, M140, proposed)
+### Keys and words (the Keys and words button; plans D7 and N16, M140; built in M169)
 
-**Proposed, not approved.** Decision D7: the Help button opens "The user guide is not written yet." (`ui.js` `ACTIONS.help`). D7's recommended answer is to ship a shortcuts and glossary dialog with
-N16, which has to show the board's keys anyway. This is that dialog. Prototype: **Prototype states ▸ Keys and words**, the "?" button in the top bar, and the `?` key.
+**Built as designed (Ali, 2026-11-29)**, in `keys.js`. Decision D7 was that the Help button opened "The user guide is not written yet." (`ui.js` `ACTIONS.help`); the recommended answer was a shortcuts and glossary dialog built with N16, which
+had to show the board's keys anyway. This is that dialog. M145 had removed the old button (D7 (a) until then); the button is back, since it now has something to show (question M140-7 (b)). Prototype: **Prototype states ▸ Keys and words**, the "?" button in the top bar, and the `?` key.
 
-- **What the Help button does until the dialog is built (D7 (a), the plan's default): it is not there.** Plan L1.14 removes the button and `ACTIONS.help`; no stub text stays. Nothing else claims a guide
-  exists. With D7 (b) the dialog is built first and the button opens it.
-- **When it is built** the button keeps its place and icon; its accessible name and tooltip are **Keys and words**, with `aria-keyshortcuts="?"`.
+- **The button** keeps its place and icon on the top bar; its accessible name and tooltip are **Keys and words**, with `aria-keyshortcuts="?"`.
 - **`?` opens it** from any screen, and `?` again closes it. It does nothing while the focus is in a text field, a text area, a select or an editable cell (a "?" must be typeable), nor while another dialog is open.
-  On the Panels board and Panel layout the key map of plan N9 gave `?` the board's own legend and the **Keys** button the same: both now open **this** dialog, scrolled to that screen's block, so the app has one list of keys
-  and not a second one that can drift. (Question M140-6.)
+  On the Panels board and Panel layout the key map of plan N9 gave `?` the board's own legend and the **Keys** button the same: built, `?` opens **this** dialog with that screen's block first, so the app has one list of keys
+  and not a second one that can drift (question M140-6 (a)); the Keys button is not drawn (`components.md` "Rack"). Seen in Edge: "ab?" typed in the Library search stays in the field, and "Why?" in the New project dialog.
 - **The dialog** is the reference variant of the Dialog (`components.md` "Keys and words dialog"): 720 px wide, two tabs, **Keys** and **Words**, one button, **Close**. It opens on Keys with the focus on the active tab. From a screen
-  that has keys of its own, that block comes first under "On this screen:"; from any other, "Everywhere" does.
+  that has keys of its own, that block comes first under "On this screen:"; from any other, "Everywhere" does. Built: at 1280 × 720 it is 720 × 656 px with the focus on the Keys tab and the page behind inert; at 960 × 540 it is 720 × 476 and fits, in both themes.
+  The tab row has 4 px of padding so the focus ring is not cut.
 - **Keys tab**, in this order: the current screen's block (when it has one), **Everywhere**, **Dialogs**, **Tabs and tables**, then the other screens that have keys: **Library: the Devices list**, **Panels and Panel layout**,
   **Parts: the rows**, **The part picker**. Each block is a table of keys and what they do, in the words of the screens that handle them.
 - **Words tab**: the words the product fixes, in four groups, one line or two each (the table below). It is read-only and has no search; 20 entries do not need one.
 
-**The keys, and when each row may be listed.** A row is listed only when its handler exists. Each screen registers its own rows in the same change that adds the handler (below), so the dialog never promises a key that does nothing.
+**The keys, and who registers them.** A row is listed only when its handler exists. Each screen registers its own rows with `App.registerKeys({ id, title, route, note, rows })` in the same change that adds the handler, so the dialog never promises a key
+that does nothing. **All the blocks are registered now** (the table was "Built today / Arrives with" before M164 to M169):
 
-| Block | Row | Built today (main at `1ce85fd`) | Arrives with |
-| --- | --- | --- | --- |
-| Everywhere | Tab and the "Skip to content" link, F6 and Shift+F6, Ctrl+O, Ctrl+S on form pages, Esc | yes (`ui.js`, `index.html`) | |
-| Everywhere | Ctrl+Z | on the Panels board only (`screens-panels.js`) | N9 puts it on Panel layout too. The row says where it works: "on the Panels board and Panel layout. Other screens show an Undo button in the message that follows the action" |
-| Everywhere | `?` | no | this dialog |
-| Dialogs | Enter presses the main button from a text field (a delete has none); Esc cancels; Tab stays inside | yes (G4) | |
-| Tabs and tables | ← → switch tab; Enter and Space open a row | yes (`ui.js`) | Home and End in a tab list are designed and not built; they join the row when built |
-| Library: the Devices list | Filters, headings, rows, the popover | no | plan N2 |
-| Panels | Enter, Space, Alt+arrows, Delete, Ctrl+Z, Esc | yes (M136) | |
-| Panel layout | Enter, Space, ↑ ↓ on a selected 1 U unit, Esc | yes (M136) | |
-| Panels and Panel layout | one block: Tab, Enter or Space, Alt+↑ ↓ ← →, P, U, O, Delete, Ctrl+Z, Esc | no | plan N9 (`editing.md` "The key map"). Until then the dialog shows two blocks, Panels and Panel layout, with what each does today, and says so in one line |
-| Parts: the rows | ↑ ↓, Home, End, Enter, Space, Alt+↑ ↓, Esc | no (plan N10 designed them) | N10 |
-| The part picker | ↓, type, ↑ ↓, PgUp, PgDn, Enter, Tab, ← →, Esc | the search, ↑ ↓, Enter, Esc, Tab (`screens-parts.js`) | plan N19 adds PgUp, PgDn, ← → and the chips |
+| Block | Registered by | Built in |
+| --- | --- | --- |
+| Everywhere (Tab and the "Skip to content" link, F6 and Shift+F6, Ctrl+O, Ctrl+S on form pages, `?`, Esc), Dialogs (Enter, Esc, Tab), Tabs and tables (← →, Enter and Space) | the shell (`keys.js`) | M169 (#537) |
+| Panels and Panel layout, one block: Tab, Enter or Space, Alt+↑ ↓ ← →, P, U, O, Delete, Ctrl+Z, Esc (`editing.md` "The key map") | the racks (`drag.js`) | M164 (#542) |
+| Parts: the rows (↑ ↓, Home, End, Enter, Space, Alt+↑ ↓, Esc) and The part picker (↑ ↓, Enter, Esc, Tab: what the built Device picker does) | Parts (`screens-parts.js`) | M165 (#541). Plan N19 adds ↓ on the field, typing, PgUp, PgDn, ← → and the chips when the part picker is built |
+| Library: the Devices list (Filters, headings, rows, the popover) | the Library (`screens-library.js`) | M166 (#539) |
+
+Two differences from the design: **Ctrl+Z is not in "Everywhere"**; it is in the racks' block ("One history for both screens"), because it works only there (the design put it in "Everywhere" with the words "on the Panels board and Panel layout"). And Home and End in a tab list are
+designed and not built, so no row lists them (they join the "Tabs and tables" block when built).
 
 **The words** (the copy; the six check words and the readiness words are `states.md`'s, unchanged).
 
@@ -801,17 +804,20 @@ N16, which has to show the board's keys anyway. This is that dialog. Prototype: 
 **Check before it ships:** the **Mirror** line follows ADR 0010 item 6 (`mirror_of` copies kind, enclosure, devices and port plans); the layout design (spec section on generated panels) writes generated B panels in full, so the line is about a panel
 file that says it mirrors another. If that is not how the engineers use the word, the line changes; the other nineteen do not depend on it.
 
-**What the lead builds, and what each owner adds** (D7 puts the dialog with the lead's files):
+**What the lead built, and what each owner added** (D7 put the dialog with the lead's files; this was the build list, and all of it is done):
 
 - **The lead** (`ui.js`, `index.html`, `styles.css`, `ui.js` key handler): the dialog, the `?` handler with its guards, one registry, `App.registerKeys({ id, title, route, note, rows })`, where a row is `{ keys, join, does }`
   (`join` "or" for alternatives), the two tabs with the arrow-key switching of every tab list, the Help button's name and `aria-keyshortcuts`, the words, and a dialog variant `dialog--ref`
-  (`components.md`). The registry is also what the boards' own "Keys:" line (M136) and, later, the N9 hint and tooltips read, so a key is written once.
+  (`components.md`). The design said the registry is also what the boards' own "Keys:" line (M136) and the N9 hint and tooltips read, so a key is written once; **built, the racks' "Keys:" sentence is still written in `drag.js`**, a second copy of the racks' block.
 - **Each screen's owner** registers that screen's block when it adds a handler: `panel-layout` (Panels, Panel layout, then N9), `parts-network` (Parts rows, the picker), `library-parts` (the Library list, N2).
 - **Tests:** the dialog lists every registered row; `?` opens and closes it and does not fire in a field or over another dialog; Esc and Close return the focus to the Help button (or, when `?` opened it, to the element that had it);
   a row for a key whose handler is missing fails a node test where the handler can be called; the words tab holds the 20 entries above.
-- **Needed from Ali's PC:** `?` on a non-US layout (it is Shift+/ on a US keyboard, Shift+, on some others; `event.key` is "?" on both, which is what the handler reads); Narrator reading the two tabs and the tables.
+- **Needed from Ali's PC (still to check):** `?` on a non-US layout (it is Shift+/ on a US keyboard, Shift+, on some others; `event.key` is "?" on both, which is what the handler reads); Narrator reading the two tabs and the tables.
 
 ### Open questions of M140 (for Ali; the recommendation is first, and stands until he answers)
+
+**Answered by "Build all as designed" (Ali, 2026-11-29), each as recommended and built: M140-1 to M140-7.** M140-8 and M140-9 (the device editor's seven fields, plan N12) and M140-10's picker half (plan N19) are still proposals. M140-10's Library half is built: "Dual feed" and
+"Rack-mount" are single yes-or-no chips in the Library's Filters.
 
 | # | Question | Options |
 | --- | --- | --- |
@@ -878,7 +884,8 @@ reviewed by the design owner and is the intended behaviour; the prototype in
   - Time accessories write at once, not through the save bar. *Add accessory* needs
     the loose material's host panel; without one the row points to Loose material.
   - At 20 or more rows a row's strip stays open while one of its values is being edited
-    or refused, and an opened row stays open until the page is left.
+    or refused, and an opened row stays open until the page is left. (Replaced in M165: every row is a
+    summary and one is open; see "Parts rows (M165)" below.)
   - The annunciator's "Mount in panel" switch is not built (Q51).
 - **Panel layout (M24; was Device preview).** The app differs from the M22 prototype in these ways:
   - The Strip column shows a unit's own terminal strips as the engine gives them, not
@@ -907,7 +914,7 @@ reviewed by the design owner and is the intended behaviour; the prototype in
 - **Panels board.** The banner for hand-written panels (words above) carries
   a "Show N problem(s)" button; the expanded list starts with
   "Running it would report N problems:". The line under it is one sentence
-  ("Select a device to see its part and size.") with a ? help icon whose tooltip
+  ("Select a unit to see its tag, drag it to a panel or a position, or pin it. Press ? for the keys.") with a ? help icon whose tooltip
   explains blank plates and the cable manager. Both columns of a pair have the
   same width.
 - **Import project.** When the project already exists the dialog offers
@@ -944,9 +951,9 @@ reviewed by the design owner and is the intended behaviour; the prototype in
   "Library update" under Home): it shows **only while the library the app ships is newer than the
   installed one**, with *Import…* and *Dismiss*, and an empty Home with nothing newer shows no banner at
   all. (The prototype's banner, "Got a device library update?", is the M9 design and always shows.)
-- **Shell (M137, M145; plans N16, L1.14, L1.19).** The prototype's top bar still has a help button, the rail's Library
+- **Shell (M137, M145; plans N16, L1.14, L1.19).** The prototype's top bar has a help button, the rail's Library
   item still shows the library's version, and `components.md` described a tooltip on a disabled item ("Open a substation first"). The
-  built app has no help button until the keys and words dialog is built, shows the version only on the library chip, and
+  built app had no help button until the Keys and words dialog was built (M169, which brought the button back under that name), shows the version only on the library chip, and
   says why the items are grey in a line under the switcher (`components.md` "Navigation rail"). The theme follows
   Windows until one is chosen, and is remembered; the prototype starts light and forgets.
 - **Build (G9 to G11, M143).** The prototype's Build shows one "Build workbook" button, one "Options" group of
@@ -959,6 +966,27 @@ reviewed by the design owner and is the intended behaviour; the prototype in
   `file:line`. For a mistyped key in a hand-edited file (a key no screen has a label for) the message leads with the key as
   written and the place is the file and its line ("substation.yaml, line 142": "not_a_field: unknown key (check spelling)"),
   because they are the only way to find it. Every key the screens do name is shown by its label.
+- **Selection and focus carry no side bar (M159, M164, M165; plan Q171).** The polish list and earlier lines of `components.md` and `editing.md` asked for a coloured bar on a selected rack unit, on the focused Parts row
+  and on the device table's selected row. `design-language.md` forbids a coloured side stripe on rows, a test enforces it, and in the dark theme the action colour on the selection fill is 2.43:1. Built, and now the
+  rule of `components.md` "General rules": selection is the fill, the action-colour border and the check; the focus ring is the only ring and sits 2 px outside a rack unit. Q171 stays open for Ali.
+- **Keys and words dialog (M169, plans D7 and N16).** Built as designed (`components.md` "Keys and words dialog"); the one build detail is 4 px of padding on the dialog's tab row, so the tab's focus ring is not cut by the scrolling body.
+  The button is back on the top bar under the name Keys and words, and `?` opens it. Every block is registered (see "Keys and words" above). Ctrl+Z is listed in the racks' block, not in "Everywhere".
+- **Library list (M166, plan N2).** Built as designed (`screens.md` "Library list"), with five departures. (1) **The overview reply is not trimmed yet**: the list has its own call, `library_overview` is still loaded because the detail pane reads
+  it, and it is trimmed when N19 moves the pane onto calls per part (M168). (2) **Device sorts by the name as shown** (the model alone when it starts with the make; the description for a part with neither), not by make and then model. (3) **The Data column's "Assumed"
+  badge has one general tooltip**, not the list of figures the design put in it. (4) **The shared search lives in `screens-library.js` as `App.partFind`**; the part picker will call it when it is built (`components.md` "Part search"). (5) **The prototype's tooltips on the
+  group labels of the Filters popover are not built.** The prototype is not changed.
+- **Parts rows (M165, plan N10).** Built as designed (`components.md` "Part row", `editing.md` "Parts rows: focus and unsaved changes"), with these departures. **No coloured bar on the focused row**: the border colour and the chevron mark it (the ruling above). **The Tab order is
+  summary, menu, part, part number, quantity**, as the row is drawn (the design had the menu last). **The row menu's Move items show no key hint.** ***Add a device* keeps its own menu** (a category list, then the part dialog); it is not a row menu. **The "24 V DC supply" mark at rest is not
+  drawn**, because the page's data has no row-level sentence for it. **A "Duplicate tag" mark was added** to the error marks. What now takes one more press is everything in the details (the cable manager, the alarm, A and B, a data value, placement, the link, SFPs,
+  BOM text, accessories): the row is opened first, and a press on a field of a closed row opens it and still lands on the field.
+- **Racks (M164, plan N9).** Built as designed (`components.md` "Rack", `editing.md` "Racks: one component and one key map"; `App.rack` in `drag.js`), with these departures. **No side bar on a selected unit** (the ruling above), and the focus ring is 2 px outside at an offset of 2 px (the design said 1 px).
+  **No Keys button and no legend of its own**: `?` opens the shared dialog. **The selection bar names the part by make and model** after the tag. **The per-rack problem line uses the `info` icon.** **The drag captions and the Move… dialog keep their earlier words** ("Drop in PSA Cabinet - 003, U 14"). **Racks are 24 px apart on
+  both screens** (`space.5` in the stylesheet; the design said 20 px between pairs on the board) and the reserve is drawn below U1. **A pin is written as a panel and a U** on both screens (`top_u`); a saved `position` pin keeps working. What moved for a user: on Panel layout the 1 U step is Alt+↑ and Alt+↓ where it was plain ↑ and ↓, a click on a rack's name opens
+  the panel editor, the board's second line shows the BOM tag where it showed make and model (still in the tooltip, the bar and the spoken name), and the board's grip icon is gone.
+- **Start the next revision (M170, plan N15).** There was no design; it was built from the existing Button and Dialog and is recorded in `components.md` and `editing.md` ("Start the next revision"). The note under the disabled *Build as issued…* changed with it
+  ("Rev 02 is already issued. Start the next revision to issue again.").
+- **The words of a check and of the engine's stops (M162, M172; ADR 0045, accepted 2026-11-29).** Every check's message and every stop of the engine (what Checks shows under "The checks stopped inside the app. Nothing was changed." and what the command line prints) names a part by
+  make and model, a cabinet by its name, a field by its label and the place to fix it as a path of screens; none carries an input key, a plan number or an id. The Item cell prints the new `subject_name` where the subject is a key. The built sentences are in ADR 0045's table and in `states.md` section 7.1.
 - **Project and Settings still carry style attributes (L1.25).** `components.md` "No style attribute" is the rule;
   `screens-projects.js` and `screens-substation.js` still hold about 60 static `style` attributes between them. The
   other screens are clear except for engine-given sizes.
