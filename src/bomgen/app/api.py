@@ -60,7 +60,7 @@ from bomgen.app.output import (
     start_next_revision,
 )
 from bomgen.app.panel_page import PanelNotFoundError, panel_page, part_list
-from bomgen.app.parts import parts_page, sfp_basis
+from bomgen.app.parts import parts_page, picker_page, sfp_basis
 from bomgen.app.preview import preview_page
 from bomgen.app.projects import (
     RecentProjects,
@@ -1358,6 +1358,13 @@ class Api:
         """The substation page with its Parts rows, part options and default rows."""
         with self._substation(substation_id):
             return parts_page(Path(project_file), substation_id, self._library_store())
+
+    @endpoint
+    def part_picker(self, project_file: str, substation_id: str) -> dict[str, Any]:
+        """Every library part as the part picker shows it (plan N19), for the screens
+        outside Parts that pick from any part."""
+        with self._substation(substation_id):
+            return picker_page(Path(project_file), substation_id, self._library_store())
 
     def _parts_write(
         self, project_file: str, substation_id: str, write: Callable[..., EditResult]

@@ -667,6 +667,35 @@ body.is-dragging-dev { user-select: none; }
 .pk .listbox { margin-top: 6px; }
 .pk-hint { padding: 6px 8px 2px; }
 .pk-none { padding: 12px; }
+/* plan N19, M168: the one part picker (components.md "Part picker"): the part field and its popover */
+.partfield { display: block; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; font-family: var(--font-sans); }
+.partfield > span { pointer-events: none; }
+.partfield.is-empty { color: var(--color-text-muted); }
+.partfield.is-missing { color: var(--color-danger-text); border-color: var(--color-danger); }
+.prow-sub > .partfield { width: 100%; }
+.prow-sub--foot > .partfield { width: auto; min-width: 240px; max-width: 360px; }
+.pkr { position: fixed; z-index: 60; width: 480px; max-width: calc(100vw - 16px); display: flex; flex-direction: column; overflow: hidden; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-popover); animation: rise var(--duration-slow) var(--ease-out); }
+.pkr-head { padding: 8px 8px 6px; }
+.pkr-chips { padding: 0 8px 6px; }
+.pkr-chiprow { display: flex; flex-wrap: wrap; gap: 6px; }  /* five chips and "N more" do not fit 480 px on one row */
+.pkr-chiprow .chip { flex: none; }
+.chip--more { border-style: dashed; color: var(--color-text-muted); }
+.pkr-rule, .pkr-foot { background: var(--color-surface-sunken); font-size: 12px; padding: 5px 10px; color: var(--color-text); }
+.pkr-rule { border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); }
+.pkr-foot { display: flex; justify-content: space-between; gap: var(--space-3); border-top: 1px solid var(--color-border); color: var(--color-text-muted); }
+.pkr-list { flex: 1 1 auto; min-height: 120px; overflow: auto; padding: 4px; }
+.pkr-opt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; align-items: center; min-height: 44px; padding: 5px 10px; border-radius: var(--radius-sm); cursor: pointer; font-size: 13px; }
+.pkr-opt.is-active { background: var(--color-action-soft); }
+.pkr-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pkr-nm { font-weight: var(--weight-medium); color: var(--color-heading); }
+.pkr-marks { display: inline-flex; gap: 4px; align-items: center; justify-self: end; }
+.pkr-why { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--color-text); }
+.pkr-why svg.i { width: 13px; height: 13px; color: var(--color-action-text); flex: none; }
+.pkr-facts, .pkr-found { grid-column: 1 / -1; font-size: 12px; color: var(--color-text-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pkr-more .pkr-nm { color: var(--color-action-text); }
+.pkr-group { padding: 8px 10px 4px; font-size: 12px; font-weight: var(--weight-medium); color: var(--color-text-muted); border-top: 1px solid var(--color-border); margin-top: 4px; }
+.pkr-empty { display: grid; gap: 6px; padding: 12px; font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .pkr { animation: none; } }
 .prow-add { position: relative; margin-top: var(--space-3); }
 .menu { position: absolute; z-index: 50; min-width: 200px; padding: 4px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-popover); }
 .menu [role="menuitem"] { display: flex; align-items: center; gap: var(--space-2); width: 100%; padding: 7px 10px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
