@@ -492,7 +492,7 @@ _N14_ORIGINALS = ("PL1U12NEBK", "SEL-C607")  # the example's cable manager and s
 
 def _n14_example_panels(tmp_path: Path, *, roles: bool, moved: bool) -> Any:
     """The example's panel BOMs, built from a copy of its library that names the two roles
-    as the parts it takes today and/or lists those parts after their alternatives."""
+    (as the example does) or names none, and/or lists those parts after their alternatives."""
     import shutil
 
     import yaml
@@ -503,11 +503,11 @@ def _n14_example_panels(tmp_path: Path, *, roles: bool, moved: bool) -> Any:
     shutil.copytree(_N14_EXAMPLES, tmp_path / "ex")
     file = tmp_path / "ex" / "library.yaml"
     data = yaml.safe_load(file.read_text(encoding="utf-8"))
+    named = {"cable_manager": {"part_id": "PL1U12NEBK"}, "serial_cable": {"part_id": "SEL-C607"}}
+    housekeeping = data["catalogues"]["housekeeping"]
+    assert {role: housekeeping.pop(role) for role in named} == named  # the example names both
     if roles:
-        data["catalogues"]["housekeeping"] |= {
-            "cable_manager": {"part_id": "PL1U12NEBK"},
-            "serial_cable": {"part_id": "SEL-C607"},
-        }
+        housekeeping |= named
     if moved:
         devices = data["devices"]
         data["devices"] = [d for d in devices if d["part_id"] not in _N14_ORIGINALS] + [

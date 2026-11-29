@@ -32,6 +32,10 @@ def accessories(panel: Panel, rows: Sequence[DeviceRow], library: Library) -> li
     return items
 
 
+# Group C's commodity rows, each a role of the housekeeping catalogue (N14), in BOM order.
+COMMODITY_ROLES = (Category.CABLE_MANAGER, Category.SERIAL_CABLE)
+
+
 def commodity_counts(panel: Panel, rows: Sequence[DeviceRow]) -> dict[Category, int]:
     """The cable managers and serial cables (one per used serial port) a panel's rows take."""
     serial_ports = sum(plan.serial_ports for row in rows if (plan := port_plan(panel, row)))

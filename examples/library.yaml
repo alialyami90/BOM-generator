@@ -4705,6 +4705,8 @@ catalogues:
     change_over_diodes: { negative: COD-NEG-IRND150F12, positive: COD-POS-IRMD150F12 }
     socket: { part_id: SOCKET-730076, rating_a: 10 }
     nameplate: { part_id: NAMEPLATE-0828805 }  # ADR 0026
+    cable_manager: { part_id: PL1U12NEBK }  # group C's rows take the parts named here (plan N14)
+    serial_cable: { part_id: SEL-C607 }
 
 # Brand sets a project can pick instead of the `catalogues` defaults (ADR 0017, M14).
 # Codes, ratings and trip data come from data/device-db/ (MCB-*, AUX-*, TB-*, BUSBAR-*).
@@ -4869,6 +4871,10 @@ catalogue_brands:
       change_over_diodes:
         negative: COD-NEG-IRND150F12.SEMIKRON-DANFOSS-MID
         positive: COD-POS-IRMD150F12.SEMIKRON-DANFOSS-MID
+      cable_manager:
+        part_id: PL1U12NEBK
+      serial_cable:
+        part_id: SEL-C607
     - id: alternatives-b
       name: 'Mid-tier alternatives: nVent Hoffman, STEGO, Weidmuller, MK Electric (Honeywell), IXYS (Littelfuse)'
       lamp:
@@ -4888,3 +4894,7 @@ catalogue_brands:
       change_over_diodes:
         negative: COD-NEG-IRND150F12.IXYS-LITTELFUSE-MID
         positive: COD-POS-IRMD150F12.IXYS-LITTELFUSE-MID
+      cable_manager:
+        part_id: PL1U12NEBK
+      serial_cable:
+        part_id: SEL-C607

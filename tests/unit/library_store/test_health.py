@@ -82,11 +82,8 @@ def test_n14_a_brand_that_leaves_out_the_cable_manager_the_default_names_is_a_ga
     base: Library,
 ) -> None:
     roles = base.catalogues.housekeeping.model_dump(mode="json", exclude_none=True)
-    library = _edited(
-        base,
-        (["catalogues", "housekeeping", "cable_manager"], {"part_id": "PL1U12NEBK"}),
-        (["catalogue_brands", "housekeeping"], [{"id": "bare", **roles}]),
-    )
+    assert roles.pop("cable_manager") == {"part_id": "PL1U12NEBK"}  # the default names it
+    library = _edited(base, (["catalogue_brands", "housekeeping"], [{"id": "bare", **roles}]))
 
     assert library_health(library).housekeeping_gaps == [("bare", ["cable_manager"])]
 

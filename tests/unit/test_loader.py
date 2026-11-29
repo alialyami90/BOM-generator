@@ -184,11 +184,11 @@ def test_n14_an_unknown_cable_manager_or_serial_cable_part_is_reported(tmp_path:
     assert [(i.location, i.message) for i in issues] == [
         (
             "catalogues.housekeeping.cable_manager.part_id",
-            "unknown part_id 'NO-CM' (not in library.yaml)",
+            '"NO-CM" is not in this library. Pick another part.',
         ),
         (
             "catalogues.housekeeping.serial_cable.part_id",
-            "unknown part_id 'NO-C607' (not in library.yaml)",
+            '"NO-C607" is not in this library. Pick another part.',
         ),
     ]
 
