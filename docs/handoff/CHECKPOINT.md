@@ -3,6 +3,26 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-11-29, eighth entry: the seven designs are in; v0.8.0 is next (Lead)
+
+- **Base:** main after #545.
+- **Ali answered four more questions:** accept ADR 0046 and merge #544; accept ADR 0047 as
+  drafted and merge #545; apply a change set whose only edit is a note (ADR 0037 amended);
+  release v0.8.0 after this round.
+- **Merged since the last entry:** #547 (docs batch 13), #548 (M168, the part picker), #549
+  (M173, `docs/ui`), #544 (M163, ADR 0046 Accepted), #550 (M168, the Library detail pane and
+  where used), #545 (M171, ADR 0047 Accepted).
+- **Main after #546 (`d6e687d`):** the whole gate: 5351 passed, 7 skipped; ruff, the format
+  check and mypy clean; the walk over every screen in Edge with no error. The five merges since
+  each passed CI's whole suite on Linux and Windows; the whole gate on main is run again before
+  the release.
+- **Seen in Edge by the lead, on the merged branches:** the part picker by keyboard; the Library
+  detail pane and its *Where used* toggle; the two-step New substation dialog with Settings.
+  The spares lines were seen by their agent only.
+- **Running:** `library-parts` on M174, `setup-design-basis` on M175.
+- **Next numbers:** ADR 0048; Q187; M176.
+- **Next:** NEXT.md "Start here": merge M174 and M175, then the release.
+
 ## 2026-11-29, seventh entry: the build round is in but for two drafts (Lead)
 
 - **Base:** main after #546.
