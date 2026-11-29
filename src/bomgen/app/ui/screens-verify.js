@@ -110,11 +110,12 @@
   /* polish-v07 C10: each action's accessible name adds the item and where it is. */
   function itemActions(i, n) {
     const what = named(itemName(i), itemWhere(i)), aria = (text) => `aria-label="${esc(`${text}: ${what}`)}"`;
-    const go = i.status === 'skipped' ? 'Go to Design basis' : 'Go to the field';  // plan G13, docs/ui/states.md 6.3
+    const assumed = i.check === 'design_basis' && !!(i.values && i.values.assumed);  // states.md 6.5: confirming the value is the fix, so no Accept…
+    const go = i.status === 'skipped' || assumed ? 'Go to Design basis' : 'Go to the field';  // plan G13, docs/ui/states.md 6.3
     const field = i.values && i.values.field ? `<button class="btn btn--secondary btn--sm" ${aria(go)} data-action="checks-field" data-loc="${esc(i.values.field)}">${go}</button>` : '';
     const reason = i.values && i.values.reason ? 'Edit the reason…' : 'Give a reason…';
     const own = reasonable(i) ? `<button class="btn btn--ghost btn--sm" ${aria(reason)} data-action="checks-reason" data-i="${n}">${reason}</button>`
-      : open(i) ? `<button class="btn btn--ghost btn--sm" ${aria('Accept…')} data-action="checks-accept" data-i="${n}">Accept…</button>` : '';
+      : open(i) && !assumed ? `<button class="btn btn--ghost btn--sm" ${aria('Accept…')} data-action="checks-accept" data-i="${n}">Accept…</button>` : '';
     return field && own ? `<div class="stack vf-gap-4">${field}${own}</div>` : field || own;
   }
   /* docs/ui/states.md 5.1: the readiness line, in the engine's state */

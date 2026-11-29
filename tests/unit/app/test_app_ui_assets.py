@@ -5321,6 +5321,35 @@ def test_g13_a_skipped_check_is_a_row_of_its_own_that_leads_to_design_basis(
     assert "Accept…" not in html  # a skipped check cannot be accepted
 
 
+def test_n8_the_assumed_values_row_leads_to_design_basis_and_cannot_be_accepted(
+    tmp_path: Path,
+) -> None:
+    """docs/ui/states.md 6.5 (M163): the one Warning for assumed design values has the action
+    "Go to Design basis"; Accept… is not offered, as confirming the value is the fix and an
+    acceptance would hide a guess. Another warning keeps its Accept…."""
+    assumed = _m133_item(
+        "warn",
+        check="design_basis",
+        message="Design basis not confirmed: 2 values are assumed.",
+        values={"field": "design_basis.dc_voltage_v", "assumed": 2},
+    )
+    other = _m133_item("warn", check="airflow", panel_id="psa1", panel_name="PSA Cabinet - 001")
+    reply = _m133_checks(
+        [],
+        {"run": True, "failed": False, "items": [assumed, other]},
+        readiness={
+            "state": "ready",
+            "counts": {"errors": 0, "failed": 0, "warnings": 2, "skipped": 0},
+        },
+    )
+    snaps = _failed_load(tmp_path, ("screens-verify.js",), "#/checks", {"run_checks": [reply]})
+    rows = _m133_rows(snaps["open"]["html"])
+
+    assert rows[0].endswith("| Go to Design basis")
+    assert rows[1].endswith("| Accept…")
+    assert snaps["open"]["html"].count("Accept…") == 2  # the button's text and its name, once
+
+
 def test_g13_builds_check_report_draws_a_skipped_check_with_the_info_icon(tmp_path: Path) -> None:
     """A skipped check is not a warning: Build's list after a build marks it as information."""
     result = _built(0)
