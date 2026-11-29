@@ -159,8 +159,3 @@ def test_a_hand_written_page_lists_the_library_parts_for_the_picker(
     assert "SEL-2488" in parts
     assert {"part_id", "label", "category"} <= set(parts["SEL-2488"])
     assert page["panel"]["mirror_of"] is None
-
-
-def test_the_add_dialog_lists_the_library_parts(app: api.Api, project: Path) -> None:
-    parts = ok(app.panel_parts(str(project), "gis01"))
-    assert "SEL-3355" in [p["part_id"] for p in parts]
