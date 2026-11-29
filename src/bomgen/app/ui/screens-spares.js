@@ -8,6 +8,9 @@
   const editable = (html) => html.replace('data-dirty="1"', 'data-dirty="0"');
   const SP = { key: '', state: 'idle', data: null, error: null };
   App.onDiskChange(() => { SP.state = 'idle'; });
+  /* A save on another page changes this list (the spares policy on Settings, a part on Parts): leaving the page
+     drops what it read, so coming back reads it again (plan M175). */
+  window.addEventListener('hashchange', () => { if (App.route().a !== 'spares') SP.state = 'idle'; });
   function load() {
     const key = `${S.project.file}#${S.sub}`;
     if (SP.key !== key) Object.assign(SP, { key, state: 'idle', data: null, error: null });

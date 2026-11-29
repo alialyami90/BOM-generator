@@ -303,6 +303,7 @@ _FIELD_LABELS = {
     "design_basis.notes": "Notes",
     "design_basis.spares_policy.minimum_per_part": "Minimum spares per part",
     "design_basis.spares_policy.categories": "Spare parts",
+    "design_basis.spares_policy.families": "Spare parts",  # plan M175, ADR 0047
     "design_basis.cables.in_cabinet_m": "Patch cord length inside a cabinet",
     "design_basis.cables.inter_cabinet_m": "Patch cord length between cabinets",
     "design_basis.cables.external_m": "Cord length to the L3 network and external links",
@@ -467,6 +468,8 @@ def _field_label(tokens: Sequence[str | int]) -> str | None:
     if keys[:2] == ["design_basis", "tagging"]:
         return "Device tags"
     if keys[:3] == ["design_basis", "spares_policy", "percent"]:
+        return "Spare percentage"
+    if keys[:3] == ["design_basis", "spares_policy", "family_percent"]:  # plan M175
         return "Spare percentage"
     if keys[:2] == ["output", "sheet_names"]:
         return "Sheet name"
