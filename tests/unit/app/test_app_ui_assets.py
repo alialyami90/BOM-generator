@@ -1,5 +1,6 @@
 """The desktop app's UI files: complete, offline and in step with the M9 design (ADR 0011, 0015)."""
 
+import ast
 import json
 import re
 import shutil
@@ -3746,6 +3747,54 @@ def test_every_engine_check_has_a_name_on_checks_and_build() -> None:
     assert [i for i in ids if f"{i}:" not in names] == []
     # Build's list names the device the way the Checks table does (polish-v07 C13)
     assert "i.label || CHECKS[i.check] || i.check, i.label ? '' : i.subject" in js
+
+
+def _engine_check_ids() -> set[str]:
+    """Every check id the engine can write, in any module: the `check=` of a `CheckItem(...)`
+    as a string, or as a parameter of a helper whose callers pass the string
+    (`_not_above("ac_main", ...)`). A form this cannot read fails here, so a new check
+    never slips past by being written another way."""
+    ids: set[str] = set()
+    for path in sorted((REPO / "src" / "bomgen").rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        parent = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+        helpers: dict[str, int] = {}  # a helper's name: the position of its `check` parameter
+        for call in ast.walk(tree):
+            if not (isinstance(call, ast.Call) and getattr(call.func, "id", "") == "CheckItem"):
+                continue
+            (value,) = [k.value for k in call.keywords if k.arg == "check"]
+            if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                ids.add(value.value)
+                continue
+            fn: ast.AST = call
+            while not isinstance(fn, ast.FunctionDef):
+                fn = parent[fn]
+            names = [a.arg for a in fn.args.args]
+            assert isinstance(value, ast.Name), f"{path.name}: {fn.name}"
+            assert value.id in names, f"{path.name}: {fn.name}"
+            helpers[fn.name] = names.index(value.id)
+        for call in ast.walk(tree):
+            if isinstance(call, ast.Call) and isinstance(call.func, ast.Name):
+                if call.func.id not in helpers:
+                    continue
+                arg = call.args[helpers[call.func.id]]
+                where = f"{path.name}: {ast.unparse(call)[:60]}"
+                assert isinstance(arg, ast.Constant), where
+                assert isinstance(arg.value, str), where
+                ids.add(arg.value)
+    return ids
+
+
+def test_m182_every_check_the_engine_can_write_has_a_name_on_checks() -> None:
+    """Checks and Build show a check by its name in words (docs/ui/states.md section 7),
+    never by its id. The older test above sees only `check="..."` in checks.py; this one
+    also sees engine/overrides.py and the ids a helper is given (dc_main, ac_main)."""
+    ids = _engine_check_ids()
+    assert {"override", "dc_main", "ac_main", "design_basis"} <= ids
+    js = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
+    block = js[js.index("const CHECKS = {") : js.index("};", js.index("const CHECKS = {"))]
+    named = set(re.findall(r"(\w+): '", block))
+    assert sorted(ids - named) == []
 
 
 def test_device_preview_with_no_panel_files_offers_to_lay_them_out() -> None:
