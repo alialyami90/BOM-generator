@@ -518,6 +518,63 @@ def test_parts_edits_the_network_inputs_with_a_setup_card_for_a_new_substation()
     assert ".setup li.done svg" in css
 
 
+def _m176_setup_steps(tmp_path: Path, confirm: list[str] | None) -> list[str]:
+    """The Parts setup card's steps of a new blank substation whose DC voltage is assumed
+    (plan N8): each step's title, text and action as one line; ``confirm`` confirms values
+    first, None draws the example's gis01, which never had an assumed value."""
+    api, project = _m141_example(tmp_path)
+    setup = {
+        "cabinet_name": "SCADA Cabinet {n}",
+        "design_basis": {"dc_voltage_v": "125", "ac_voltage_v": "230"},
+        "confirmed": ["ac_voltage_v"],
+    }
+    made: Any = api.create_substation(project, "GIS 02", None, setup)["data"]
+    if confirm:
+        api.confirm_design_basis(project, made["id"], confirm)
+    page: Any = api.parts_page(project, made["id"])["data"]
+    if confirm is None:  # the example's own basis, with its equipment taken away
+        example: Any = api.parts_page(project, "gis01")["data"]
+        page = example | {"equipment": []}
+    scripts = ("screens-substation.js", "screens-parts.js", "drag.js", "screens-panels.js")
+    html = _m141_run(tmp_path, scripts, {"parts_page": page}, "out(await visit('#/parts'));")
+    card = html[html.index('class="setup pp-setup"') : html.index("</ol>")]
+    steps = []
+    for li in card.split("<li")[1:]:
+        state, body = re.match(r' class="([^"]*)">(.*)', li, re.S).groups()  # type: ignore[union-attr]
+        words = [w.strip() for w in re.split(r"<[^>]+>", body) if w.strip()]
+        steps.append(f"{state or 'todo'}: {' | '.join(words)}")
+    return steps
+
+
+def test_n8_the_parts_setup_card_asks_to_confirm_the_assumed_design_basis(tmp_path: Path) -> None:
+    """editing.md "New substation: two steps" and states.md 6.5: the card's third step says what
+    is assumed and where it came from, and leads to Settings, Design basis."""
+    steps = _m176_setup_steps(tmp_path, [])
+
+    assert len(steps) == 4
+    assert steps[2] == (
+        "todo: Confirm the design basis | 1 value is assumed. It was filled in with the "
+        "standard values. Confirm it or change it. | Open Design basis"
+    )
+    assert steps[3].endswith("Look at the panels | Check the layout, then run Checks and build.")
+
+
+def test_n8_the_design_basis_step_is_done_once_nothing_is_assumed(tmp_path: Path) -> None:
+    steps = _m176_setup_steps(tmp_path, ["dc_voltage_v"])
+
+    assert steps[2] == (
+        "done: Confirm the design basis | Every value was confirmed. Checks compares "
+        "the parts with them."
+    )
+
+
+def test_n8_a_substation_that_assumed_nothing_has_no_design_basis_step(tmp_path: Path) -> None:
+    steps = _m176_setup_steps(tmp_path, None)
+
+    assert [s for s in steps if "design basis" in s] == []
+    assert len(steps) == 3
+
+
 def test_equipment_rows_are_edited_on_parts_and_removing_one_offers_undo() -> None:
     js = (UI_DIR / "screens-parts.js").read_text(encoding="utf-8")
     for name in ("add_equipment", "remove_equipment", "move_equipment"):

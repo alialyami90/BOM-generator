@@ -637,11 +637,21 @@
   }
   function setupCard(p, rows) {
     const hasIed = !!((+shown('n.ied_count') && !PF.errors['n.ied_count']) || p.parts.ieds.length), picked = rows.filter((d) => d.part_id).length;
-    const step = (done, now, title, text) => `<li class="${done ? 'done' : now ? 'now' : ''}">${icon(done ? 'check' : 'info')}<div><b>${title}</b><div class="muted small">${text}</div></div></li>`;
+    const step = (done, now, title, text, action = '') => `<li class="${done ? 'done' : now ? 'now' : ''}">${icon(done ? 'check' : 'info')}<div><b>${title}</b><div class="muted small">${text}</div></div>${action}</li>`;
     return `<div class="setup pp-setup"><h3>Set up ${esc(p.name)}</h3><p class="muted small pp-setup-lede">Pick a part for each device. The panels are laid out from the picks.</p>
       <ol>${step(hasIed, !hasIed, 'Enter the number of field IEDs', 'It sizes the L1 switches. It is never listed in the BOM.')}
       ${step(false, hasIed, 'Pick a part for each device', `${picked} of ${rows.length} picked. L1 can be left to the sizing; the L2 switch is needed.`)}
+      ${basisStep(p, step)}
       ${step(false, false, 'Look at the panels', 'Check the layout, then run Checks and build.')}</ol></div>`;
+  }
+  /* editing.md "New substation: two steps", states.md 6.5 (plan N8): the design values the app filled in, until each
+     is confirmed or changed on Settings › Design basis; none for a substation that never had one filled in. */
+  function basisStep(p, step) {
+    const n = p.design_basis.assumed.length, one = n === 1, how = p.design_basis.filled_in;
+    if (!n) return how ? step(true, false, 'Confirm the design basis', 'Every value was confirmed. Checks compares the parts with them.') : '';
+    const it = one ? 'it' : 'them';
+    const text = `${n} ${one ? 'value is' : 'values are'} assumed.${how ? ` ${one ? 'It was' : 'They were'} ${esc(how)}.` : ''} Confirm ${it} or change ${it}.`;
+    return step(false, false, 'Confirm the design basis', text, '<a class="btn btn--secondary btn--sm" href="#/settings/basis">Open Design basis</a>');
   }
 
   /* ---------- the network inputs ---------- */
