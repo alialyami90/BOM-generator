@@ -82,10 +82,11 @@
   const FILTERS = [['all', 'All'], ['errors', 'Errors', 'error'], ['failed', 'Failed', 'fail'], ['warnings', 'Warnings', 'warn'], ['skipped', 'Skipped', 'skipped'], ['accepted', 'Accepted', 'accepted'], ['passed', 'Passed', 'pass']];
   /* An engine item's two lines: what is checked, then its panel and, when no label says it, its subject. */
   const itemName = (i) => i.label || CHECKS[i.check] || i.check;
-  const itemWhere = (i) => [i.panel_name, i.label ? '' : i.subject].filter(Boolean).join(' · ');
+  const subjectOf = (i) => (i.label ? '' : i.subject_name || i.subject);  // ADR 0045: the name, else the key
+  const itemWhere = (i) => [i.panel_name, subjectOf(i)].filter(Boolean).join(' · ');
   const named = (...parts) => parts.filter(Boolean).join(', ');
   /* polish-v07 N11.28: one line for a dialog, "PSA Cabinet - 001 · Main MCB rating" */
-  const itemLine = (i) => [i.panel_name, itemName(i), i.label ? '' : i.subject].filter(Boolean).join(' · ');
+  const itemLine = (i) => [i.panel_name, itemName(i), subjectOf(i)].filter(Boolean).join(' · ');
   function checkRows(d) {
     const rows = d.problems.map((p, n) => {
       const to = App.whereToFix(p).label, what = named(p.label, p.where);  // no accessible name that names nothing
@@ -272,7 +273,7 @@
     const toRead = failed ? notPass.filter((i) => i.status !== 'fail') : notPass;  // the failures are listed under the banner
     const changes = r.revisions ? r.revisions.changes.length : null;
     const facts = `<div class="small muted">${kb(r.size)} · ${plural(r.sheets.length, 'sheet')}${changes !== null ? ` · ${plural(changes, 'change')} marked since the previous issue` : ''}</div>`;
-    const line = (i) => `<li class="${i.status === 'fail' ? 'bad' : ''}">${icon(i.status === 'fail' ? 'error' : i.status === 'skipped' ? 'info' : 'warn')}<span>${esc([i.panel_name, i.label || CHECKS[i.check] || i.check, i.label ? '' : i.subject].filter(Boolean).join(' · '))}: ${esc(i.message)}</span></li>`;  // polish-v07 C13
+    const line = (i) => `<li class="${i.status === 'fail' ? 'bad' : ''}">${icon(i.status === 'fail' ? 'error' : i.status === 'skipped' ? 'info' : 'warn')}<span>${esc([i.panel_name, i.label || CHECKS[i.check] || i.check, i.label ? '' : i.subject_name || i.subject].filter(Boolean).join(' · '))}: ${esc(i.message)}</span></li>`;  // polish-v07 C13
     const head = failed
       ? `${banner('bad', `<b>Written with ${plural(failed, 'failed check')}. Do not issue.</b>${r.not_issued ? ` ${esc(r.not_issued)}` : ''} It was not opened because checks failed.${facts}`,
         '<div class="row row--nowrap"><button class="btn btn--secondary btn--sm" data-action="build-show">Show in folder</button><button class="btn btn--secondary btn--sm" data-action="build-open">Open workbook</button></div>')}

@@ -30,6 +30,9 @@ class CheckItem(OutputModel):
     # the keys an acceptance or a reason is stored under
     label: str | None = None  # what is checked, in words, where the check's name says too little
     panel_name: str | None = None  # the cabinet name of ``panel_id``
+    # ADR 0045: what the screens print for a ``subject`` that is a key (a Parts row's id, a
+    # part id, a document key): the row's name and part, the part's make and model, the title
+    subject_name: str | None = None
 
 
 class CheckReport(OutputModel):

@@ -4594,6 +4594,53 @@ def test_g13_builds_check_report_draws_a_skipped_check_with_the_info_icon(tmp_pa
     assert '<li class=""><i data-icon="info"></i><span>Design basis: Design basis not' in html
 
 
+_ADR_0045_NAMED = _m133_item(
+    "warn",
+    check="part_number",
+    subject="hwio",
+    subject_name="I/O rack, SEL SEL-2240",
+    message="no part number; the BOM prints the library model",
+)
+
+
+def test_adr_0045_checks_prints_a_subjects_name_where_the_engine_gives_one(
+    tmp_path: Path,
+) -> None:
+    """ADR 0045: a subject that is a key (a Parts row's id, a part id) is printed by its name;
+    a subject with no name, such as a tag, is printed as it is."""
+    keyed = _m133_item(
+        "warn",
+        check="sfp_slots",
+        subject="PSA1-L2-ESW-A01",
+        panel_id="psa1",
+        panel_name="PSA Cabinet - 001",
+    )
+    reply = _m133_checks(
+        [],
+        {"run": True, "failed": False, "items": [_ADR_0045_NAMED, keyed]},
+        readiness={
+            "state": "ready",
+            "counts": {"errors": 0, "failed": 0, "warnings": 2, "skipped": 0},
+        },
+    )
+    snaps = _failed_load(tmp_path, ("screens-verify.js",), "#/checks", {"run_checks": [reply]})
+    html = snaps["open"]["html"]
+
+    assert [r.split(" | ")[1] for r in _m133_rows(html)] == [
+        "Part number on the BOM I/O rack, SEL SEL-2240",
+        "SFPs fit the port plans PSA Cabinet - 001 · PSA1-L2-ESW-A01",
+    ]
+    assert 'aria-label="Accept…: Part number on the BOM, I/O rack, SEL SEL-2240"' in html
+    assert "hwio" not in html
+
+
+def test_adr_0045_builds_check_report_prints_a_subjects_name(tmp_path: Path) -> None:
+    result = _built(0)
+    result["checks"]["items"] = [_ADR_0045_NAMED]
+    html = _build_js(result, tmp_path)["html"]
+    assert "<span>Part number on the BOM · I/O rack, SEL SEL-2240: no part number;" in html
+
+
 def test_c10_every_action_names_the_field_and_where_for_a_screen_reader(tmp_path: Path) -> None:
     reply = _m133_checks([_M133_PROBLEM], {"run": True, "failed": True, "items": _M133_ITEMS})
     snaps = _failed_load(tmp_path, ("screens-verify.js",), "#/checks", {"run_checks": [reply]})

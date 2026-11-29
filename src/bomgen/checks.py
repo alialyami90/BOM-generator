@@ -13,6 +13,7 @@ import json
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 
+from bomgen.engine.names import row_names
 from bomgen.engine.network import (
     COMMODITY_ROLES,
     commodity_counts,
@@ -84,7 +85,7 @@ def check_report(loaded: LoadedSubstation, result: BuildResult) -> CheckReport:
         loaded.substation.design_basis,
     )
     if result.heat is not None:
-        items += ventilation_checks(result.heat)
+        items += ventilation_checks(result.heat, names)
     di = di_capacity_check(result.panels, loaded.library, loaded.panels)
     if di is not None:
         items.append(di)
@@ -112,9 +113,46 @@ def check_report(loaded: LoadedSubstation, result: BuildResult) -> CheckReport:
         i.model_copy(update={"panel_name": names.get(i.panel_id)}) if i.panel_id else i
         for i in items
     ]
+    items = _subject_names(items, loaded.substation.equipment, loaded.library)
     report = CheckReport(items=tuple(items))
     checks = loaded.substation.checks
     return apply_acceptances(report, checks.accepted) if checks else report
+
+
+# The checks whose subject is a key, and what the screens print for it (ADR 0045). The key
+# stays: an acceptance and an override's reason are stored under it.
+ROW_SUBJECTS = frozenset({"part_number", "part_source", "l2_link", "sfp_choice"})
+PART_SUBJECTS = frozenset(
+    {
+        "untagged_device",
+        "dc_float",
+        "external_ac",
+        "part_state",
+        "design_basis",
+        "vendor_list",
+        "sfp_slots",  # a row with no tag
+    }
+)
+
+
+def _subject_names(
+    items: Sequence[CheckItem], equipment: Sequence[Equipment], library: Library
+) -> list[CheckItem]:
+    """``items`` with a ``subject_name`` where the subject is a Parts row's id (the row's name
+    on Parts, then its part) or a part id (its make and model)."""
+    rows = row_names(equipment, library)
+    parts = {e.id: library.get(e.part_id) if e.part_id else None for e in equipment}
+    named = []
+    for item in items:
+        name = None
+        if item.subject_name is None and item.subject is not None:
+            if item.check in ROW_SUBJECTS and item.subject in rows:
+                part = parts[item.subject]
+                name = ", ".join(x for x in (rows[item.subject], part and _part_name(part)) if x)
+            elif item.check in PART_SUBJECTS and (found := library.get(item.subject)) is not None:
+                name = _part_name(found)
+        named.append(item.model_copy(update={"subject_name": name}) if name else item)
+    return named
 
 
 def _matches(item: CheckItem, accepted: AcceptedWarning) -> bool:
@@ -168,7 +206,7 @@ def sfp_slot_checks(panel: Panel, rows: Sequence[DeviceRow]) -> list[CheckItem]:
                     panel_id=panel.id,
                     subject=subject,
                     message=f"{sfps} SFPs; the library lists no ports for "
-                    f"{row.device.part_id}, so the slots cannot be checked",
+                    f"{_part_name(row.device)}, so the slots cannot be checked",
                     values={"sfps": sfps},
                 )
             )
@@ -273,25 +311,25 @@ def duplicate_tag_checks(
 ) -> list[CheckItem]:
     """A failure per tag that two device units share (ADR 0030). Units of parts with no
     type code carry a label, such as "Keyboard & Mouse", not a device tag."""
-    owners: dict[str, list[str]] = {}
+    owners: dict[str, list[Panel]] = {}
     for panel, rows in panels:
         for row in rows:
             if row.instance.tag_type is None and row.device.tag_type is None:
                 continue
             for tag in row.unit_tags:
                 if tag is not None:
-                    owners.setdefault(tag, []).append(panel.id)
+                    owners.setdefault(tag, []).append(panel)
     return [
         CheckItem(
             check="duplicate_tag",
             status=CheckStatus.FAIL,
-            panel_id=panel_ids[0],
+            panel_id=found[0].id,
             subject=tag,
-            message=f"{len(panel_ids)} device units share this tag "
-            f"({', '.join(dict.fromkeys(panel_ids))}): each needs its own",
+            message=f"{len(found)} device units share this tag "
+            f"({', '.join(dict.fromkeys(p.cabinet_name for p in found))}): give each its own.",
         )
-        for tag, panel_ids in owners.items()
-        if len(panel_ids) > 1
+        for tag, found in owners.items()
+        if len(found) > 1
     ]
 
 
@@ -328,9 +366,9 @@ def untagged_device_checks(
                         status=CheckStatus.WARN,
                         panel_id=panel.id,
                         subject=row.device.part_id,
-                        message=f"{row.device.model or row.device.part_id} prints with no "
-                        "device tag, so it gets no nameplate and its MCB is named by its "
-                        "model: give the library part a tag_type and purdue_level",
+                        message=f"{_part_name(row.device)} prints with no device tag, so it "
+                        "gets no nameplate and its MCB is named by its model. Set its Tag type "
+                        "and Purdue level in the Library.",
                     ),
                 )
     return list(items.values())
@@ -367,7 +405,11 @@ def dc_main_checks(
             message += "; the main is below the design current"
         elif main.rating_a != main.rule_rating_a:
             status = CheckStatus.WARN
-            message += f"; main_mcb_override_a, the rule gives {main.rule_rating_a} A (plan Q3)"
+            message = (
+                f"The main MCB is set to {main.rating_a} A, but the rule gives "
+                f"{main.rule_rating_a} A for \u03a3Q {current:.2f} A. Remove the override, or "
+                "accept it with a reason."
+            )
         items.append(
             CheckItem(
                 check="dc_main",
@@ -478,32 +520,34 @@ def branch_mcb_checks(branches: Iterable[BranchMcb]) -> list[CheckItem]:
     items = []
     for branch in branches:
         status = CheckStatus.PASS
-        needs = [f"running {branch.running_a:.2f} A"]
+        needs = [f"it runs at {branch.running_a:.2f} A"]
         if branch.inrush_a is not None and not branch.inrush_counted:
             needs.append(
-                f"inrush {branch.inrush_a:g} A for {branch.inrush_ms:g} ms, too short to trip"
+                f"its inrush of {branch.inrush_a:g} A for {branch.inrush_ms:g} ms is too short "
+                "to trip"
             )
         elif branch.inrush_a is not None:
             if branch.trip_multiple is None or branch.inrush_need_a is None:
                 status = CheckStatus.WARN
                 needs.append(
-                    f"inrush {branch.inrush_a:g} A, but the MCB catalogue has no trip curve"
+                    f"its inrush is {branch.inrush_a:g} A, but the MCB catalogue has no trip curve"
                 )
             else:
                 needs.append(
-                    f"inrush {branch.inrush_a:g} A / {branch.trip_multiple:g} = "
-                    f"{branch.inrush_need_a:.2f} A"
+                    f"its inrush of {branch.inrush_a:g} A needs {branch.inrush_need_a:.2f} A "
+                    f"({branch.inrush_a:g} A / {branch.trip_multiple:g})"
                 )
-        needs.append(f"floor {branch.floor_a} A")
+        needs.append(f"the smallest branch MCB is {branch.floor_a} A")
+        label = _branch_label(branch)
+        load = "" if label else f" for {branch.load}"  # the label names the load
         message = (
-            f"{branch.rating_a} A for {branch.load}: {', '.join(needs)}; "
-            f"set by {', '.join(branch.set_by)}"
+            f"{branch.rating_a} A{load}: {_and(needs)}. "
+            f"Set by {_and([SET_BY[condition] for condition in branch.set_by])}."
         )
         if branch.library_min_a is not None and branch.library_min_a > branch.rating_a:
             status = CheckStatus.WARN
             message += (
-                f"; the library's min_branch_mcb_a {branch.library_min_a} A is no longer "
-                "used (plan Q35)"
+                f" The library's minimum branch MCB ({branch.library_min_a} A) is no longer used."
             )
         values: dict[str, int | float | str] = {
             "rating_a": branch.rating_a,
@@ -522,10 +566,18 @@ def branch_mcb_checks(branches: Iterable[BranchMcb]) -> list[CheckItem]:
                 subject=branch.tag,
                 message=message,
                 values=values,
-                label=_branch_label(branch),
+                label=label,
             )
         )
     return items
+
+
+# What sets a branch MCB's rating, in words (ADR 0019).
+SET_BY = {
+    "running": "the running current",
+    "inrush": "the inrush",
+    "floor": "the smallest branch MCB",
+}
 
 
 def _branch_label(branch: BranchMcb) -> str | None:
@@ -555,8 +607,8 @@ def dc_float_checks(
         if mcb.dc_rating_v is None:
             status = CheckStatus.WARN
             message = (
-                f"{mcb.make} {mcb.family}: the catalogue gives no dc_rating_v, so the DC "
-                f"MCBs cannot be checked against the {float_v:g} V float"
+                f"{mcb.make} {mcb.family}: the catalogue gives no DC voltage rating, so the "
+                f"DC MCBs cannot be checked against the {float_v:g} V float"
             )
         else:
             status = CheckStatus.PASS if mcb.dc_rating_v >= float_v else CheckStatus.WARN
@@ -569,7 +621,12 @@ def dc_float_checks(
             values = {"dc_rating_v": mcb.dc_rating_v, **values}
         items.append(
             CheckItem(
-                check="dc_float", status=status, subject=mcb.family, message=message, values=values
+                check="dc_float",
+                status=status,
+                subject=mcb.family,
+                subject_name=f"{mcb.make} {mcb.family}",
+                message=message,
+                values=values,
             )
         )
     seen: set[str] = set()
@@ -647,9 +704,10 @@ def supply_checks(
     return items
 
 
-def ventilation_checks(heat: HeatResult) -> list[CheckItem]:
+def ventilation_checks(heat: HeatResult, names: Mapping[str, str] | None = None) -> list[CheckItem]:
     """Fans against the required airflow, or the natural rise against TMax - TInt, as
-    the cabinet was built; then the line-up of the fan-ventilated cabinets."""
+    the cabinet was built; then the line-up of the fan-ventilated cabinets, each by its
+    name in ``names``."""
     items = []
     for cabinet in heat.cabinets:
         if cabinet.ventilation is Ventilation.FORCED:
@@ -687,7 +745,8 @@ def ventilation_checks(heat: HeatResult) -> list[CheckItem]:
             CheckItem(
                 check="line_up",
                 status=_status(line_up.passes),
-                message=f"{', '.join(line_up.panel_ids)}: fans {line_up.fan_m3h:.0f} m³/h for "
+                message=f"{', '.join((names or {}).get(p, p) for p in line_up.panel_ids)}: "
+                f"fans {line_up.fan_m3h:.0f} m³/h for "
                 f"{line_up.required_m3h:.1f} m³/h required",
                 values={
                     "required_m3h": round(line_up.required_m3h, 1),
@@ -796,6 +855,10 @@ def part_number_checks(equipment: Iterable[Equipment], library: Library) -> list
     return items
 
 
+# The sourced figures a part's power and inrush rest on, as the Library's editor labels them.
+SOURCED_WORDS = {"unit_power_w": "rated power", "inrush_a": "inrush current"}
+
+
 def part_source_checks(equipment: Iterable[Equipment], library: Library) -> list[CheckItem]:
     """A warning per equipment entry whose part's power or inrush is assumed (ADR 0037)."""
     items = []
@@ -813,13 +876,14 @@ def part_source_checks(equipment: Iterable[Equipment], library: Library) -> list
         names = [name for name, _ref in assumed]
         refs = "; ".join(dict.fromkeys(ref for _name, ref in assumed))
         verb, them = ("is", "it") if len(names) == 1 else ("are", "them")
+        words = " and ".join(SOURCED_WORDS[name] for name in names)
         items.append(
             CheckItem(
                 check="part_source",
                 status=CheckStatus.WARN,
                 subject=entry.id,
-                message=f"{part.part_id}: {' and '.join(names)} {verb} assumed ({refs}); "
-                f"confirm {them} against a datasheet or a measurement",
+                message=f"{_part_name(part)}: its {words} {verb} assumed ({refs}). "
+                f"Confirm {them} against a datasheet or a measurement.",
                 values={"part_id": part.part_id, "fields": ", ".join(names)},
             )
         )
@@ -838,7 +902,8 @@ def l2_link_checks(equipment: Iterable[Equipment], library: Library) -> list[Che
                 check="l2_link",
                 status=CheckStatus.WARN,
                 subject=entry.id,
-                message="no L2 link (l2_ports is 0), so the L2 switch gets no SFP for it",
+                message="The link to the L2 switch has no ports, so the L2 switch gets no SFP "
+                "for it. Set the ports on Parts.",
             )
         )
     return items
@@ -931,7 +996,9 @@ def document_number_checks(documents: Mapping[str, RegisterEntry]) -> list[Check
             check="document_number_placeholder",
             status=CheckStatus.WARN,
             subject=key,
-            message="document number is still TBD; type it in the register before issuing",
+            subject_name=entry.title,
+            message="The document number is still TBD. Type it on "
+            f"{_app_path('Project', 'Documents')} before issuing.",
         )
         for key, entry in documents.items()
         if entry.doc_no.strip().upper() == "TBD"
@@ -1089,31 +1156,35 @@ def design_basis_checks(
             continue
         if (low is not None and dc < low) or (high is not None and dc > high):
             rated = f"{low or 0:g}-{high:g} V" if high is not None else f"from {low:g} V"
-            message = f"{part.part_id} is rated {rated} DC, outside the {dc:g} V design basis"
+            message = f"{_part_name(part)} is rated {rated} DC, outside the {dc:g} V design basis"
             items.append(_basis_item(CheckStatus.FAIL, part.part_id, message, "dc_voltage_v"))
     ac = basis.ac_voltage_v
     for part in parts:
         if ac is None or part.supply_type is not SupplyType.VAC or part.voltage_v is None:
             continue
         if part.voltage_v != ac:
-            message = f"{part.part_id} takes {part.voltage_v} V AC; the design basis says {ac:g} V"
+            message = (
+                f"{_part_name(part)} takes {part.voltage_v} V AC; the design basis says {ac:g} V"
+            )
             items.append(_basis_item(CheckStatus.WARN, part.part_id, message, "ac_voltage_v"))
     scope = basis.purdue_scope
     if scope is not None:
         named = ", ".join(level for level in ("L1", "L2", "EXT") if level in scope)
         for level in PurdueLevel:
-            at = [p.part_id for p in parts if p.purdue_level is level]
+            at = [_part_name(p) for p in parts if p.purdue_level is level]
             if at and level.value not in scope:
                 message = f"{', '.join(at)} at {level.value}, outside the Purdue scope {named}"
                 items.append(_basis_item(CheckStatus.WARN, level.value, message, "purdue_scope"))
-        ext = [p.part_id for p in parts if p.purdue_level is PurdueLevel.EXT]
+        ext = [_part_name(p) for p in parts if p.purdue_level is PurdueLevel.EXT]
         if "EXT" in scope and ext and not any(p.category is Category.FIREWALL for p in parts):
             message = f"{', '.join(ext)} at EXT with no firewall picked"
             items.append(_basis_item(CheckStatus.WARN, "EXT", message, "purdue_scope"))
     if basis.time_sync == "none":
         for part in parts:
             if part.category is Category.GPS_CLOCK:
-                message = f"{part.part_id} is a GPS clock, but the design basis has no time sync"
+                message = (
+                    f"{_part_name(part)} is a GPS clock, but the design basis has no time sync"
+                )
                 items.append(_basis_item(CheckStatus.WARN, part.part_id, message, "time_sync"))
     ran = (
         dc is not None
@@ -1181,13 +1252,15 @@ def render_text(report: CheckReport) -> str:
 def render_json(report: CheckReport) -> str:
     data = {
         "failed": report.failed,
-        # an acceptance's reason, a label and a panel name only when there is one, so older
+        # an acceptance's reason, a label and the names only when there is one, so older
         # reports read the same
         "items": [
             item.model_dump(
                 mode="json",
                 exclude={
-                    k for k in ("accepted", "label", "panel_name") if getattr(item, k) is None
+                    k
+                    for k in ("accepted", "label", "panel_name", "subject_name")
+                    if getattr(item, k) is None
                 },
             )
             for item in report.items

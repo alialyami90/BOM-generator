@@ -152,13 +152,14 @@ def test_q156_a_the_waist_warning_names_the_row_as_parts_does(example: LoadedSub
 
 def test_m152_a_check_carries_its_label_to_panel_layout(example: LoadedSubstation) -> None:
     """A branch MCB's check names the breaker and its load by make and model in its label
-    (M142); the preview carries it beside the message, which is unchanged."""
+    (M142); the preview carries it beside the message, which leaves the load to the label
+    (plan Q158 (2), ADR 0045)."""
     preview = device_preview(with_part(example, "SEL-2488", min_branch_mcb_a=10))
     issue = next(i for i in preview.issues if i.subject == "PSA1-Q1.8")
     assert (
         issue.label == "Branch MCB PSA1-Q1.8 for power supply 1 of SEL SEL-2488 (PSA1-L2-GPS-A01)"
     )
-    assert issue.message.startswith("2 A for L2_GPS_A01 PS1: running 0.52 A")
+    assert issue.message.startswith("2 A: it runs at 0.52 A and the smallest branch MCB is 2 A.")
     assert all(i.label is None for i in preview.issues if i.kind == "capacity")
 
 
@@ -220,5 +221,9 @@ def test_an_ac_branch_mcb_is_reported_with_its_numbers(example: LoadedSubstation
         if x.check == "branch_mcb" and "L2_GW_A01" in x.message
     ]
     assert [(x.panel_id, x.message) for x in items] == [
-        ("psa1", "2 A for L2_GW_A01: running 0.41 A, floor 2 A; set by floor")
+        (
+            "psa1",
+            "2 A for L2_GW_A01: it runs at 0.41 A and the smallest branch MCB is 2 A. "
+            "Set by the smallest branch MCB.",
+        )
     ]

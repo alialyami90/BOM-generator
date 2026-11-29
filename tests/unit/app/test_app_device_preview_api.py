@@ -183,8 +183,8 @@ def test_m152_a_branch_mcb_row_names_its_breaker_and_its_load_as_checks_does(
     rows = {i["subject"]: i["message"] for i in page["issues"] if i["kind"] == "branch_mcb"}
     assert rows["PSA1-Q1.8"] == (
         "Branch MCB PSA1-Q1.8 for power supply 1 of SEL SEL-2488 (PSA1-L2-GPS-A01): "
-        "2 A for L2_GPS_A01 PS1: running 0.52 A, floor 2 A; set by floor; the library's "
-        "min_branch_mcb_a 10 A is no longer used (plan Q35)"
+        "2 A: it runs at 0.52 A and the smallest branch MCB is 2 A. Set by the smallest "
+        "branch MCB. The library's minimum branch MCB (10 A) is no longer used."
     )
     assert rows["PSA1-Q2.8"].startswith("Branch MCB PSA1-Q2.8 for power supply 2 of SEL SEL-2488")
 
