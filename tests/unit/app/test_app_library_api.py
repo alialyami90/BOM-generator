@@ -62,26 +62,22 @@ class FakeWindow:
 def test_library_overview_with_nothing_installed(app: api.Api) -> None:
     assert ok(app.library_overview()) == {
         "library": None,
-        "devices": [],
-        "records": {},
+        "verified": {},
         "records_problem": None,
         "catalogues": None,
-        "alternative_of": {},
     }
 
 
-def test_the_library_overview_gives_each_alternative_its_original(
-    app: api.Api, package: Any
-) -> None:
-    # plan M84: the Devices table folds an alternative under the part it is an alternative of
+def test_the_library_list_gives_each_alternative_its_original(app: api.Api, package: Any) -> None:
+    # plan M84: the Devices table folds an alternative under the part it is an alternative of;
+    # plan N19 (M168): the list carries it, the overview no longer does
     ok(app.import_library(str(package("1.0.0"))))
 
-    overview = ok(app.library_overview())
+    parts = ok(app.library_list())["parts"]
 
-    tiered = {d["part_id"]: d for d in overview["devices"] if d["tier"]}
-    assert tiered
-    assert overview["alternative_of"].keys() == tiered.keys()
-    assert overview["alternative_of"]["SEL-2730M-EXT.MOXA-LOW"] == "SEL-2730M-EXT"
+    original = {p["part_id"]: p["original"] for p in parts}
+    assert {k for k, v in original.items() if v} == {p["part_id"] for p in parts if p["tier"]}
+    assert original["SEL-2730M-EXT.MOXA-LOW"] == "SEL-2730M-EXT"
 
 
 def test_library_overview_lists_the_active_library_devices(app: api.Api, package: Any) -> None:
@@ -93,8 +89,9 @@ def test_library_overview_lists_the_active_library_devices(app: api.Api, package
     assert overview["library"]["version"] == "1.0.0"
     assert overview["library"]["notes"] == "First release"
     assert overview["library"]["created"]
-    assert [d["part_id"] for d in overview["devices"]] == EXAMPLE_PART_IDS
-    switch = next(d for d in overview["devices"] if d["part_id"] == "RST2228-L1-24MM")
+    parts = ok(app.library_list())["parts"]  # the devices are the list's (plan N19, M168)
+    assert [d["part_id"] for d in parts] == EXAMPLE_PART_IDS
+    switch = next(d for d in parts if d["part_id"] == "RST2228-L1-24MM")
     assert switch["category"] == "network_switch"
 
 
@@ -105,16 +102,16 @@ def test_library_overview_without_a_device_database_has_no_records(
 
     overview = ok(app.library_overview())
 
-    assert overview["records"] == {}
+    assert overview["verified"] == {}
     assert overview["records_problem"] is None
 
 
-def test_library_overview_joins_the_device_database_records(app: api.Api, package: Any) -> None:
+def test_the_detail_pane_reads_the_parts_device_database_record(app: api.Api, package: Any) -> None:
     ok(app.import_library(str(package("1.0.0", device_db=True))))
 
-    records = ok(app.library_overview())["records"]
+    switch = ok(app.library_part_figures("RST2228-L1-24MM"))["record"]  # plan N19 (M168)
 
-    switch = records["RST2228-L1-24MM"]
+    assert ok(app.library_overview())["verified"]["RST2228-L1-24MM"] == switch["verified"]
     assert switch["verified"] in {"confirmed", "partial", "unverified"}
     assert switch["datasheet"]["summary"]
     assert len(switch["alternatives"]) == 2
@@ -199,7 +196,7 @@ def test_catalogue_entries_link_their_device_database_records(app: api.Api, pack
         "BUSBAR-AC-SAFETY-GND",  # one record serves both power grounding busbars
     ]
     for entry in catalogues["mcb"]["ratings"]:
-        assert overview["records"][entry["record"]]["kind"] == "catalogue"
+        assert overview["verified"][entry["record"]]  # the Data column's grade
 
 
 def test_a_damaged_device_database_does_not_hide_the_library(
@@ -211,8 +208,8 @@ def test_a_damaged_device_database_does_not_hide_the_library(
 
     overview = ok(app.library_overview())
 
-    assert [d["part_id"] for d in overview["devices"]] == EXAMPLE_PART_IDS
-    assert overview["records"] == {}
+    assert [d["part_id"] for d in ok(app.library_list())["parts"]] == EXAMPLE_PART_IDS
+    assert overview["verified"] == {}
     assert "network.yaml" in overview["records_problem"]
 
 
@@ -374,7 +371,7 @@ def test_overview_of_a_library_with_a_damaged_manifest_still_lists_its_devices(
     assert overview["library"]["version"] == "1.0.0"
     assert overview["library"]["created"] is None
     assert overview["library"]["problem"] == "psa 1.0.0: its manifest.json is damaged"
-    assert [d["part_id"] for d in overview["devices"]] == EXAMPLE_PART_IDS
+    assert [d["part_id"] for d in ok(app.library_list())["parts"]] == EXAMPLE_PART_IDS
 
 
 def test_overview_of_an_invalid_installed_library_is_store_damaged(

@@ -196,8 +196,8 @@ def test_n2_a_part_with_an_assumed_figure_says_so() -> None:
 
     parts = {p["part_id"]: p for p in list_parts(library, {})}
 
-    assert parts["A"]["assumed"] is True
-    assert parts["D"]["assumed"] is False
+    assert parts["A"]["assumed"] == ["rated power"]  # plan N19: the figures, in words
+    assert parts["D"]["assumed"] == []
     assert (parts["A"]["supply_type"], parts["A"]["voltage_v"], parts["A"]["power_supplies"]) == (
         "VDC",
         125,

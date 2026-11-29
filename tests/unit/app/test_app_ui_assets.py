@@ -7683,7 +7683,7 @@ def test_a_library_row_is_named_by_make_and_model_not_by_its_id(tmp_path: Path) 
     js = LIBRARY.read_text(encoding="utf-8")
     assert "<th>Part ID</th>" not in js
     assert "${sortHead('device')}" in js  # plan N2: the Device heading sorts
-    assert "of: (originalOf || {})[d.part_id] || null" in js  # row() keeps the original
+    assert "of: p.original" in js  # the list keeps the original (plan N19: no overview rows)
     assert "<dt>Part ID</dt>" in js  # the id is in the detail pane
 
 
@@ -7984,6 +7984,253 @@ def test_the_library_detail_pane_shows_a_parts_function_tags(tmp_path: Path) -> 
     start, end = js.index("if (t === 'overview') body ="), js.index("else if (t === 'datasheet')")
     overview = js[start:end]
     assert "<dd>${esc(catName(d.cat))}</dd>${tagRow(d)}<dt>Tag</dt>" in overview
+
+
+def _library_pane_js(
+    call: str, parts: list[dict[str, Any]], tmp_path: Path, usage: Any = None
+) -> Any:
+    """Runs `call` against the detail pane's figures and Where used in screens-library.js, in
+    node (plan N19, M168), with `all` the given `library_list` parts and `usage` the reply of
+    `library_part_usage` (None: still reading)."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    js = LIBRARY.read_text(encoding="utf-8")
+    helpers = js[js.index('  /* "SEL SEL-2730M" reads') : js.index("  const F = {")]
+    pane = js[
+        js.index("  /* ---------- the detail pane's part (plan N19)") : js.index(
+            "  ACTIONS['lib-used'] ="
+        )
+    ]
+    rows = js[js.index("  const once = ") : js.index("  const listParts = () => listOf(LIB.list);")]
+    script = tmp_path / "library-pane.js"
+    script.write_text(
+        "const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')"
+        ".replace(/\"/g, '&quot;');\n"
+        "const badge = (kind, text) => `<badge ${kind}>${text}</badge>`;\n"
+        "const icon = (n) => `<i ${n}>`;\n"
+        "const banner = (k, t) => t, window = { addEventListener() {} }, S = {};\n"
+        "const App = { route: () => ({ a: 'library' }), render() {} };\n"
+        "const Bridge = { call: () => new Promise(() => {}) };\n"
+        f"{helpers}\n{rows}\n"
+        f"const LIB = {{ list: {{ parts: {json.dumps(parts)} }},"
+        " projects: [{ substations: [1, 2] }] };\n"
+        "const listParts = () => listOf(LIB.list), all = listParts();\n"
+        f"{pane}\n"
+        f"const reply = {json.dumps(usage)};\n"
+        "if (reply) Object.assign(USE, { state: 'loaded', data: reply });\n"
+        "const part = (id, brought) =>"
+        " ({ ...all.find((d) => d.id === id), brought: brought || [] });\n"
+        f"process.stdout.write(JSON.stringify({call}), () => process.exit(0));\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    return json.loads(run.stdout)
+
+
+def _figures(part_id: str) -> list[dict[str, Any]]:
+    from bomgen.app.library_detail import part_figures
+    from bomgen.io.loader import load_library
+
+    device = load_library(REPO / "data" / "library" / "psa-devices.yaml").get(part_id)
+    assert device is not None
+    return part_figures(device)
+
+
+def _fig_rows(html: str) -> list[str]:
+    return [
+        r.split('<span class="lib-fig-label">', 1)[1]
+        for r in html.split('<div class="lib-fig-row')[1:]
+    ]
+
+
+def test_n19_the_pane_shows_each_figure_with_its_source_in_the_designs_words(
+    tmp_path: Path,
+) -> None:
+    """components.md "Figures the engine uses": a web address as its host with a copy button,
+    a repeated source written once, the Assumed badge with its reason, no badge where the model
+    records no source, "Not given" muted."""
+    html = _library_pane_js(f"figuresBlock({json.dumps(_figures('RST2228-L2'))})", [], tmp_path)
+
+    rows = dict(r.split("</span>", 1) for r in _fig_rows(html))
+    host = '<span title="https://assets.new.siemens.com/siemens/'
+    assert host in rows["Rated power"]
+    assert ">assets.new.siemens.com</span>" in rows["Rated power"]
+    assert 'aria-label="Copy the source of rated power"' in rows["Rated power"]
+    assert "<badge plain>Datasheet</badge>" in rows["Rated power"]
+    assert (
+        "<span>Same source as rated power</span><span>· for the highest value</span>"
+        in rows["Input range"]
+    )
+    assert "<span>Same source as rated power</span>" in rows["Mounting"]
+    assert "<badge warn>Assumed</badge>" in rows["Ports"]
+    assert "<span>the spec's example workbook</span>" in rows["Ports"]
+    assert "<badge" not in rows["Supply"]
+    assert "<badge" not in rows["Temperature"]
+    assert (
+        '<span>Not given</span></span><span class="lib-fig-badge"></span></div>' in rows["Inrush"]
+    )
+    assert 'role="list" aria-label="Figures the engine uses, with their sources"' in html
+    assert (
+        "The library records where power, inrush, the highest input voltage, mounting and ports"
+        " come from." in html
+    )
+    assert html.count('class="lib-fig-row is-missing"') == 1
+
+
+def test_n19_a_figure_with_no_source_says_so_and_a_date_follows_the_reference(
+    tmp_path: Path,
+) -> None:
+    figures = [
+        {
+            "key": "power",
+            "label": "Rated power",
+            "value": ["20 W, continuous"],
+            "source": None,
+            "sized": True,
+            "missing": False,
+            "note": None,
+        },
+        {
+            "key": "inrush",
+            "label": "Inrush",
+            "value": ["3 A for 10 ms"],
+            "source": {
+                "kind": "contractor",
+                "ref": "Cabinet vendor return, sheet DS-2210",
+                "date": "2026-10-31",
+            },
+            "sized": False,
+            "missing": False,
+            "note": None,
+        },
+    ]
+
+    html = _library_pane_js(f"figuresBlock({json.dumps(figures)})", [], tmp_path)
+
+    power, inrush = _fig_rows(html)
+    assert "<badge plain>No source</badge>" in power
+    assert "<badge plain>Contractor</badge>" in inrush
+    assert "<span>Cabinet vendor return, sheet DS-2210</span><span>· 31 Oct 2026</span>" in inrush
+    assert 'data-action="copy"' not in inrush  # a sentence has nothing to copy
+
+
+def _example_usage(tmp_path: Path) -> dict[str, Any]:
+    from bomgen.app.library_detail import part_usage
+    from bomgen.library_store.store import LibraryStore
+
+    shutil.copytree(REPO / "examples", tmp_path / "ws" / "example")
+    return part_usage(
+        [tmp_path / "ws" / "example" / "project.yaml"], LibraryStore(tmp_path / "lib"), None
+    )
+
+
+def test_n19_where_used_says_how_many_substations_and_opens_on_each_place(
+    tmp_path: Path,
+) -> None:
+    usage = _example_usage(tmp_path)
+    call = (
+        "{ closed: usedSection(part('RST2228-L1-24MM'), all),"
+        " open: (USE.open['RST2228-L1-24MM'] = true, usedSection(part('RST2228-L1-24MM'), all)) }"
+    )
+
+    out = _library_pane_js(call, _shipped_list_parts(), tmp_path, usage)
+
+    assert '<span role="status">Used in <b>1 substation</b> of 1 project.</span>' in out["closed"]
+    assert (
+        'aria-expanded="false" aria-controls="lib-used-RST2228-L1-24MM">Show where</button>'
+        in out["closed"]
+    )
+    assert "Counts the" not in out["closed"]  # the foot shows with the list
+    opened = out["open"]
+    assert "<h4>JAFURAH JFGP2 PKG.3 UTILITIES, SULFUR and INTERCONNECTING SYSTEMS</h4>" in opened
+    assert " · built with its own library file</p>" in opened
+    assert 'data-go="#/parts/l1">Parts: L1 switch</button>' in opened
+    assert (
+        'data-go="#/panels/psa1/devices">PSA Cabinet - 001, hand-written: 1 device</button>'
+        in opened
+    )
+    assert 'aria-label="Open GIS Substation, Parts: L1 switch">Open</button>' in opened
+    assert (
+        "Counts the 1 project Home lists, 1 substation. A project in a folder the app has not"
+        " listed is not counted. Nothing here changes a project." in opened
+    )
+
+
+def test_n19_where_used_reads_while_scanning_and_says_when_nothing_uses_a_part(
+    tmp_path: Path,
+) -> None:
+    usage = {
+        "projects": [
+            {
+                "name": "Training",
+                "file": "C:/t/project.yaml",
+                "folder": "C:/t",
+                "library": None,
+                "problem": None,
+                "substations": [
+                    {
+                        "id": "t01",
+                        "name": "Training substation",
+                        "problem": "Its files have 2 errors, so its rows were not read."
+                        " Open Checks there.",
+                        "uses": None,
+                    }
+                ],
+            }
+        ],
+        "counted": {"projects": 1, "substations": 1, "unreadable": 1},
+    }
+    call = (
+        "{ none: usedSection(part('RST2228-L2'), all),"
+        " brought: (USE.open['LPA37-696'] = true,"
+        " usedSection(part('LPA37-696', ['NAP-K55']), all)) }"
+    )
+
+    out = _library_pane_js(call, _shipped_list_parts(), tmp_path, usage)
+    reading = _library_pane_js(
+        "usedSection(part('RST2228-L2'), all)", _shipped_list_parts(), tmp_path
+    )
+
+    assert 'aria-busy="true">Reading 2 substations in 1 project…</p>' in reading
+    assert '<span role="status">No project on this PC uses this part.</span>' in out["none"]
+    assert "Show where" in out["none"]
+    assert '<span role="status">No project uses this part directly.</span>' in out["brought"]
+    assert "<h4>Brought by other parts</h4>" in out["brought"]
+    assert (
+        'data-action="lib-select" data-id="NAP-K55">'
+        'Ultraview <span class="muted">NAP-K55</span></button>' in out["brought"]
+    )
+    assert '</button> <span class="muted">comes with it</span>' in out["brought"]
+    assert (
+        "<span>Its files have 2 errors, so its rows were not read. Open Checks there.</span>"
+        in out["brought"]
+    )
+    assert "; 1 could not be read." in out["brought"]
+
+
+def test_n19_a_part_no_project_uses_says_so_with_what_was_counted(tmp_path: Path) -> None:
+    usage = {"projects": [], "counted": {"projects": 0, "substations": 0, "unreadable": 0}}
+
+    html = _library_pane_js(
+        "usedSection(part('RST2228-L2'), all)", _shipped_list_parts(), tmp_path, usage
+    )
+
+    assert '<span role="status">No project on this PC uses this part.</span>' in html
+    assert "Show where" not in html
+    assert "Counts the 0 projects Home lists, 0 substations." in html
+
+
+def test_n19_the_lists_assumed_mark_names_the_assumed_figures_in_its_tooltip() -> None:
+    js = LIBRARY.read_text(encoding="utf-8")
+    assert (
+        "title=\"${esc(cap(`assumed: ${d.assumed.join(', ')}`))}\">"
+        "${badge('warn', 'Assumed', 'warn')}" in js
+    )
+    assert "(!F.assumed || d.assumed.length)" in js  # the filter keeps the parts that have one
+    assert "Bridge.call('library_overview')" in js  # the facts and the catalogues only (C3)
+    assert "o.devices" not in js
+    assert ".records[" not in js
 
 
 def _kit_section(

@@ -42,6 +42,7 @@ from bomgen.app.editing import (
     panel_options_page,
 )
 from bomgen.app.hand_panels import new_panel
+from bomgen.app.library_detail import brought_by, part_figures, part_usage
 from bomgen.app.library_edit import EditRefusedError, LibraryEditor, PendingEdits
 from bomgen.app.library_list import list_parts
 from bomgen.app.loose import loose_page
@@ -101,7 +102,6 @@ from bomgen.io.fields import (
 )
 from bomgen.io.loader import PROJECT_FILE, load_library
 from bomgen.io.yaml_source import read_yaml
-from bomgen.library_store.alternatives import alternative_of
 from bomgen.library_store.csv_export import GROUPS as CSV_GROUPS
 from bomgen.library_store.device_db import DeviceRecord, load_device_records
 from bomgen.library_store.health import parts_in_use
@@ -419,18 +419,12 @@ class Api:
 
     @endpoint
     def library_overview(self) -> dict[str, Any]:
-        """The active library's facts, its devices in file order, their device records and
-        the commodity catalogues."""
+        """The active library's facts, the commodity catalogues and the grade of each device
+        record (the Catalogues tab's Data column). The Devices list (`library_list`) and the
+        detail pane (`library_part_figures`) read their parts by calls of their own (C3)."""
         installed = self._active_library()
         if installed is None or installed.active is None:
-            return {
-                "library": None,
-                "devices": [],
-                "records": {},
-                "records_problem": None,
-                "catalogues": None,
-                "alternative_of": {},
-            }
+            return {"library": None, "verified": {}, "records_problem": None, "catalogues": None}
         store = self._library_store()
         manifest, problem = self._manifest(installed.name, installed.active)
         try:
@@ -454,11 +448,9 @@ class Api:
                 "notes": manifest.release_notes if manifest else None,
                 "problem": problem,
             },
-            "devices": [device.model_dump(mode="json") for device in library.devices],
-            "records": records,
+            "verified": {part_id: record.verified for part_id, record in records.items()},
             "records_problem": records_problem,
             "catalogues": catalogues_page(library.catalogues, set(library.part_ids()), records),
-            "alternative_of": alternative_of(library),  # plan M84
         }
 
     @endpoint
@@ -480,6 +472,45 @@ class Api:
         with contextlib.suppress(LibraryPackageError):  # the overview says why they are missing
             records = load_device_records(store, installed.name, installed.active)
         return {"parts": list_parts(library, records)}
+
+    @endpoint
+    def library_part_figures(self, part_id: str) -> dict[str, Any]:
+        """The detail pane's part (plan N19): the figures the engine sizes with and their
+        sources, the parts that bring it and its device record, from the active version."""
+        installed = self._active_library()
+        if installed is None or installed.active is None:
+            raise AppError("not_installed", "No library is installed.")
+        store = self._library_store()
+        try:
+            library = load_library(store.library_file(installed.name, installed.active))
+        except InputError as exc:
+            raise LibraryPackageError(
+                f"library {installed.name} {installed.active} is damaged: {exc}",
+                RefusalKind.STORE_DAMAGED,
+            ) from exc
+        device = library.get(part_id)
+        if device is None:
+            raise AppError("not_found", f"There is no part {part_id} in the library.")
+        records: Mapping[str, DeviceRecord] = {}
+        with contextlib.suppress(LibraryPackageError):  # the overview says why they are missing
+            records = load_device_records(store, installed.name, installed.active)
+        return {
+            "part_id": device.part_id,
+            "tag_type": device.tag_type,
+            "min_branch_mcb_a": device.min_branch_mcb_a,
+            "figures": part_figures(device),
+            "brought_by": brought_by(library, part_id),
+            "record": records.get(part_id),
+        }
+
+    @endpoint
+    def library_part_usage(self) -> dict[str, Any]:
+        """Where used (plan N19): every part's places in the projects Home lists. One scan
+        serves every part the pane shows; a file that does not load is listed, not raised."""
+        installed = self._active_library()
+        active = (installed.name, installed.active) if installed and installed.active else None
+        files = project_files(self._workspace(), self._recent())
+        return part_usage(files, self._library_store(), active)
 
     @endpoint
     def library_versions(self) -> dict[str, Any]:
