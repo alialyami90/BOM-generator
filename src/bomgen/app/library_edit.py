@@ -12,6 +12,7 @@ import copy
 import dataclasses
 import json
 import os
+import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -248,7 +249,8 @@ class LibraryEditor:
         """The model's message for setting one device field, or None when it fits."""
         pending = self._current()
         assert pending.base is not None
-        return in_words(key, check_field(self._edited(pending), ["devices", part_id, key], value))
+        message = check_field(self._edited(pending), ["devices", part_id, key], value)
+        return in_words(key, message, value)
 
     def alternatives(self, part_id: str) -> dict[str, Any]:
         """The device and its alternatives as comparison rows, pending edits applied."""
@@ -492,19 +494,68 @@ class LibraryEditor:
 
 
 _PART_LISTS = frozenset({"children", "loose_items"})
+# Plan N12 (editing.md, the seven fields of plan N12): a figure above 0 is asked with its example.
+_ABOVE_ZERO = {
+    "input_v_min": "Enter a number above 0, for example 88.",
+    "input_v_max": "Enter a number above 0, for example 300.",
+    "inrush_ms": "Enter a number above 0, for example 3.6.",
+    "length_m": "Enter a length in metres above 0, for example 2.",
+}
+_INPUT_RANGE = "The lowest input voltage must not be above the highest."
+_TAG_WORDS = ("prefix", "level", "type", "lan", "lan_index", "nn")  # TAG_PLACEHOLDERS, in order
 
 
-def in_words(key: str, message: str | None) -> str | None:
+def in_words(key: str, message: str | None, value: object = None) -> str | None:
     """The model's message as the page shows it (editing.md "Validation"). The loader already
     says a pattern or type error in words (`io/errors.py`, polish-v07 N11.12); the editor only
-    adds what its controls know: a list of parts is picked from, and a switch is yes or no."""
+    adds what its controls know: a list of parts is picked from, a switch is yes or no, and a
+    tag pattern's words are named from the `value` typed."""
     if message is None:
         return None
     if key in _PART_LISTS and message in PATTERN_SENTENCES.values():
         return "Pick a part from the library."
     if message == "Enter true or false.":
         return "Choose yes or no."
+    if key in _ABOVE_ZERO and message == "Enter a number above 0.":
+        return _ABOVE_ZERO[key]
+    if message == "input_v_min must not be above input_v_max":
+        return _INPUT_RANGE
+    if key == "tag_pattern" and isinstance(value, str):
+        return _tag_pattern_in_words(message, value)
     return message
+
+
+def _tag_pattern_in_words(message: str, value: str) -> str:
+    """A tag pattern's word the engine does not know, or a brace left open or never opened."""
+    if message.startswith("unknown placeholder"):
+        unknown = [f"{{{word}}}" for word in re.findall(r"'([^']*)'", message.split(";")[0])]
+        allowed = ", ".join(f"{{{w}}}" for w in _TAG_WORDS[:-1]) + f" and {{{_TAG_WORDS[-1]}}}"
+        named = (
+            f"{unknown[0]} is not one of them."
+            if len(unknown) == 1
+            else f"{', '.join(unknown[:-1])} and {unknown[-1]} are not among them."
+        )
+        return f"Use only {allowed}. {named}"
+    if not message.startswith("malformed template"):
+        return message
+    start = None
+    for i, char in enumerate(value):
+        if char == "{" and start is None:
+            start = i + 1
+        elif char == "{":
+            break
+        elif char == "}" and start is None:
+            word = re.findall(r"\w*$", value[:i])[0]
+            if word:
+                return f"Open each brace. Write {{{word}}}, not {word}}}."
+            break
+        elif char == "}":
+            start = None
+    else:
+        word = re.findall(r"^\w*", value[start:])[0] if start is not None else ""
+        if word:
+            return f"Close each brace. Write {{{word}}}, not {{{word}."
+    return "Write each word in braces, for example {nn}."
 
 
 def merge(
