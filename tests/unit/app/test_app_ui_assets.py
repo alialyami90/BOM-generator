@@ -255,11 +255,133 @@ def test_n19_the_librarys_part_fields_are_the_one_part_picker() -> None:
     assert 'id="cat-${i}-part_id"' not in library
 
 
-def test_in_use_rows_are_named_as_the_screens_show_them() -> None:
-    edit = (UI_DIR / "screens-libedit.js").read_text(encoding="utf-8")
-    assert "the equipment row ${m(x.name)} (Parts)" in edit
-    assert "on panel ${m(p)} (Panels)" in edit
+def test_m184_successor_is_the_one_part_picker_with_none_first() -> None:
+    """Q194, M178's open end: Successor was the last text field with the parts datalist."""
+    edit = LIBEDIT.read_text(encoding="utf-8")
+
+    assert (
+        "else if (kind === 'part') html = App.libraryPartField(id, { label, value: v == null ?"
+        " '' : String(v), none: { text: 'None' }," in edit
+    )
+    assert "dl-parts" not in edit
+    # its refusals stay: a part of the library, not the part itself, only for an obsolete part
+    assert "v === ED.key ? 'A part cannot be its own successor.'" in edit
+    assert "`There is no part ${v} in the library.`" in edit
+    assert "'Only an obsolete part names a successor." in edit
+
+
+def test_m184_in_use_reads_the_where_used_scan_once_per_visit() -> None:
+    """editing.md "Device editor", plan N19: the banner and the delete warning read the
+    Library's Where used scan of every project Home lists, not the open substation."""
+    edit = LIBEDIT.read_text(encoding="utf-8")
+    library = (UI_DIR / "screens-library.js").read_text(encoding="utf-8")
+
+    assert "App.partUsage = usage;" in library
+    load = edit[
+        edit.index("  function loadDevice(") : edit.index("  /* The value as it now stands")
+    ]
+    assert "App.partUsage();" in load
+    assert "library_part_users" not in load
+    assert "users:" not in edit
+    # Use this instead still lists the open substation's equipment rows
+    assert "Bridge.call('library_part_users', from, S.project.file, S.sub)" in edit
+    assert 'data-action="de-where"' in edit
+    assert "ACTIONS['de-where'] = (el) => App.showWhereUsed(el.dataset.id);" in edit
     assert "Fixed once created: projects refer to it." in edit
+
+
+def _in_use_js(call: str, tmp_path: Path, state: str = "loaded") -> Any:
+    """Runs `call` against the device editor's In use words (screens-libedit.js) in node, over
+    the Where used scan of the example project, a second project that uses the same parts and
+    a third whose project file does not load; SEL-2241 comes with SEL-2240."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    usage = _example_usage(tmp_path)
+    [example] = usage["projects"]
+    other = {**example, "name": "Training", "file": "C:/t/project.yaml", "folder": "C:/t"}
+    broken = {**other, "name": "Broken", "file": "C:/b/project.yaml", "substations": []}
+    broken["problem"] = "Its project file has errors, so its substations were not read."
+    usage["projects"] += [other, broken]
+    js = LIBEDIT.read_text(encoding="utf-8")
+    block = js[
+        js.index("  /* ---------- In use (") : js.index("  /* ---------- Sources (ADR 0037)")
+    ]
+    script = tmp_path / "in-use.js"
+    script.write_text(
+        "const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')"
+        ".replace(/\"/g, '&quot;');\n"
+        "const banner = (k, t) => `<banner ${k}>${t}</banner>`;\n"
+        "const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;\n"
+        f"const USE = {{ state: {json.dumps(state)}, data: {json.dumps(usage)},"
+        " failed: 'No access.' };\n"
+        "const App = { partUsage: () => USE }, ACTIONS = {};\n"
+        "const ED = { reply: { brought_by: [] } };\n"
+        "const brought = (id, f) => { ED.reply.brought_by = id === 'SEL-2241' ? ['SEL-2240'] : [];"
+        " return f(id); };\n"
+        f"{block}\n"
+        f"process.stdout.write(JSON.stringify({call}), () => process.exit(0));\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    return json.loads(run.stdout)
+
+
+UNREAD = "1 project could not be read, so it is not counted."
+AFTER = (
+    "A project that uses it reports an error once it records the new version, until another"
+    " part is picked."
+)
+
+
+def test_m184_the_in_use_banner_counts_every_project_home_lists(tmp_path: Path) -> None:
+    out = _in_use_js(
+        "{ used: brought('RST2228-L1-24MM', usesText), child: brought('SEL-2241', usesText),"
+        " none: brought('NOPE-1', usesText) }",
+        tmp_path,
+    )
+
+    assert out["used"] == f"Used in <b>2 substations</b> of 2 projects. {UNREAD}"
+    assert out["child"] == (
+        "No project uses this part directly. In the library it comes with"
+        f' <span class="mono">SEL-2240</span>. {UNREAD}'
+    )
+    assert out["none"] == ""  # no banner for a part nothing uses
+
+
+def test_m184_the_delete_warning_names_each_place_in_every_project(tmp_path: Path) -> None:
+    out = _in_use_js(
+        "{ used: brought('RST2228-L1-24MM', deleteUses), none: brought('NOPE-1', deleteUses) }",
+        tmp_path,
+    )
+    [sub] = _example_usage(tmp_path / "again")["projects"][0]["substations"]
+    places = "; ".join(x["text"] for x in sub["uses"]["RST2228-L1-24MM"])
+    project = "JAFURAH JFGP2 PKG.3 UTILITIES, SULFUR and INTERCONNECTING SYSTEMS"
+
+    used = out["used"]
+    assert used.startswith("<banner bad><b>It is still used.</b> Used in <b>2 substations</b>")
+    assert f"<li><b>{project}</b> \u00b7 GIS Substation: {places}</li>" in used
+    assert f"<li><b>Training</b> \u00b7 GIS Substation: {places}</li>" in used
+    assert (
+        f"{UNREAD} After you apply this change, a project that records the new version reports"
+        " an error until another part is picked.</p></banner>" in used
+    )
+    assert out["none"] == (
+        f'<p class="muted small">No project on this PC uses this part. {UNREAD} {AFTER}</p>'
+    )
+
+
+def test_m184_the_delete_warning_while_the_scan_reads_and_when_it_failed(tmp_path: Path) -> None:
+    loading = _in_use_js("deleteUses('NOPE-1')", tmp_path, "loading")
+    failed = _in_use_js("deleteUses('NOPE-1')", tmp_path / "f", "failed")
+
+    assert loading == (
+        '<p class="muted small" role="status" aria-busy="true">Reading where it is used\u2026</p>'
+    )
+    assert failed == (
+        '<p class="muted small">Where it is used is not known: the projects could not be read.'
+        f" No access. {AFTER}</p>"
+    )
 
 
 def test_m81_function_tags_are_edited_and_searched() -> None:
@@ -669,14 +791,8 @@ def test_deleting_a_device_not_applied_yet_drops_it_from_the_pending_changes() -
     assert "dropped from the pending changes" in edit
 
 
-def test_the_parts_datalist_shows_make_and_model() -> None:
-    edit = (UI_DIR / "screens-libedit.js").read_text(encoding="utf-8")
-    assert "label=\"${esc(names[p] || '')}\"" in edit
-
-
 def test_loose_material_follows_the_design_review_notes() -> None:
     loose = (UI_DIR / "screens-loose.js").read_text(encoding="utf-8")
-    assert "App.verified(p.data_quality)" in loose  # a data-quality badge in the picker
     assert "App.fixLine('lm-first-bad', bad)" in loose  # the count moves focus to the first one
     assert "Not fed: a free-text item has no library part" in loose
     assert "part_id: 'Part', fed_from: 'Fed from', children: 'Comes with'" in loose
@@ -778,8 +894,9 @@ def test_n11_46_loose_messages_and_lists_name_a_part_by_make_and_model() -> None
 
     assert "toast(`Removed ${nameOf(r.item) || r.item.description || 'the item'}`" in js
     assert "r.item.part_id || r.item.description" not in js
-    # the picker and Suggest cables: the name first, the id under it
-    assert js.count('<span class="lm-part">${esc(nameOf(') == 3
+    # the rows and Suggest cables: the name first, the id under it (the library dialog is the
+    # one part picker since M187)
+    assert js.count('<span class="lm-part">${esc(nameOf(') == 2
     assert 'value="${esc(p.part_id)}"><span><span class="mono">' not in js
     assert "${esc(r.part_id || r.description)}" not in js
 
@@ -2681,7 +2798,7 @@ def test_g17_the_readmes_use_the_new_screen_names() -> None:
 
 
 def _example_layout_replies(tmp_path: Path) -> dict[str, Any]:
-    """The bridge's real replies for the example substation: the board and the parts list."""
+    """The bridge's real reply for the example substation's board."""
     root = tmp_path / "workspace" / "p"
     shutil.copytree(REPO / "examples", root)
     api = Api(
@@ -2694,7 +2811,6 @@ def _example_layout_replies(tmp_path: Path) -> dict[str, Any]:
     project = str(root / "project.yaml")
     return {
         "substation_layout": api.substation_layout(project, "gis01")["data"],
-        "panel_parts": api.panel_parts(project, "gis01")["data"],
     }
 
 
@@ -2710,6 +2826,7 @@ def _board_run(replies: dict[str, Any], steps: str, tmp_path: Path) -> Any:
     script = tmp_path / "board.js"
     script.write_text(
         "const keys = [], toasts = [], focused = [];\n"
+        "const fields = {}, opened = [], els = {}, calls = [];\n"
         "const document = { addEventListener: (t, f) => { if (t === 'keydown') keys.push(f); },\n"
         "  querySelector: () => null, getElementById: () => null,\n"
         "  querySelectorAll: () => [] }, SCREENS = {}, ACTIONS = {}, dialogs = [];\n"
@@ -2720,7 +2837,8 @@ def _board_run(replies: dict[str, Any], steps: str, tmp_path: Path) -> Any:
         "const S = { backend: 'yes', project: { file: 'p.yaml', real: true }, sub: 'gis01',\n"
         "  tab: {} };\n"
         "const App = { esc, S, ACTIONS, SCREENS, toast: (...a) => toasts.push(a), go: () => {},\n"
-        "  $: (q) => (q.startsWith('#overlay') ? null : { focus: () => focused.push(q) }),\n"
+        "  $: (q) => els[q]\n"
+        "    || (q.startsWith('#overlay') ? null : { focus: () => focused.push(q) }),\n"
         "  onDiskChange: () => {},\n"
         "  pointerDrag: () => {},\n"
         "  fixButtons: () => '', render: () => {}, route: () => ({ a: 'panels' }),\n"
@@ -2731,11 +2849,18 @@ def _board_run(replies: dict[str, Any], steps: str, tmp_path: Path) -> Any:
         "    `<label>${label}</label>${control}<p>${help || ''}</p>`,\n"
         '  input: (id) => `<input id="${id}">`, select: (id) => `<select id="${id}"></select>`,\n'
         "  dialog: (o) => dialogs.push(o),\n"
+        # plan N19, M188: the one part picker as picker.js gives it (picker.js has its own tests)
+        "  substationParts: () => Promise.resolve({ rule: 'x', parts: [], ordered: [] }),\n"
+        "  partField: (id, cfg) => { fields[id] = cfg;\n"
+        '    return `<button type="button" class="select partfield" id="${id}">picker</button>`;\n'
+        "  },\n"
+        "  openPartPicker: (id) => opened.push(id),\n"
         "  banner: (k, html, act) =>\n"
         "    `<div class=\"banner banner--${k}\">${html}${act || ''}</div>`,\n"
         "  pageHead: (t, lede, act) => `<h1>${t}</h1><p>${lede}</p>${act || ''}` };\n"
         f"const replies = {json.dumps(replies)};\n"
-        "const Bridge = { call: (m) => Promise.resolve(replies[m]) };\n"
+        "const Bridge = { call: (m, ...a) => { calls.push([m, ...a]);\n"
+        "  return Promise.resolve(replies[m]); } };\n"
         f"{(UI_DIR / 'drag.js').read_text(encoding='utf-8')}\n"  # the rack (plan N9)
         f"{(UI_DIR / 'screens-panels.js').read_text(encoding='utf-8')}\n"
         "const board = () => SCREENS.panels(), card = () => App.network.resultCard();\n"
@@ -2843,16 +2968,76 @@ def test_n11_37_l1_12_the_board_explains_hand_written_panels_once(tmp_path: Path
     assert "These panels are hand-written" not in html
 
 
-def test_n11_38_add_hand_written_panel_lists_parts_by_make_and_model(tmp_path: Path) -> None:
-    replies = _example_layout_replies(tmp_path)
-    html = _board_run(
-        replies, "ACTIONS['pv-add-panel'](); await 0; out(dialogs[0].body);", tmp_path
+def test_m188_add_hand_written_panel_picks_the_first_device_with_the_one_part_picker(
+    tmp_path: Path,
+) -> None:
+    """plan N19, M188: First device is the one part picker on the substation's parts (as
+    ordered on Parts first, then the library's, as the select listed them), empty; it waits
+    for its field, and the focus starts on the name, the dialog's first field."""
+    steps = (
+        "ACTIONS['pv-add-panel']();\n"
+        "const f = fields['ap-part'];\n"
+        "out([dialogs, f.label, f.load === App.substationParts, f.value, opened, focused,\n"
+        "  calls.map((c) => c[0])]);"
     )
-    assert '<option value="SEL-2488">SEL SEL-2488</option>' in html
-    # two parts with one make and model are told apart by their part id
-    assert '<option value="RST2228-L2">Siemens RST-2228 (RST2228-L2)</option>' in html
-    assert "SEL-2488 · " not in html
-    assert "Its tag prefix is made from it; you can change it later." in html
+    shown, label, ordered, value, opened, focused, calls = _board_run(
+        _example_layout_replies(tmp_path), steps, tmp_path
+    )
+
+    (dialog,) = shown
+    body = dialog["body"]
+    assert dialog["title"] == "Add a hand-written panel"
+    assert "<select" not in body.replace('<select id="ap-kind"></select>', "")
+    assert "optgroup" not in body
+    assert '<label>First device</label><button type="button" class="select partfield" ' in body
+    assert body.index('id="ap-name"') < body.index('id="ap-part"') < body.index('id="ap-err"')
+    assert "Add the others on the panel's Devices tab." in body
+    assert "Its tag prefix is made from it; you can change it later." in body
+    assert (label, ordered, value) == ("First device", True, "")
+    assert opened == []  # the picker waits for its field
+    assert focused == ["#ap-name"]
+    assert "panel_parts" not in calls  # the parts come with the picker
+
+
+def _m188_add(tmp_path: Path, part: str) -> Any:
+    """Add panel on a filled-in dialog whose First device holds ``part``."""
+    steps = (
+        "ACTIONS['pv-add-panel']();\n"
+        "const err = { innerHTML: '' }, at = (v) => ({ value: v, focus: () => {} });\n"
+        "Object.assign(els, { '#ap-name': at(' WS 2 '), '#ap-number': at('861-GIS01-WS-0002'),\n"
+        f"  '#ap-kind': at('console'), '#ap-err': err, '#ap-part': {{ value: {json.dumps(part)},\n"
+        "  focus: () => focused.push('#ap-part') } });\n"
+        "const go = { disabled: false };\n"
+        "ACTIONS['pv-add-panel-go'](go); await 0; await 0;\n"
+        "out([err.innerHTML, go.disabled, focused, calls.filter((c) => c[0] === 'add_panel'),\n"
+        "  toasts]);"
+    )
+    replies = _example_layout_replies(tmp_path) | {"add_panel": {"written": True, "id": "ws2"}}
+    return _board_run(replies, steps, tmp_path)
+
+
+def test_m188_add_panel_with_no_first_device_says_so_and_writes_nothing(
+    tmp_path: Path,
+) -> None:
+    said, disabled, focused, writes, _ = _m188_add(tmp_path, "")
+
+    assert said == '<svg data-icon="error"></svg><span>Pick a part from the library.</span>'
+    assert focused[-1] == "#ap-part"
+    assert (disabled, writes) == (False, [])
+
+
+def test_m188_add_panel_writes_the_picked_first_device_as_before(tmp_path: Path) -> None:
+    """What the dialog writes stays: ``add_panel`` with the name, number, kind and the
+    picked part's id, here a part as ordered on Parts (a row's derived part)."""
+    said, disabled, _, writes, toasts = _m188_add(tmp_path, "SEL-3555-GW+gw")
+
+    assert said == ""
+    assert writes == [
+        ["add_panel", "p.yaml", "gis01", {"name": "WS 2", "cabinet_number": "861-GIS01-WS-0002",
+            "kind": "console", "part_id": "SEL-3555-GW+gw"}]
+    ]  # fmt: skip
+    assert disabled is True
+    assert ["Added WS 2"] in toasts
 
 
 def test_n11_39_l1_9_a_selected_board_unit_shows_its_part_by_name_and_a_check(
@@ -4166,7 +4351,7 @@ def test_hand_written_panels_are_added_edited_and_deleted_in_the_editor() -> Non
     names the panel and offers Undo."""
     panels = (UI_DIR / "screens-panels.js").read_text(encoding="utf-8")
     assert 'data-action="pv-add-panel"' in panels
-    assert "Bridge.call('panel_parts'" in panels
+    assert "App.partField('ap-part'" in panels
     assert "Bridge.call('add_panel'" in panels
     editor = (UI_DIR / "screens-panel-editor.js").read_text(encoding="utf-8")
     assert "Bridge.call('set_panel_field', S.project.file, S.sub, hPanel" in editor
@@ -4698,9 +4883,11 @@ def test_n17_12_a_parts_row_menu_keeps_its_items_order_and_words(tmp_path: Path)
     assert 'aria-label="More for Fibre patch panel"' in menu
     assert re.sub(r"<svg.*?</svg>", "", menu[menu.index("<button") :]) == (
         '<button role="menuitem" id="pp-more-0-item-0" data-action="pp-move" data-i="0"'
-        ' data-d="-1" disabled>Move up</button>'
+        ' data-d="-1" aria-keyshortcuts="Alt+ArrowUp" disabled>Move up'
+        '<kbd class="kbd menu-key">Alt+↑</kbd></button>'  # the key that does the same (M190)
         '<button role="menuitem" id="pp-more-0-item-1" data-action="pp-move" data-i="0"'
-        ' data-d="1">Move down</button><hr>'
+        ' data-d="1" aria-keyshortcuts="Alt+ArrowDown">Move down'
+        '<kbd class="kbd menu-key">Alt+↓</kbd></button><hr>'
         '<button role="menuitem" id="pp-more-0-item-2" class="danger" data-action="pp-remove"'
         ' data-i="0">Remove</button>'
     )
@@ -4708,7 +4895,9 @@ def test_n17_12_a_parts_row_menu_keeps_its_items_order_and_words(tmp_path: Path)
     menu = _m157_menu(sized, "pp-more-1")
     assert "Remove" not in menu
     assert "<hr>" not in menu
-    assert 'data-d="1" disabled>Move down</button>' in _m157_menu(last, "pp-more-8")
+    assert 'data-d="1" aria-keyshortcuts="Alt+ArrowDown" disabled>Move down<kbd' in _m157_menu(
+        last, "pp-more-8"
+    )
     assert (  # a draft leaves the button on and its menu open (plan N10)
         'id="pp-more-8" data-action="row-menu" aria-haspopup="menu" aria-expanded="true"'
         ' aria-label="More for I/O rack">'
@@ -4854,6 +5043,41 @@ def test_n17_12_an_item_can_be_off_with_its_reason(tmp_path: Path) -> None:
         '<button role="menuitem" id="t-more-item-0" data-action="t-merge" disabled'
         ' title="Only one panel.">Merge<span class="muted small">Only one panel.</span></button>'
     ) in html
+
+
+def test_m190_a_row_menu_item_shows_the_key_that_does_the_same(tmp_path: Path) -> None:
+    """Plan Q178 (2) (a): an item with a key shows it at its right end and names it to assistive
+    technology; an item without one is drawn as before."""
+    steps = """
+    await visit('#/parts');
+    await open('t-more');
+    out(App.rowMenu('t-more', 'More for X', [
+      { text: 'Move up', action: 't-up', key: 'Alt+\\u2191' },
+      { text: 'Move down', action: 't-down', key: 'Alt+\\u2193', disabled: true },
+      { text: 'Remove', action: 't-remove' }]));
+    """
+    html = _m157_parts(tmp_path, steps)
+
+    assert (
+        '<button role="menuitem" id="t-more-item-0" data-action="t-up"'
+        ' aria-keyshortcuts="Alt+ArrowUp">Move up<kbd class="kbd menu-key">Alt+↑</kbd></button>'
+    ) in html
+    assert (
+        '<button role="menuitem" id="t-more-item-1" data-action="t-down"'
+        ' aria-keyshortcuts="Alt+ArrowDown" disabled>Move down'
+        '<kbd class="kbd menu-key">Alt+↓</kbd></button>'
+    ) in html
+    assert (
+        '<button role="menuitem" id="t-more-item-2" data-action="t-remove">Remove</button>' in html
+    )
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    assert ".menu .menu-key { margin-left: auto; }" in css
+
+
+def test_m190_the_parts_row_menu_names_the_keys_that_move_a_row() -> None:
+    parts = (UI_DIR / "screens-parts.js").read_text(encoding="utf-8")
+    assert "{ text: 'Move up', action: 'pp-move', key: 'Alt+↑'," in parts
+    assert "{ text: 'Move down', action: 'pp-move', key: 'Alt+↓'," in parts
 
 
 # -- M165: plan N10, Parts rows (editing.md "Parts rows: focus and unsaved changes";
@@ -9490,6 +9714,7 @@ def _m174_replies(tmp_path: Path, part: str) -> dict[str, Any]:
         "library_pending": api.library_pending(),
         "library_device": api.library_device(part),
         "library_alternatives": api.library_alternatives(part),
+        "library_part_usage": api.library_part_usage(),  # the In use banner's scan (M184)
     }
     replies: dict[str, Any] = {}
     for name, envelope in answers.items():
@@ -9503,7 +9728,8 @@ def test_m174_tab_out_of_a_changed_editor_field_lands_on_the_next_field(tmp_path
     task (its microtasks run) and only then moves the focus. The editor redraws after the move,
     so the redraw gives the focus to the field the Tab went to, three fields in a row."""
     part = "SEL-3555-RTAC"
-    scripts = ("screens-library.js", "screens-libcsv.js", "screens-libedit.js")
+    # picker.js holds App.partField, which Successor on Identity draws (M184)
+    scripts = ("picker.js", "screens-library.js", "screens-libcsv.js", "screens-libedit.js")
     steps = f"""
       await visit('#/library/device/{part}');
       const shown = main().includes('id="de-make"') && main().includes('id="de-model"');
@@ -9567,3 +9793,29 @@ def test_m186_loose_material_redraws_through_the_shells_delayed_redraw() -> None
     loose = (UI_DIR / "screens-loose.js").read_text(encoding="utf-8")
     assert "if (r || t.id === 'lm-host') App.renderSoon();" in loose
     assert "queueMicrotask(App.render)" not in loose
+
+
+def test_m187_loose_material_adds_a_library_part_with_the_one_part_picker() -> None:
+    """Plan N19, the last place of the lead's: Add from library… is the part picker, open with
+    the dialog, over every library part and the parts as ordered on Parts (the older list had
+    both: it read the substation's resolved library). Its own search box and radio list are
+    gone, with the data-quality key only they read; an empty field is refused in the words the
+    panel editor uses."""
+    loose = (UI_DIR / "screens-loose.js").read_text(encoding="utf-8")
+    assert (
+        "App.partField('lm-part', { label: 'Library part', value: '', "
+        "load: App.substationParts," in loose
+    )
+    assert "App.openPartPicker('lm-part');" in loose
+    add = loose[loose.index("ACTIONS['lm-add-lib-do'] = ") :]
+    add = add[: add.index("ACTIONS['lm-add-free'] = ")]
+    assert "const id = $('#lm-part').value" in add
+    assert "banner('bad', 'Pick a part from the library.')" in add
+    assert "$('#lm-part').focus();" in add
+    for gone in ('id="lm-q"', "pickRows", 'name="lm-part"', "data_quality", "pick-list"):
+        assert gone not in loose, gone
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    for rule in (".pick-row", ".pick-list", ".lm-none"):
+        assert rule not in css, rule
+    page = (UI_DIR.parent / "loose.py").read_text(encoding="utf-8")
+    assert "data_quality" not in page

@@ -305,7 +305,8 @@
      on the first item that is on; ↑ ↓ move (and wrap), Home and End jump, Enter or Space act (the items are buttons),
      Esc closes and gives the focus back to the button. A click elsewhere, a scroll of the page or leaving the screen
      closes it. Each listener returns at once while no menu is open, so it never acts on another screen.
-     items: { text, action, data, icon, danger, disabled: true or the reason } or '-' for a rule; off: why the button is off. */
+     items: { text, action, data, icon, danger, disabled: true or the reason, key: 'Alt+↑' (the key that does the same,
+     shown at the item's end) } or '-' for a rule; off: why the button is off. */
   const RM = { open: null, at: '' };  // the open menu's button id; where the page was scrolled once it was in view
   const rmScroll = () => `${$('#main').scrollTop} ${window.scrollY}`;
   function rowMenu(id, label, items, off) {
@@ -314,7 +315,8 @@
       if (it === '-') return '<hr>';
       const why = typeof it.disabled === 'string' ? it.disabled : '';
       const data = Object.entries(it.data || {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
-      return `<button role="menuitem" id="${esc(id)}-item-${n++}"${it.danger ? ' class="danger"' : ''} data-action="${it.action}"${data}${it.disabled ? ` disabled${why ? ` title="${esc(why)}"` : ''}` : ''}>${it.icon ? icon(it.icon) : ''}${esc(it.text)}${why ? `<span class="muted small">${esc(why)}</span>` : ''}</button>`;
+      const keys = it.key ? ` aria-keyshortcuts="${esc(it.key.replace('↑', 'ArrowUp').replace('↓', 'ArrowDown'))}"` : '';  // plan Q178 (2): the key that does the same
+      return `<button role="menuitem" id="${esc(id)}-item-${n++}"${it.danger ? ' class="danger"' : ''} data-action="${it.action}"${data}${keys}${it.disabled ? ` disabled${why ? ` title="${esc(why)}"` : ''}` : ''}>${it.icon ? icon(it.icon) : ''}${esc(it.text)}${why ? `<span class="muted small">${esc(why)}</span>` : ''}${it.key ? `<kbd class="kbd menu-key">${esc(it.key)}</kbd>` : ''}</button>`;
     };
     if (off && RM.open === id) RM.open = null;  // a button that is off has no menu open
     const open = RM.open === id;

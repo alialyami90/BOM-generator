@@ -122,24 +122,25 @@
 
   /* Add hand-written panel…: a cabinet the layout doesn't make, such as a WS console. It is listed
      after the generated panels and opens on Devices. A panel lists at least one device, so the
-     dialog asks for the first. */
+     dialog asks for the first. Plan N19 (M188): with the one part picker on the substation's parts, the parts as
+     ordered on Parts first; it waits for its field, as the name comes first. */
   ACTIONS['pv-add-panel'] = () => {
-    Bridge.call('panel_parts', S.project.file, S.sub).then((parts) => {
-      const cats = [...new Set(parts.map((x) => x.category))], twice = parts.filter((x, i) => parts.some((y, j) => j !== i && y.label === x.label));
-      dialog({ title: 'Add a hand-written panel', body: `<div class="stack">
-        ${App.field('Name', App.input('ap-name', '', { placeholder: 'For example WS Console' }), 'Its tag prefix is made from it; you can change it later.')}
-        ${App.field('Cabinet number', App.input('ap-number', '', { mono: true }))}
-        ${App.field('Kind', App.select('ap-kind', [['console', 'Console'], ['network', 'Network cabinet']], 'console'))}
-        ${App.field('First device', `<select class="select" id="ap-part">${cats.map((c) => `<optgroup label="${esc(c)}">${parts.filter((x) => x.category === c).map((x) => `<option value="${esc(x.part_id)}">${esc(x.label)}${twice.includes(x) ? ` (${esc(x.part_id)})` : ''}</option>`).join('')}</optgroup>`).join('')}</select>`, 'Add the others on the panel\'s Devices tab.')}
-        <div id="ap-err" class="err small" role="alert"></div></div>`,
-        actions: '<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="pv-add-panel-go">Add panel</button>' });
-      $('#ap-name').focus();
-    }).catch((e) => toast(e.message, 'error'));
+    const part = App.partField('ap-part', { label: 'First device', value: '', load: App.substationParts,
+      onPick: () => { const e = $('#ap-err'); if (e) e.innerHTML = ''; } });
+    dialog({ title: 'Add a hand-written panel', body: `<div class="stack">
+      ${App.field('Name', App.input('ap-name', '', { placeholder: 'For example WS Console' }), 'Its tag prefix is made from it; you can change it later.')}
+      ${App.field('Cabinet number', App.input('ap-number', '', { mono: true }))}
+      ${App.field('Kind', App.select('ap-kind', [['console', 'Console'], ['network', 'Network cabinet']], 'console'))}
+      ${App.field('First device', part, 'Add the others on the panel\'s Devices tab.')}
+      <div id="ap-err" class="err small" role="alert"></div></div>`,
+      actions: '<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="pv-add-panel-go">Add panel</button>' });
+    $('#ap-name').focus();
   };
   ACTIONS['pv-add-panel-go'] = (el) => {
     const v = (id) => $('#' + id).value.trim(), say = (m) => { $('#ap-err').innerHTML = `${icon('error')}<span>${esc(m)}</span>`; };
     if (!v('ap-name')) { say('Enter a name.'); $('#ap-name').focus(); return; }
     if (!v('ap-number')) { say('Enter the cabinet number.'); $('#ap-number').focus(); return; }
+    if (!v('ap-part')) { say('Pick a part from the library.'); $('#ap-part').focus(); return; }
     el.disabled = true;
     const name = v('ap-name');
     Bridge.call('add_panel', S.project.file, S.sub, { name, cabinet_number: v('ap-number'), kind: v('ap-kind'), part_id: v('ap-part') }).then((r) => {
