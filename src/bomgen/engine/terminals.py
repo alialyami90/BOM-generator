@@ -161,13 +161,20 @@ def strip_table(
         )
 
     codes = {strip.code for strip in strips}
-    for name, given in (
-        ("terminal_overrides", options.terminal_overrides),
-        ("terminal_block_overrides", options.terminal_block_overrides),
+    for label, given in (  # each field's label on the Terminals tab
+        ("Quantity", options.terminal_overrides),
+        ("Block type", options.terminal_block_overrides),
     ):
         unknown = sorted(set(given) - codes)
         if unknown:
-            raise EngineError(f"{panel.id}: {name} name no strip of this panel: {unknown}")
+            one = len(unknown) == 1
+            raise EngineError(
+                f"{panel.cabinet_name}: the Terminals tab sets a {label} for "
+                f"{'strip' if one else 'strips'} {', '.join(unknown)}, which this panel does "
+                f"not have. Give the panel {'that strip' if one else 'those strips'} again, "
+                f"then clear {'its' if one else 'their'} {label} under "
+                f"Panels \u203a {panel.cabinet_name} \u203a Terminals."
+            )
     return [
         _row(
             strip,
@@ -320,7 +327,11 @@ def _describe(rule: TerminalRule, code: str, values: dict[str, object]) -> str:
 def _line(panel: Panel, library: Library, strip: StripRow) -> BomLine:
     block = library.catalogues.terminal_blocks.get(strip.model)
     if block is None:
-        raise EngineError(f"terminal block {strip.model} is not in the library catalogue")
+        raise EngineError(
+            f"{panel.cabinet_name}: strip {strip.code} takes terminal block {strip.model}, "
+            "which is not in the library's terminal blocks. Add it under "
+            "Library \u203a Catalogues \u203a Terminal blocks."
+        )
     return BomLine(
         group=Group.G,
         tag=f"{panel.tag_prefix}-{strip.code}",

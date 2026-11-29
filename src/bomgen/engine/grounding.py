@@ -15,7 +15,11 @@ def grounding(panel: Panel, library: Library) -> list[BomItem]:
     for key in panel.options.grounding_busbars:
         busbar = busbars.get(key)
         if busbar is None:
-            raise EngineError(f"{panel.id}: busbar '{key}' is not in the library catalogue")
+            raise EngineError(  # as the loader says it (io/references.unknown_busbar)
+                f'{panel.cabinet_name}: "{key}" is not one of the library\'s busbars. Choose the '
+                f"grounding busbars from the list under Panels \u203a {panel.cabinet_name} \u203a "
+                "Options."
+            )
         items.append(
             BomItem(BomLine(group=Group.H, tag=busbar.tag, description=busbar.description, qty=1))
         )

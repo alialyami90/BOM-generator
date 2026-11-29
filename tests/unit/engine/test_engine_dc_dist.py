@@ -14,6 +14,7 @@ from bomgen.engine.dc_dist import (
 )
 from bomgen.engine.errors import EngineError
 from bomgen.engine.items import flatten
+from bomgen.engine.mcb import rating_at_least
 from bomgen.engine.units import expand_devices
 from bomgen.models.bom import Group
 from bomgen.models.calc import BranchSizing
@@ -248,7 +249,7 @@ def test_main_mcb_override_wins() -> None:
 
 def test_a_rating_the_set_lacks_stops_the_engine_with_its_breaker_named() -> None:
     # the backstop behind the loader's check (plan M106): an EngineError, never a ValueError
-    message = r"PSA1-Q1: 7 A is not in the Acti9 2P MCB set; it has 1, 2, 6, 10 and 16 A"
+    message = r"PSA1-Q1: 7 A is not in the Schneider Acti9 2P MCB set; it has 1, 2, 6, 10 and 16"
     with pytest.raises(EngineError, match=message):
         build([{"part_id": "L2"}], options={"main_mcb_override_a": 7})
 
@@ -290,7 +291,7 @@ def test_design_current_is_the_cabinets_own_dc_loads() -> None:
 
 
 def test_single_fed_load_without_change_over_is_an_error() -> None:
-    with pytest.raises(EngineError, match="change-over"):
+    with pytest.raises(EngineError, match="single-fed loads need them"):
         build([{"part_id": "MON"}], change_over=False)
 
 
@@ -414,3 +415,34 @@ def test_alarm_toggle_adds_aux_contact_and_hwio() -> None:
     assert table(off)[-1] == (None, "DC Auxiliary Contacts (For MCB Q1, Q2)", 2, 2)
     on = build([{"part_id": "L2", "alarm_on_branch_mcb": True}])
     assert table(on)[-1] == (None, "DC Auxiliary Contacts (For MCB Q1, Q2, Q1.1, Q2.1)", 4, 2)
+
+
+# -- M172: the engine's stops in the engineer's words (ADR 0045 rule 1) --
+
+
+def test_m172_single_fed_loads_with_no_diodes_name_the_loads_and_the_option() -> None:
+    with pytest.raises(EngineError) as caught:
+        build([{"part_id": "MON"}], options={"change_over_diodes": False})
+    assert str(caught.value) == (
+        "PSA Cabinet - 001: Change-over diodes is set to No, but these single-fed loads need "
+        "them: Monitor Acme MON (PSA1-MONITOR). Set Change-over diodes to Automatic under "
+        "Panels \u203a PSA Cabinet - 001 \u203a Options."
+    )
+
+
+def test_m172_a_current_above_the_largest_mcb_names_the_set_and_where_to_add_one() -> None:
+    with pytest.raises(EngineError) as caught:
+        rating_at_least(library().catalogues.dc_mcb, 17.3)
+    assert str(caught.value) == (
+        "The Schneider Acti9 2P MCB set has no rating of at least 17.30 A; its largest is "
+        "16 A. Add a larger rating under Library \u203a Catalogues \u203a MCBs."
+    )
+
+
+def test_m172_a_rating_the_set_lacks_names_the_breaker_the_set_and_its_ratings() -> None:
+    with pytest.raises(EngineError) as caught:
+        build([{"part_id": "L2"}], options={"main_mcb_override_a": 7})
+    assert str(caught.value) == (
+        "PSA1-Q1: 7 A is not in the Schneider Acti9 2P MCB set; it has 1, 2, 6, 10 and 16 A. "
+        "Set one of these ratings."
+    )

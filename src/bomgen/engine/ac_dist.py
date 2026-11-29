@@ -8,6 +8,7 @@ from bomgen.engine.dc_dist import branch_sizing, unit_current
 from bomgen.engine.errors import EngineError
 from bomgen.engine.housekeeping import kit_counts, kit_role, socket_part
 from bomgen.engine.items import BomItem
+from bomgen.engine.layout import make_model
 from bomgen.engine.mcb import (
     alarms_wired,
     aux_contact_line,
@@ -17,6 +18,7 @@ from bomgen.engine.mcb import (
 )
 from bomgen.engine.tags import short_tag
 from bomgen.engine.units import DeviceRow, lookup
+from bomgen.io.references import BRANCH_LABELS
 from bomgen.models.bom import Group
 from bomgen.models.calc import BranchMcb, HousekeepingBranch
 from bomgen.models.library import DeviceType, FanRef, Library, McbCatalogue, SupplyType
@@ -183,8 +185,11 @@ def _housekeeping_rating(
             return sized, f"{sized} A: carries {running:.2f} A running, from the part's watts"
         return fixed, f"{fixed} A: the spec's {key} rating; the parts draw {running:.2f} A"
     if fixed is None:
+        names = ", ".join(make_model(d) for d, _q in parts)
         raise EngineError(
-            f"{panel.id}: the {key} part gives no AC watts; set its unit_power_w or the "
-            f"panel's housekeeping branch_ratings.{key}"
+            f"{panel.cabinet_name}: the {key} part, {names}, gives no rated power on an AC "
+            "supply, so its breaker cannot be sized. Set its Rated power in the Library, or "
+            f"type the {BRANCH_LABELS[key]} under Panels \u203a {panel.cabinet_name} \u203a "
+            "Options."
         )
     return fixed, f"{fixed} A: the spec's {key} rating"

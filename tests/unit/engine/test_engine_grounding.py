@@ -34,3 +34,12 @@ def test_panel_chooses_its_busbars() -> None:
 def test_unknown_busbar_is_an_error() -> None:
     with pytest.raises(EngineError, match="earth_bar"):
         lines(grounding_busbars=["earth_bar"])
+
+
+def test_m172_an_unknown_busbar_names_the_cabinet_and_says_choose_from_the_list() -> None:
+    with pytest.raises(EngineError) as caught:
+        lines(grounding_busbars=["earth_bar"])
+    assert str(caught.value) == (
+        'PSA Cabinet - 001: "earth_bar" is not one of the library\'s busbars. Choose the '
+        "grounding busbars from the list under Panels \u203a PSA Cabinet - 001 \u203a Options."
+    )

@@ -3,9 +3,11 @@ Breaker part numbers; Data model and generation order, step 6)."""
 
 from typing import Any
 
+import pytest
 from engine_factories import device, library, panel, powered
 
 from bomgen.engine.ac_dist import AcCircuits, ac_distribution
+from bomgen.engine.errors import EngineError
 from bomgen.engine.items import flatten
 from bomgen.engine.units import expand_devices
 from bomgen.models.bom import Group
@@ -288,3 +290,27 @@ def test_branch_ratings_option_wins_and_keeps_the_rule() -> None:
     assert branches[1] == ("PSA1-C2", "Fan-1 and TH-1", 6, 2)
     rows = build(housekeeping={"branch_ratings": {"fan": 6}})
     assert rows[2][1] == "6A, 2P MCB For Fan-1 and TH-1"
+
+
+# -- M172: the engine's stops in the engineer's words (ADR 0045 rule 1) --
+
+
+def test_m172_a_heater_with_no_ac_watts_names_its_cabinet_part_and_both_fixes() -> None:
+    lib = library(SWITCH, device("HEATER"), heater={"part_id": "HEATER"})
+    with pytest.raises(EngineError) as caught:
+        kit_branches(lib, housekeeping={"heater": True})
+    assert str(caught.value) == (
+        "PSA Cabinet - 001: the heater part, Acme HEATER, gives no rated power on an AC "
+        "supply, so its breaker cannot be sized. Set its Rated power in the Library, or type "
+        "the Heater breaker rating under Panels \u203a PSA Cabinet - 001 \u203a Options."
+    )
+
+
+def test_m172_no_mcb_above_the_socket_names_the_set_and_where_to_add_one() -> None:
+    lib = library(SWITCH, socket={"part_id": "SOCKET", "rating_a": 16})
+    with pytest.raises(EngineError) as caught:
+        ac(panel([{"part_id": "SW"}], options={"aux_socket_a": 16}), lib, Ventilation.FORCED)
+    assert str(caught.value) == (
+        "The Schneider Acti9 2P MCB set has no rating above 16 A; its largest is 16 A. "
+        "Add a larger rating under Library \u203a Catalogues \u203a MCBs."
+    )

@@ -139,9 +139,17 @@ def dc_distribution(
     change_over: bool,
 ) -> DcCircuits:
     """Q1 + Q1.n + spares, Q2 + Q2.n + spares, QCOD circuits, aux contacts."""
-    if fed and not change_over:
-        names = ", ".join(load.name for load in fed)
-        raise EngineError(f"{panel.id}: single-fed loads ({names}) need change-over diodes")
+    if fed and not change_over:  # on Automatic they get diodes, so the option is No
+        names = ", ".join(  # each as its QCOD row names it, then its part and tag
+            f"{load.name} {make_model(load.device)}"
+            + (f" ({load.unit_tag})" if load.unit_tag else "")
+            for load in fed
+        )
+        raise EngineError(
+            f"{panel.cabinet_name}: Change-over diodes is set to No, but these single-fed loads "
+            f"need them: {names}. Set Change-over diodes to Automatic under "
+            f"Panels \u203a {panel.cabinet_name} \u203a Options."
+        )
     branches: list[_Branch] = []
     current = 0.0
     for row in rows:
