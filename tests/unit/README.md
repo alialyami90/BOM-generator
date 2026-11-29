@@ -85,6 +85,7 @@ A milestone with several modules may group them in a subfolder,
 | `app/test_app_library_csv.py` | M16 | the app's library export and CSV import: one folder per export, the review of changed and bad rows, accepted rows reaching the pending set |
 | `app/test_app_project_fields.py` | M17c | the Project page's fields: client, shared defaults, refused values, the logo copy, catalogue brand choices |
 | `app/test_app_substation_fields.py` | M17c | a substation's Network inputs and equipment rows: writes, emptied spares, refused values, added and removed rows with Undo, brand choices |
+| `app/test_app_next_revision.py` | M170 | Start the next revision on Build: each document's rev now and next, one write of the new revs and date, Build as issued again, the Revision History after two issues, Undo, and the refusals (`already_issued`, `bad_revision`, `bad_date`, `register_changed`, `has_errors`) |
 | `app/test_app_register.py` | M17c | the document register: what uses each document, assumed dates and Confirm, Add with a free key, Remove and a refused remove, dates written as dates |
 | `app/test_app_lifecycle_api.py` | M17d | create, rename and delete projects and substations in the app: ids from names, copies, backups before a delete, the first core switches |
 | `test_loose_edit.py` | M18 | loose-material writers: library and free-text items, move, remove, host panel, per-field checks (ADR 0022) |

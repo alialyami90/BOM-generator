@@ -9,6 +9,7 @@ them, first by description, then in order.
 
 import hashlib
 import json
+import re
 import zipfile
 from collections import defaultdict
 from collections.abc import Callable, Iterator, Sequence
@@ -125,6 +126,19 @@ def record_warning(loaded: LoadedSubstation) -> str | None:
         f"Rev {record.rev}'s recorded file {record.file.as_posix()} {reason}; "
         "choose the previous issue to compare with."
     )
+
+
+def next_rev(rev: str) -> str | None:
+    """The revision after ``rev`` in its own form (plan M170): a number keeps its width
+    ("02" to "03"), letters before it stay ("P1" to "P2"), and one letter goes to the next
+    ("A" to "B"). None for any other form, or "Z": the engineer types the next one."""
+    match = re.fullmatch(r"([A-Za-z]*)([0-9]+)", rev)
+    if match:
+        head, number = match.groups()
+        return f"{head}{int(number) + 1:0{len(number)}d}"
+    if re.fullmatch(r"[A-Ya-y]", rev):
+        return chr(ord(rev) + 1)
+    return None
 
 
 def read_previous_issue(path: Path) -> PreviousIssue:

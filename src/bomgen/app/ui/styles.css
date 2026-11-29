@@ -219,6 +219,9 @@ a.bar-btn { text-decoration: none; }
 .input.vf-previous { width: 320px; }
 .kv.vf-kv { margin-top: var(--space-4); grid-template-columns: 120px 1fr; }
 .table-wrap.vf-changes { max-height: 220px; }
+/* M170: Start the next revision; a document number never wraps, a revision needs a short field */
+.table.vf-next-rev .mono { white-space: nowrap; }
+.table.vf-next-rev .input { width: 72px; }
 .stack.vf-sheets { gap: 4px; max-height: 220px; overflow: auto; }
 .vf-block { display: block; }
 .select.wp-grp { width: 260px; }
