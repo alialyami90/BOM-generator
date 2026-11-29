@@ -2832,19 +2832,16 @@ _N16_LEFT, _N16_RIGHT = "\N{LEFTWARDS ARROW}", "\N{RIGHTWARDS ARROW}"
 # (Q186 (1) (a)): the line is the racks' block of the Keys and words dialog, row by row
 _N16_RACK_KEYS = (
     '<p class="board-keys" id="{}">Keys: '
-    f"{_N16_KBD('Tab')} and {_N16_KBD('Shift+Tab')} to visit the units, panel by panel, left "
-    f"to right. {_N16_KBD('Enter')} or {_N16_KBD('Space')} to select the unit, or clear the "
-    "selection. The bar above the racks names it. "
-    f"{_N16_KBD('Alt+' + _N16_UP)} or {_N16_KBD('Alt+' + _N16_DOWN)} to move it up or down one "
-    "place in its panel, and pin it. "
-    f"{_N16_KBD('Alt+' + _N16_LEFT)} or {_N16_KBD('Alt+' + _N16_RIGHT)} to move it to the panel "
-    "before or after, and pin it. A pair moves to the pair before or after. "
-    f"{_N16_KBD('P')} to pin it where it is. {_N16_KBD('U')} to unpin it: the layout places it "
-    f"again. {_N16_KBD('O')} to open its row on Parts. {_N16_KBD('Delete')} to delete it from "
-    "the BOM (a pair goes together). A message tells you and offers Undo. "
-    f"{_N16_KBD('Ctrl+Z')} to undo the last pin, unpin, move or delete. One history for both "
-    f"screens. {_N16_KBD('Esc')} to cancel a drag. Otherwise clear the selection.</p>"
-)
+    f"{_N16_KBD('Tab')} and {_N16_KBD('Shift+Tab')} visit the units. "
+    f"{_N16_KBD('Enter')} or {_N16_KBD('Space')} selects a unit or clears the selection. "
+    f"{_N16_KBD('Alt+' + _N16_UP)} or {_N16_KBD('Alt+' + _N16_DOWN)} moves it up or down one "
+    "place and pins it. "
+    f"{_N16_KBD('Alt+' + _N16_LEFT)} or {_N16_KBD('Alt+' + _N16_RIGHT)} moves it to the panel "
+    "or pair before or after and pins it. "
+    f"{_N16_KBD('P')} pins it where it is. {_N16_KBD('U')} unpins it. {_N16_KBD('O')} opens its "
+    f"row on Parts. {_N16_KBD('Delete')} deletes it from the BOM. {_N16_KBD('Ctrl+Z')} undoes. "
+    f"{_N16_KBD('Esc')} cancels a drag or clears the selection.</p>"
+)  # M177 review: each row's short `line`; the dialog keeps the full `does`
 _N16_BOARD_KEYS = _N16_RACK_KEYS.format("pv-keys")
 _N16_LAYOUT_KEYS = _N16_RACK_KEYS.format("dp-keys")
 
@@ -3296,7 +3293,14 @@ def test_m177_the_keys_line_is_built_from_the_registered_block_so_a_key_is_writt
     line = rack[rack.index("const keysLine") :]
     line = line[: line.index("\n")]
     assert "KEYS.rows.map(" in line
+    assert "r.line" in line  # the row's short form; the dialog shows its `does`
     assert "kbd('" not in line  # no key of its own
+    block = rack[
+        rack.index("const KEYS = {") : rack.index("if (App.registerKeys) App.registerKeys")
+    ]
+    rows = re.findall(r"\{ keys: \[[^\]]*\][^\n]*", block)
+    assert len(rows) == 10
+    assert all("line: '" in r and "does: '" in r for r in rows)
 
 
 def test_m177_the_drag_line_reads_as_the_design_has_it(tmp_path: Path) -> None:
@@ -3313,6 +3317,8 @@ def test_m177_the_drag_line_reads_as_the_design_has_it(tmp_path: Path) -> None:
         " w.fits(App.rack.moveOf(l1, 1, { top_u: App.rack.landed([24, 26]) }, false)),"
         " w.fits(App.rack.moveOf(hwio, 1, { position: 2 }, false)),"
         " w.cannot('panel 1 needs 34 U, only 32 U may be used'),"
+        " w.cannot('A side A unit goes in an odd panel.'),"
+        " w.cannot('PSA Cabinet - 002 cannot take L1 switch (2 of 3)'),"
         " [App.rack.landed([32, 32]), App.rack.landed([]), App.rack.landed([5, null])]]);"
     )
     assert _board_run(_m164_board(tmp_path), steps, tmp_path) == [
@@ -3325,6 +3331,8 @@ def test_m177_the_drag_line_reads_as_the_design_has_it(tmp_path: Path) -> None:
         "Drop to pin L1 switch (2 of 3, pair) to panels 1 and 2, U 24 and 26.",  # each side
         "Drop to pin I/O rack to panel 1, position 2.",  # no U from the engine
         "Cannot drop here: Panel 1 needs 34 U, only 32 U may be used.",
+        "Cannot drop here: a side A unit goes in an odd panel.",  # lower case after the colon
+        "Cannot drop here: PSA Cabinet - 002 cannot take L1 switch (2 of 3).",  # a name keeps it
         ["32", None, None],
     ]
 
