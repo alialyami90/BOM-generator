@@ -95,10 +95,10 @@
   /* ---------- overlay: dialog, toast ---------- */
   let lastFocus = null;
   const BEHIND = '#bar, .shell, #status';  // the page behind a dialog is inert while it is open (plan G4)
-  function dialog({ title, body, actions }) {
+  function dialog({ title, body, actions, cls = '' }) {  // cls: a variant, such as dialog--ref
     lastFocus = document.activeElement;
     const ov = $('#overlay');
-    ov.innerHTML = `<div class="scrim" data-action="scrim"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title"><h2 id="dlg-title">${title}</h2><div class="body">${body}</div><div class="foot">${actions}</div></div></div>`;
+    ov.innerHTML = `<div class="scrim" data-action="scrim"><div class="dialog${cls ? ` ${cls}` : ''}" role="dialog" aria-modal="true" aria-labelledby="dlg-title"><h2 id="dlg-title">${title}</h2><div class="body">${body}</div><div class="foot">${actions}</div></div></div>`;
     $$(BEHIND).forEach((el) => { el.inert = true; });
     // a dialog with a field opens with the caret in it; one without keeps its first button, which is Cancel on a delete (plan G4)
     const first = $('.dialog .body input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([disabled]), .dialog .body textarea:not([disabled])', ov) || $('.dialog .btn--primary, .dialog .btn', ov);
@@ -150,6 +150,7 @@
       <div class="bar-spacer"></div>
       <a class="bar-btn" href="#/library" aria-label="Device library ${S.backend !== 'yes' ? 'unknown' : S.firstRun ? 'not installed' : noActive() ? 'needs attention' : esc(lib().name + ' ' + lib().version)}">
         <span class="dot ${S.backend !== 'yes' || S.firstRun || noActive() ? 'dot--bad' : 'dot--ok'}" aria-hidden="true"></span>${S.backend !== 'yes' ? 'Library unknown' : S.firstRun ? 'No library installed' : noActive() ? 'No active library' : `${esc(lib().name)} ${esc(lib().version)}`}</a>
+      ${ACTIONS.help ? `<button class="bar-btn bar-btn--icon" data-action="help" aria-label="Keys and words" title="Keys and words" aria-keyshortcuts="?">${icon('help')}</button>` : ''}
       <button class="bar-btn bar-btn--icon" data-action="theme" aria-label="Theme: ${THEMES[S.theme]}. Change theme" title="Theme: ${THEMES[S.theme]}">${icon(shownTheme() === 'dark' ? 'moon' : 'sun')}</button>`;
   }
   /* tip: the tail's tooltip; name: what the item's accessible name adds after its label (plan G9) */

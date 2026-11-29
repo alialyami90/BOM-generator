@@ -1784,9 +1784,34 @@ banner and its button's name, done (#524, Q172). **M161** the toasts' lane and t
 (L1.13, L1.15 to L1.17), done (#523). L11's PDF fix, done (#525). **With these the polish
 list (`docs/ui/polish-v07.md`) is done but for the engine's own check messages, which the
 golden check report pins.** **M162** is those messages: the engine's check messages in the
-engineer's words and a `subject_name` for the screens, draft #534 with ADR 0045 Proposed,
-which waits for Ali (Q175). No golden value moves in it: the keys stay and the names are
-added beside them.
+engineer's words and a `subject_name` for the screens, done (#534): Ali accepted ADR 0045 on
+2026-11-29 (Q175). No golden value moves in it: the keys stay and the names are added beside
+them.
+
+**Ali's answers of 2026-11-29, second round, and the milestones they start.** "Build all as
+designed" for the seven designed screens, so the recommended answers of Q135, Q153 and Q157
+stand; decision D2 (a), "Build a draft" stays the main button, with *Start the next revision*
+added; decision D12 (a), a spares rule per catalogue family, with an ADR for his acceptance.
+
+- **M163** (N8) the new-substation setup asks for the design basis; filled-in values are marked
+  Assumed. *`setup-design-basis`; the design is M126; ADR 0046 if the stored mark needs one.*
+- **M164** (N9) one rack component and one key map for the Panels board and Panel layout.
+  *`panel-layout`; the design is M127; no side bar on a selected unit (Q171).*
+- **M165** (N10) Parts: the details strip only for the focused row; structural actions with an
+  unsaved draft. *`parts-network`; the design is M125.*
+- **M166** (N2) the Library list's search, filters and sortable columns. *`library-parts`; the
+  design is M140.*
+- **M167** (N12) seven more fields in the device editor. *`library-parts`, after M166.*
+- **M168** (N19) the Library detail pane's figures and sources, where used, and one part picker
+  on every screen. *`library-parts`, then `parts-network`; the design is M135.*
+- **M169** the keys and words dialog (the rest of N16). *Lead; the design is M140.*
+- **M170** (N15) *Start the next revision*. *`issue-outputs`; no design, one button and one
+  dialog from the existing components, recorded by `ui-design` afterwards.*
+- **M171** (N20) spares for breakers and terminals by a rule per catalogue family (ADR 0047,
+  Proposed, for Ali), and the fibre-core check against the patch panel. *Lead,
+  `issue-outputs`.*
+- **M172** the engine's stops in the engineer's words, under ADR 0045's rule (Q161 (3) (a)).
+  *Lead; about twenty sentences.*
 
 ### M101–M105 — Library expansion (audit of 2026-11-27)
 
@@ -2667,7 +2692,8 @@ needed one line in another area's file (a check's label in `screens-verify.js`, 
 (recommended; `CLAUDE.md` "Dispatched agents" says to stop and report, which the lead then
 answers). (b) The owner's agent adds it in its own pass.
 
-**Q135 — The designs of N8, N9 and N10** (M125 to M127, #470). *Open; nothing is built.* Ali looks
+**Q135 — The designs of N8, N9 and N10** (M125 to M127, #470). *Answered by Ali, 2026-11-29:
+build all as designed, so (a) for each; in work as M163 to M165.* Ali looks
 at the prototype first. Each has a recommended answer in `docs/ui`: (1) N8, the enclosure and the
 three documents of today's dialog: (a) out of the dialog, prefilled and marked Assumed
 (recommended); (b) a third step; (c) keep them on step 1. (2) N8, assumed values and readiness:
@@ -2818,8 +2844,8 @@ a generated board or layout (recommended); (b) shown only while a unit has the f
 selected. (3) Delete acts on the selected unit, not the focused one: (a) keep it until the
 designed key map is built (recommended, Q135); (b) change it now.
 
-**Q153 — The Library detail design** (M135, #494, proposed). *Open; waits for Ali's look at the
-prototype.* (1) Where used is (a) a section of the Overview, as four tabs do not fit the pane
+**Q153 — The Library detail design** (M135, #494). *Answered by Ali, 2026-11-29: build as
+designed, so (a) for each; M168.* (1) Where used is (a) a section of the Overview, as four tabs do not fit the pane
 (recommended); (b) a fourth tab in a wider pane. (2) The part picker shows (a) problems and
 caveats only, nothing for a confirmed record (recommended); (b) the data-quality badge on every
 row. (3) "Show N parts not offered for this row", each with its reason, (a) replaces *Search all
@@ -2854,7 +2880,8 @@ below the app, so Checks, the command line and both screens read alike (recommen
 (3) The board draws no waist mark, as its data carries no waist height: (a) a later milestone adds
 it (recommended); (b) the board stays without one.
 
-**Q157 — The designs of M140** (#502, proposed). *Open; waits for Ali's look at the prototype.*
+**Q157 — The designs of M140** (#502). *Answered by Ali, 2026-11-29: build as designed, so the
+recommendation of each; M166, M167 and M169.*
 The ten questions are in `docs/ui/screens.md` as M140-1 to 10, each with a recommendation: where
 the Library list's filters sit (a popover with chips); the detail pane below 944 px (its own view
 with Back); the default order (the library's own); the description in the search (yes, in the
@@ -3011,8 +3038,8 @@ line's last line counts items ("1 skipped"), as ADR 0044's golden line has it (r
 built). (b) Every count is of items: the app reads "1 skipped" beside a row that says three. (c)
 The command line counts checks too, which moves the golden line to "3 skipped".
 
-**Q175 — The check messages in words** (M162, draft #534, ADR 0045 Proposed). *Open; waits for
-Ali.* (1) The ADR and its table of messages: (a) accept as drafted (recommended); (b) change
+**Q175 — The check messages in words** (M162, #534, ADR 0045). *Answered by Ali, 2026-11-29:
+(1) (a), accepted and merged; (2) and (3) stay as drafted; (4) (a) is planned as M172.* (1) The ADR and its table of messages: (a) accept as drafted (recommended); (b) change
 sentences first. (2) The main MCB set by hand reads (a) "Remove the override, or accept it with a
 reason", as the row's button is *Accept…* (recommended, drafted); (b) "Remove the override or give
 a reason", as the polish list wrote it. (3) A branch MCB's message is (a) the full sentence, "2 A:

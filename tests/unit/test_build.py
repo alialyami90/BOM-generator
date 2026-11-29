@@ -62,8 +62,12 @@ def test_build_compares_with_a_previous_issue(loaded: LoadedSubstation, tmp_path
 def test_a_substation_without_panels_does_not_build(
     loaded: LoadedSubstation, tmp_path: Path
 ) -> None:
-    with pytest.raises(EngineError, match="has no panels yet"):
+    with pytest.raises(EngineError) as stop:
         build_substation(replace(loaded, panels=()), tmp_path / "bom.xlsx")
+    # M172 (ADR 0045): the substation by its name, and where to add what is missing
+    assert str(stop.value) == (
+        "GIS Substation has no panels yet. Add its equipment on Parts, or add a panel on Panels."
+    )
     assert not (tmp_path / "bom.xlsx").exists()
 
 
