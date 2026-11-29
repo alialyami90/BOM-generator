@@ -433,6 +433,8 @@ catalogues:                            # the brand set named default
     ipr_kit:     { part_id: ... }        # its device record lists relay, base, suppression, bracket
     change_over_diodes: { negative: ..., positive: ... }   # COD-1, COD-2
     socket:      { part_id: ..., rating_a: 10 }
+    cable_manager: { part_id: ... }      # optional (N14): group C's cable manager rows;
+    serial_cable:  { part_id: ... }      # unset: the first part of the category, and a warning
 
 catalogue_brands:                      # optional further brand sets (ADR 0017)
   mcb:             [{ id: abb-s200m, name: ABB S200M, family: ..., make: ABB, ... }]
@@ -1711,7 +1713,10 @@ Milestone numbers for the must-do items (handed out 2026-11-28; G19 is M102 and 
 - **M117** (G12) the vendor-list and lifecycle checks read the built BOM.
   *`setup-design-basis`, in the lead's `checks.py`.* **Done (#460):** `bom_parts(tables)`,
   all 51 part ids of the example; the golden check counts did not move. Q124.
-- **M118** (G13) a skipped check is said out loud. *Lead, `issue-outputs`.*
+- **M118** (G13) a skipped check is said out loud. *Lead, `issue-outputs`.* **Done (#475):**
+  ADR 0044 and its two golden values accepted by Ali on 2026-11-29; three checks, as M119
+  had taken the supply voltage out of the list; the app counts the checks an item stands
+  for (Q174).
 - **M119** (G14) a part for another supply voltage is flagged. *Lead, `parts-network`,
   `library-parts`; D3.* **Done (#468)** on D3 (a): the check `supply` and the picker's
   voltage and chip. The Library's *Use this instead* comparison still has to show it. Q136.
@@ -1742,8 +1747,9 @@ by `parts-network`, `panel-detailing` and `panel-layout`, done (#485, #486, #488
 Q148). **M133** is the fix list's enabling rows (N11.9, N11.10, N11.13, N11.16): a label
 and a panel name on every problem and check, the error envelope's located problems and
 the Checks table in G8's words, done (#498, Q154). **M134** (N14) the
-cable manager and the serial cable as catalogue roles: draft #495, waits for Ali (Q151, a
-proposed line in ADR 0017). **M135** the design of N19 (the Library detail pane, where
+cable manager and the serial cable as catalogue roles, done (#495): Ali answered Q151 (a)
+on 2026-11-29 and accepted the line in ADR 0017; a library that names no role warns, and
+psa-devices 1.31.0 names both. **M135** the design of N19 (the Library detail pane, where
 used, one part picker), a proposal that waits for Ali (#494, Q153), and four design
 rulings. **M136** (N16) the board shows its keys and announces a delete, done (#493,
 Q152). **M137** (N16) the shell: the theme follows Windows and is remembered, greyed rail
@@ -2720,7 +2726,8 @@ list: (a) use them once `ui-design` has checked them at 16 px (recommended); (b)
 The 12 px floor on a 1 U rack block: (a) one line "Cable manager" in the band (recommended); (b) an
 18 px band.
 
-**Q143 — A skipped check** (M118, draft #475, ADR 0044 Proposed). *Open; waits for Ali.* The ADR
+**Q143 — A skipped check** (M118, #475, ADR 0044). *Answered by Ali, 2026-11-29: accepted, with
+the two golden values. "Supply voltage" had left the list by then (M119), so (2) fell away.* The ADR
 and the two golden values it moves (the count line gains "1 skipped"; 73 items become 74) need
 Ali's acceptance. Built on: (1) one item that names the missing fields by their labels
 (recommended); (2) supply voltage skipped only when neither DC nor AC is stated (recommended); (3)
@@ -2790,8 +2797,9 @@ counts (a) every port, so the RST2228-L2 reads 24-port and the RST2228-L1-24MM 2
 overwritten by the build: (a) leave it, none exists (recommended); (b) the build adds its tags
 after the hand-written ones.
 
-**Q151 — The cable manager and serial cable roles** (M134, draft #495, a proposed line in ADR
-0017). *Open; waits for Ali.* (1) A library that names no role: (a) takes its first part of the
+**Q151 — The cable manager and serial cable roles** (M134, #495, a line in ADR 0017).
+*Answered by Ali, 2026-11-29: (1) (a), and the ADR's line accepted; (2) and (3) stay on (a).*
+(1) A library that names no role: (a) takes its first part of the
 category, as before, and Checks warns with the role and the part taken; it lands once the shipped
 library and the example name the two roles, so the example's count line stays at 4 warnings
 (recommended; the warning is saved as a patch); (b) takes its first part with no warning (the
@@ -2991,3 +2999,11 @@ a mirror" in the loader and the CSV import's own duplicate text: (a) a follow-up
 it (recommended); (b) by its name, with a change in the loader. (4) The failure block shows a
 problem's message without its place and label: (a) add them, one line in the shell, in a
 follow-up (recommended); (b) leave it.
+
+**Q174 — How many checks a skipped item counts for** (M118, #475). *Open; (a) built.* The engine
+writes one Skipped item for the design basis, "Design basis not stated: 3 checks skipped". (a)
+The app's counts (the rail, the status bar, Checks' banner, Home and Project) count the checks,
+"3 skipped", so they agree with the row; Checks' chip counts rows ("Skipped 1"); the command
+line's last line counts items ("1 skipped"), as ADR 0044's golden line has it (recommended,
+built). (b) Every count is of items: the app reads "1 skipped" beside a row that says three. (c)
+The command line counts checks too, which moves the golden line to "3 skipped".

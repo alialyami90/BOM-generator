@@ -248,7 +248,8 @@ No decision needed for any of these.
   - **Owner:** lead.
   - **Done when:** the checks cover all 51 part ids, an obsolete SFP warns, and a housekeeping
     part off the vendor list warns. Tests named after the rule.
-- [ ] **G13. A skipped check is said out loud.** (W2, UI 33)
+- [x] **G13. A skipped check is said out loud.** (W2, UI 33)
+      *M118, #475, ADR 0044 accepted by Ali on 2026-11-29.*
   - **Proof:** a blank substation has no `design_basis`, the scope, time-sync and vendor-list
     checks then write no item at all (`checks.py:79-87`), and a missing check looks like a
     passed one.
@@ -367,7 +368,7 @@ cheap. In rough order of value.
 | N11 | **In work:** the rows of `parts-network`, `panel-detailing` and `panel-layout` are done (#485, #486, #488), with M133 (#498), the lead's Loose material rows (#501) and the panel editor's follow-ups (#503), M141 (#505), M143 (#507), the lead's shell rows (#508) and the library's (#511); and the last rows (#515, #523, #526 to #528): every row is done; only the engine's own check messages wait for Ali (golden). Sweep the internal names off the screens and bring the Checks table to G8's words | UI 11, UI 12 | each screen's owner | after G8 |
 | N12 | **Designed (#502, M140), waits for Ali (Q157).** Device editor: `input_v_min`, `input_v_max`, `inrush_ms`, `tag_pattern`, `media`, `length_m`, `note` | W16, A4.5 | `library-parts` | G14 and the cable suggestions read these |
 | N13 | **Done (#511, M149).** A part added in the app or from a CSV starts as `draft` | W18, A4.5 | `library-parts` | D11 |
-| N14 | **Draft #495 (M134), waits for Ali (Q151).** The cable manager and serial cable come from a catalogue role, not from the library's file order | A2.8 (C2) | `parts-network` | a line in ADR 0017 |
+| N14 | **Done (#495, M134; Q151 (a), Ali 2026-11-29).** The cable manager and serial cable come from a catalogue role, not from the library's file order | A2.8 (C2) | `parts-network` | a line in ADR 0017 |
 | N15 | *Start the next revision*: sets the rev and date of every document of the substation | W8 (C9) | `issue-outputs`, `setup-design-basis` | must-do if D2 is (b) |
 | N16 | **Done but for the keys dialog:** the board (#493, M136) and the shell (#496, M137); the dialog is designed (#502, M140) and waits for Ali (Q157). Keyboard and accessibility: the board's shortcuts shown and deletes announced; the unsaved marker at 3:1; dark hover contrast; theme follows Windows and is remembered; greyed rail items say why; window title and focus on a screen change | UI 21 to 25, UI 28 | lead, `panel-layout` | D7 for the shortcuts dialog |
 | N17 | **Done** (#485, #486, #488, #501, #505, #507, #508, #526). Layout and wording: placeholders look unlike values; switch counts look clickable; a row menu on substations; the unsaved tab mark on Project; a note on how Build switches save; preview tabs named after panels | UI 19, 20, 26, 27, 30, 32 | each screen's owner | |
