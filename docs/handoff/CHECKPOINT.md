@@ -3,6 +3,26 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-11-29, ninth entry: v0.8.0 released (Lead)
+
+- **Base:** main at `fbd76b8`, tag `v0.8.0`.
+- **Merged since the last entry:** #551 (docs batch 14), #553 (M175, the spare families on
+  Settings; the Spares page reads its list again after a save), #552 (M174, a note alone is a
+  change, ADR 0037 amended; the device editor keeps Tab and a click on Save), #554 (the
+  changelog section), #555 (the bump).
+- **Main before the bump (`a04205e`):** the whole gate: 5459 passed, 7 skipped; ruff, the format
+  check and mypy clean; the walk over every screen in Edge with no error.
+- **Release:** the run of `release.yml` on `fbd76b8` passed its three jobs; https://github.com/alialyami90/BOM-generator/releases/tag/v0.8.0 has
+  `bomgen-setup-0.8.0.exe` and `default.bomlib`; the tag is on the merge commit.
+- **Seen in Edge by the lead, on the final code:** Tab through changed fields of the device
+  editor and a click on *Save device* right after typing. **Not seen in Edge by anyone:** the
+  Spares page updating after a save on Settings (a test that failed before the fix holds it).
+- **Changed on review:** M174 (the editor onto the shell's `renderSoon`, so a click on Save is
+  not lost) and M175 (the Spares re-read).
+- **Open PRs:** none. **Running:** no agent.
+- **Next numbers:** ADR 0048; Q187; M176.
+- **Next:** NEXT.md "Start here": the follow-ups, and Ali's checks on his PC.
+
 ## 2026-11-29, eighth entry: the seven designs are in; v0.8.0 is next (Lead)
 
 - **Base:** main after #545.
