@@ -8844,3 +8844,18 @@ def test_m169_the_words_tab_holds_the_twenty_words_with_the_state_badges(tmp_pat
     assert re.sub(r"<[^>]+>", "", words[-1]) == "Local library version"
     assert 'id="kw-tab-words" aria-selected="true"' in html
     assert "style=" not in html
+
+
+def test_m175_spares_reads_its_list_again_when_the_page_is_opened_again(tmp_path: Path) -> None:
+    """A save on another page changes the list (the spares policy on Settings › Design basis,
+    a part on Parts). The page read it once and kept it, so it showed the old policy after a
+    save; leaving the page now drops what it read."""
+    snaps = _failed_load(
+        tmp_path,
+        ("screens-spares.js",),
+        "#/spares",
+        {"spares": [_M143_SPARES]},
+        ("open", "leave", "open"),
+    )
+    assert "spares" in snaps["open"]["calls"]  # the first visit reads the list
+    assert "spares" in snaps["open-last"]["calls"]  # and so does the second
