@@ -3,6 +3,18 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-11-29, thirteenth entry: v0.9.0 released (Lead)
+
+- **Base:** main at `b3039cd`, tag `v0.9.0`.
+- **Merged since the last entry:** #577 (the changelog section, Ali's answers, the agent file
+  line), #578 (the bump).
+- **The bump's branch before it merged:** the whole gate, 5555 passed, 7 skipped; ruff, the format check and mypy clean.
+- **Release:** the run of `release.yml` on `b3039cd` passed; https://github.com/alialyami90/BOM-generator/releases/tag/v0.9.0 has `bomgen-setup-0.9.0.exe`
+  and `default.bomlib`; the tag is on the merge commit.
+- **Open PRs:** none. **Running:** no agent.
+- **Next numbers:** ADR 0048; Q201; M192.
+- **Next:** NEXT.md "Start here": what is left needs Ali.
+
 ## 2026-11-29, twelfth entry: Ali's fourth round of answers; v0.9.0 is next (Lead)
 
 - **Ali answered four questions by the question dialog, the recommended option each time:**
