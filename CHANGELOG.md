@@ -7,8 +7,17 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-11-29
+
 ### Fixed
 
+- A check that could not run is said out loud. A substation that states no design basis gets one
+  **Skipped** item, "Design basis not stated: 3 checks skipped (Purdue scope, time sync, vendor
+  list). State the design basis to run them", and reads **Partly checked**, never Ready, on Home,
+  Project, the rail and Build; the row's *Go to Design basis* opens Settings › Design basis on the
+  first empty field. `bomgen build` counts the item in its last line ("1 skipped") and writes it
+  to the JSON report. A skipped check does not stop a build or an issue. Before, a check that
+  never ran looked like one that passed (G13, M118, ADR 0044).
 - A file that names something that is not there, or names it twice, reads in the engineer's
   words on every page and in the command line: the value as typed, what exists instead, where the
   first of a pair is by name, and one thing to do ('"psa9" is not one of this substation's
@@ -263,6 +272,13 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The cable manager and the serial cable a build orders are named by the library's housekeeping
+  catalogue (Library › Catalogues › Housekeeping), no longer taken as the first of their kind in
+  the library file, so re-sorting or importing a library cannot change them. A library that
+  names none builds as before, and Checks warns with the part it took (N14, M134, ADR 0017).
+- Library psa-devices 1.31.0: the housekeeping catalogue and both of its brand sets name the
+  cable manager (Marshcom PL1U12NEBK) and the serial cable (SEL-C607), the parts a build took
+  before; no part and no figure changes.
 - The "⋯" menus on Parts and Project › Substations are one component with one set of keys:
   opening puts the focus on the first item, ↑ ↓, Home and End move, Esc closes and gives the
   focus back, and a click elsewhere, a scroll or leaving the screen closes it. Parts' menu gains
@@ -1356,7 +1372,8 @@ as in v0.3.4.
   airflow; future library defaults use 0 W for the SK 3110 thermostat and
   460 m³/h for the SK 3243.100 fan with its outlet filter (#12).
 
-[Unreleased]: https://github.com/alialyami90/BOM-generator/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/alialyami90/BOM-generator/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/alialyami90/BOM-generator/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/alialyami90/BOM-generator/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/alialyami90/BOM-generator/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/alialyami90/BOM-generator/compare/v0.3.4...v0.4.0
