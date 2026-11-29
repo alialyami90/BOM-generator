@@ -59,7 +59,7 @@
   const upper = (side) => (side ? String(side).toUpperCase() : '');
   const lower = (side) => (side ? String(side).toLowerCase() : null);
   const sentence = (t) => { const x = String(t).replace(/^./, (m) => m.toUpperCase()); return /[.!?]$/.test(x) ? x : x + '.'; };
-  const kbd = (k) => `<kbd class="kbd">${k}</kbd>`;
+  const kbd = (k) => `<kbd class="kbd">${esc(k)}</kbd>`;
   const R = { screens: [], busy: false, hist: { key: '', list: [] }, steps: null, seen: {} };
   const key = () => `${S.project && S.project.file}#${S.sub}`;
   const history = () => { if (R.hist.key !== key()) R.hist = { key: key(), list: [] }; return R.hist.list; };
@@ -82,6 +82,15 @@
       : `${named(o.device, o.unit, o.side ? 'side ' + o.side.toUpperCase() : '')} to panel ${o.panel}${at}`;
   };
   const unitName = (r) => named(r.device, r.unit, r.side ? 'side ' + r.side.toUpperCase() : '');
+  /* The drag line's words, the same on both screens (components.md "Rack", "Drag feedback in words"); a drop names what the "Pinned …" toast will. */
+  const says = {
+    nothing: (u, alone) => `Drag over a panel to place ${named(u.device, u.n, u.side ? (alone ? `side ${upper(u.side)}` : 'pair') : '')}. Esc cancels.`,
+    checking: (n) => `Checking panel ${n}…`,
+    fits: (move) => `Drop to pin ${describe(move)}.`,
+    cannot: (why) => `Cannot drop here: ${sentence(why).replace(/^(A|An|The|Side) /, (m) => m.toLowerCase())}`,  // lower case after the colon; a name keeps its capital
+  };
+  /* The U a move's units land at (rack_place's tops) in words, "32" or "24 and 26" for a pair whose sides differ; null when one is not placed. */
+  const landed = (tops) => (tops && tops.length && tops.every((t) => t != null) ? [...new Set(tops)].join(' and ') : null);
   const span = (u) => { const b = u.top_u - u.height_u - u.cable_manager_u + 1; return b === u.top_u ? `U ${u.top_u}` : `U ${b} to ${u.top_u}`; };
 
   /* ---------- one rack (components.md "Rack"): header, meter, meta lines, ruler and frame, base, footer ---------- */
@@ -135,7 +144,8 @@
 
   /* ---------- the selection bar above the racks, and the keys line beside it ---------- */
   const HELP = 'Blank plates are the gaps under a device that has no cable manager below it. They are not in the BOM. A switch, firewall or patch panel counts with its 1 U cable manager.';
-  const keysLine = (id) => `<p class="board-keys" id="${id}">Keys: ${kbd('Enter')} or ${kbd('Space')} selects a unit or clears the selection. ${kbd('Alt+↑')} or ${kbd('Alt+↓')} moves it up or down one place in its panel, ${kbd('Alt+←')} or ${kbd('Alt+→')} to the panel or pair before or after; a move pins it. ${kbd('P')} pins it where it is, ${kbd('U')} unpins it, ${kbd('O')} opens its row on Parts. ${kbd('Delete')} deletes it from the BOM. ${kbd('Ctrl+Z')} undoes. ${kbd('Esc')} cancels a drag or clears the selection.</p>`;
+  /* The "Keys:" line is the racks' block of the Keys and words dialog (KEYS, below), row by row in each row's short `line`, so a key is written once (Q186 (1) (a)). */
+  const keysLine = (id) => `<p class="board-keys" id="${id}">Keys: ${KEYS.rows.map((r) => `${r.keys.map(kbd).join(r.join === 'or' ? ' or ' : ' and ')} ${esc(r.line)}.`).join(' ')}</p>`;
   const btn = (act, ic, text, keys, tip, more = '') => `<button class="btn btn--ghost btn--sm" data-action="${act}"${more} aria-keyshortcuts="${keys}" title="${tip}">${icon(ic)}${text}</button>`;
   function bar(sc, end = '') {
     const d = sc.data(), hit = sc.sel() && sc.find(sc.sel()), can = sc.editable();
@@ -253,7 +263,7 @@
   const refusal = (sc) => (sc.refusal ? `<div class="pv-mb-3">${App.banner('bad', `<b>Not moved.</b> ${esc(sc.refusal)} Nothing was changed.`, `<button class="btn btn--ghost btn--icon btn--sm" data-action="rack-refusal-close" aria-label="Close">${icon('x')}</button>`)}</div>` : '');
 
   /* ---------- Move…: every destination, with panels that cannot take the unit greyed out and the reason ---------- */
-  let mv = null;  // { sc, u, from, alone, where, fits: {n: bool}, why: {n: text}, after: {n: text} }
+  let mv = null;  // { sc, u, from, alone, where, fits: {n: bool}, why: {n: text}, after: {n: text}, tops: {"n:where": "14" or "24 and 26"} }
   const WHERE = [['auto', 'Where the layout puts it'], ['top', 'At the top'], ['bottom', 'At the bottom']];
   const panelOf = (m, n) => m.sc.data().panels.find((p) => p.number === n);
   const rackCount = (m, n) => { const p = panelOf(m, n); return p ? p.blocks.filter((b) => b.kind === 'unit').length : 0; };
@@ -277,33 +287,41 @@
       const n = +li.dataset.n, ok = mv.fits[n], b = li.querySelector('button'), why = li.querySelector('.mv-why');
       b.disabled = ok !== true || stays(mv, n);
       li.classList.toggle('is-off', ok === false);
-      why.textContent = ok === undefined ? 'Checking…' : ok ? mv.after[n] : mv.why[n];
+      const top = mv.tops[`${n}:${mv.where}`];
+      why.textContent = ok === undefined ? 'Checking…' : ok ? [top ? `At U ${top}` : '', mv.after[n]].filter(Boolean).join(' · ') : mv.why[n];
     });
   }
   const afterText = (m, n, panels) => {
     const used = (m.u.side && !m.alone ? [n, n + 1] : [n]).map((k) => panels.find((p) => p.number === k)).filter(Boolean);
     return used.length ? `After: ${used.map((p) => p.used_u + ' U').join(' and ')} of ${used[0].capacity_u} U` : '';
   };
+  /* The U the unit takes in panel n with this Position, as Move here would pin it (rack_place; editing.md "Racks"). */
+  function probeTop(m, n) {
+    const k = `${n}:${m.where}`, position = positionOf(m, n); if (k in m.tops) return;
+    m.tops[k] = undefined;
+    Bridge.call('rack_place', S.project.file, S.sub, [...others(m.sc, m.u, m.alone), moveOf(m.u, n, position ? { position } : {}, m.alone)])
+      .then((r) => { if (mv === m) { m.tops[k] = landed(r.tops); paintMove(); } }).catch(() => {});
+  }
   function probeMove() {
     const m = mv;
     dests(m).forEach((n) => {
       if (!sideFits(m.u, landsIn(m.u, n, m.alone))) { m.fits[n] = false; m.why[n] = `A side ${upper(m.u.side)} unit goes in ${upper(m.u.side) === 'A' ? 'an odd' : 'an even'} panel.`; return; }
       Bridge.call('check_layout', S.project.file, S.sub, [...others(m.sc, m.u, m.alone), moveOf(m.u, n, {}, m.alone)], m.sc.data().removed)
-        .then((r) => { if (mv === m) { m.fits[n] = r.fits; m.why[n] = r.issues[0] ? sentence(r.issues[0].message) : ''; m.after[n] = afterText(m, n, r.panels); paintMove(); } })
+        .then((r) => { if (mv === m) { m.fits[n] = r.fits; m.why[n] = r.issues[0] ? sentence(r.issues[0].message) : ''; m.after[n] = afterText(m, n, r.panels); if (r.fits) probeTop(m, n); paintMove(); } })
         .catch((err) => { if (mv === m) { m.fits[n] = false; m.why[n] = err.message; paintMove(); } });
     });
     paintMove();
   }
   ACTIONS['rack-move'] = (el) => {
     const sc = active(), h = sc && selected(sc); if (!h || R.busy || !sc.editable()) return;
-    mv = { sc, u: h.u, from: h.p.number, alone: !!(el && el.dataset && el.dataset.alone && h.u.side), where: 'auto', fits: {}, why: {}, after: {} };
+    mv = { sc, u: h.u, from: h.p.number, alone: !!(el && el.dataset && el.dataset.alone && h.u.side), where: 'auto', fits: {}, why: {}, after: {}, tops: {} };
     App.dialog({ title: `Move ${esc(name(h.u))}`, body: moveBody(mv), actions: '<button class="btn btn--secondary" data-action="close">Cancel</button>' });
     probeMove();
   };
-  ACTIONS['rack-move-where'] = (el) => { if (mv) { mv.where = el.value; paintMove(); } };
+  ACTIONS['rack-move-where'] = (el) => { if (mv) { mv.where = el.value; dests(mv).forEach((n) => { if (mv.fits[n]) probeTop(mv, n); }); paintMove(); } };
   ACTIONS['rack-move-alone'] = (el) => {
     if (!mv) return;
-    Object.assign(mv, { alone: el.checked, fits: {}, why: {}, after: {} });
+    Object.assign(mv, { alone: el.checked, fits: {}, why: {}, after: {}, tops: {} });
     $('.dialog .body').innerHTML = moveBody(mv);
     $('.dialog [data-action="rack-move-alone"]').focus();
     probeMove();
@@ -336,23 +354,23 @@
     const verb = plain && { p: 'pin', u: 'unpin', o: 'open', Delete: 'delete' }[k];
     if (verb) { e.preventDefault(); act[verb](sc, hit); }
   });
-  /* The app's Keys and words dialog (M169) lists this block when it is there. */
-  if (App.registerKeys) {
-    App.registerKeys({ id: 'racks', title: 'Panels and Panel layout: the racks', route: ['panels', 'device-preview'], rows: [
-      { keys: ['Tab', 'Shift+Tab'], does: 'Visit the units, panel by panel, left to right.' },
-      { keys: ['Enter', 'Space'], join: 'or', does: 'Select the unit, or clear the selection. The bar above the racks names it.' },
-      { keys: ['Alt+↑', 'Alt+↓'], join: 'or', does: 'Move it up or down one place in its panel, and pin it.' },
-      { keys: ['Alt+←', 'Alt+→'], join: 'or', does: 'Move it to the panel before or after, and pin it. A pair moves to the pair before or after.' },
-      { keys: ['P'], does: 'Pin it where it is.' },
-      { keys: ['U'], does: 'Unpin it: the layout places it again.' },
-      { keys: ['O'], does: 'Open its row on Parts.' },
-      { keys: ['Delete'], does: 'Delete it from the BOM (a pair goes together). A message tells you and offers Undo.' },
-      { keys: ['Ctrl+Z'], does: 'Undo the last pin, unpin, move or delete. One history for both screens.' },
-      { keys: ['Esc'], does: 'Cancel a drag. Otherwise clear the selection.' }] });
-  }
+  /* The app's Keys and words dialog (M169) lists this block when it is there, each row's `does`; the keys line above the racks is built from it, each row's
+     short `line` (what the key does, nothing that only explains). The dialog reads keys, join and does, and keeps the block as it is given. */
+  const KEYS = { id: 'racks', title: 'Panels and Panel layout: the racks', route: ['panels', 'device-preview'], rows: [
+    { keys: ['Tab', 'Shift+Tab'], line: 'visit the units', does: 'Visit the units, panel by panel, left to right.' },
+    { keys: ['Enter', 'Space'], join: 'or', line: 'selects a unit or clears the selection', does: 'Select the unit, or clear the selection. The bar above the racks names it.' },
+    { keys: ['Alt+↑', 'Alt+↓'], join: 'or', line: 'moves it up or down one place and pins it', does: 'Move it up or down one place in its panel, and pin it.' },
+    { keys: ['Alt+←', 'Alt+→'], join: 'or', line: 'moves it to the panel or pair before or after and pins it', does: 'Move it to the panel before or after, and pin it. A pair moves to the pair before or after.' },
+    { keys: ['P'], line: 'pins it where it is', does: 'Pin it where it is.' },
+    { keys: ['U'], line: 'unpins it', does: 'Unpin it: the layout places it again.' },
+    { keys: ['O'], line: 'opens its row on Parts', does: 'Open its row on Parts.' },
+    { keys: ['Delete'], line: 'deletes it from the BOM', does: 'Delete it from the BOM (a pair goes together). A message tells you and offers Undo.' },
+    { keys: ['Ctrl+Z'], line: 'undoes', does: 'Undo the last pin, unpin, move or delete. One history for both screens.' },
+    { keys: ['Esc'], line: 'cancels a drag or clears the selection', does: 'Cancel a drag. Otherwise clear the selection.' }] };
+  if (App.registerKeys) App.registerKeys(KEYS);
 
   App.rack = {
-    PX, draw, bar, keysLine, refusal, partner, learn, describe, unitName, named, part, moveOf, others, places, pairPanels, sideFits, write, pin, undo, history,
+    PX, draw, bar, keysLine, says, landed, refusal, partner, learn, describe, unitName, named, part, moveOf, others, places, pairPanels, sideFits, write, pin, undo, history,
     screen: (sc) => { R.screens.push(sc); return sc; },
     busy: () => R.busy,
     forget: () => { history().length = 0; },

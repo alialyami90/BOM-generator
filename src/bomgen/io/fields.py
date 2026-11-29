@@ -142,9 +142,6 @@ def set_fields(
             parent = _walk(data, path, create=False)
             words = [w for w in comment_of(parent, path[-1]).split() if w != ASSUMED]
             set_comment(parent, path[-1], " ".join([*words, ASSUMED] if mark else words))
-            token = parent.ca.items[path[-1]][2 if isinstance(parent, CommentedMap) else 0]
-            if token is not None and not token.value.endswith("\n"):
-                token.value += "\n"  # as a comment read from a file, so a blank line after stays
         for path, value in values.items():
             set_entry(_walk(data, path, create=True), path[-1], value)
 

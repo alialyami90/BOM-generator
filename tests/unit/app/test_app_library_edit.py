@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 
 from bomgen.app import api
-from bomgen.app.library_edit import Pending, PendingEdits, describe, merge
+from bomgen.app.library_edit import Pending, PendingEdits, describe, in_use, merge
 from bomgen.engine.dc_dist import branch_sizing
 from bomgen.io.loader import load_library
 from bomgen.io.yaml_source import read_yaml
@@ -362,6 +362,25 @@ def test_a_blank_device_needs_only_its_identity(app: api.Api) -> None:
     assert device["excluded_from_power"] is True
 
 
+def test_the_library_part_picker_lists_every_part_with_the_pending_changes(
+    app: api.Api,
+) -> None:
+    # plan N19: Start from, Parts it brings and Housekeeping pick from the one picker (M178)
+    ok(app.add_library_device("SITE-CABLE", "component", "Local", "Cable", None))
+    ok(app.add_library_edits([{"op": "remove", "path": ["devices", "SEL-2488"]}]))
+
+    reply = ok(app.library_part_picker())
+
+    assert reply["library"] == {"name": NAME, "version": "1.0.0"}
+    assert reply["rule"] == "Any library part"
+    ids = [o["part_id"] for o in reply["parts"]]
+    assert "SITE-CABLE" in ids
+    assert "SEL-2488" not in ids
+    assert len(ids) == len(ok(app.library_device(PART))["part_ids"])
+    rtac = next(o for o in reply["parts"] if o["part_id"] == PART)
+    assert {"make", "model", "facts", "chips", "marks", "tags"} <= set(rtac)
+
+
 def test_a_new_device_with_a_part_id_in_use_is_refused(app: api.Api) -> None:
     error = refused(app.add_library_device(PART, "rtac", "SEL", "x", None))
     assert error["kind"] == "invalid_edit"
@@ -696,6 +715,41 @@ def test_health_says_where_projects_on_this_pc_use_an_obsolete_part(
     assert obsolete[0]["where"] == [
         "JAFURAH JFGP2 PKG.3 UTILITIES, SULFUR and INTERCONNECTING SYSTEMS · gis01"
     ]
+
+
+def test_health_sees_an_obsolete_part_on_a_hand_written_panel_or_in_loose_material(
+    app: api.Api, tmp_path: Path
+) -> None:
+    # plan Q185 (2) (a): the Where used scan, not the Parts rows alone (M178)
+    shutil.copytree(EXAMPLES, tmp_path / "workspace" / "jfgp2")
+    ok(app.add_library_edits([state("SEL-3355", "obsolete"), state("NAP-K55", "obsolete")]))
+
+    obsolete = ok(app.library_health())["obsolete_in_use"]
+
+    where = "JAFURAH JFGP2 PKG.3 UTILITIES, SULFUR and INTERCONNECTING SYSTEMS · gis01"
+    assert [(o["part_id"], o["where"]) for o in obsolete] == [
+        ("SEL-3355", [where]),
+        ("NAP-K55", [where]),
+    ]
+
+
+def test_health_leaves_out_a_substation_the_where_used_scan_could_not_read() -> None:
+    usage = {
+        "projects": [
+            {
+                "name": "P",
+                "substations": [
+                    {"id": "s1", "uses": {PART: [{"text": "Parts: RTAC", "go": "#/parts/r"}]}},
+                    {"id": "s2", "uses": None},
+                ],
+            },
+            {"name": "Q", "substations": []},  # its project file has errors
+            # a copy of P in another folder says the same, so once (as before M178)
+            {"name": "P", "substations": [{"id": "s1", "uses": {PART: []}}]},
+        ]
+    }
+
+    assert in_use(usage) == {PART: ["P · s1"]}
 
 
 def test_health_lists_the_weak_spots_as_rows(app: api.Api) -> None:

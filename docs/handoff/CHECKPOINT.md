@@ -3,6 +3,33 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-11-29, tenth entry: the follow-ups of v0.8.0 are merged (Lead)
+
+- **Base:** main at `a8b04bc`; v0.8.0 is `fbd76b8`.
+- **Merged since the last entry:** #557 (M179, `docs/ui` second pass), #558 (M182, Build's
+  assumed clause, Spares on the picker, the check-name test), #559 (M180, *Start the next
+  revision* on Project › Documents), #560 (M181, the panel editor), #561 (M176, the fibre-core
+  check and four Parts follow-ups), #562 (M177, the racks), #563 (M178, the Library).
+- **Main now:** the whole gate, 5520 passed, 7 skipped; ruff, the format check and mypy clean.
+- **Seen in Edge by the lead, on each merged branch:** Build's and the register band's *Start
+  the next revision…* (start, Undo, Esc); the racks' Keys line (three lines, 68 px) and a
+  drag on the board with its captions and the Move… dialog; *Add device…* by keyboard and the
+  heater stop cleared by a typed rating; the setup card's step, the supply mark, the landing
+  from *Where used* and the fibre-core row on Checks; the Library's Start from and a
+  Housekeeping role by keyboard. **Seen by the agents only:** M182's Build clause and Spares
+  picker, the stray strip overrides, a drag on Panel layout, Health's obsolete line, the CSV
+  preview.
+- **Changed on review:** M180 (`App.nextRevision(sub, after)` in `screens-verify.js`, from the
+  agent's exact lines); M176 (the check's name in `CHECKS`); M177 (sent back: the Keys line was
+  four lines; a short form per registered row); M181 (the lead accepted one word in
+  `models/calc.py`).
+- **Found on review:** the picker does not offer derived parts, which the panel editor's and
+  Spares' old lists did (Q188 (1)); M183 is dispatched for it.
+- **Open PRs:** #564 (the lead's fix of `round_trip.set_comment`). **Running:** `parts-network`
+  on M183, `library-parts` on M184, `setup-design-basis` on M185.
+- **Next numbers:** ADR 0048; Q195; M186.
+- **Next:** NEXT.md "Start here".
+
 ## 2026-11-29, ninth entry: v0.8.0 released (Lead)
 
 - **Base:** main at `fbd76b8`, tag `v0.8.0`.

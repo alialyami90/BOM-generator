@@ -6,7 +6,7 @@ import pytest
 
 from bomgen.io.loader import load_library
 from bomgen.library_store.edit import SetValue, apply_edits
-from bomgen.library_store.health import library_health, missing_sources, parts_in_use
+from bomgen.library_store.health import library_health, missing_sources
 from bomgen.models.library import Library
 
 ROOT = Path(__file__).parents[3]
@@ -97,16 +97,3 @@ def test_missing_sources_are_the_sized_figures_set_without_one(base: Library) ->
 
     assert "unit_power_w" not in missing
     assert "height_u" in missing
-
-
-def test_parts_in_use_reads_each_substations_equipment(tmp_path: Path) -> None:
-    file = tmp_path / "substation.yaml"
-    file.write_text(
-        f"equipment:\n  - {{id: l1, part_id: {L1}, role: l1_switch}}\n  - {{id: x, role: other}}\n"
-    )
-    broken = tmp_path / "broken.yaml"
-    broken.write_text("equipment: [unclosed\n")
-
-    used = parts_in_use({"P / S": file, "P / B": broken, "P / gone": tmp_path / "none.yaml"})
-
-    assert used == {L1: ["P / S"]}

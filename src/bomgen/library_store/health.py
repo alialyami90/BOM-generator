@@ -1,7 +1,7 @@
 """Library health: what the library owner should review and what is weak (M68).
 
-Each measure works on a validated library; `parts_in_use` reads the substation files of the
-projects on this PC so an obsolete part can say where it is still picked.
+Each measure works on a validated library; where the projects on this PC use a part comes
+from the app's Where used scan, so an obsolete part can say where it is still picked.
 """
 
 from __future__ import annotations
@@ -9,12 +9,8 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path
 from typing import get_args
 
-import yaml
-
-from bomgen.io.yaml_source import load_yaml
 from bomgen.models.library import SOURCED_FIELDS, DeviceType, Library, PartState, SourcedField
 
 # roles a housekeeping set may leave empty; a gap only when the default set fills it
@@ -85,20 +81,3 @@ def library_health(library: Library, used: Mapping[str, Sequence[str]] | None = 
             if (gaps := [r for r in filled if getattr(b, r) is None])
         ],
     )
-
-
-def parts_in_use(substations: Mapping[str, Path]) -> dict[str, list[str]]:
-    """Where each part is picked: ``substations`` maps a label to a substation file. A file
-    that is missing or does not read is skipped; health is a hint, not a check."""
-    used: dict[str, list[str]] = {}
-    for label, file in substations.items():
-        try:
-            data = load_yaml(file.read_text(encoding="utf-8"))
-        except (OSError, yaml.YAMLError):
-            continue
-        equipment = data.get("equipment") if isinstance(data, dict) else None
-        for entry in equipment if isinstance(equipment, list) else []:
-            part = entry.get("part_id") if isinstance(entry, dict) else None
-            if isinstance(part, str) and label not in used.setdefault(part, []):
-                used[part].append(label)
-    return used
