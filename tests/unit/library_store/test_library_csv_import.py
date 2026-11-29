@@ -838,6 +838,41 @@ def test_importing_a_file_whose_only_edit_is_a_note_saves_it(
     assert _device(load_library(store.library_file("psa")), SWITCH).note == "see ECN 12"
 
 
+def test_a_file_whose_only_edit_is_who_or_when_previews_as_no_change(
+    store: LibraryStore, folder: Path
+) -> None:
+    # ADR 0037 item 5: who and when never count, so the preview agrees with the save (M178)
+    _edit(
+        folder,
+        "devices.csv",
+        lambda rows: _set(rows, SWITCH, changed_by="someone", changed_on="2026-11-01"),
+    )
+
+    preview = _preview(store, folder)
+
+    assert preview.diff is not None
+    assert preview.diff.is_empty
+    assert preview.changes == []
+    assert preview.edits == []
+    assert _by_id(preview)["changes"].status is CheckStatus.WARNING
+    with pytest.raises(LibraryPackageError) as refused:
+        import_csv(folder, store, "psa")
+    assert refused.value.kind is RefusalKind.NO_CHANGES
+
+
+def test_the_preview_of_a_real_edit_leaves_out_who_and_when(
+    store: LibraryStore, folder: Path
+) -> None:
+    # the save writes its own who and when on the part, so the file's are not listed (M178)
+    _edit(folder, "devices.csv", lambda rows: _set(rows, SWITCH, make="Other", changed_by="x"))
+
+    preview = _preview(store, folder)
+
+    assert preview.diff is not None
+    assert preview.diff.changed == {SWITCH: ["make"]}
+    assert [c.field for c in preview.changes] == ["make"]
+
+
 def test_importing_a_file_with_row_problems_is_refused_unless_they_are_skipped(
     store: LibraryStore, folder: Path
 ) -> None:

@@ -43,7 +43,7 @@ from bomgen.app.editing import (
 )
 from bomgen.app.hand_panels import new_panel
 from bomgen.app.library_detail import brought_by, part_figures, part_usage
-from bomgen.app.library_edit import EditRefusedError, LibraryEditor, PendingEdits
+from bomgen.app.library_edit import EditRefusedError, LibraryEditor, PendingEdits, in_use
 from bomgen.app.library_list import list_parts
 from bomgen.app.loose import loose_page
 from bomgen.app.network import landing, layout_page, pinned_overrides, rack_steps
@@ -68,7 +68,6 @@ from bomgen.app.projects import (
     dismiss_library_update,
     free_id,
     project_files,
-    project_only,
     shipped_library_update,
     shipped_package,
     summarize,
@@ -104,7 +103,6 @@ from bomgen.io.loader import PROJECT_FILE, load_library
 from bomgen.io.yaml_source import read_yaml
 from bomgen.library_store.csv_export import GROUPS as CSV_GROUPS
 from bomgen.library_store.device_db import DeviceRecord, load_device_records
-from bomgen.library_store.health import parts_in_use
 from bomgen.library_store.manifest import Manifest
 from bomgen.library_store.preview import preview_library_import
 from bomgen.library_store.service import import_library
@@ -599,6 +597,12 @@ class Api:
         """The Catalogues tab: each catalogue's brand sets as rows, pending edits applied."""
         return self._editor().catalogues()
 
+    @endpoint
+    def library_part_picker(self) -> dict[str, Any]:
+        """Every library part as the part picker shows it, pending edits applied (plan N19):
+        the Library's own part fields (Start from, Parts it brings, Housekeeping)."""
+        return self._editor().picker()
+
     def _catalogue_edit(self, action: str, kind: str, *args: Any) -> dict[str, Any]:
         try:
             return self._editor().edit_catalogue(action, kind, *args)
@@ -623,16 +627,10 @@ class Api:
     @endpoint
     def library_health(self) -> dict[str, Any]:
         """The Library's Review and Health tabs: parts by state, what to review, what is weak,
-        and where the projects on this PC use an obsolete part (M68)."""
-        files: dict[str, Path] = {}
-        for project_file in project_files(self._workspace(), self._recent()):
-            project = project_only(project_file)
-            if project is None:
-                continue
-            for path in project.substations:
-                file = project_file.parent / path
-                files[f"{project.project.name} · {file.parent.name}"] = file
-        return self._editor().health(parts_in_use(files))
+        and where the projects on this PC use an obsolete part (M68), by the Where used scan
+        (plan Q185 (2) (a))."""
+        files = project_files(self._workspace(), self._recent())
+        return self._editor().health(in_use(part_usage(files, self._library_store(), None)))
 
     @endpoint
     def propose_library_edit(

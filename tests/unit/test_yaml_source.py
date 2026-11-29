@@ -240,7 +240,9 @@ def test_the_fast_loader_reads_a_shipped_file_as_the_plain_loader_does(path: Pat
 
 def test_the_library_store_reads_its_files_with_the_fast_loader() -> None:
     store = REPO / "src" / "bomgen" / "library_store"
-    for name in ("device_db.py", "records.py", "diff.py", "health.py"):
+    for name in ("device_db.py", "records.py", "diff.py"):
         source = (store / name).read_text(encoding="utf-8")
         assert "yaml.safe_load(" not in source, name
         assert "load_yaml(" in source, name
+    # health.py reads no file since M178: where a part is used is the app's Where used scan
+    assert "yaml" not in (store / "health.py").read_text(encoding="utf-8")

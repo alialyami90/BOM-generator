@@ -144,6 +144,15 @@
   const reloadLibrary = () => { LIB.state = 'idle'; return Bridge.call('app_info').then(App.setAppInfo).catch(() => {}).then(loadLibrary); };
   App.reloadLibrary = reloadLibrary;  // after a library edit is applied (screens-libedit.js)
   App.libraryDevices = () => listParts();  // the Add device dialog's Start from list
+  /* The Library's part fields are the one part picker (plan N19, Q153 (4) (a)), over every part of the library with the
+     pending changes. A field says what it said before the picker, `say(value)`: a pick is drawn again with it, then
+     reaches the screen as the field's `change`, as from the control it replaces. */
+  App.libraryParts = () => Bridge.call('library_part_picker');
+  App.libraryPartField = (id, cfg, say = (v) => v) => App.partField(id, { ...cfg, text: say(cfg.value), load: App.libraryParts,
+    onPick: (v, b) => {
+      b.outerHTML = App.libraryPartField(id, { ...cfg, value: v, missing: false }, say);
+      document.getElementById(id).dispatchEvent(new Event('change', { bubbles: true }));
+    } });
   const day = (iso) => (iso ? String(iso).slice(0, 10) : '—');
   /* A +local.N version was made here from the version before the "+" (ADR 0018), so it was applied, not released. */
   const localOf = (v) => (/\+local\.\d+$/.test(v || '') ? v.split('+')[0] : null);
@@ -543,7 +552,7 @@
     }
     if (kind === 'housekeeping') {
       const parts = CAT.data.parts;
-      return `<div class="table-wrap"><table class="table cat-table">${head(['Role', 'Part'])}<tbody>${v.rows.map((r, i) => `<tr><td>${esc(ROLES[r.role] || r.role)}</td><td><select class="select" id="cat-${i}-part_id" data-cat="${i}.part_id" aria-label="Part for ${esc(ROLES[r.role] || r.role)}">${OPTIONAL.includes(r.role) ? `<option value="" ${!r.part_id ? 'selected' : ''}>None</option>` : ''}${parts.map((p) => `<option value="${esc(p)}" ${p === r.part_id ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></td>${dataCell(quality, kind, r)}</tr>`).join('')}</tbody></table>
+      return `<div class="table-wrap"><table class="table cat-table">${head(['Role', 'Part'])}<tbody>${v.rows.map((r, i) => `<tr><td>${esc(ROLES[r.role] || r.role)}</td><td>${App.libraryPartField(`cat-${i}-part_id`, { label: `Part for ${ROLES[r.role] || r.role}`, value: r.part_id || '', none: OPTIONAL.includes(r.role) ? { text: 'None' } : null, missing: !!r.part_id && !parts.includes(r.part_id), attrs: `data-cat="${i}.part_id"` })}</td>${dataCell(quality, kind, r)}</tr>`).join('')}</tbody></table>
         <div class="table-foot"><span>Each role is a part in the device list.</span></div></div>`;
     }
     const cols = COLS[kind];
