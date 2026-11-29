@@ -347,8 +347,9 @@ class PartUse:
 
 def part_users(target: LoadedSubstation, part_id: str) -> list[PartUse]:
     """Every row of ``target`` and of its library that names ``part_id``, for the device
-    editor's "In use" banner, the delete warning and *Use this instead*. A mirror panel is
-    left out: its rows are its source panel's, listed there."""
+    editor's *Use this instead* (its "In use" banner and delete warning read the Library's
+    *Where used* scan since M184). A mirror panel is left out: its rows are its source
+    panel's, listed there."""
     sub = target.substation
     uses: list[PartUse] = []
     for index, row in enumerate(sub.equipment):

@@ -42,7 +42,6 @@ def loose_page(project_file: Path, substation_id: str, store: LibraryStore) -> d
         for p in loaded.panels
     ]
     generated = [p for p in panels if p["generated"]]
-    records = _records(loaded.project, store)
     page |= {
         "sheet_name": substation.output.sheet_names.loose_material,
         "host_options": panels,
@@ -53,7 +52,6 @@ def loose_page(project_file: Path, substation_id: str, store: LibraryStore) -> d
                 "make": d.make,
                 "model": d.model,
                 "category": d.category.value,
-                "data_quality": records[d.part_id].verified if d.part_id in records else None,
             }
             for d in loaded.library.devices
         ],
