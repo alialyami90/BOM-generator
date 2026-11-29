@@ -72,7 +72,7 @@ def test_checks_on_a_clean_substation_run_the_engine_checks(app: api.Api, projec
     items = page["engine"]["items"]
     assert items
     assert {"check", "status", "panel_id", "subject", "message", "values"} <= set(items[0])
-    assert {i["status"] for i in items} <= {"pass", "warn", "fail"}
+    assert {i["status"] for i in items} <= {"pass", "warn", "fail", "skipped"}
     assert page["engine"]["failed"] is any(i["status"] == "fail" for i in items)
 
 
@@ -297,6 +297,20 @@ def test_g9_readiness_is_partly_checked_with_a_skipped_check_and_no_failure() ->
     }
 
 
+def test_g13_readiness_counts_the_checks_a_skipped_item_stands_for() -> None:
+    """ADR 0044: the engine writes one Skipped item for a group and counts its checks in
+    ``values["skipped"]``, so the screens' "3 skipped" and the item's own "3 checks skipped"
+    agree. An item with no count is one check."""
+    group = CheckItem(
+        check="design_basis", status=CheckStatus.SKIPPED, message="m", values={"skipped": 3}
+    )
+    report = CheckReport(items=(group, _item("skipped"), _item("pass")))
+    assert output.readiness([], report) == {
+        "state": "partly_checked",
+        "counts": {"errors": 0, "failed": 0, "warnings": 0, "skipped": 4},
+    }
+
+
 def test_g9_readiness_is_ready_with_only_warnings_left() -> None:
     """Warnings never change Ready; an accepted warning is not counted (ADR 0036)."""
     report = CheckReport.model_construct(
@@ -332,10 +346,37 @@ def _m143_same_readiness(project: Path, store: LibraryStore, substation_id: str)
     return given["state"]
 
 
+def _g13_state_the_design_basis(project: Path) -> None:
+    """The example states no design basis; this states what its checks need (ADR 0044)."""
+    edit(
+        project,
+        "substations:",
+        "vendor_lists:\n  - { key: avl, name: Client AVL, makes: [Moxa] }\nsubstations:",
+    )
+    with (project.parent / SUBSTATION).open("a", encoding="utf-8") as f:
+        f.write(
+            "design_basis:\n  time_sync: gps_clock\n  purdue_scope: [L1, L2, EXT]\n"
+            "  vendor_list: avl\n"
+        )
+
+
 def test_q149_a_loaded_project_gives_checks_readiness_for_a_ready_substation(
     project: Path, tmp_path: Path
 ) -> None:
+    _g13_state_the_design_basis(project)
     assert _m143_same_readiness(project, _m143_store(tmp_path), "gis01") == "ready"
+
+
+def test_g13_the_example_states_no_design_basis_so_it_is_partly_checked(
+    project: Path, tmp_path: Path
+) -> None:
+    """ADR 0044: three design basis checks did not run, and the app says so: never Ready."""
+    store = _m143_store(tmp_path)
+    assert _m143_same_readiness(project, store, "gis01") == "partly_checked"
+    page = output.checks_page(project, "gis01", store)
+    assert page["readiness"]["counts"]["skipped"] == 3
+    (item,) = [i for i in page["engine"]["items"] if i.status is CheckStatus.SKIPPED]
+    assert item.message.startswith("Design basis not stated: 3 checks skipped")
 
 
 def test_q149_a_loaded_project_gives_checks_readiness_for_a_blocked_substation(

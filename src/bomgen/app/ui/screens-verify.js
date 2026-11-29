@@ -109,7 +109,8 @@
   /* polish-v07 C10: each action's accessible name adds the item and where it is. */
   function itemActions(i, n) {
     const what = named(itemName(i), itemWhere(i)), aria = (text) => `aria-label="${esc(`${text}: ${what}`)}"`;
-    const field = i.values && i.values.field ? `<button class="btn btn--secondary btn--sm" ${aria('Go to the field')} data-action="checks-field" data-loc="${esc(i.values.field)}">Go to the field</button>` : '';
+    const go = i.status === 'skipped' ? 'Go to Design basis' : 'Go to the field';  // plan G13, docs/ui/states.md 6.3
+    const field = i.values && i.values.field ? `<button class="btn btn--secondary btn--sm" ${aria(go)} data-action="checks-field" data-loc="${esc(i.values.field)}">${go}</button>` : '';
     const reason = i.values && i.values.reason ? 'Edit the reason…' : 'Give a reason…';
     const own = reasonable(i) ? `<button class="btn btn--ghost btn--sm" ${aria(reason)} data-action="checks-reason" data-i="${n}">${reason}</button>`
       : open(i) ? `<button class="btn btn--ghost btn--sm" ${aria('Accept…')} data-action="checks-accept" data-i="${n}">Accept…</button>` : '';
@@ -271,7 +272,7 @@
     const toRead = failed ? notPass.filter((i) => i.status !== 'fail') : notPass;  // the failures are listed under the banner
     const changes = r.revisions ? r.revisions.changes.length : null;
     const facts = `<div class="small muted">${kb(r.size)} · ${plural(r.sheets.length, 'sheet')}${changes !== null ? ` · ${plural(changes, 'change')} marked since the previous issue` : ''}</div>`;
-    const line = (i) => `<li class="${i.status === 'fail' ? 'bad' : ''}">${icon(i.status === 'fail' ? 'error' : 'warn')}<span>${esc([i.panel_name, i.label || CHECKS[i.check] || i.check, i.label ? '' : i.subject].filter(Boolean).join(' · '))}: ${esc(i.message)}</span></li>`;  // polish-v07 C13
+    const line = (i) => `<li class="${i.status === 'fail' ? 'bad' : ''}">${icon(i.status === 'fail' ? 'error' : i.status === 'skipped' ? 'info' : 'warn')}<span>${esc([i.panel_name, i.label || CHECKS[i.check] || i.check, i.label ? '' : i.subject].filter(Boolean).join(' · '))}: ${esc(i.message)}</span></li>`;  // polish-v07 C13
     const head = failed
       ? `${banner('bad', `<b>Written with ${plural(failed, 'failed check')}. Do not issue.</b>${r.not_issued ? ` ${esc(r.not_issued)}` : ''} It was not opened because checks failed.${facts}`,
         '<div class="row row--nowrap"><button class="btn btn--secondary btn--sm" data-action="build-show">Show in folder</button><button class="btn btn--secondary btn--sm" data-action="build-open">Open workbook</button></div>')}
