@@ -123,6 +123,7 @@ A milestone with several modules may group them in a subfolder,
 | `engine/test_names.py` | M146 | the names of Parts rows below the app (Q156 (1)): role or category label, rows that share a label all numbered, each row's name by id; the engine imports no app module |
 | `test_reference_messages.py` | M158 | the loader's reference messages in the engineer's words (polish-v07 N11.11): the value as typed, what exists instead, the first of a pair by name, one thing to do; no key or list index |
 | `app/test_app_library_list.py` | M166 | the Library list's reply (plan N2, C3): exactly the 22 fields per part, in the library's order, the description without placeholders, the port total, data quality from the records, and the shipped list under 300 KB |
+| `app/test_app_library_detail.py` | M168 | the Library detail pane's data (plan N19): the figures the engine uses with the model's sources, "Not given" and "No source", the parts that bring a part, Where used across the projects Home lists (unreadable files listed, not raised), the list's Assumed figures and the trimmed overview |
 
 `builders.py`, `engine/engine_factories.py`, `project_store/project_builders.py`
 and `writer/writer_helpers.py` hold the small builders those tests share.

@@ -7,6 +7,7 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
+from bomgen.app.library_detail import assumed_figures
 from bomgen.library_store.alternatives import alternative_of
 from bomgen.library_store.device_db import DeviceRecord
 from bomgen.models.library import Category, DeviceType, Library
@@ -53,5 +54,5 @@ def _part(
         else None,
         "verified": record.verified if record else None,
         "has_alternatives": bool(record and record.alternatives),
-        "assumed": any(source.kind == "assumed" for source in device.sources.values()),
+        "assumed": assumed_figures(device),  # plan N19: the Assumed mark names them
     }

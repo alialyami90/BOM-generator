@@ -799,14 +799,13 @@ def test_n4_the_records_are_read_once_for_two_library_calls(
 def test_n4_an_edit_that_writes_a_local_version_is_seen_at_once(
     app_db: api.Api, n4_app_parses: list[int]
 ) -> None:
-    assert ok(app_db.library_overview())["records"][PART]["datasheet"]["weight_kg"] == 9.07
+    assert ok(app_db.library_part_figures(PART))["record"]["datasheet"]["weight_kg"] == 9.07
     ok(app_db.set_library_record_fields(PART, {"datasheet.weight_kg": 10.5}))
 
     ok(app_db.apply_library_edits("datasheet"))
 
-    overview = ok(app_db.library_overview())
-    assert overview["library"]["version"] == "1.0.0+local.1"
-    assert overview["records"][PART]["datasheet"]["weight_kg"] == 10.5
+    assert ok(app_db.library_overview())["library"]["version"] == "1.0.0+local.1"
+    assert ok(app_db.library_part_figures(PART))["record"]["datasheet"]["weight_kg"] == 10.5
 
 
 # -- plan N12 (M167): the seven fields the device editor gained ---------------------------------
