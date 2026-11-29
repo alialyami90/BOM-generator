@@ -490,6 +490,7 @@ def _editor_run(pages: dict[str, Any], steps: str, tmp_path: Path) -> Any:
         "  network: { reload: () => {} }, devicePreview: { reload: () => {}, select: () => {} },\n"
         "  route: () => route, render: () => {}, fixButtons: () => '', fix: () => {},\n"
         "  go: () => {}, curSub: () => null, allParts: () => Promise.resolve([]),\n"
+        "  substationParts: () => Promise.resolve([]),\n"
         "  partField: (id, cfg) => { fields[id] = cfg;\n"
         '    return `<button class="select partfield" id="${id}">${cfg.label}</button>`; },\n'
         "  openPartPicker: (id) => said.push(['picker', id]) };\n"
@@ -982,12 +983,13 @@ def test_m181_add_device_opens_the_one_part_picker_on_every_library_part(
     hand_pages: dict[str, Any], tmp_path: Path
 ) -> None:
     """plan N19: Add device is a dialog whose part field is the one part picker, open with
-    the dialog and loaded with every part of the substation's library; no select."""
+    the dialog and loaded with every library part and, first, the parts as ordered on
+    Parts, which the older select listed too (M183, plan Q188 (1)); no select."""
     steps = (
         "const html = await view('psa1', 'devices');\n"
         "ACTIONS['ph-dev-add']();\n"
         "const f = fields['ph-add-part'];\n"
-        "out([html, said, f.label, f.load === App.allParts, f.value]);"
+        "out([html, said, f.label, f.load === App.substationParts, f.value]);"
     )
     html, said, label, every, value = _editor_run(hand_pages, steps, tmp_path)
 

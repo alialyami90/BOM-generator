@@ -239,7 +239,7 @@ def test_n19_the_librarys_part_fields_are_the_one_part_picker() -> None:
     edit = LIBEDIT.read_text(encoding="utf-8")
     html = (UI_DIR / "index.html").read_text(encoding="utf-8")
 
-    assert html.index("screens-parts.js") < html.index("screens-library.js")
+    assert html.index("picker.js") < html.index("screens-library.js")
     assert "App.libraryParts = () => Bridge.call('library_part_picker');" in library
     assert "App.partField(id, { ...cfg, text: say(cfg.value), load: App.libraryParts," in library
     # Start from: a blank device first, as the select had it
@@ -6328,14 +6328,16 @@ def test_n11_30_spares_left_out_list_names_the_part(tmp_path: Path) -> None:
     assert 'aria-label="Put back Moxa FGR-60F" data-action="sp-include" data-i="0"' in left
 
 
-# Plan N19, M182: Add a spare item draws the one part picker (screens-parts.js, its own tests
+# Plan N19, M182: Add a spare item draws the one part picker (picker.js, its own tests
 # in test_app_part_picker_ui.py). This stand-in records what the dialog asks of it, gives the
 # dialog's fields the values a person left in them, and records each write.
 _M182_PICKER = r"""
 App.allParts = () => Promise.resolve({ rule: 'Any library part', parts: [] });
+App.substationParts = () => Promise.resolve({ rule: 'x', parts: [], ordered: [] });
 App.partField = (id, cfg) => {
   T.toasts.push('field:' + JSON.stringify({ id, label: cfg.label, value: cfg.value,
-    none: cfg.none, all: cfg.load === App.allParts, open: !!T.els.overlay.innerHTML }));
+    none: cfg.none, ordered: cfg.load === App.substationParts,
+    open: !!T.els.overlay.innerHTML }));
   return `<button type="button" class="select partfield" id="${id}">picker</button>`;
 };
 App.openPartPicker = (id) => T.toasts.push('picker:' + id + ':' + !!T.els.overlay.innerHTML);
@@ -6370,12 +6372,13 @@ def _m182_writes(snaps: dict[str, dict[str, Any]]) -> list[Any]:
 
 
 def test_m182_add_a_spare_item_picks_its_part_with_the_one_part_picker(tmp_path: Path) -> None:
-    """Plan N19: the field is the part picker over every library part, with free text as its
+    """Plan N19: the field is the part picker over every library part and the parts as ordered
+    on Parts, which the older select listed too (M183, plan Q188 (1)), with free text as its
     first option, and it opens with the dialog; no select is left."""
     toasts = _m182_add(tmp_path, {})["call"]["toasts"]
     fields = [json.loads(t[6:]) for t in toasts if t.startswith("field:")]
     assert fields == [
-        {"id": "sa-part", "label": "Library part", "value": "", "all": True, "open": False,
+        {"id": "sa-part", "label": "Library part", "value": "", "ordered": True, "open": False,
          "none": {"text": "Free text (no library part)"}},
     ]  # fmt: skip
     (dialog,) = [t for t in toasts if t.startswith("dialog:")]

@@ -87,9 +87,9 @@
     const rest = SP.data.extra.filter((_, i) => i !== +el.dataset.i);
     write(['spares_list', 'extra'], rest.length ? rest : null, 'Item removed');
   };
-  /* Plan N19: the one part picker (screens-parts.js) over every library part; its first option is a free-text item. */
+  /* Plan N19: the one part picker (picker.js) over the parts as ordered on Parts and every library part; its first option is a free-text item. */
   ACTIONS['sp-add'] = () => {
-    const part = App.partField('sa-part', { label: 'Library part', value: '', load: App.allParts, none: { text: 'Free text (no library part)' },
+    const part = App.partField('sa-part', { label: 'Library part', value: '', load: App.substationParts, none: { text: 'Free text (no library part)' },
       onPick: () => { const e = $('#sa-err'); if (e) e.innerHTML = ''; } });
     dialog({ title: 'Add a spare item', body: `<div class="form">
       ${field('Library part', part)}
