@@ -26,8 +26,9 @@ keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detai
   mirror panel's Options and Terminals tabs (the agent's walk, run again).
 - **Changed on review:** M183 (the two screens' loader, tests first), M184 (a test's script
   list after the picker's move; a docstring), M185 (the stylesheet fix and its test).
-- **Open PRs:** none. **Running:** `ui-design` on M191.
-- **Next numbers:** ADR 0048; Q200; M192.
+- **Open PRs:** none. **Running:** `ui-design` on M191 (merged since as #575; its questions
+  are Q200).
+- **Next numbers:** ADR 0048; Q201; M192.
 - **Next:** NEXT.md "Start here".
 
 ## 2026-11-29, tenth entry: the follow-ups of v0.8.0 are merged (Lead)

@@ -128,7 +128,7 @@ on main and not released. What is left is a pass of the design documents, and Al
 answers.**
 [`2026-11-28-gap-closure`](../superpowers/plans/2026-11-28-gap-closure.md) is the one list to
 follow; its boxes and rows carry their PRs. `plan.md` "Gap closure" has the milestone numbers
-(M106 to M190) and section 6 the questions (Q114 to Q199), each on its recommended answer until
+(M106 to M190) and section 6 the questions (Q114 to Q200), each on its recommended answer until
 Ali answers.
 
 - **Released:** v0.8.0 on 2026-11-29
@@ -144,11 +144,10 @@ Ali answers.
 - **A mirror panel's options are editable** on its Options and Terminals tabs (M189); its
   follow-ups are Q199.
 - **Left after that, none blocking:**
-  1. `ui-design`: a third pass of `docs/ui` for M176 to M190 (M191, in work). Out of date there: the picker's
-     "Where it is used" table (every place is built), the as-ordered group and `picker.js`, the
-     racks' Keys line and drag words (M177), the register band (M180, M185), the device
-     editor's "In use" banner (M184), Loose material's dialog (M187), the fibre-core check, the
-     row menu's keys, the mirror panel's tabs (M189; `screens.md` still calls them read-only).
+  1. The third pass of `docs/ui` is merged (M191, #575); its eight questions are Q200, the
+     small builds among them (an "Open in Library" button on the fibre-core Skipped row, the
+     cabinet's name in the drag line, where the focus goes after three actions, the
+     register's width, the Keys dialog's order) wait for Ali's answers.
   1a. The lead: the `dc_main` and Overrides sentences for a mirror's inherited value (Q199
      (1), `checks.py`); `panel-detailing`: the mirror's Document tab and identity, and the
      generated panel's do-nothing reset (Q199 (2), (3)).
@@ -159,7 +158,7 @@ Ali answers.
 - **Waiting for Ali:** the PC checks each merged PR lists, first of all the installed v0.8.0:
   nothing has been seen in the WebView2 window, every screen was driven in Edge; Q171 (the mark
   of a selected unit, built without a side bar); whether `app/library_detail.py` goes into
-  `library-parts`' agent file (Q186 (3)); Q114 to Q199 if he wants another answer than the
+  `library-parts`' agent file (Q186 (3)); Q114 to Q200 if he wants another answer than the
   recommended one; the next release.
 
 How the work is run, to keep doing: a feature PR carries no `CHANGELOG.md`, `plan.md` or
@@ -280,6 +279,10 @@ hand-edit `data/library/psa-devices.yaml`; bump psa-devices without changing `ex
 and `release.yml` together.
 
 ## 8. UI design
+
+*Items 1 to 3 date from v0.2 and are closed or overtaken: the screens they name were rebuilt
+(the Parts rows in M165, the Library list in M166, the part picker in M168), and `docs/ui`
+follows the build as of M191. The "Start here" entry above is current.*
 
 1. **Screen-check #208 on main** ("keep row ids whole and the device editor's tab offset", `dce6277`).
    Network › Equipment: a row id in the cell sub line (e.g. `ext-fw` on FGR-60F) stays on one line; the
