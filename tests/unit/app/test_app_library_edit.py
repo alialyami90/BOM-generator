@@ -176,6 +176,20 @@ def test_an_edited_device_is_saved_as_a_new_local_version(app: api.Api) -> None:
     assert any(v["version"] == "1.0.0" for v in versions)
 
 
+def test_a_set_whose_only_edit_is_a_note_is_applied(app: api.Api) -> None:
+    # ADR 0037 amendment (M174), plan Q183 (1)
+    note = {"op": "set", "path": ["devices", PART, "note"], "value": "Waiting for the datasheet"}
+    ok(app.add_library_edits([note]))
+
+    applied = ok(app.apply_library_edits("Local edits"))
+
+    assert applied["version"] == "1.0.0+local.1"
+    assert applied["diff"]["changed"] == {PART: ["note"]}
+    device = ok(app.library_device(PART))["device"]
+    assert device["note"] == "Waiting for the datasheet"
+    assert device["changed_on"] is not None
+
+
 def test_check_field_reports_the_models_message(app: api.Api) -> None:
     assert ok(app.check_library_field(PART, "unit_power_w", 30)) is None
     message = ok(app.check_library_field(PART, "voltage_v", -5))

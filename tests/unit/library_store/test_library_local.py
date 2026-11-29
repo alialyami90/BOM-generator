@@ -442,12 +442,47 @@ def test_a_note_given_on_the_part_is_kept_over_the_saves_note(store: LibraryStor
 
 def test_the_stamp_alone_is_not_a_change(store: LibraryStore) -> None:
     library = _active(store)
-    save_local_version(store, "psa", _edited(library, make="Acme"))
+    save_local_version(store, "psa", _edited(library, make="Acme"), note="first")
 
-    with pytest.raises(LibraryPackageError) as caught:
-        save_local_version(store, "psa", _edited(_active(store), note="only a note"))
+    stamped_again = _edited(_active(store), changed_by="someone else", changed_on="2020-01-01")
+    for same in (_active(store), stamped_again):
+        with pytest.raises(LibraryPackageError, match=r"nothing differs from 1\.0\.0\+local\.1"):
+            save_local_version(store, "psa", same, note="second")
 
+
+def test_a_note_the_set_gives_a_part_alone_is_a_change_and_is_stamped(
+    store: LibraryStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # ADR 0037 amendment (M174): the engineer wrote the part's note and nothing else.
+    monkeypatch.setattr("bomgen.library_store.local.getpass.getuser", lambda: "ali")
+    library = _active(store)
+    part = library.devices[0].part_id
+    note = "waiting for the 125 V sheet"
+
+    saved = save_local_version(store, "psa", _edited(library, note=note), note="Local edits")
+
+    assert saved.manifest.version == "1.0.0+local.1"
+    assert saved.diff.changed == {part: ["note"]}
+    assert saved.manifest.release_notes == "Local edit from 1.0.0: 1 part changed.\nLocal edits"
+    noted = _active(store).get(part)
+    assert noted is not None
+    assert (noted.changed_by, noted.changed_on, noted.note) == ("ali", date.today(), note)
+    with pytest.raises(LibraryPackageError) as caught:  # the same set once more
+        save_local_version(store, "psa", _edited(_active(store), note=note))
     assert caught.value.kind is RefusalKind.NO_CHANGES
+
+
+def test_a_note_the_set_empties_stays_empty(store: LibraryStore) -> None:
+    library = _active(store)
+    part = library.devices[0].part_id
+    save_local_version(store, "psa", _edited(library, note="old remark"))
+
+    saved = save_local_version(store, "psa", _edited(_active(store), note=None), note="Local edits")
+
+    assert saved.diff.changed == {part: ["note"]}
+    cleared = _active(store).get(part)
+    assert cleared is not None
+    assert cleared.note is None
 
 
 def test_a_save_that_uses_the_lifecycle_fields_needs_this_app_version(

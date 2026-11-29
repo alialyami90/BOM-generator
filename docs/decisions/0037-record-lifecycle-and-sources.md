@@ -63,3 +63,12 @@ part states) need one agreed shape for both.
   owner role or the state change is just a pending edit like any other.
 - Watch: a library saved by this release cannot be opened by an older app; the message says which
   version to install.
+
+## Amendment (M174, accepted by Ali, 2026-11-29)
+
+A note the pending set gives a part itself (the engineer wrote or emptied it on that part) is a
+change on its own: the set applies, makes the next local version, stamps who and when on that
+part and keeps the note it was given. The stamp an apply writes is still no change by itself:
+who and when never count, and a note counts only on a part where nothing else differs, so the
+save's note written beside another edit is not listed. A set that changes nothing, or the same
+set applied twice, is refused as before (plan Q183 (1)).

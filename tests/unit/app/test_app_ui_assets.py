@@ -8505,3 +8505,70 @@ def test_m169_the_words_tab_holds_the_twenty_words_with_the_state_badges(tmp_pat
     assert re.sub(r"<[^>]+>", "", words[-1]) == "Local library version"
     assert 'id="kw-tab-words" aria-selected="true"' in html
     assert "style=" not in html
+
+
+# -- M174 (plan Q183 (2)): Tab out of a changed field of the device editor --------------------
+
+
+def _m174_replies(tmp_path: Path, part: str) -> dict[str, Any]:
+    """The library endpoints the device editor calls, answered by the bridge over a copy of
+    the example library."""
+    from bomgen.library_store.package import pack
+    from bomgen.library_store.store import LibraryStore
+
+    package = tmp_path / "psa.bomlib"
+    pack(REPO / "examples" / "library.yaml", package, name="psa-devices", version="1.0.0")
+    LibraryStore(tmp_path / "libraries").import_package(package)
+    api = Api(
+        env={
+            "BOMGEN_LIBRARY_HOME": str(tmp_path / "libraries"),
+            "BOMGEN_WORKSPACE": str(tmp_path / "workspace"),
+            "BOMGEN_APP_HOME": str(tmp_path / "app"),
+        }
+    )
+    answers = {
+        "library_overview": api.library_overview(),
+        "library_list": api.library_list(),
+        "library_versions": api.library_versions(),
+        "library_pending": api.library_pending(),
+        "library_device": api.library_device(part),
+        "library_alternatives": api.library_alternatives(part),
+    }
+    replies: dict[str, Any] = {}
+    for name, envelope in answers.items():
+        assert envelope["ok"] is True, (name, envelope)
+        replies[name] = json.loads(json.dumps(envelope["data"]))
+    return replies
+
+
+def test_m174_tab_out_of_a_changed_editor_field_lands_on_the_next_field(tmp_path: Path) -> None:
+    """Plan Q183 (2): a changed field fires `change` as Tab leaves it, the browser ends that
+    task (its microtasks run) and only then moves the focus. The editor redraws after the move,
+    so the redraw gives the focus to the field the Tab went to, three fields in a row."""
+    part = "SEL-3555-RTAC"
+    scripts = ("screens-library.js", "screens-libcsv.js", "screens-libedit.js")
+    steps = f"""
+      await visit('#/library/device/{part}');
+      const shown = main().includes('id="de-make"') && main().includes('id="de-model"');
+      const path = ['de-make', 'de-model', 'de-ordering_code', 'de-description_template'];
+      const seen = [];
+      for (let i = 0; i < 3; i++) {{
+        T.active = focusable(path[i]); T.focused.length = 0;
+        const target = {{ id: path[i], value: 'changed ' + i, type: 'text', dataset: {{}},
+          closest: () => null }};
+        (T.docL.change || []).forEach((f) => f({{ target }}));
+        await Promise.resolve();  // the change listener's task ends before the focus moves
+        const during = T.focused.slice();
+        T.active = focusable(path[i + 1]);
+        await tick();
+        seen.push({{ during, after: [...new Set(T.focused)] }});
+      }}
+      out({{ shown, seen }});
+    """
+    result = _m141_run(tmp_path, scripts, _m174_replies(tmp_path, part), steps)
+    assert result["shown"] is True
+    assert result["seen"] == [
+        {"during": [], "after": ["de-model"]},
+        {"during": [], "after": ["de-ordering_code"]},
+        {"during": [], "after": ["de-description_template"]},
+    ]

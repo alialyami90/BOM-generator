@@ -32,6 +32,7 @@ from bomgen.library_store.versions import Version
 from bomgen.models.library import SOURCED_FIELDS, Library
 
 # Who last changed a part, when and why (ADR 0037): written by the save, never a change itself
+# but for a note the edits gave the part (ADR 0037 amendment, M174)
 CHANGE_FIELDS = ("changed_by", "changed_on", "note")
 
 
@@ -184,7 +185,9 @@ def _unsourced(base: Library, library: Library) -> list[str]:
 
 def _stamped(base: Library, library: Library, note: str) -> Library:
     """`library` with who, when and the note written on each part the edits touched. A note
-    the edits gave the part itself (a review sent back) is kept over the save's note."""
+    the edits gave the part itself (a review sent back) is kept over the save's note, and is
+    an edit on its own (ADR 0037 amendment, M174): the stamp is not written yet, so a note
+    that differs from the base here is the edits'."""
     stamp = {
         "changed_by": _user(),
         "changed_on": date.today().isoformat(),
@@ -193,10 +196,11 @@ def _stamped(base: Library, library: Library, note: str) -> Library:
     data = library.model_dump(mode="json")
     for device in data["devices"]:
         old = base.get(device["part_id"])
-        if old is None or _content(old.model_dump(mode="json")) != _content(device):
-            own = device["note"] if old is None or device["note"] != old.note else None
+        noted = old is not None and device["note"] != old.note
+        if old is None or noted or _content(old.model_dump(mode="json")) != _content(device):
+            own = device["note"]
             device.update(stamp)
-            if own:
+            if noted or (old is None and own):
                 device["note"] = own
     return Library.model_validate(data)
 
