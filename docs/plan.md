@@ -1795,23 +1795,34 @@ added; decision D12 (a), a spares rule per catalogue family, with an ADR for his
 
 - **M163** (N8) the new-substation setup asks for the design basis; filled-in values are marked
   Assumed. *`setup-design-basis`; the design is M126; ADR 0046 if the stored mark needs one.*
+  **Built, draft #544:** it waits for Ali's acceptance of ADR 0046, the mark as a comment in
+  the file (Q181).
 - **M164** (N9) one rack component and one key map for the Panels board and Panel layout.
-  *`panel-layout`; the design is M127; no side bar on a selected unit (Q171).*
+  *`panel-layout`; the design is M127; no side bar on a selected unit (Q171).* **Done (#542,
+  Q179).**
 - **M165** (N10) Parts: the details strip only for the focused row; structural actions with an
-  unsaved draft. *`parts-network`; the design is M125.*
+  unsaved draft. *`parts-network`; the design is M125.* **Done (#541, Q178).**
 - **M166** (N2) the Library list's search, filters and sortable columns. *`library-parts`; the
-  design is M140.*
-- **M167** (N12) seven more fields in the device editor. *`library-parts`, after M166.*
+  design is M140.* **Done (#539, Q176).**
+- **M167** (N12) seven more fields in the device editor. *`library-parts`, after M166.* **Done
+  (#546, Q183).**
 - **M168** (N19) the Library detail pane's figures and sources, where used, and one part picker
-  on every screen. *`library-parts`, then `parts-network`; the design is M135.*
-- **M169** the keys and words dialog (the rest of N16). *Lead; the design is M140.*
+  on every screen. *`library-parts`, then `parts-network`; the design is M135.* **In work:**
+  the picker by `parts-network`; the pane and where used by `library-parts` next.
+- **M169** the keys and words dialog (the rest of N16). *Lead; the design is M140.* **Done
+  (#537);** each screen registers its own keys.
 - **M170** (N15) *Start the next revision*. *`issue-outputs`; no design, one button and one
-  dialog from the existing components, recorded by `ui-design` afterwards.*
+  dialog from the existing components, recorded by `ui-design` afterwards.* **Done (#540,
+  Q177).**
 - **M171** (N20) spares for breakers and terminals by a rule per catalogue family (ADR 0047,
   Proposed, for Ali), and the fibre-core check against the patch panel. *Lead,
-  `issue-outputs`.*
+  `issue-outputs`.* **The spares rule is built, draft #545:** it waits for Ali's acceptance
+  of ADR 0047 (Q182); its fields on Settings follow. The fibre-core check is not started.
 - **M172** the engine's stops in the engineer's words, under ADR 0045's rule (Q161 (3) (a)).
-  *Lead; about twenty sentences.*
+  *Lead; about twenty sentences.* **Done for the lead's modules (#538) and
+  `panel-detailing`'s (#543, Q180);** three sentences in `engine/network.py` and one in
+  `engine/layout.py` are left.
+- **M173** `docs/ui` follows what was built in this round. *`ui-design`; in work.*
 
 ### M101–M105 — Library expansion (audit of 2026-11-27)
 
@@ -3048,3 +3059,65 @@ it runs at 0.80 A and the smallest branch MCB is 2 A. Set by the smallest branch
 2 A. Set by the floor." (4) The engine's stops, about twenty sentences in the engine's modules
 (Q161 (3)): (a) reworded under the same rule in a milestone of their own, by the agent that owns
 each module (recommended); (b) left as they are.
+
+**Q176 — The Library list** (M166, #539). *Open; (a) built or planned.* (1) The older overview
+reply, still loaded beside the list's own: (a) trimmed when N19 moves the detail pane onto calls
+per part (recommended); (b) now. (2) The shared part search lives (a) in the Library's screen
+file, called when used (recommended, built); (b) in a file of its own. (3) A part with no make
+and no model sorts (a) by the name the row shows (recommended, built); (b) strictly by make, then
+model.
+
+**Q177 — Start the next revision** (M170, #540). *Open; (a) built or planned.* (1) (a) One date
+for every document, as the workbook is issued as one file (recommended, built); (b) a "leave
+unchanged" tick per document. (2) A date that was marked Assumed: (a) loses the mark, as the
+engineer stated it in the dialog (recommended, built); (b) keeps it until confirmed. (3) The same
+action on Project › Documents: (a) yes, a follow-up for `setup-design-basis` (recommended); (b)
+on Build only.
+
+**Q178 — The Parts rows** (M165, #541). *Open; (a) built or planned.* (1) The Tab order in a row
+is (a) summary, menu, part, part number, quantity, as it is seen (recommended, built); (b) the
+design's, with the menu last. (2) The row menu's Move items: (a) show Alt+↑ and Alt+↓, a small
+change to `App.rowMenu` (recommended); (b) show no key. (3) The "24 V DC supply" mark on a row at
+rest: (a) the Parts page's data gains a row-level sentence for it (recommended); (b) left to
+Checks and the picker's chip.
+
+**Q179 — One rack** (M164, #542). *Open; (a) built.* (1) The 10 U reserve is drawn (a) below U1,
+as the design and the old board draw it (recommended); (b) above the top usable U, where it is.
+(2) Alt+↑ or Alt+↓ beside a unit pinned by U: (a) not offered, and the status line says there is
+no place (recommended); (b) searches past it. (3) A rack's problem line uses (a) the info icon
+and no colour on both screens (recommended); (b) the design's error icon on the board. Open ends,
+none built: the drag captions in the design's words, the Move… dialog's resulting U, 24 px
+between racks on Panel layout.
+
+**Q180 — The engine's stops** (M172, #538, #543). *Open; (a) planned.* (1) The heater's breaker
+rating, hidden while the values are stopped: (a) shown even then, so the stop can offer it as a
+fix again (recommended); (b) the sentence keeps the one fix it has. (2) A mirror panel's own
+options, which its Options tab shows read-only: (a) made editable there (recommended); (b) the
+engine names the mirrored panel; (c) left. (3) An override on a strip the panel no longer has:
+(a) the Terminals tab lists it with *Clear* even while stopped (recommended); (b) the save
+refuses the change that removes the strip; (c) left. (4) The four stops left, in
+`engine/network.py` and `engine/layout.py`: (a) reworded by the lead as a small change
+(recommended).
+
+**Q181 — The new-substation setup** (M163, draft #544, ADR 0046 Proposed). *Open; waits for
+Ali.* (1) ADR 0046: an assumed value is marked (a) by a comment in the substation file, as the
+cabinet number, the enclosure and document dates already are (recommended, built); (b) in a model
+field. (2) The assumed-values warning on a substation with no parts yet: (a) shown once its
+checks can run, as the Skipped item is (recommended, built); (b) listed beside "No parts yet".
+(3) The first substation made by the New project dialog: (a) keeps no design basis (recommended,
+built); (b) is given the standard voltages, marked Assumed.
+
+**Q182 — Spares for catalogue lines** (M171, draft #545, ADR 0047 Proposed). *Open; waits for
+Ali.* (1) The minimum: (a) the policy's one minimum for every family (recommended, built); (b)
+per family. (2) The rule is (a) per family (recommended, built); (b) per brand set; (c) per
+rating. (3) AC and DC MCBs are (a) one family, as they share codes (recommended, built); (b) two.
+(4) Rounding is (a) always up (recommended, built). (5) Grounding busbars: (a) stay an extra on
+the Spares page, as their rows have no code (recommended); (b) lines keyed by description. (6) A
+family line's description: (a) the Summary BOM's (recommended, built); (b) without its "For
+<load>" part, on both sheets, later.
+
+**Q183 — The device editor** (M167, #546). *Open.* (1) A set whose only change is a note is
+refused on apply, as ADR 0037 does not count a note as a change: (a) apply it, with an amendment
+to ADR 0037 item 5 for Ali (recommended); (b) keep the refusal and say so under the field; (c)
+leave it. (2) After Tab out of a changed field the focus lands on the page, for every field of
+the editor and on main before this: (a) fixed in the editor's redraw, a follow-up (recommended).

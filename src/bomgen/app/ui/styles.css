@@ -912,6 +912,8 @@ h3 .pe-head-sub { font-weight: 400; font-size: 13px; }
 .lib-copy-row { gap: 4px; flex-wrap: nowrap; }
 .lib-review-actions { gap: var(--space-2); flex-wrap: nowrap; justify-content: flex-end; }
 .lib-textarea { height: auto; padding: 8px 10px; }
+.lib-row-start { grid-column-start: 1; }  /* plan N12: the cable fields start the row under Height */
+.lib-cord-note { margin: calc(-1 * var(--space-2)) 0 0; }
 .lib-spread-baseline { justify-content: space-between; align-items: baseline; }
 .lib-spread-head { justify-content: space-between; margin: var(--space-5) 0 var(--space-2); }
 .lib-spread-760 { justify-content: space-between; max-width: 760px; }

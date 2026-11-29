@@ -260,6 +260,180 @@ def test_adr_0042_the_device_editor_edits_the_operating_temperature_as_two_ends(
     assert "const RANGES = { operating_temp_c: 'Operating temperature' }" in edit
 
 
+LIBEDIT = UI_DIR / "screens-libedit.js"
+
+
+def _libedit_run(steps: str, tmp_path: Path) -> Any:
+    """Runs the device editor's field table, its N12 rules and `parse` in node, over a stand-in
+    `ED`; ``steps`` is JavaScript that sets ``ED.reply.device`` and ``ED.draft`` and ends with
+    ``out(value)``."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    js = LIBEDIT.read_text(encoding="utf-8")
+    table = js[js.index("  const ED = {") : js.index("  function loadDevice(")]
+    parse = js[js.index("  function parse(") : js.index("  function control(")]
+    script = tmp_path / "libedit.js"
+    script.write_text(
+        "const current = (k) => ED.reply.device[k] ?? null;\n"
+        "const value = (k) => (k in ED.draft ? ED.draft[k] : current(k));\n"
+        f"{table}\n{parse}\n"
+        "ED.reply = { device: {} };\n"
+        "const SEVEN = ['input_v_min', 'input_v_max', 'inrush_ms', 'tag_pattern', 'media',"
+        " 'length_m', 'note'];\n"
+        "const seen = () => FIELDS.filter((f) => SEVEN.includes(f[0]) && shown(f))"
+        ".map((f) => f[0]);\n"
+        "const out = (v) => process.stdout.write(JSON.stringify(v), () => process.exit(0));\n"
+        f"{steps}\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    return json.loads(run.stdout)
+
+
+def test_n12_the_editor_places_the_seven_fields_beside_their_neighbours() -> None:
+    """editing.md "the seven fields of plan N12": each row's place."""
+    edit = LIBEDIT.read_text(encoding="utf-8")
+
+    def order(*keys: str) -> list[int]:
+        return [edit.index(f"['{key}', ") for key in keys]
+
+    electrical = order(
+        "power_supplies", "input_v_min", "input_v_max", "unit_power_w", "inrush_a", "inrush_ms"
+    )
+    assert electrical == sorted(electrical)
+    assert order("inrush_ms", "load_type") == sorted(order("inrush_ms", "load_type"))
+    identity = order("purdue_level", "tag_pattern", "state", "successor", "note")
+    assert identity == sorted(identity)
+    assert edit.index("['note', ") < edit.index("electrical: ['Electrical'")
+    ports = order("height_u", "cores", "media", "length_m")
+    assert ports == sorted(ports)
+    for row in (
+        "['input_v_min', 'Lowest input voltage', 'pos', ",
+        "['input_v_max', 'Highest input voltage', 'pos', ",
+        "['inrush_ms', 'Inrush duration', 'pos', ",
+        "['tag_pattern', 'Tag pattern', 'mono', ",
+        "['media', 'Cable media', 'choice', ",
+        "['length_m', 'Cable length', 'pos', ",
+        "['note', 'Note on the last change', 'prose', ",
+    ):
+        assert row in edit
+    for words in (
+        "{ ph: 'e.g. 88', bad: 'Enter a number above 0, for example 88.', when: 'supply' }",
+        "{ ph: 'e.g. 300', bad: 'Enter a number above 0, for example 300.', when: 'supply' }",
+        "{ ph: 'e.g. 3.6', bad: 'Enter a number above 0, for example 3.6.', when: 'supply' }",
+        "{ ph: 'e.g. 2', bad: 'Enter a length in metres above 0, for example 2.', when: 'cable' }",
+        "{ ph: 'e.g. {prefix}-MONITOR' }",
+        "{ ph: 'e.g. Waiting for the datasheet of the 125 V version' }",
+        "Its source is asked under Sources.",
+        "Shortest inrush that sizes an MCB",
+        "Leave empty to build the tag from the tag type.",
+        "standard cord lengths in Settings \u203a Design basis",
+        "Shown in Review beside the date and who.",
+        "MM: 'MM (multi-mode fibre)', SM: 'SM (single-mode fibre)', RJ45: 'RJ45 (copper)'",
+        "A cord is suggested only when both are given.",
+        '`<p class="muted small lib-note-tight">Last changed',
+    ):
+        assert words in edit, words
+
+
+def test_n12_the_description_help_names_the_placeholders_the_model_takes() -> None:
+    """editing.md N12: the description's help named {side}, which the model refuses."""
+    edit = LIBEDIT.read_text(encoding="utf-8")
+
+    assert "{side}" not in edit
+    assert (
+        'Placeholders in braces are filled in by the engine: <span class="mono">{lan}</span>, '
+        '<span class="mono">{level}</span> and <span class="mono">{purpose}</span>.' in edit
+    )
+
+
+def test_n12_a_field_shows_when_it_applies_to_the_part_or_holds_a_value(tmp_path: Path) -> None:
+    """Question M140-9 (a), Ali 2026-11-29: by the supply type or the Cable category, or a
+    value the part already holds, so a figure that came in by CSV is never hidden."""
+    shown = _libedit_run(
+        "const of = (device, draft = {}) => { ED.reply.device = device; ED.draft = draft;"
+        " return seen(); };\n"
+        "out({ dc: of({ category: 'rtac', supply_type: 'VDC' }),"
+        " ac: of({ category: 'monitor', supply_type: 'VAC' }),"
+        " cable: of({ category: 'cable' }),"
+        " sfp: of({ category: 'sfp' }),"
+        " sfpWithLength: of({ category: 'sfp', length_m: 2 }),"
+        " cordEmptied: of({ category: 'sfp', length_m: 2 }, { length_m: null }),"
+        " supplyPicked: of({ category: 'sfp' }, { supply_type: 'VAC' }),"
+        " cableWithInrush: of({ category: 'cable', inrush_ms: 3.6 }) });",
+        tmp_path,
+    )
+
+    supply = ["input_v_min", "input_v_max", "inrush_ms"]
+    always = ["tag_pattern", "note"]
+    assert sorted(shown["dc"]) == sorted(shown["ac"]) == sorted(supply + always)
+    assert sorted(shown["cable"]) == sorted(["media", "length_m", *always])
+    assert sorted(shown["sfp"]) == sorted(always)
+    assert sorted(shown["sfpWithLength"]) == sorted(["media", "length_m", *always])
+    assert sorted(shown["cordEmptied"]) == sorted(["media", "length_m", *always])
+    assert sorted(shown["supplyPicked"]) == sorted(supply + always)
+    assert sorted(shown["cableWithInrush"]) == sorted(["inrush_ms", "media", "length_m", *always])
+
+
+def test_n12_a_figure_field_refuses_text_in_its_own_words_and_sends_0_to_the_model(
+    tmp_path: Path,
+) -> None:
+    parsed = _libedit_run(
+        "const bad = 'Enter a number above 0, for example 88.';\n"
+        "out(['88', '12.5', '0', '-1', 'abc', ''].map((t) => parse('pos', t, bad)));",
+        tmp_path,
+    )
+
+    bad = "Enter a number above 0, for example 88."
+    assert parsed == [
+        [88, None],
+        [12.5, None],
+        [0, None],  # the model refuses it, in the field's words (library_edit.in_words)
+        ["-1", bad],
+        ["abc", bad],
+        [None, None],
+    ]
+
+
+def test_n12_the_input_range_is_checked_on_the_form_under_the_end_just_left(
+    tmp_path: Path,
+) -> None:
+    """The model checks one end against the other as saved, so the form checks the pair."""
+    errors = _libedit_run(
+        "ED.reply.device = { supply_type: 'VDC', input_v_min: 88, input_v_max: 300 };\n"
+        "const step = (key, v) => { ED.draft[key] = v; ED.left = key; rangeRule();"
+        " return { ...ED.errors }; };\n"
+        "ED.draft = {}; ED.errors = {};\n"
+        "out([step('input_v_max', 50), step('input_v_min', 40), step('input_v_min', 'x')]);",
+        tmp_path,
+    )
+
+    pair = "The lowest input voltage must not be above the highest."
+    assert errors[0] == {"input_v_max": pair}
+    assert errors[1] == {}
+    assert errors[2] == {}
+
+
+def test_n12_review_names_the_seven_fields_with_their_units(tmp_path: Path) -> None:
+    lines = _libedit_run(
+        "out([['input_v_max', '300'], ['input_v_min', '88'], ['inrush_ms', '3.6'],"
+        " ['length_m', '2'], ['media', 'SM'], ['tag_pattern', '{prefix}-HWIO'],"
+        " ['note', 'x']].map(([k, v]) => `${labelOf(k)}: ${withUnit(k, v)}`));",
+        tmp_path,
+    )
+
+    assert lines == [
+        "Highest input voltage: 300 V",
+        "Lowest input voltage: 88 V",
+        "Inrush duration: 3.6 ms",
+        "Cable length: 2 m",
+        "Cable media: SM",
+        "Tag pattern: {prefix}-HWIO",
+        "Note on the last change: x",
+    ]
+
+
 def test_the_device_editor_has_a_datasheet_tab_on_the_record() -> None:
     edit = (UI_DIR / "screens-libedit.js").read_text(encoding="utf-8")
     assert "datasheet: ['Datasheet'" in edit

@@ -552,7 +552,7 @@
       + (eff && subject ? reasonLine(PE.page, subject, eff, d.value, name) : '');
   }
   function terminals(p) {
-    if (!p.terminals.length) return `<p class="muted">${p.reason ? 'The strips show once the engine runs on this substation.' : 'This panel has no terminal strips.'}</p>`;
+    if (!p.terminals.length) return `<p class="muted">${p.reason ? 'The strips cannot show while the automatic values for this substation are stopped. The note above says why.' : 'This panel has no terminal strips.'}</p>`;
     const gen = p.panel.generated, own = gen && S.optScope === 'own', pre = gen ? `${own ? p.panel.number : 'all'}.` : '';
     const ov = p.options.find((x) => x.key === 'terminal_overrides'), bo = p.options.find((x) => x.key === 'terminal_block_overrides');
     const inherited = (o, code) => (own && !o.own ? str(o.shared[code]) : '');  // this panel's own list replaces the shared one
