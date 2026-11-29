@@ -958,3 +958,25 @@ h3.pr-vl-head { margin: var(--space-3) 0 var(--space-2); }
 .err.st-yaml-err { color: var(--color-danger-text); margin-top: 8px; display: flex; gap: 6px; }
 .mono.st-yaml-name { font-size: 12.5px; }
 .st-yaml-note { margin: 0 0 var(--space-2); }
+
+/* Keys and words (plan M169; components.md "Keys and words dialog"): the reference variant of the dialog */
+.dialog--ref { width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 64px); }
+.dialog--ref .body { min-height: 120px; }
+.dialog--ref .tabs { margin-bottom: var(--space-3); padding: var(--space-1) var(--space-1) 0; overflow: visible; }  /* room for the focus ring: two tabs never scroll, and the body cuts what leaves it */
+.dialog--ref .foot .sp { flex: 1; }
+.dialog--ref .foot .muted { align-self: center; font-size: var(--type-small-size); }
+.kw h3 { font-size: 14px; margin: var(--space-4) 0 var(--space-1); }
+.kw section:first-of-type h3 { margin-top: 0; }
+.kw table { width: 100%; border-collapse: collapse; }
+.kw td { padding: 6px 0; border-bottom: 1px solid var(--color-border); vertical-align: baseline; font-size: 13px; }
+.kw td:first-child { width: 200px; padding-right: var(--space-3); white-space: nowrap; }
+.kw td:first-child .kbd + .kbd { margin-left: 4px; }
+.kw .or { color: var(--color-text-muted); margin: 0 4px; font-size: var(--type-small-size); }
+.kw-lead, .kw-note { color: var(--color-text-muted); font-size: var(--type-small-size); }
+.kw-lead { margin-bottom: var(--space-3); }
+.kw-note { margin-bottom: var(--space-1); }
+.kw dl { display: grid; grid-template-columns: 170px minmax(0, 1fr); column-gap: var(--space-3); margin: 0; }
+.kw dt, .kw dd { margin: 0; padding: 7px 0; border-bottom: 1px solid var(--color-border); font-size: 13px; }
+.kw dt { font-weight: var(--weight-medium); color: var(--color-heading); }
+.kw:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
