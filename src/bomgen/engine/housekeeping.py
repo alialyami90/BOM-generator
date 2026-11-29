@@ -66,13 +66,23 @@ def missing_roles(library: Library) -> dict[str, str]:
     }
 
 
+# The panel editor's label of the option that asks for each role, and the choice that asks.
+ASKED_BY = {
+    "heater": ("Heater", "Yes"),
+    "hygrostat": ("Hygrostat", "Yes"),
+    "smoke_detector": ("Smoke detector", "Supplied with the panel"),
+}
+
+
 def kit_role(panel: Panel, library: Library, role: str) -> HousekeepingRef:
     """A housekeeping role the panel's options ask for; an error when the library lacks it."""
     ref: HousekeepingRef | None = getattr(library.catalogues.housekeeping, role)
     if ref is None:
+        label, choice = ASKED_BY[role]
         raise EngineError(
-            f"{panel.id}: the panel asks for a {role.replace('_', ' ')} but the library's "
-            f"housekeeping catalogue has no {role} part"
+            f"{panel.cabinet_name}: {label} is set to {choice}, but this library has no "
+            f"{role.replace('_', ' ')} part. Add one under Library \u203a Catalogues \u203a "
+            "Housekeeping."  # as missing_roles and the panel editor say it (plan M124)
         )
     return ref
 
@@ -130,9 +140,13 @@ def housekeeping(
     socket_a = panel.options.aux_socket_a
     own_socket = panel.options.housekeeping.socket  # aux_socket_a is its rating
     if socket_a is not None and own_socket is None and socket_a != kit.socket.rating_a:
+        part = lookup(library, kit.socket.part_id)
+        name = " ".join(x for x in (part.make, part.model) if x) or part.part_id
         raise EngineError(
-            f"{panel.id}: aux_socket_a is {socket_a} A but the library socket "
-            f"{kit.socket.part_id} is {kit.socket.rating_a} A"
+            f"{panel.cabinet_name}: Auxiliary socket is {socket_a} A, but the library's socket, "
+            f"{name}, is {kit.socket.rating_a} A. Set Auxiliary socket to "
+            f"{kit.socket.rating_a} A, or pick another Socket, under "
+            f"Panels \u203a {panel.cabinet_name} \u203a Options."
         )
     socket = socket_part(panel, library)
     if socket is not None:

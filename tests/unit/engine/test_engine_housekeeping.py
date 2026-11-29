@@ -174,3 +174,36 @@ def test_socket_row_is_the_panels_chosen_socket() -> None:
 
 def test_chosen_socket_is_fitted_only_with_a_socket_rating() -> None:
     assert "SOCKET-13" not in socket_parts(housekeeping={"socket": "SOCKET-13"})
+
+
+# -- M172: the engine's stops in the engineer's words (ADR 0045 rule 1) --
+
+
+def test_m172_a_heater_the_library_lacks_names_the_field_and_where_to_add_one() -> None:
+    p = panel([{"part_id": "SW"}], options={"housekeeping": {"heater": True}})
+    with pytest.raises(EngineError) as caught:
+        housekeeping(p, library(SWITCH), Ventilation.FORCED, False)
+    assert str(caught.value) == (
+        "PSA Cabinet - 001: Heater is set to Yes, but this library has no heater part. "
+        "Add one under Library \u203a Catalogues \u203a Housekeeping."
+    )
+
+
+def test_m172_a_smoke_detector_the_library_lacks_names_the_choice_as_the_editor_does() -> None:
+    p = panel([{"part_id": "SW"}], options={"smoke_detector": "supplied"})
+    with pytest.raises(EngineError) as caught:
+        housekeeping(p, library(SWITCH), Ventilation.FORCED, False)
+    assert str(caught.value) == (
+        "PSA Cabinet - 001: Smoke detector is set to Supplied with the panel, but this library "
+        "has no smoke detector part. Add one under Library \u203a Catalogues \u203a Housekeeping."
+    )
+
+
+def test_m172_a_socket_rating_that_differs_names_the_part_both_ratings_and_the_fix() -> None:
+    with pytest.raises(EngineError) as caught:
+        rows(Ventilation.FORCED, aux_socket_a=16)
+    assert str(caught.value) == (
+        "PSA Cabinet - 001: Auxiliary socket is 16 A, but the library's socket, Acme SOCKET, "
+        "is 10 A. Set Auxiliary socket to 10 A, or pick another Socket, under "
+        "Panels \u203a PSA Cabinet - 001 \u203a Options."
+    )

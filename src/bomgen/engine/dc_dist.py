@@ -11,6 +11,7 @@ from bomgen.engine.layout import make_model
 from bomgen.engine.mcb import (
     alarms_wired,
     aux_contact_line,
+    for_breakers,
     mcb_line,
     rating_at_least,
 )
@@ -139,9 +140,17 @@ def dc_distribution(
     change_over: bool,
 ) -> DcCircuits:
     """Q1 + Q1.n + spares, Q2 + Q2.n + spares, QCOD circuits, aux contacts."""
-    if fed and not change_over:
-        names = ", ".join(load.name for load in fed)
-        raise EngineError(f"{panel.id}: single-fed loads ({names}) need change-over diodes")
+    if fed and not change_over:  # on Automatic they get diodes, so the option is No
+        names = ", ".join(  # each as its QCOD row names it, then its part and tag
+            f"{load.name} {make_model(load.device)}"
+            + (f" ({load.unit_tag})" if load.unit_tag else "")
+            for load in fed
+        )
+        raise EngineError(
+            f"{panel.cabinet_name}: Change-over diodes is set to No, but these single-fed loads "
+            f"need them: {names}. Set Change-over diodes to Automatic under "
+            f"Panels \u203a {panel.cabinet_name} \u203a Options."
+        )
     branches: list[_Branch] = []
     current = 0.0
     for row in rows:
@@ -151,7 +160,9 @@ def dc_distribution(
             current += unit_current(row.device, constants) * row.instance.qty
         if row.device.power_supplies != 2:
             continue
-        sizing = branch_sizing(row.device, library, constants)
+        n = len(branches) + 1  # the first unit's branch on each feed
+        with for_breakers(panel, f"{panel.tag_prefix}-Q1.{n} and {panel.tag_prefix}-Q2.{n}"):
+            sizing = branch_sizing(row.device, library, constants)
         for unit_tag in row.unit_tags:
             name = short_tag(unit_tag, row.device, panel.tag_prefix)
             alarm = row.alarmed
@@ -161,13 +172,15 @@ def dc_distribution(
         return DcCircuits([], 0, 0, 0.0, 0, 0, [])
 
     mcb = library.catalogues.dc_mcb
-    floor_a = rating_at_least(mcb, constants.min_branch_mcb_a)
+    with for_breakers(panel, "branch MCBs"):  # the smallest one, the floor
+        floor_a = rating_at_least(mcb, constants.min_branch_mcb_a)
     spare_a = max((b.rating for b in branches), default=floor_a)
     own_spare_a = panel.options.dc_spare_rating_a or spare_a
     branches += [
         _Branch("SPARE", own_spare_a, False, None)
     ] * panel.options.dc_spare_branches_per_feed
-    rule_main_a = rating_at_least(mcb, max(current, constants.min_main_mcb_a))
+    with for_breakers(panel, f"{panel.tag_prefix}-Q1 and {panel.tag_prefix}-Q2"):
+        rule_main_a = rating_at_least(mcb, max(current, constants.min_main_mcb_a))
     main_a = panel.options.main_mcb_override_a or rule_main_a
 
     prefix = panel.tag_prefix
@@ -198,8 +211,9 @@ def dc_distribution(
             branch_line(f"{prefix}-Q{feed}.{n}", branch, load, feed)
 
     qcod: list[_Branch] = []
-    for single in fed:
-        sizing = branch_sizing(single.device, library, constants)
+    for n, single in enumerate(fed, start=1):
+        with for_breakers(panel, f"{prefix}-QCOD-{n}"):
+            sizing = branch_sizing(single.device, library, constants)
         named = make_model(single.device)
         qcod.append(_Branch(single.name, sizing.rating_a, False, sizing, single.unit_tag, named))
     if qcod:
