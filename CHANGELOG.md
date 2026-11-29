@@ -7,8 +7,25 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-29
+
+### Fixed
+
+- Library: a pending set whose only edit is a part's note is applied; it makes the next local
+  version and stamps who and when on the part. A note emptied in the editor stays empty. Before,
+  the set was refused with "nothing differs" while Review listed the note (M174, ADR 0037
+  amended).
+- Library › Device editor: Tab out of a changed field moves to the next field, where it left the
+  focus on the page; and a click on *Save device* straight after typing saves, where the click
+  was lost (M174).
+- Spares shows the policy and lines as saved: after a save on Settings or Parts it showed the
+  old list until the app was restarted (M175).
+
 ### Added
 
+- Settings › Design basis › Spare parts: tick MCBs, auxiliary contacts and terminal blocks and
+  set a percentage for each, so their spares no longer need typing on the Spares page (M175, ADR
+  0047).
 - New substation is a two-step dialog. A blank substation's second step asks for the design
   basis (DC and AC supply voltage, time synchronisation, Purdue scope, vendor list), filled in
   from the substation made last or the project's voltages. A value left as filled in is marked
@@ -1436,7 +1453,8 @@ as in v0.3.4.
   airflow; future library defaults use 0 W for the SK 3110 thermostat and
   460 m³/h for the SK 3243.100 fan with its outlet filter (#12).
 
-[Unreleased]: https://github.com/alialyami90/BOM-generator/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/alialyami90/BOM-generator/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/alialyami90/BOM-generator/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/alialyami90/BOM-generator/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/alialyami90/BOM-generator/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/alialyami90/BOM-generator/compare/v0.4.0...v0.5.0
