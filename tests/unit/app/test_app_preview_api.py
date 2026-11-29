@@ -8,6 +8,8 @@ from typing import Any
 import pytest
 
 from bomgen.app import api
+from bomgen.app import preview as preview_module
+from bomgen.engine.errors import EngineError
 
 EXAMPLES = Path(__file__).parents[3] / "examples"
 SUBSTATION = Path("substations") / "gis01" / "substation.yaml"
@@ -118,6 +120,28 @@ def test_a_substation_with_errors_has_no_sheets(app: api.Api, project: Path) -> 
     assert page["reason"].startswith("1 error")
     assert "panels" not in page
     assert page["problems"][0]["level"] == "error"
+    assert page["detail"] is None
+
+
+def test_an_engine_stop_on_workbook_preview_says_so_in_words_and_keeps_the_engines_text(
+    app: api.Api, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """M151 (Q161): as on Checks and Spares, the reason is a sentence in words and the
+    engine's own text, which often names what to fix, comes with it as ``detail``."""
+
+    def stops(loaded: object) -> object:
+        raise EngineError("psa1: busbar 'x' is not in the library catalogue")
+
+    monkeypatch.setattr(preview_module, "build_bom", stops)
+    page = ok(app.preview_substation(str(project), "gis01"))
+
+    assert page["reason"] == "The workbook preview stopped inside the app. Nothing was changed."
+    assert page["detail"] == "psa1: busbar 'x' is not in the library catalogue"
+    assert "panels" not in page
+
+
+def test_a_workbook_preview_with_no_stop_has_no_detail(page: Any) -> None:
+    assert page["detail"] is None
 
 
 def test_the_page_lists_each_panels_nameplates(page: Any) -> None:

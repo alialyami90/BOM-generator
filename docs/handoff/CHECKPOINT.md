@@ -3,6 +3,133 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-11-29, third entry: the polish list is done; the next step is Ali's (Lead)
+
+- **Base:** main after #528.
+- **Merged since the last entry:** #522 (docs batch 8), #523 (M161: the toasts' lane, two icons,
+  the logo), #524 (M160: the panel editor's banner and button name), #525 (L11: the PDF fix),
+  #526 (M157: one row menu), #527 (M159: selection against focus), #528 (M158: the loader's
+  reference messages).
+- **Open:** drafts #475 (G13) and #495 (N14), both waiting for Ali; the ninth docs batch with
+  this entry.
+- **Main after #528:** the whole gate: 5170 passed, 7 skipped; ruff, the format check and mypy clean; the walk
+  over all twelve screens in Edge with no JavaScript error and no page stuck or failed.
+- **Seen in Edge:** M161 (the logo, the icons, four toasts leaving three and the page's end
+  scrolling clear); M157 with real keys and clicks on both screens.
+- **Changed on review:** M158 was sent back for two messages that said their panel and field
+  twice and for the loader's own old texts, and the lead added the labels of the three
+  housekeeping parts; #526 failed on Linux only, where a test's output over 64 KB was cut.
+- **Running when written:** no agent.
+- **Next:** NEXT.md "Start here": Ali's decisions.
+
+## 2026-11-29, second entry: the last round that does not need Ali (Lead)
+
+- **Base:** main after #521.
+- **Merged since the last entry:** #514 (docs batch 7), #515 (M156, a model error in words), #516
+  (M147, the panel editor's names), #517 (M154, the design pages follow the build), #518 (M151,
+  one wording for an engine stop), #519 (M152, the rack screens' leftovers), #520 (M155, no
+  inline styles on Home, Project and Settings), #521 (M153, psa-devices 1.30.0: a KVM part, a
+  third console, the Cisco supply code).
+- **Open:** drafts #475 (G13) and #495 (N14), both waiting for Ali; the eighth docs batch with
+  this entry.
+- **Main after #521:** the whole gate, 5101 passed (ruff, the format check and mypy clean), and
+  the walk over all twelve screens in Edge with no JavaScript error and no page stuck or failed.
+- **Went wrong and was fixed:** #509 failed the type check after a clean merge of main (an import
+  M143 had added); #515 was pushed with a line the linter refuses and fixed before CI ended; an
+  installer job hung on two PRs and `gh pr update-branch` started fresh runs; an agent's cleanup
+  stopped the lead's harness servers (they are restarted on demand).
+- **Running when written:** no agent.
+- **Next:** NEXT.md "Start here".
+
+## 2026-11-29: the polish list but for the lead's last rows; N13 and N18 merged (Lead)
+
+- **Base:** main after #513.
+- **Merged since the last entry:** #504 (M105, psa-devices 1.29.0: 14 new parts), #505 (M141),
+  #506 (docs batch 6), #507 (M143), #508 (M145, the lead's shell rows), #509 (M146,
+  `engine/names.py`), #510 (finding 38), #511 (M149, N13), #512 (M148), #513 (M150).
+- **Open:** drafts #475 (G13) and #495 (N14), both waiting for Ali; the seventh docs batch with
+  this entry.
+- **Main after #507:** the whole gate, 4985 passed. **Seen in Edge:** a walk over all twelve
+  screens on main with M145, no JavaScript error, no stuck "Reading…", no failure block; the
+  shell rows of M145.
+- **Changed on review:** M143 kept the engine's own sentence on the page (the agent had moved it
+  behind *Copy details*); #509 needed an import fixed after main's M143 used a name M146 moved
+  (the type check caught it in CI).
+- **Running when written:** no agent.
+- **Next:** NEXT.md "Start here".
+
+## 2026-11-28, last entry of the day: M133 and N4 merged; the names on the rack screens (Lead)
+
+- **Base:** main after #503.
+- **Merged since the late-night entry:** #497 (docs batch 5), #498 (M133: a label, a place and a
+  panel name on every problem and check; Checks as one table), #499 (M138, N4: the device records
+  parsed once), #500 (M139: "(2 of 3)", the waist mark), #501 (M144: the lead's Loose material
+  rows), #502 (M140: the designs of N2, N12 and the keys and words dialog), #503 (M142: the
+  Reason dialog, a branch MCB's label, the hand-written banner).
+- **Open:** drafts #475 (G13) and #495 (N14), both waiting for Ali; the sixth docs batch with
+  this entry.
+- **Seen in Edge:** M133's Checks table before and after its fix; the Loose material page (names
+  first, the column widths of the old inline styles, no `style` attribute left).
+- **Changed on review:** M133 was sent back for the lost key, file and line of a mistyped key;
+  M142's branch label got the breaker's tag back. Both came from the same trap: a row that prints
+  a label does not print its subject.
+- **Running when written:** M141, M143 and M105 (NEXT.md "In work").
+- **Next:** NEXT.md "Start here".
+
+## 2026-11-28, late night: G9 complete; N1, N16 and the designs of N19 merged (Lead)
+
+- **Base:** main after #496.
+- **Merged since the night entry:** #489 (docs batch 4), #490 (M101, psa-devices 1.28.0), #491
+  (the five MCB codes confirmed), #492 (G9's lists), #493 (M136, the board's keys and delete),
+  #494 (M135, the design of N19 and four rulings), #496 (M137, the shell's part of N16, by the
+  lead).
+- **Open:** draft #475 (G13) and draft #495 (N14), both waiting for Ali; M133's branch, in its
+  last test run; the fifth docs batch with this entry.
+- **Seen in Edge:** M137 (the theme following Windows and kept across a reload, the hover
+  contrast, the line under the switcher, the title and the heading's focus across the data
+  arriving, a failed load still taking the focus); M133's Checks table, where a mistyped key had
+  lost its key, file and line, and after the fix reads "substation.yaml, line 142" and
+  "not_a_field: unknown key (check spelling)".
+- **Running when written:** M138, M139 and M140 (NEXT.md "In work").
+- **Next:** NEXT.md "Start here".
+
+## 2026-11-28, night: G9 merged, 19 of 20 must-do items; the next six tasks dispatched (Lead)
+
+- **Base:** main after #488.
+- **Merged since the evening entry:** #481 (docs batch 3), #482 (main was red on one test: the G16
+  test read the shipped library, to which M103 had just added SEL SFPs), #483 (psa-devices
+  1.27.0), #484 (N6, M129), #485 (M130), #486 (M131), #487 (G9, M114: the shell, Checks and
+  Build), #488 (M132).
+- **Seen in Edge for G9**, with a scratch copy of the example: "Ready · 4 warnings" on open; a
+  save made on Parts ran `file_stamps` and `run_checks` and did not redraw the page; the window
+  away, `substation.yaml` broken on disk, the window back: "1 error" and "Blocked", the toast
+  "substation.yaml changed on disk. Reloaded.", the located problem on Checks and Build's buttons
+  disabled; mended the same way: back to Ready. The disk check needs a `blur` before the `focus`.
+- **Open:** draft #475 (G13, waits for Ali); the fourth docs batch with this entry.
+- **Running when written:** see NEXT.md "In work".
+- **Next:** NEXT.md "Start here".
+
+## 2026-11-28, evening: the gap closure's must-do list, 18 of 20 merged (Lead)
+
+- **Base:** main after #480. Ali said "Start work on NEXT.md points" and "I want everything to be
+  closed"; the lead ran the nine agents in worktrees all day and integrated their branches.
+- **Merged (#445 to #480):** step 0 but for the release (answers recorded, drafts #427, #434,
+  #430, M88, Q98 and Q99 with ADR 0043, Q101, Q106, Q107, Q109); must-do G1 to G8, G10 to G12,
+  G14 to G20 (M106 to M113, M115 to M117, M119 to M124; G19 is M102 and M103); N3, N5, N7; the
+  M104 records in two runs; the designs of N8, N9 and N10 (#470); the polish fix list (#479).
+  psa-devices went 1.22.0 to 1.26.0 and its version now lives in `data/library/VERSION`.
+- **Open:** draft #475 (G13, ADR 0044 Proposed, the golden check count: waits for Ali); #481
+  (docs batch 3 with this entry).
+- **Running when written:** G9 (`issue-outputs`), psa-devices 1.27.0 (`library-parts`), N6
+  (`setup-design-basis`), the polish rows M130 to M132 (`parts-network`, `panel-detailing`,
+  `panel-layout`).
+- **Seen on screen:** G5, G7 and G2 in Edge through a scratch harness (LESSONS section 1).
+  Nothing was seen in the installed WebView2 window; every merged PR lists its check for Ali.
+- **Went wrong and was fixed:** main was red for one test after #455 and #460 merged minutes
+  apart (#466); two pushes went out with a failing test or lint line because the result was
+  piped into `tail` (LESSONS section 1).
+- **Next:** NEXT.md "Start here".
+
 ## 2026-11-28: the gap-closure list, audit and UI critique folded into one (Lead)
 
 - **Base:** main at `685f891`. Ali asked to read the UI critique made with the impeccable skill,

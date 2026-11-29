@@ -74,7 +74,8 @@ path exists before relying on it.
   either. Don't move golden values without an ADR. Only Ali marks ADRs Accepted. Don't commit `.xlsx`.
   Don't force-push (LESSONS "Branch restart"). Don't bump the version outside a release PR (on main it
   publishes at once). Don't push tags.
-- Next free numbers: ADR 0045 (0044 is G13's, Proposed), Q136, milestone M129 (M128 is N7;
+- Next free numbers: ADR 0045 (0044 is G13's, Proposed), Q144, milestone M134 (M129 to M133
+  are in `plan.md` "Gap closure"; M128 is N7;
   M125 to M127 are the designs of N10,
   N8 and N9; M106 to M124 are the gap closure's
   must-do items, `plan.md` "Gap closure"; ADR 0043 is Q99's, the one make name). Handed out on 2026-11-27 for the library
@@ -122,42 +123,47 @@ path exists before relying on it.
    being an IP KVM (Q78, partly answered). Each open question has a recommended answer that its
    milestone assumes until Ali answers.
 
-**Start here (2026-11-28): the gap-closure list.**
+**Start here (2026-11-29, third entry): everything that does not need Ali is merged. The next
+step is his.**
 [`2026-11-28-gap-closure`](../superpowers/plans/2026-11-28-gap-closure.md) is the one list to
-follow. It folds the audit, the workflow review, the library expansion plan and the UI critique
-of 2026-11-27 (a [Claude Doc](https://claude.ai/artifact/1L2BJcDufh9zQxz3eKbJ5i), 46 items) into
-20 must-do items (G1 to G20), 20 next and 12 later, with the conflicts between them and 15
-decisions for Ali. **Started 2026-11-28:** Ali said "I want everything to be closed", so the
-lead works through it in order, from step 0, on the recommended answers. The PR that closes an
-item ticks its box in that file.
+follow; its boxes and rows carry their PRs. Ali said "Start work on NEXT.md points" and "I want
+everything to be closed", and the lead worked through it in order on the recommended answers.
+`plan.md` "Gap closure" has the milestone numbers (M106 to M161) and section 6 the questions the
+agents raised (Q114 to Q173), each on its recommended answer until Ali answers.
 
-**Answered on 2026-11-27, recorded in #445.** Ali answered items 1 to 7 below in a session
-on his PC, all on the recommended option: ADR 0041 accepted with (i)(a) and (ii)(a); M94's R5
-amendment and Q102 (a); Q80 (a) and the ADR 0037 amendment; the ADR 0039 Decision 2 amendment;
-Q98 (a), Q99 (a), Q101 (a); Q95–Q97, Q100, Q103–Q105 and Q108 confirmed, Q106, Q107 and Q109 to
-be built; v0.7.0 after all the decided work. The answers are in `plan.md` section 6 and ADRs
-0041 and 0043; the amendments to ADRs 0013, 0037 and 0039 land with drafts #427, #430 and #434
-(gap closure, section 4 step 0, has the boxes).
+- **Must-do: 19 of 20 merged.** **G13 is draft #475** (the Skipped check status, ADR 0044
+  Proposed, two golden values of the check report). It waits for Ali.
+- **"Next" list, merged:** N1, N3, N4, N5, N6, N7, N13, N18, N11 and N17 (the polish list's
+  rows); N16 but for the keys dialog. **Draft for Ali:** N14 (#495, a proposed line in ADR 0017
+  and Q151). **Designed, waiting for Ali's look at the prototype, no app code before that:** N8,
+  N9, N10 (#470, Q135), N19 (#494, Q153), N2, N12 and the keys and words dialog (#502, Q157).
+  **Not started:** N15 (needs D2), N20 (needs D12 for its first half).
+- **"Later" list:** L1 (the polish) and L11 are done. L2 to L10 and L12 each need Ali, an ADR or
+  research; none is started.
+- **The polish list** (`docs/ui/polish-v07.md`, 104 rows) is done. **What it leaves:** the
+  engine's own check messages (N11.1, N11.3 to N11.8, Q158 (2), Q161 (3)), which the golden check
+  report pins: an ADR and Ali, as a draft like #475; and the side bar of a selected unit, which a
+  design rule forbids (Q171).
+- **Small follow-ups the agents named**, each on a recommended answer and none urgent: one
+  `App.copyText` for the nine copy buttons (Q167 (4)); *Add a device* on the shared row menu
+  (Q170 (2)); the Terminals tab's "engine" (Q172 (2)); two old-style texts (Q173 (2)); the
+  failure block's place and label (Q173 (4)); two notes in `data/device-db` that still explain
+  the old Cisco code; an engine stop as an Error row on Checks (Q165 (1)).
+- **Release:** one release, v0.7.0, held for Ali's answer on G13 (the lead said so to Ali). It
+  ships whatever `data/library/VERSION` says (1.30.0). Follow section 5.
+- **Waiting for Ali:** ADR 0044 and its golden values (#475); the ADR 0017 line and Q151 (#495);
+  whether the engine's check messages may be reworded (golden); the mark of a selected unit
+  (Q171); a read of `docs/ui/states.md`; a look at the prototype for N8, N9, N10, N19, N2, N12
+  and the dialog; D2 and D12; the PC checks each merged PR lists (nothing was seen in the
+  WebView2 window; many items were seen in Edge, LESSONS section 1); Q114 to Q173 if he wants
+  another answer than the recommended one; the release.
 
-**Next work: Ali's decisions (2026-11-21 night).** Everything that needed no decision is merged
-(STATE.md §1). Ask Ali, one card each, recommendation first:
-
-1. **ADR 0041** (Proposed, #423), then M88 (`parts-network`): an SFP choice on any row with fibre;
-   questions (i) an unused choice → Check warning, (ii) the quantity → as on a switch (M87).
-2. **M94, draft #427:** accept the ADR 0013 R5 amendment in the PR body (desk parts in no
-   generated panel, `desk-part` warning) and Q102 (a). Then mark it ready, add the dated R5
-   amendment to ADR 0013 and the spec's "Which panel", merge.
-3. **M93 retirement, draft #430:** Q80 (a) and an ADR 0037 item 1 amendment ("a shipped library
-   is all released, but for retired duplicates with a successor"). It needs psa-devices 1.23.0
-   before merging (1.21.0 went to finding 30, #437, and 1.22.0 to the RedBox and media converter): renumber in `release.yml`, README,
-   `examples/project.yaml` and the test literal.
-4. **PDF header logo, draft #434:** accept the ADR 0039 Decision 2 amendment in the PR body.
-5. **Q98, Q99** (M93 data: the FGR-60F Moxa high tier, the RUGGEDCOM make) and **Q101** (a
-   firewall's cable manager in a hand-written panel; (a) keeps the golden values).
-6. The questions built on their recommended answer, to confirm: Q95–Q97, Q100, Q103–Q105, Q108;
-   and Q106, Q107, Q109 (nothing built).
-7. **Release:** M97 to M100 and the night's work are on main, unreleased (psa-devices 1.22.0).
-   Recommend a release (v0.7.0) once the drafts above are settled.
+How the work was run, to keep doing: a feature PR carries no `CHANGELOG.md`, `plan.md` or
+gap-closure edit; the lead records merged PRs in docs batches (nine so far). To integrate an
+agent's branch: merge main, run ruff, the format check, mypy and the tests of its area, and push
+only when all pass, in one script. After a batch of merges run the whole suite on main and walk
+every screen in Edge. Read each before-and-after text in a report as a list of facts. Drive an
+interactive change (a menu, a drag, a toast) in Edge with real keys and clicks before its PR.
 
 **Audit of 2026-11-27.** Ali asked for a deep audit and a task for the library builder. Read
 [`2026-11-27-repo-audit`](../superpowers/specs/2026-11-27-repo-audit.md) (section 5 ranks the

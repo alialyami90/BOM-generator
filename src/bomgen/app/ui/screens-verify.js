@@ -17,17 +17,17 @@
     part_number: 'Part number on the BOM', external_ac: 'AC loose loads left out of the totals', l2_link: 'Link to the L2 switch', external_link: 'External link',
     duplicate_tag: 'Unique device tags', untagged_device: 'Devices carry a tag', document_number_placeholder: 'Document number typed',
     part_source: 'Power and inrush from a source', vendor_list: 'Parts on the vendor list', part_state: 'Parts released, not draft or obsolete',
-    design_basis: 'Design basis', override: 'Overrides (ADR 0040)',
-    sfp_choice: 'SFP choices in use', ac_main: 'Incoming AC MCB above its branches'
+    design_basis: 'Design basis', override: 'Overrides',  // ADR 0040
+    supply: 'Parts take the station supply',  // plan M119
+    sfp_choice: 'SFP choices in use',
+    ac_main: 'Incoming AC MCB above its branches',
+    sfp_make: 'SFPs of the host make',  // plan M121
   };
-  const STATUS = { pass: ['ok', 'Pass', 'check'], warn: ['warn', 'Flag', 'warn'], fail: ['bad', 'Fail', 'error'] };
-  STATUS.skipped = ['plain', 'Skipped', 'info'];  // plan G13, docs/ui/states.md 2: a check that could not run
-  const status = (s) => badge(...STATUS[s]);
   const open = (i) => i.status === 'warn' && !i.accepted;  // ADR 0036: an accepted warning is not open
   /* ADR 0040: a risky override warns until it has a reason; the reason is edited where the override is listed. */
   const reasonable = (i) => i.check === 'override' && (open(i) || !!(i.values && i.values.reason));
 
-  /* One cached answer per (project file, substation id); "Run checks again" and a build reload it. */
+  /* One cached answer per (project file, substation id); a save, a change on disk and a build as issued reload it. */
   function cache(name, call) {
     const c = cache[name] || (cache[name] = { key: '', state: 'idle', data: null, error: null });
     const key = `${S.project.file}#${S.sub}`;
@@ -35,73 +35,103 @@
     if (c.state === 'idle') {
       c.state = 'loading';
       const current = () => c.key === key;
-      call().then((d) => { if (current()) { c.data = d; c.error = null; } }).catch((err) => { if (current()) { c.error = err; toast(err.message, 'error'); } })
-        .then(() => { if (current()) { c.state = 'loaded'; summarize(); App.render(); } });
+      call().then((d) => { if (current()) { c.data = d; c.error = null; } }).catch((err) => { if (current()) { c.error = err; if (c.data) toast(err.message, 'error'); } })  // with no answer, the failure block says it (plan G2)
+        .then(() => { if (current()) { c.state = 'loaded'; App.render(); } });
     }
     return c.state === 'loaded' || c.data ? c : null;  // a reload keeps showing the last answer
   }
   const reload = (name) => { if (cache[name]) cache[name].state = 'idle'; };
-  App.onDiskChange(() => { Object.keys(cache).forEach(reload); });
-  /* The nav and status bar show the last answer for this substation. */
-  function summarize() {
-    const c = cache.checks && cache.checks.data, t = cache.target && cache.target.data;
-    const problems = (c || t || {}).problems;
-    if (!problems) return;
-    S.verify = { key: `${S.project.file}#${S.sub}`, errors: problems.filter((p) => p.level === 'error').length,
-      warnings: problems.filter((p) => p.level === 'warning').length + (c ? c.engine.items.filter(open).length : 0),
-      failed: !!(c && c.engine.failed), skipped: c ? c.engine.items.filter((i) => i.status === 'skipped').length : 0 };
-  }
-  const waiting = (title, c, lede) => `<div class="page">${pageHead(title, c && c.error ? esc(c.error.message) : lede)}</div>`;
+  App.onDiskChange(() => reload('target'));
+  /* Plan G9: the checks are the shell's one answer, the one the rail and the status bar show; it runs them. */
+  cache.checks = App.checks;
+  /* Plan G2: while the cache holds an error the failure block stands in for the page, also while it retries. */
+  const waiting = (title, c, lede, failed) => `<div class="page">${c && c.error ? pageHead(title) + App.failure({ ...failed, error: c.error, cache: c }) : pageHead(title, lede)}</div>`;
 
   /* ---------- Checks ---------- */
   let level = 'all'; let levelKey = ''; let running = false;
   SCREENS.checks = () => {
     if (!real()) return `<div class="page">${pageHead('Checks')}<div class="empty"><b>Open a substation first.</b></div></div>`;
-    const c = cache('checks', () => Bridge.call('run_checks', S.project.file, S.sub)
-      .finally(() => { if (running) { running = false; toast('Checks finished'); } }));
-    if (!c || !c.data) return waiting('Checks', c, 'Loading the files and running the checks…');
+    App.readiness();  // runs the checks when there is no answer for these files
+    const c = App.checks;
+    if (!c.data) return waiting('Checks', c, 'Loading the files and running the checks…', { title: 'Checks could not run', doing: 'running the checks', checks: false });
     if (levelKey !== c.key) { level = 'all'; levelKey = c.key; }  // each substation opens on every problem
-    const { problems, engine } = c.data;
-    const flagged = engine.items.filter(open).length;
-    const errors = problems.filter((p) => p.level === 'error').length, warnings = problems.length - errors;
-    const shown = problems.filter((p) => level === 'all' || p.level === (level === 'errors' ? 'error' : 'warning'));
-    const head = errors ? banner('bad', `<b>${plural(errors, 'error')} must be fixed before you can build.</b> Warnings do not block a build.`)
-      : engine.failed ? banner('bad', '<b>An engine check failed.</b> The workbook can still be built; read the failed checks below first.', '<a class="btn btn--secondary btn--sm" href="#/build">Go to Build</a>')
-      : banner('ok', `<b>No errors.</b> You can build the workbook.${warnings || flagged ? ` ${[warnings && plural(warnings, 'warning'), flagged && plural(flagged, 'engine flag')].filter(Boolean).join(' and ')} worth reading first.` : ''}`, '<a class="btn btn--primary btn--sm" href="#/build">Go to Build</a>');
-    return `<div class="page">${pageHead('Checks', 'Problems in the input files, then the engine\'s own checks on the result.',
-      `<button class="btn btn--secondary" data-action="checks-rerun" ${running ? 'aria-busy="true" disabled' : ''}>${running ? '<span class="spinner"></span>Checking…' : icon('refresh') + 'Run checks again'}</button>`)}
-      ${head}
-      <div class="toolbar" style="margin-top:var(--space-5)"><h2 style="margin-right:var(--space-3)">Problems</h2>
-        ${problems.length < 2 ? '' : [['all', `All ${problems.length}`], ['errors', `Errors ${errors}`], ['warnings', `Warnings ${warnings}`]].map(([k, t]) => `<button class="chip" aria-pressed="${level === k}" data-action="checks-level" data-v="${k}">${t}</button>`).join('')}</div>
-      ${!problems.length ? '<p class="muted">The input files load without problems.</p>' : `<div class="table-wrap"><table class="table"><thead><tr><th style="width:100px">Level</th><th>Where</th><th>What is wrong</th><th style="width:170px"><span class="sr-only">Action</span></th></tr></thead><tbody>
-        ${shown.map((p) => `<tr><td style="vertical-align:top;padding-top:8px">${p.level === 'error' ? badge('bad', 'Error', 'error') : badge('warn', 'Warning', 'warn')}</td>
-          <td class="wrap" style="vertical-align:top"><span class="mono small">${esc(tail(p.file))}${p.line ? ':' + p.line : ''}</span>${p.location ? `<span class="cell-sub mono">${esc(p.location)}</span>` : ''}</td>
-          <td class="wrap" style="vertical-align:top">${esc(p.message)}</td>
-          <td style="vertical-align:top;padding-top:5px"><button class="btn btn--secondary btn--sm" data-action="checks-goto" data-i="${problems.indexOf(p)}">${esc(App.whereToFix(p).label)}</button></td></tr>`).join('')
-          || '<tr class="empty-row"><td colspan="4">Nothing to show with this filter.</td></tr>'}</tbody></table></div>`}
-      <div class="toolbar" style="margin-top:var(--space-6)"><h2>Engine checks</h2></div>
-      ${engine.run ? engineTable(engine.items) : `<p class="muted">${esc(engine.reason)} Then run the checks again.</p>`}
+    const rows = checkRows(c.data), passed = rows.filter((r) => r.state === 'pass').length;
+    const counts = Object.fromEntries(FILTERS.map(([k, , s]) => [k, s ? rows.filter((r) => r.state === s).length : rows.length - passed]));
+    if (!counts[level]) level = 'all';
+    const shown = rows.filter((r) => (level === 'all' ? r.state !== 'pass' : r.state === FILTERS.find(([k]) => k === level)[2]));
+    const busy = running || c.slow;  // docs/ui/states.md 5.1 Checking: the page keeps the last answer
+    const empty = !rows.length ? 'The engine has nothing to check in this substation yet.' : `Nothing to read.${passed ? ` ${plural(passed, 'check')} passed.` : ''}`;
+    return `<div class="page">${pageHead('Checks', 'Problems in the input files and the engine\'s own checks on the result.',
+      `<button class="btn btn--secondary" data-action="checks-rerun" ${busy ? 'aria-busy="true" disabled' : ''}>${busy ? '<span class="spinner"></span>Checking…' : icon('refresh') + 'Run checks again'}</button>`)}
+      ${checksBanner(c.data.readiness)}
+      <div class="toolbar vf-mt-5"><h2>Checks</h2>
+        ${!rows.length ? '' : FILTERS.filter(([k]) => counts[k]).map(([k, t]) => `<button class="chip" aria-pressed="${level === k}" data-action="checks-level" data-v="${k}">${t} ${counts[k]}</button>`).join('')}</div>
+      ${!shown.length ? `<p class="muted">${empty}</p>` : `<div class="table-wrap"><table class="table"><thead><tr><th class="vf-w-112">State</th><th>Item</th><th>What it found</th><th class="vf-w-170"><span class="sr-only">Action</span></th></tr></thead><tbody>
+        ${shown.map(checkRow).join('')}</tbody></table></div>
+        ${level === 'all' && passed ? `<p class="muted small">${plural(passed, 'check')} passed.</p>` : ''}`}
       ${unusedTable(c.data.unused || [])}</div>`;
   };
-  function engineTable(items) {
-    if (!items.length) return '<p class="muted">The engine has nothing to check in this substation yet.</p>';
-    const groups = [...new Set(items.map((i) => i.check))];
-    const worst = (list) => (list.some((i) => i.status === 'fail') ? 'fail' : list.some((i) => i.status === 'warn') ? 'warn' : list.some((i) => i.status === 'skipped') ? 'skipped' : 'pass');
-    return `<div class="table-wrap" style="margin-top:var(--space-3)"><table class="table"><thead><tr><th>Check</th><th style="width:110px">Panel</th><th style="width:110px">Result</th><th>Detail</th><th style="width:110px"><span class="sr-only">Action</span></th></tr></thead><tbody>
-      ${groups.map((g) => { const list = items.filter((i) => i.check === g), all = worst(list) === 'pass';  // groups that all pass stay folded into their header
-        return `<tr class="band"><td colspan="2">${esc(CHECKS[g] || g)}</td><td>${status(worst(list))}</td><td class="muted small" colspan="2">${plural(list.length, 'item')}${all ? '' : ` · ${list.filter((i) => i.status === 'fail' || open(i)).length} to read`}</td></tr>
-        ${all ? '' : list.map((i) => `<tr><td class="wrap">${esc(i.subject || '')}</td><td class="mono small">${esc(i.panel_id || '—')}</td><td>${i.accepted ? badge('info', 'Accepted', 'check') : status(i.status)}</td><td class="wrap">${esc(i.message)}${goto(i)}${i.accepted ? `<span class="cell-sub">Accepted: ${esc(i.accepted)}</span>` : ''}</td>
-          <td>${reasonable(i) ? `<button class="btn btn--ghost btn--sm" data-action="checks-reason" data-i="${items.indexOf(i)}">${i.values.reason ? 'Edit the reason…' : 'Give a reason…'}</button>` : open(i) ? `<button class="btn btn--ghost btn--sm" data-action="checks-accept" data-i="${items.indexOf(i)}">Accept…</button>` : ''}</td></tr>`).join('')}`; }).join('')}</tbody></table></div>`;
+  /* docs/ui/states.md sections 2 and 5.1 (polish-v07 C1 to C4): the loader's problems and the engine's checks in one
+     table, by state, each named by its label and where it is, never by a key, a file or a panel id. */
+  const STATES = {
+    error: ['bad', 'Error', 'error', 'Blocks the build'], fail: ['bad', 'Failed', 'error', 'Do not issue'], warn: ['warn', 'Warning', 'warn', ''],
+    accepted: ['info', 'Accepted', 'check', ''], skipped: ['plain', 'Skipped', 'info', ''], not_checked: ['plain', 'Not checked', 'help', ''], pass: ['ok', 'Passed', 'check', ''],
+  };
+  const ORDER = ['error', 'fail', 'warn', 'accepted', 'skipped', 'not_checked', 'pass'];
+  const FILTERS = [['all', 'All'], ['errors', 'Errors', 'error'], ['failed', 'Failed', 'fail'], ['warnings', 'Warnings', 'warn'], ['skipped', 'Skipped', 'skipped'], ['accepted', 'Accepted', 'accepted'], ['passed', 'Passed', 'pass']];
+  /* An engine item's two lines: what is checked, then its panel and, when no label says it, its subject. */
+  const itemName = (i) => i.label || CHECKS[i.check] || i.check;
+  const itemWhere = (i) => [i.panel_name, i.label ? '' : i.subject].filter(Boolean).join(' · ');
+  const named = (...parts) => parts.filter(Boolean).join(', ');
+  /* polish-v07 N11.28: one line for a dialog, "PSA Cabinet - 001 · Main MCB rating" */
+  const itemLine = (i) => [i.panel_name, itemName(i), i.label ? '' : i.subject].filter(Boolean).join(' · ');
+  function checkRows(d) {
+    const rows = d.problems.map((p, n) => {
+      const to = App.whereToFix(p).label, what = named(p.label, p.where);  // no accessible name that names nothing
+      return { state: p.level === 'error' ? 'error' : 'warn', item: p.label || p.where || 'Input files', where: p.label && p.where !== p.label ? p.where : '', message: App.problemText(p),
+        action: `<button class="btn btn--secondary btn--sm" data-action="checks-goto" data-i="${n}"${what ? ` aria-label="${esc(`${to}: ${what}`)}"` : ''}>${esc(to)}</button>` };
+    });
+    /* polish-v07 N11.14: a stopped run says so in words. The engine's own text stays under it, as it often
+       names what to fix ("busbar 'x' is not in the library catalogue"), and goes with Copy details. */
+    const copy = d.engine.detail ? '<button class="btn btn--ghost btn--sm" aria-label="Copy details: Engine checks" data-action="checks-copy">Copy details</button>' : '';
+    if (!d.engine.run) rows.push({ state: 'not_checked', item: 'Engine checks', where: '', message: d.engine.reason, sub: d.engine.detail || '', action: copy });
+    else d.engine.items.forEach((i, n) => rows.push({ state: i.accepted ? 'accepted' : i.status, item: itemName(i), where: itemWhere(i), message: i.message, sub: i.accepted ? `Accepted: ${i.accepted}` : '', action: itemActions(i, n) }));
+    return rows.map((r, n) => ({ ...r, n })).sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state) || a.n - b.n);
   }
-  /* ADR 0036: an acceptance no warning matches any more stays listed until removed. */
-  const unusedTable = (list) => (!list.length ? '' : `<div class="toolbar" style="margin-top:var(--space-6)"><h2>Unused acceptances</h2></div>
+  function checkRow(r) {
+    const [kind, word, ic, sub] = STATES[r.state] || STATES.not_checked;
+    return `<tr><td class="vf-state">${badge(kind, word, ic)}${sub ? `<span class="cell-sub">${sub}</span>` : ''}</td>
+      <td class="wrap vf-top"><span class="vf-item">${esc(r.item)}</span>${r.where ? `<span class="cell-sub">${esc(r.where)}</span>` : ''}</td>
+      <td class="wrap vf-top">${esc(r.message)}${r.sub ? `<span class="cell-sub">${esc(r.sub)}</span>` : ''}</td>
+      <td class="vf-act">${r.action}</td></tr>`;
+  }
+  /* polish-v07 C10: each action's accessible name adds the item and where it is. */
+  function itemActions(i, n) {
+    const what = named(itemName(i), itemWhere(i)), aria = (text) => `aria-label="${esc(`${text}: ${what}`)}"`;
+    const go = i.status === 'skipped' ? 'Go to Design basis' : 'Go to the field';  // plan G13, docs/ui/states.md 6.3
+    const field = i.values && i.values.field ? `<button class="btn btn--secondary btn--sm" ${aria(go)} data-action="checks-field" data-loc="${esc(i.values.field)}">${go}</button>` : '';
+    const reason = i.values && i.values.reason ? 'Edit the reason…' : 'Give a reason…';
+    const own = reasonable(i) ? `<button class="btn btn--ghost btn--sm" ${aria(reason)} data-action="checks-reason" data-i="${n}">${reason}</button>`
+      : open(i) ? `<button class="btn btn--ghost btn--sm" ${aria('Accept…')} data-action="checks-accept" data-i="${n}">Accept…</button>` : '';
+    return field && own ? `<div class="stack vf-gap-4">${field}${own}</div>` : field || own;
+  }
+  /* docs/ui/states.md 5.1: the readiness line, in the engine's state */
+  function checksBanner(r) {
+    const n = r.counts;
+    if (r.state === 'blocked') return banner('bad', `<b>${plural(n.errors, 'error')} ${n.errors === 1 ? 'blocks' : 'block'} the build.</b> Fix ${n.errors === 1 ? 'it' : 'them'} below; the checks run again when you save.`);
+    if (r.state === 'do_not_issue') return banner('bad', `<b>${plural(n.failed, 'check')} failed. Do not issue.</b> You can still build a draft.`, '<a class="btn btn--secondary btn--sm" href="#/build">Go to Build</a>');
+    if (r.state === 'partly_checked') return banner('info', `<b>${plural(n.skipped, 'check')} skipped.</b> The others passed or are listed below. A skipped check says what it needs.`);
+    return banner('ok', `<b>Ready.</b> No errors, no failed checks.${n.warnings ? ` ${plural(n.warnings, 'warning')} to read first.` : ''}`, '<a class="btn btn--primary btn--sm" href="#/build">Go to Build</a>');
+  }
+  /* ADR 0036: an acceptance no warning matches any more stays listed until removed; polish-v07 C12: by its Item. */
+  const unusedTable = (list) => (!list.length ? '' : `<div class="toolbar vf-mt-6"><h2>Unused acceptances</h2></div>
     <p class="muted small">No warning matches these any more. They stay in the file until you remove them.</p>
-    <div class="table-wrap" style="margin-top:var(--space-3)"><table class="table"><thead><tr><th>Check</th><th style="width:110px">Panel</th><th>Subject</th><th>Reason</th><th style="width:110px"><span class="sr-only">Action</span></th></tr></thead><tbody>
-      ${list.map((a) => `<tr><td>${esc(CHECKS[a.check] || a.check)}</td><td class="mono small">${esc(a.panel_id || '—')}</td><td class="wrap">${esc(a.subject || '')}</td><td class="wrap">${esc(a.reason)}</td><td><button class="btn btn--ghost btn--sm" data-action="checks-unaccept" data-i="${a.index}">${icon('trash')}Remove</button></td></tr>`).join('')}</tbody></table></div>`);
-  const rechecked = (page) => { cache.checks.data = page; reload('target'); summarize(); App.render(); };
+    <div class="table-wrap vf-mt-3"><table class="table"><thead><tr><th>Item</th><th>Reason</th><th class="vf-w-110"><span class="sr-only">Action</span></th></tr></thead><tbody>
+      ${list.map((a) => `<tr><td class="wrap">${esc(CHECKS[a.check] || a.check)}${itemWhere(a) ? `<span class="cell-sub">${esc(itemWhere(a))}</span>` : ''}</td><td class="wrap">${esc(a.reason)}</td><td><button class="btn btn--ghost btn--sm btn--del" aria-label="${esc(`Remove: ${named(CHECKS[a.check] || a.check, itemWhere(a))}`)}" data-action="checks-unaccept" data-i="${a.index}">${icon('trash')}Remove</button></td></tr>`).join('')}</tbody></table></div>`);
+  const rechecked = (page) => { App.checked(page); reload('target'); App.render(); };
   ACTIONS['checks-accept'] = (el) => {
     const i = cache.checks.data.engine.items[+el.dataset.i];
-    dialog({ title: 'Accept this warning?', body: `<div class="form"><p>${esc(CHECKS[i.check] || i.check)}${i.panel_id ? ` · <span class="mono">${esc(i.panel_id)}</span>` : ''}: ${esc(i.message)}</p>
+    dialog({ title: 'Accept this warning?', body: `<div class="form"><p>${esc(itemLine(i))}: ${esc(i.message)}</p>
       ${field('Reason', editable(input('ac-reason', '', { placeholder: 'For example, agreed with the client on 2026-11-03' })), 'Saved with the substation and copied into the next issue record. The warning then no longer counts as open.')}
       ${field('Accepted by', editable(input('ac-by', '', { placeholder: 'Optional' })))}<div id="ac-err"></div></div>`,
       actions: `<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="checks-accept-do" data-i="${el.dataset.i}">Accept warning</button>` });
@@ -115,7 +145,7 @@
   };
   ACTIONS['checks-reason'] = (el) => {
     const i = cache.checks.data.engine.items[+el.dataset.i];
-    dialog({ title: 'Why this override?', body: `<div class="form"><p>${i.panel_id ? `<span class="mono">${esc(i.panel_id)}</span> · ` : ''}${esc(i.subject)}: ${esc(i.message)}</p>
+    dialog({ title: 'Why this override?', body: `<div class="form"><p>${esc(itemLine(i))}: ${esc(i.message)}</p>
       ${field('Reason', editable(input('or-reason', (i.values && i.values.reason) || '', { placeholder: 'For example, the client feeds this panel at 6 A' })), 'Saved beside the override and printed on the Revision History sheet of the next issue. Empty removes it.')}<div id="or-err"></div></div>`,
       actions: `<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="checks-reason-do" data-i="${el.dataset.i}">Save reason</button>` });
     setTimeout(() => { const n = $('#or-reason'); if (n) n.focus(); }, 0);
@@ -129,12 +159,20 @@
   ACTIONS['checks-unaccept'] = (el) => Bridge.call('remove_acceptance', S.project.file, S.sub, +el.dataset.i)
     .then((page) => { rechecked(page); toast('Acceptance removed', 'trash'); }).catch((e) => toast(e.message, 'error'));
   /* Plan M54: a design basis item leads to its field on Settings › Design basis. */
-  const goto = (i) => (i.values && i.values.field ? ` <button class="btn btn--secondary btn--sm" data-action="checks-field" data-loc="${esc(i.values.field)}">${i.status === 'skipped' ? 'Go to Design basis' : 'Go to the field'}</button>` : '');
   ACTIONS['checks-field'] = (el) => { App.fix({ file: 'substation.yaml', location: el.dataset.loc }); };
   ACTIONS['checks-level'] = (el) => { level = el.dataset.v; App.render(); };
-  ACTIONS['checks-rerun'] = () => { running = true; reload('checks'); reload('target'); App.render(); };
+  ACTIONS['checks-rerun'] = () => {
+    running = true; reload('target');
+    App.recheck().then(() => { running = false; toast('Checks finished'); App.render(); });
+    App.render();
+  };
   ACTIONS['checks-goto'] = (el) => {
     App.fix(cache.checks.data.problems[+el.dataset.i]);
+  };
+  ACTIONS['checks-copy'] = () => {
+    const e = cache.checks.data.engine, text = `${e.reason}\n${e.detail}`;
+    const fallback = () => { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); };
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(fallback).then(() => toast('Copied'));
   };
 
   /* ---------- Build ---------- */
@@ -150,44 +188,61 @@
     return B.state !== 'done' || !B.recheck;
   }
   App.onDiskChange(() => { B.recheck = true; });
-  window.addEventListener('hashchange', () => { if (App.route().a === 'build' && cache.target) { B.recheck = true; reload('target'); App.render(); } });
+  window.addEventListener('hashchange', () => { if (App.route().a === 'build' && cache.target && cache.target.state === 'loaded') { B.recheck = true; reload('target'); App.render(); } });
   SCREENS.build = () => {
     if (!real()) return `<div class="page">${pageHead('Build')}<div class="empty"><b>Open a substation first.</b></div></div>`;
     const c = cache('target', () => Bridge.call('build_target', S.project.file, S.sub));
-    if (!c || !c.data) return waiting('Build', c, 'Reading the substation…');
+    if (!c || !c.data) return waiting('Build', cache.target, 'Reading the substation…', { title: 'Could not read the substation for the build', doing: 'reading the substation for the build' });
     const t = c.data;
     if (B.key !== c.key) Object.assign(B, { key: c.key, state: 'ready', result: null, error: null, name: t.file_name || '', folder: t.folder, compare: false, previous: '' });
-    const errors = t.problems.filter((p) => p.level === 'error').length, warnings = t.problems.length - errors + t.flags;
-    const blocked = errors > 0, busy = B.state === 'building', shown = settle(c), line = issueLine(t);
+    const warnings = t.problems.filter((p) => p.level === 'warning').length + t.flags;
+    const r = App.readiness(), errors = r.state === 'blocked' ? r.counts.errors : 0;  // plan G9: the rail's answer
+    const busy = B.state === 'building', shown = settle(c), line = issueLine(t), head = readinessLine(r);
     let result = '';
-    if (busy) result = `<div class="stack" style="max-width:520px"><h3>Building…</h3><div class="progress progress--busy" role="progressbar" aria-label="Build progress"><i></i></div>
+    if (busy) result = `<div class="stack vf-busy"><h3>Building…</h3><div class="progress progress--busy" role="progressbar" aria-label="Build progress"><i></i></div>
       <p class="muted small">Loading the inputs, running the engine, building the sheets, then writing the workbook. This takes a few seconds.</p></div>`;
     if (B.state === 'open') result = banner('bad', `<b>The file could not be written.</b> <span class="mono">${esc(B.name)}</span> is open in another program, such as Excel. Close it there and try again, or save under a different name.`,
-      '<div class="row" style="flex-wrap:nowrap"><button class="btn btn--primary btn--sm" data-action="build-run">Try again</button><button class="btn btn--secondary btn--sm" data-action="build-rename">Save as new name</button></div>');
-    if (B.state === 'failed') result = banner('bad', `<b>The workbook was not written.</b> ${esc(B.error.message)}`);
+      '<div class="row row--nowrap"><button class="btn btn--primary btn--sm" data-action="build-run">Try again</button><button class="btn btn--secondary btn--sm" data-action="build-rename">Save as new name</button></div>');
+    if (B.state === 'failed') {  // M151: an engine stop is the sentence in words, then the engine's own text on its next line
+      const m = B.error.message, cut = B.error.kind === 'engine' ? m.indexOf('\n') : -1;
+      result = cut < 0 ? banner('bad', `<b>The workbook was not written.</b> ${esc(m)}`)
+        : banner('bad', `<b>The workbook was not written.</b> ${esc(m.slice(0, cut))}<div class="small muted">${esc(m.slice(cut + 1))}</div>`, '<button class="btn btn--ghost btn--sm" data-action="build-copy">Copy details</button>');
+    }
     if (B.state === 'done' && shown) result = done(B.result);
     return `<div class="page">${pageHead('Build', 'Write this substation\'s workbook once the checks are clear.')}
-      ${blocked ? banner('bad', `<b>${plural(errors, 'error')} ${errors === 1 ? 'blocks' : 'block'} the build.</b> Fix ${errors === 1 ? 'it' : 'them'} under Checks, then come back.`, '<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>') : ''}
+      ${head ? `<div id="b-readiness">${head}</div>` : ''}
       ${line ? `<p class="build-issue-line" aria-live="polite">${line}</p>` : ''}
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:var(--space-6);align-items:start;margin-top:${blocked ? 'var(--space-5)' : '0'}">
+      <div class="build-grid${head ? ' build-grid--after' : ''}">
       <div>
-        <div class="form" style="max-width:640px">
+        <div class="form vf-form">
           ${field('File name', editable(input('b-name', B.name, { mono: true })), t.file_name ? (B.name === t.file_name ? 'From the pattern in Settings → Output.' : `The pattern in Settings → Output gives <span class="mono">${esc(t.file_name)}</span>.`) : 'The pattern in Settings → Output gives the name once the files load.')}
-          ${field('Save in', `<div class="row" style="flex-wrap:nowrap">${editable(input('b-dir', B.folder, { mono: true }))}<button class="btn btn--secondary" data-action="build-folder">Browse…</button></div>`)}
-          <div class="field"><span class="label">Options</span><div class="stack"><label class="switch"><input type="checkbox" id="b-compare" data-action="build-compare" data-dirty="0" ${B.compare ? 'checked' : ''}>Highlight cells changed since the previous issue</label>
-            ${record(t.issue.record)}
-            <div class="row" style="margin-left:44px"><input class="input input--mono" id="b-previous" style="width:320px" placeholder="Choose the previous issue (.xlsx)" value="${esc(B.previous.split(/[\\/]/).pop())}" title="${esc(B.previous)}" readonly ${B.compare ? '' : 'disabled'}><button class="btn btn--secondary btn--sm" data-action="build-previous" ${B.compare ? '' : 'disabled'}>Browse…</button></div>
+          ${field('Save in', `<div class="row row--nowrap">${editable(input('b-dir', B.folder, { mono: true }))}<button class="btn btn--secondary" data-action="build-folder">Browse…</button></div>`)}
+          <div class="field" role="group" aria-labelledby="b-saved-label" aria-describedby="b-saved-note"><span class="label" id="b-saved-label">Optional sheets</span><span class="help" id="b-saved-note">Saved with this substation: every build includes these</span><div class="stack">
             <label class="switch"><input type="checkbox" id="b-summary" data-action="build-summary" data-dirty="0" ${t.include.includes('summary_bom') ? 'checked' : ''}>Add a Summary BOM sheet: every part totalled by ordering code, with where it is used</label>
             <label class="switch"><input type="checkbox" id="b-notes" data-action="build-notes" data-dirty="0" ${t.include.includes('notes') ? 'checked' : ''}>Add a Notes sheet: every row's note, which the BOM sheets never print</label>
-            <label class="switch"><input type="checkbox" id="b-ieds" data-action="build-ieds" data-dirty="0" ${t.include.includes('ied_schedule') ? 'checked' : ''}>Add an IED Schedule sheet: the schedule's rows and ports per side, when Parts has a schedule</label>
+            <label class="switch"><input type="checkbox" id="b-ieds" data-action="build-ieds" data-dirty="0" ${t.include.includes('ied_schedule') ? 'checked' : ''}>Add an IED Schedule sheet: the schedule's rows and ports per side, when Parts has a schedule</label></div></div>
+          <div class="field" role="group" aria-labelledby="b-once-label" aria-describedby="b-once-note"><span class="label" id="b-once-label">This build</span><span class="help" id="b-once-note">This build only: not remembered</span><div class="stack"><label class="switch"><input type="checkbox" id="b-compare" data-action="build-compare" data-dirty="0" ${B.compare ? 'checked' : ''}>Highlight cells changed since the previous issue</label>
+            ${record(t.issue.record)}
+            <div class="row vf-indent"><input class="input input--mono vf-previous" id="b-previous" placeholder="Choose the previous issue (.xlsx)" value="${esc(B.previous.split(/[\\/]/).pop())}" title="${esc(B.previous)}" readonly ${B.compare ? '' : 'disabled'}><button class="btn btn--secondary btn--sm" data-action="build-previous" ${B.compare ? '' : 'disabled'}>Browse…</button></div>
             <label class="switch"><input type="checkbox" id="b-open" data-action="build-open-toggle" data-dirty="0" ${B.open ? 'checked' : ''}>Open the workbook when it is written</label></div></div>
         </div>
         ${buttons(t, errors, busy)}
-        <div style="margin-top:var(--space-5)" aria-live="polite">${result}</div>
+        <div class="vf-mt-5" aria-live="polite">${result}</div>
       </div>
-      <aside><h3>This workbook contains</h3>${t.sheets ? `<ul class="checklist" style="margin-top:var(--space-3)">${t.sheets.map((s) => `<li>${icon('preview')}<span>${s.cabinet ? `Sheet ${esc(s.name)}: ${esc(s.cabinet)}` : esc(s.name)}</span></li>`).join('')}</ul>` : '<p class="muted small" style="margin-top:var(--space-2)">The sheets are listed once the files load without errors.</p>'}
-        <dl class="kv" style="margin-top:var(--space-4);grid-template-columns:120px 1fr"><dt>Library</dt><dd>${esc(t.library.name)} ${esc(t.library.version)}</dd><dt>Revision</dt><dd>${esc(t.revision || '—')}${t.issue.refusal ? ' (issued)' : ''}</dd><dt>Warnings</dt><dd>${warnings ? `${warnings} (do not block)` : 'None'}</dd></dl></aside></div></div>`;
+      <aside><h3>This workbook contains</h3>${t.sheets ? `<ul class="checklist vf-mt-3">${t.sheets.map((s) => `<li>${icon('preview')}<span>${s.cabinet ? `Sheet ${esc(s.name)}: ${esc(s.cabinet)}` : esc(s.name)}</span></li>`).join('')}</ul>` : '<p class="muted small vf-mt-2">The sheets are listed once the files load without errors.</p>'}
+        <dl class="kv vf-kv"><dt>Library</dt><dd>${esc(t.library.name)} ${esc(t.library.version)}</dd><dt>Revision</dt><dd>${esc(t.revision || '—')}${t.issue.refusal ? ' (issued)' : ''}</dd><dt>Warnings</dt><dd>${warnings ? `${warnings} (do not block)` : 'None'}</dd></dl></aside></div></div>`;
   };
+  /* Plan G9, docs/ui/states.md 5.5: the readiness line, from the same answer as Checks and the rail. */
+  function readinessLine(r) {
+    const n = r.counts || {}, to = '<a class="btn btn--secondary btn--sm" href="#/checks">Open Checks</a>';
+    if (r.state === 'could_not_run') return App.failure({ title: 'Checks could not run', doing: 'running the checks', error: App.checks.error, cache: App.checks });
+    if (r.state === 'blocked') return banner('bad', `<b>${plural(n.errors, 'error')} ${n.errors === 1 ? 'blocks' : 'block'} the build.</b> Fix ${n.errors === 1 ? 'it' : 'them'} under Checks, then come back.`, to);
+    if (r.state === 'do_not_issue') return banner('bad', `<b>${plural(n.failed, 'check')} failed. Do not issue.</b> You can build a draft; Build as issued… will refuse.`, to);
+    if (r.state === 'partly_checked') return banner('info', `<b>${plural(n.skipped, 'check')} skipped.</b> Build a draft to read the full report.`, to);
+    if (r.state === 'not_checked') return banner('info', '<b>Not checked yet.</b> The build runs its own check report.', to);
+    if (r.state === 'checking') return banner('info', '<b>Checking…</b>', to);
+    return '';  // Ready: the issue line says the rest
+  }
   /* Plan G11, docs/ui/states.md 5.5: the issue line, worded from the engine's facts. */
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const day = (iso) => { const [y, m, d] = iso.split('-'); return `${+d} ${MONTHS[m - 1]} ${y}`; };
@@ -198,17 +253,17 @@
     if (i.last) return `${rev}, not issued yet. Last issued: Rev ${esc(i.last.rev)}, ${day(i.last.date)}.`;
     return `${rev}. Not issued yet.`;
   }
-  /* Plan G11: each build says on the page what it does; a button that cannot be used says why beside it. */
+  /* Plan G11: each build says on the page what it does; a button that cannot be used says why beside it.
+     polish-v07 L1.11: when blocked, the readiness banner says why, and the buttons are described by it. */
   function buttons(t, errors, busy) {
-    const blocked = errors > 0;
+    const blocked = errors > 0, why = blocked ? ' b-readiness' : '';
     const does = t.issue.refusal ? `Rev ${esc(t.revision)} is already issued. Change the revision in the register to issue again.`
       : `Writes the workbook, then records ${t.revision ? `Rev ${esc(t.revision)}` : 'the register\'s revision'} as issued.`;
     return `<div class="build-actions">
-      <button class="btn btn--primary" data-action="build-run" aria-describedby="b-draft-does" ${blocked || busy ? 'disabled' : ''} ${busy ? 'aria-busy="true"' : ''}>${busy ? '<span class="spinner"></span>Building…' : icon('build') + 'Build a draft'}</button>
+      <button class="btn btn--primary" data-action="build-run" aria-describedby="b-draft-does${why}" ${blocked || busy ? 'disabled' : ''} ${busy ? 'aria-busy="true"' : ''}>${busy ? '<span class="spinner"></span>Building…' : icon('build') + 'Build a draft'}</button>
       <span class="muted small" id="b-draft-does">Writes the workbook to check or share. Nothing is recorded.</span>
-      <button class="btn btn--secondary" data-action="build-issue" aria-describedby="b-issue-does" ${blocked || busy || t.issue.refusal ? 'disabled' : ''}>Build as issued…</button>
-      <span class="muted small" id="b-issue-does">${does}</span>
-      ${blocked ? `<span class="muted small build-actions-reason">Unavailable until the ${plural(errors, 'error')} ${errors === 1 ? 'is' : 'are'} fixed.</span>` : ''}</div>`;
+      <button class="btn btn--secondary" data-action="build-issue" aria-describedby="b-issue-does${why}" ${blocked || busy || t.issue.refusal ? 'disabled' : ''}>Build as issued…</button>
+      <span class="muted small" id="b-issue-does">${does}</span></div>`;
   }
   /* Plan G10, docs/ui/states.md 6.1: a failed check makes the result a red alert with the failures first. */
   function done(r) {
@@ -216,7 +271,7 @@
     const toRead = failed ? notPass.filter((i) => i.status !== 'fail') : notPass;  // the failures are listed under the banner
     const changes = r.revisions ? r.revisions.changes.length : null;
     const facts = `<div class="small muted">${kb(r.size)} · ${plural(r.sheets.length, 'sheet')}${changes !== null ? ` · ${plural(changes, 'change')} marked since the previous issue` : ''}</div>`;
-    const line = (i) => `<li class="${i.status === 'fail' ? 'bad' : ''}">${icon(i.status === 'fail' ? 'error' : i.status === 'skipped' ? 'info' : 'warn')}<span>${esc(CHECKS[i.check] || i.check)}${i.subject ? ` · ${esc(i.subject)}` : ''}${i.panel_id ? ` · <span class="mono">${esc(i.panel_id)}</span>` : ''}: ${esc(i.message)}</span></li>`;
+    const line = (i) => `<li class="${i.status === 'fail' ? 'bad' : ''}">${icon(i.status === 'fail' ? 'error' : i.status === 'skipped' ? 'info' : 'warn')}<span>${esc([i.panel_name, i.label || CHECKS[i.check] || i.check, i.label ? '' : i.subject].filter(Boolean).join(' · '))}: ${esc(i.message)}</span></li>`;  // polish-v07 C13
     const head = failed
       ? `${banner('bad', `<b>Written with ${plural(failed, 'failed check')}. Do not issue.</b>${r.not_issued ? ` ${esc(r.not_issued)}` : ''} It was not opened because checks failed.${facts}`,
         '<div class="row row--nowrap"><button class="btn btn--secondary btn--sm" data-action="build-show">Show in folder</button><button class="btn btn--secondary btn--sm" data-action="build-open">Open workbook</button></div>')}
@@ -225,25 +280,25 @@
         '<div class="row row--nowrap"><button class="btn btn--primary btn--sm" data-action="build-open">Open workbook</button><button class="btn btn--secondary btn--sm" data-action="build-show">Show in folder</button></div>');
     return `${head}
       <p class="mono small path-line">${breakable(r.path)}</p>
-      <div class="row" style="gap:var(--space-2)"><button class="btn btn--secondary btn--sm" data-action="build-pdf">Export PDF…</button><button class="btn btn--ghost btn--sm" data-action="build-summary-csv">Export summary as CSV</button></div>
+      <div class="row vf-gap-2"><button class="btn btn--secondary btn--sm" data-action="build-pdf">Export PDF…</button><button class="btn btn--ghost btn--sm" data-action="build-summary-csv">Export summary as CSV</button></div>
       ${r.record_warning ? banner('warn', `<b>Not compared with the recorded issue.</b> ${esc(r.record_warning)}`) : ''}
-      <div class="stack" style="margin-top:var(--space-4)"><h3>Check report</h3>
-        <p class="muted small">${plural(r.checks.items.length, 'check')}: ${r.checks.items.length - notPass.length} pass${notPass.length ? `, ${notPass.length} to read` : ''}. Saved next to the workbook as <span class="mono">.checks.json</span>.</p>
+      <div class="stack vf-mt-4"><h3>Check report</h3>
+        <p class="muted small">${plural(r.checks.items.length, 'check')}: ${r.checks.items.length - notPass.length} passed${notPass.length ? `, ${notPass.length} to read` : ''}. Saved next to the workbook as <span class="mono">.checks.json</span>.</p>
         ${toRead.length ? `<ul class="checklist">${toRead.slice(0, 6).map(line).join('')}</ul>${toRead.length > 6 ? '<a href="#/checks">All of them under Checks</a>' : ''}` : ''}</div>`;
   }
   const keep = () => { const n = $('#b-name'), d = $('#b-dir'); if (n) B.name = n.value.trim(); if (d) B.folder = d.value.trim(); };
   /* ADR 0036: with no previous issue chosen, the build compares with the latest recorded issue. */
   function record(r) {
     if (!r) return '';
-    if (r.warning) return `<div style="margin-left:44px">${banner('warn', esc(r.warning))}</div>`;
-    return `<p class="muted small" style="margin-left:44px">Without a choice here, the build compares with Rev ${esc(r.rev)} as issued: <span class="mono">${esc(r.file)}</span>.</p>`;
+    if (r.warning) return `<div class="vf-indent">${banner('warn', esc(r.warning))}</div>`;
+    return `<p class="muted small vf-indent">Without a choice here, the build compares with Rev ${esc(r.rev)} as issued: <span class="mono">${esc(r.file)}</span>.</p>`;
   }
   function build(replace = false, issue = B.issue) {
     keep();
     B.state = 'building'; B.issue = issue; App.render();
     Bridge.call('build_workbook', S.project.file, S.sub, B.folder, B.name, B.compare && B.previous ? B.previous : null, replace, issue || null)
       .then((r) => {
-        Object.assign(B, { state: 'done', result: r, issue: null }); reload('checks');
+        Object.assign(B, { state: 'done', result: r, issue: null });  // an issue writes the register: the shell sees it (plan G9)
         if (!r.checks.failed_count) toast(r.issued ? `Rev ${r.issued.rev} issued` : 'Draft written');  // a failed check: the alert says it
         if (r.issued) { reload('target'); App.preview.reload(); }
         if (B.open && !r.checks.failed_count) Bridge.call('open_file', r.path).catch((err) => toast(err.message, 'error'));
@@ -273,9 +328,9 @@
   function changeList(c) {
     const since = c.previous ? `since <span class="mono">${esc(c.previous)}</span>` : 'with no previous issue to compare with';
     if (!c.rows.length) return `<p class="muted small">No changes ${since}, and no row is marked as revised.</p>`;
-    const rows = c.rows.map((r) => `<tr><td>${KIND[r.kind]}</td><td>${esc(r.sheet)}</td><td class="mono" style="white-space:nowrap">${esc(r.tag || '')}</td><td class="wrap">${esc(r.description || '')}</td><td class="wrap">${esc(r.detail || '')}</td></tr>`).join('');
+    const rows = c.rows.map((r) => `<tr><td>${KIND[r.kind]}</td><td>${esc(r.sheet)}</td><td class="mono vf-nowrap">${esc(r.tag || '')}</td><td class="wrap">${esc(r.description || '')}</td><td class="wrap">${esc(r.detail || '')}</td></tr>`).join('');
     return `<p class="small"><b>${plural(c.rows.length, 'row')} to review</b>: the changes ${since}, then the rows marked as revised.</p>
-      <div class="table-wrap" style="max-height:220px"><table class="table"><thead><tr><th>Change</th><th>Sheet</th><th>Tag</th><th>Description</th><th>Columns or reason</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      <div class="table-wrap vf-changes"><table class="table"><thead><tr><th>Change</th><th>Sheet</th><th>Tag</th><th>Description</th><th>Columns or reason</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
   function issueDialog(t, c) {
     dialog({ title: `Build Rev ${esc(t.revision)} as issued`, body: `<div class="form"><p>Builds the workbook, then records Rev ${esc(t.revision)} with today's date, the file's fingerprint and the names in the register. Nothing is recorded if a check fails.</p>
@@ -289,22 +344,29 @@
     if (!text) { $('#bi-err').innerHTML = banner('bad', 'Describe the issue, for example Issued for approval.'); return; }
     closeDialog(); build(false, text);
   };
+  ACTIONS['build-copy'] = () => {
+    const text = B.error.message;
+    const fallback = () => { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); };
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(fallback).then(() => toast('Copied'));
+  };
   ACTIONS['build-rename'] = () => { keep(); B.state = 'ready'; App.render(); const n = $('#b-name'); if (n) { n.focus(); n.select(); } };
   ACTIONS['build-folder'] = () => { keep(); Bridge.call('choose_folder').then((f) => { if (f) { B.folder = f; App.render(); } }).catch((err) => toast(err.message, 'error')); };
   ACTIONS['build-compare'] = (el) => { keep(); B.compare = el.checked; App.render(); };
   ACTIONS['build-open-toggle'] = (el) => { B.open = el.checked; };
   /* ADR 0035: the Summary BOM and the Notes sheet (M71) are saved output settings, so the next build keeps the choice. */
-  const includeSheet = (key) => (el) => {
+  /* polish-v07 N17.8: the switch saves at once, so a toast says what every build now does */
+  const includeSheet = (key, sheet) => (el) => {
     keep();
     const rest = cache.target.data.include.filter((k) => k !== key);
     const value = el.checked ? [...rest, key] : rest.length ? rest : null;
+    const on = el.checked;
     Bridge.call('set_substation_field', S.project.file, S.sub, ['output', 'include'], value)
-      .then(() => { B.recheck = true; reload('target'); App.preview.reload(); App.render(); })
+      .then(() => { B.recheck = true; reload('target'); App.preview.reload(); App.render(); toast(`${sheet} ${on ? 'added to' : 'left out of'} every build`); })
       .catch((err) => { el.checked = !el.checked; toast(err.message, 'error'); });
   };
-  ACTIONS['build-summary'] = includeSheet('summary_bom');
-  ACTIONS['build-notes'] = includeSheet('notes');
-  ACTIONS['build-ieds'] = includeSheet('ied_schedule');  // plan M80
+  ACTIONS['build-summary'] = includeSheet('summary_bom', 'Summary BOM sheet');
+  ACTIONS['build-notes'] = includeSheet('notes', 'Notes sheet');
+  ACTIONS['build-ieds'] = includeSheet('ied_schedule', 'IED Schedule sheet');  // plan M80
   ACTIONS['build-summary-csv'] = () => Bridge.call('export_summary_csv', S.project.file, S.sub)
     .then((r) => { if (r) toast(`Summary exported: ${r.lines} lines`); })
     .catch((err) => toast(err.message, 'error'));
@@ -314,10 +376,10 @@
   ACTIONS['build-pdf'] = () => Bridge.call('pdf_options', B.result.path).then((o) => {
     const sheets = o.sheets.map((s, i) => `<label class="check"><input type="checkbox" name="pdf-sheet" value="${i}" checked> <span>${esc(s)}</span></label>`).join('');
     dialog({ title: 'Export PDF', body: `<div class="form"><p>Prints the chosen sheets of the written workbook with their page setup, as <span class="mono">${esc(tail(o.file))}</span>.</p>
-      <div class="field"><span class="label">Sheets</span><div class="stack" style="gap:4px;max-height:220px;overflow:auto">${sheets}</div></div>
-      <div class="field"><span class="label">Renderer</span><div class="stack" style="gap:8px">
-        <label class="check"><input type="radio" name="pdf-engine" value="builtin" checked> <span><b>Built-in</b><span class="small muted" style="display:block">No Excel needed. Pages are close to Excel's; page breaks and fonts can differ slightly.</span></span></label>
-        <label class="check"><input type="radio" name="pdf-engine" value="excel" ${o.excel ? 'disabled' : ''}> <span><b>Use Excel</b><span class="small muted" style="display:block">${esc(o.excel || 'Exact pages, printed by Excel on this PC.')}</span></span></label></div></div>
+      <div class="field"><span class="label">Sheets</span><div class="stack vf-sheets">${sheets}</div></div>
+      <div class="field"><span class="label">Renderer</span><div class="stack vf-gap-8">
+        <label class="check"><input type="radio" name="pdf-engine" value="builtin" checked> <span><b>Built-in</b><span class="small muted vf-block">No Excel needed. Pages are close to Excel's; page breaks and fonts can differ slightly.</span></span></label>
+        <label class="check"><input type="radio" name="pdf-engine" value="excel" ${o.excel ? 'disabled' : ''}> <span><b>Use Excel</b><span class="small muted vf-block">${esc(o.excel || 'Exact pages, printed by Excel on this PC.')}</span></span></label></div></div>
       ${o.exists ? banner('warn', `<b>${esc(tail(o.file))} is already there.</b> Exporting replaces it.`) : ''}<div id="pdf-err"></div></div>`,
       actions: '<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="build-pdf-do">Export PDF</button>' });
     B.pdf = o;

@@ -110,6 +110,20 @@ def test_a_row_is_named_by_its_role_or_else_by_its_part_category(
     assert row(found, "gw")["label"] == "Gateway"
 
 
+def test_two_rows_with_one_label_are_numbered_and_a_label_used_once_is_not(
+    app: api.Api, project: Path, store: LibraryStore
+) -> None:
+    """polish-v07 N11.32: the row title is the label alone, so a shared label gets a number."""
+    for entry_id in ("mon", "mon-2"):
+        row_in = {"id": entry_id, "part_id": "NAP-F23", "role": "other"}
+        ok(app.add_equipment(str(project), "gis01", row_in, None, True))
+
+    found = parts(project, store)
+
+    assert [row(found, "mon")["label"], row(found, "mon-2")["label"]] == ["Monitor 1", "Monitor 2"]
+    assert row(found, "l2")["label"] == "L2 switch"
+
+
 def test_a_row_shows_the_library_values_of_its_base_part_not_the_derived_one(
     project: Path, substation: Path, store: LibraryStore
 ) -> None:
@@ -203,6 +217,27 @@ def test_a_loose_item_of_a_time_accessory_part_is_listed_under_the_time_server_r
     assert accessories["host_panel"] == "ws"
     assert {"part_id": "SEL-9524B", "qty": 1} in accessories["library"]
     assert "SEL-C961-050" in accessories["parts"]
+
+
+def test_the_time_server_accessories_are_named_by_make_and_model(
+    project: Path, substation: Path, store: LibraryStore
+) -> None:
+    """polish-v07 N11.34: the screen shows each accessory by make and model, never its id."""
+    edit(
+        substation,
+        "    - part_id: ZENON-V12  # row 51",
+        "    - { part_id: SEL-C961-050, qty: 2 }\n    - part_id: ZENON-V12  # row 51",
+    )
+
+    accessories = row(parts(project, store), "gps")["accessories"]
+    names = accessories["names"]
+
+    listed = {x["part_id"] for x in accessories["library"] + accessories["added"]}
+    assert listed | set(accessories["parts"]) <= set(names)
+    assert (names["SEL-C961-050"]["make"], names["SEL-C961-050"]["model"]) == (
+        "SEL",
+        "SEL-C961-050",
+    )
 
 
 def test_a_free_text_or_unrelated_loose_item_is_not_linked_to_the_time_server(
@@ -303,7 +338,7 @@ def test_options_carry_what_the_device_picker_shows(project: Path, store: Librar
         "make": "Siemens",
         "model": "RST-2228",
         "tags": [],  # the example library tags no part (plan M81)
-        "supply_type": "VDC",
+        "supply": "125 V DC",  # plan M119
         "unit_power_w": 77,
         "data_quality": None,  # a library file has no device records
         "on_list": True,  # no vendor list (plan M53)
@@ -311,6 +346,16 @@ def test_options_carry_what_the_device_picker_shows(project: Path, store: Librar
         "level": "L2 switch",  # a switch says its level
         "replaces": None,
     }
+
+
+def test_m119_an_option_says_its_supply_voltage(project: Path, store: LibraryStore) -> None:
+    options = parts(project, store)["options"]
+    supply = {o["part_id"]: o["supply"] for o in options["firewall"] + options["monitor"]}
+    assert supply["FGR-60F"] == "125 V DC"
+    assert supply["FGR-60F.MOXA-LOW"] == "24 V DC"  # its nominal voltage, not its range
+    assert supply["NAP-F23.ADVANTECH-LOW"] == "230 V AC"
+    unpowered = next(o for o in options["patch_panel"] if o["part_id"] == "FOPP-96SM")
+    assert unpowered["supply"] is None
 
 
 def test_options_carry_the_data_quality_of_the_installed_library(

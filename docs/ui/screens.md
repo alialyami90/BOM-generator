@@ -39,7 +39,8 @@ The rail has three groups. Top: Home and Library, always reachable. **Project**:
 one item that opens the project page, with its status. **Substation**: a
 switcher (a select that lists the project's substations) over Settings, Parts, Panel layout,
 Panels and Loose material, then **Verify and issue** (Checks, Workbook preview, Build). The substation
-items are disabled until a substation is open.
+items are disabled until a substation is open, and a line under the switcher says so ("Choose a substation to
+open these pages."; M137). With no project open the Project and Substation groups are not drawn.
 
 ## Primary flows
 
@@ -92,8 +93,9 @@ line. "Apply to form" is available only when the YAML is valid.
 ### Home
 - **Layout:** title and three actions (New project primary, Open folder and
   Import project file secondary); a table of projects (name and path, client,
-  substations, library used, last opened, status); an info banner about library
-  updates. A `.bomproj` launch adds a banner above the table.
+  substations, library used, last opened, status); a library-update banner only while
+  the library the app ships is newer than the installed one ("Library update" below). A `.bomproj`
+  launch adds a banner above the table.
 - **New project:** a dialog with name, client, device library (default: the active one) and an
   optional first substation; the folder is shown, not asked for. Creating opens the new
   substation's Parts page.
@@ -104,6 +106,16 @@ line. "Apply to form" is available only when the YAML is valid.
   for a substation whose checks have not run.
 - **States:** first run (steps list, "Install a library…" primary, the project
   actions disabled with an explanation); no projects yet; opened from a file.
+- **Library update (plan M129).** The info banner shows only while the library package the
+  installed app ships (`{app}\library\default.bomlib`) is newer than the active version of that
+  library: "This app comes with psa-devices 1.26.0. Installed: 1.15.0." *Import…* opens Library ›
+  Import update on that package with its usual review and result; *Dismiss* hides it for that
+  shipped version (kept in the app's `settings.json`) until another version comes with the app.
+  No banner in a development run, with the same or a newer version active (a local
+  `1.26.0+local.1` counts as 1.26.0 or newer), with no version of that library active, or after
+  the import. A row whose project names another version than the active one says so in the
+  Library column ("Uses psa-devices 1.24.0; 1.26.0 is installed"), and so does the Project
+  Overview's Device library section; the build is unchanged.
 
 ### Project
 - **Layout:** breadcrumb (Projects), title, client and folder, tab list, one
@@ -119,17 +131,19 @@ line. "Apply to form" is available only when the YAML is valid.
 - **Documents:** the **register**, one per project, grouped by substation with a
   band row and an "Add" button for each. Columns: document, document number,
   revision, issue date, used by, state (assumed dates are flagged, with a Confirm button),
-  and a remove button that is disabled while the document is used. All cells are editable.
+  and a remove button that is disabled while the document is used. All cells are editable. *Used by* names panels by their names, reads "Not used" when
+  nothing picks the document and **"Not known"** while the project has errors (`editing.md` "Project › Documents (the register)").
 - **Backup and share:** Export and Import actions, and a Backups table (file,
   saved, size, library, Restore…, Show in folder) with "Back up now".
 - **Delete project:** a danger section at the foot of Overview; the project name must be typed.
 - **States:** unsaved; invalid field; library older than active.
 
 ### Substation settings
-Only what belongs to this substation: *Design basis* (voltages, time sync, Purdue scope, vendor list, tag side
+Only what belongs to this substation. The tabs run *General*, *Design basis*, *Documents*, *Output*, *Design constants*, *YAML*, and
+**the page opens on General** (M141, polish L1.18: the name and the catalogue brands are what an engineer sets first; Design basis is second). *Design basis* (voltages, time sync, Purdue scope, vendor list, tag side
 letters and first numbers, nameplate text per category (M75), notes: defaults only, ADR 0031; the first five
 carry an **Assumed** badge and a **Confirm** button while the app filled them in and nobody has confirmed them, with
-**Confirm all** in a banner at the top of the tab: plan N8, `editing.md` "New substation: two steps"), *General* (name, which is also the BOM title line, and a
+**Confirm all** in a banner at the top of the tab: plan N8, `editing.md` "New substation: two steps"; the tab reads Notes first and the tags last), *General* (name, which is also the BOM title line, and a
 read-only "From the project" block with a link to the project page), *Documents*
 (which register entry each calculation sheet prints; cabinet BOMs choose theirs on
 each panel), *Output* (main document, file-name pattern with the resulting name,
@@ -182,6 +196,8 @@ with the save bar; everything on it is saved together.
      panels in; **Move up** and **Move down** in each row's menu change it.
      A common row (not A and B) has a **Panel** select, Automatic or a panel number (M74): not a
      pin, so a unit that does not fit there goes where there is room and Panels warns.
+     Rows that share a label are all numbered ("Monitor 1", "Monitor 2"), from 1 in this order, and Panel layout and the board use the same names
+     (design ruling, M135: `components.md` "Part row", "Names of rows").
      Every row has a **Rack priority** select (M76): Automatic (its category's) or 1 to 4.
      **A row is a summary, and one row at a time is open (plan N10, M125).** At rest a row shows its role, a
      one-line summary of the part (height, power, supply, A and B, the overrides counted), at most two attention
@@ -316,9 +332,13 @@ with the save bar; everything on it is saved together.
     reads "12 of 94 devices" (originals).
   - **List every part:** a flat list of every matching part, each its own row with its role and tier;
     the count reads "40 of 381 parts".
+- **Plan N2 (M140, proposed, not approved)** replaces the toolbar and the columns above with a search by every word, a Filters popover, sortable headings, a Ports column and a detail pane that becomes its own view on a narrow
+  page: see "Library list: search, filters and sort" below.
 - **Review tab (M68):** the draft and reviewed parts, pending edits applied: part, state badge, missing
   sources, last change (date, who, note) and actions *Mark reviewed* (draft), *Send back…* (reviewed; a
   dialog asks what needs doing, saved as the part's note) and *Release*. Each action is a pending edit.
+  A part added in the app (a new device, a copy or an alternative) or from a CSV row for a part the library does not have **arrives here as a draft** (plan N13, M149):
+  it cannot reach a project as released until someone marks it reviewed and releases it. `editing.md` "Device editor" says what a copy leaves behind.
   Empty: "Nothing to review: every part is released or obsolete."
 - **Health tab (M68):** a card per measure with its count and a disclosure listing the parts, each a link
   to the device editor: parts by state (with *Open Review*), obsolete and still used (where, from the
@@ -331,16 +351,224 @@ with the save bar; everything on it is saved together.
   has none; M81 open end, built on `feat/library-detail-tags`), *Datasheet*, *Alternatives* (the compact comparison list
   with *Use…* and *Compare in full*), and *Edit device* in the pane header. Review, Health and the
   Alternatives tab still lead with the id.
+- **Detail pane and list, plan N19 (proposed, not approved).** Findings 15, 17 and 20 of the workflow review. The Overview tab now reads, top to bottom:
+  1. **Figures the engine uses** (`components.md`): rated power, supply, input range, inrush, mounting, ports by speed and medium, fibre cores and temperature, each with the
+     source badge and reference the record cites, from the model's `sources` (ADR 0037). It replaces the Supply, Power and Rated power rows of the key-value list.
+  2. **Where used** (`components.md`): one line ("Used in 3 substations of 2 projects.") and *Show where*, which lists the projects and substations across every project Home lists, each use a
+     link that opens that substation at the place. It is a section, not a fourth tab, because four tabs do not fit the 400 px pane.
+  3. **Identity**: the key-value list that was there (Part ID, make, model, ordering code, category, function tags, tag, branch MCB).
+  The list's **Data** column keeps the data-quality badge and adds the Assumed mark ("Assumed", the figures in its tooltip) beside it when a sized figure is assumed, so a part whose power is assumed no longer
+  reads only "Confirmed" (finding 20). The two systems stay two (the device database's grade of the record, the model's source of a figure); plan L9 joins them. The Datasheet tab and its "Sources" list are the
+  device-database record's and are unchanged. The part picker's tags are also the Library filters of plan N2 (`components.md` "Part picker").
 - **Catalogues tab:** a segmented switch (MCBs, Aux contacts, Terminal blocks, Busbars, Housekeeping); brand
   tabs with a *Default* badge, *Make default*, *Add brand…*; an editable table with *Add row* and per-row
   remove. Housekeeping is a role table with *Change…*.
 - **Behaviour:** selecting a row fills the pane; the arrow keys move the selection when the table has focus.
   Every edit becomes a pending entry. Nothing is written to the installed version.
 - **States:** no library installed (banner with an "Import…" action); no match (empty row); no datasheet or
-  alternatives recorded (sentence in the pane); pending set empty (no bar).
+  alternatives recorded (sentence in the pane); pending set empty (no bar). **N19 (proposed):** a part with no figure
+  given reads "Not given" on its row; Where used while it reads ("Reading 5 substations in 3 projects…"), with nothing
+  ("No project on this PC uses this part."), brought by another part only, and with a substation that could not be read.
+
+### Part picking everywhere (plan N19, proposed)
+
+**Proposed, not approved.** Finding 19 of the workflow review: ten places pick a part, each its own way, and the ones outside Parts show ids and no state. The design
+is one **part picker** (`components.md` "Part picker"): a part field in every place, one popover behind it. Read from `origin/main` at `7caa16d`; M130 to M132 had
+already put make and model on the part names of Parts, the panel editor and Panel layout, so what is left is the list, the search, the marks and the reasons.
+
+| # | Where | Today | With the picker | Owner |
+| --- | --- | --- | --- | --- |
+| 1 | Parts, the part of every row | a select (12 parts or fewer) or the Device picker with *Search all parts*; no state, no assumed mark | the part field; the row's rule; the group of parts not offered, with reasons | `parts-network` |
+| 2 | Parts › *Add a device* | a dialog with a select of the category's list | the dialog's part field, open with the dialog | `parts-network` |
+| 3 | Parts › the SFP selects and the accessory select | native selects named by make and model | part fields with their own rule ("SFPs for 1G multi-mode"); the first option "Automatic: Siemens SFP991-1" | `parts-network` |
+| 4 | Panel editor › *Add device* on a hand-written panel | a select grouped by category | the part field over every part, with the Category chips | `panel-detailing` |
+| 5 | Panels › *Add hand-written panel…* › First device | a select grouped by category, "id · label" | the part field over every part | `panel-layout` |
+| 6 | Loose material › *Add from library…* | a radio list of 40 at most, the id first | the part field; Quantity, Designation and Fed from stay | `lead` |
+| 7 | Spares › *Add a spare item* | a select of all parts, "id: description", no search | the part field, first option "Free text (no library part)" | `issue-outputs` |
+| 8 | Library › *Add device…* › Start from | a select of "A copy of <id>" | the part field, first option "A blank device" | `library-parts` |
+| 9 | Library › Device editor › Parts it brings; Catalogues › Housekeeping | a text input with a datalist of ids; a select of raw ids | the part field (Housekeeping: first option "None" for the optional roles) | `library-parts` |
+| 10 | Library › Alternatives and *Use this instead* | a list that leads with the id | the same **row** (name, facts, marks, delta chips). *Use…* then picks the substation's rows, as built; it is not a part field | `library-parts` |
+
+**What the builders need from each other.**
+
+- **`library-parts`** owns the tags and the Library, so it supplies what the picker only displays: (1) the **tag groups** of M101 (each tag with its group, so the picker draws chips without
+  grouping text itself); (2) the figures of one part for the pane (`library_part_figures`, a call per selected part, kept out of the overview payload that C3 is trimming); (3) the usage of every part
+  across the projects Home lists (`library_part_usage`, one scan per visit, reused by Health); (4) the Library filters of N2 built from the same chips. It needs from `parts-network`: the picker
+  component, before it swaps its three call sites (rows 8 to 10), and a way to open a Parts row by its id after the substation has switched ("Go to the row" is built; it must work from another screen).
+- **`parts-network`** owns the picker and `parts.py`: (1) the part field and the popover as one script that every owner calls (`App.partField(id, config)`; the home of the file is the lead's
+  to give, since `index.html` and `ui.js` are shared); (2) `parts.option()` extended with the facts, the marks, the role, the ordering code and the tags, which it takes from the library
+  part, not from rules of its own; (3) the parts a row does not offer, each with its reason, from the same function that decides what a row offers (`row_choices`); (4) its own call sites
+  (rows 1 to 3) and the row numbering of "Names of rows". It needs from `library-parts`: the tag groups and the state and source of a part, the day they exist; until then the picker works with no chips.
+- **The other owners** (`panel-detailing`, `panel-layout`, `issue-outputs`, the lead) each swap one call site in a small change once the picker exists. None needs the other two.
+- **Order:** `library-parts` tags and figures and `parts-network` picker can go at once; the pane's Where used needs the usage scan only; the call-site swaps follow the picker.
+
+**What the API returns for the picker** (one list per field; the UI adds no rule): per part `part_id`, `make`, `model`, `role`, `ordering_code`, `facts` (strings), `tags` (each with its group),
+`marks` (each `kind` and text and tooltip), `current`; per part not offered also `reason`; per list `rule` (the sentence), the library name and version, and which categories it spans.
+
+### Library list: search, filters and sort (plan N2, M140, proposed)
+
+**Proposed, not approved.** Ali has not seen it; the built list stays as it is until he has. It answers workflow findings 13 and 15, UI critique 31 and
+conflict C3 of the gap-closure list, and it replaces the Devices toolbar and columns described under "Library" above. Prototype: **Prototype states ▸
+Library list (N2, proposed)**, which runs on every part of psa-devices 1.28.0 (417 parts, 113 of them originals) with the strings the library really holds.
+
+**What is wrong today.** The search matches the part id, make, model and tags as one substring, so "moxa 24-port" finds nothing and an ordering code from a
+quotation finds nothing; the filters are category, data quality, "Has alternatives" and "Assumed values", so a client's specification ("24 port, fibre, -40 °C,
+125 V DC") means opening parts one by one; no column sorts; and `library_overview` sends 1.1 MB (43 fields of every part plus every device record) for a list that
+shows about ten of them.
+
+#### What the list does
+
+1. **Search** is the one behaviour the part picker shares (`components.md` "Part search"): every word must match, in the make, model, ordering code, part id,
+   description, role or tags, ignoring case, spaces, dashes and dots. A part found only by its ordering code, part id or description says so on a line under its name
+   ("Code 6GK6222-6AB00"). The box is 400 px, with the picker's placeholder.
+2. **Filters** sit behind one **Filters** button in the toolbar (`components.md` "Library filters"); what is on shows as removable chips under the toolbar, with *Clear
+   filters*. The Category select stays in the toolbar. *List every part* stays. Data quality, *Has alternatives* and *Assumed values* move into the Filters popover.
+3. **Sortable columns**: Device, Ports, Supply and Data, from the column heading (`components.md` "Sortable column heading"). The default is the **library's own order**, with no
+   column marked; it is kept while the person is on the screen and on other screens, and it is not saved to disk.
+4. **The detail pane** is unchanged except below a page width of 944 px, where it is a second view (below).
+
+#### The columns
+
+| Column | Line 1 | Line 2 (muted, 12 px) | Sorts by | Width |
+| --- | --- | --- | --- | --- |
+| **Device** | make and model as built (the description leads for a part with neither), the state badge | role, tier, mounting and temperature, joined by " · ": "L2 switch · 1 U · −40 to 85 °C"; an alternative row says its tier instead of its role; then the alternatives toggle as built; then, when a search matched hidden text, "Code …", "Part ID …" or the description | make, then model, natural order ("A to Z") | the rest |
+| **Ports** | the total, "28 ports" (an SFP, which has no total, shows its one group) | the port groups, "24 × 100M MM, 4 × 1G SFP", at most two lines, the full text in its tooltip | the total, fewest first | 132 px |
+| **Supply** | "125 V DC" | "77 W · dual feed" | the voltage, lowest first (DC and AC in one order by number) | 96 px |
+| **Data** | the data-quality badge as built | the Assumed mark of plan N19 under it | the grade, weakest first | 104 px |
+
+A part that states nothing for a column leaves its cell empty (the Supply cell shows a dash; the Ports cell says "No ports" to a screen reader) and **sorts last in both
+directions**, so the parts that state the figure are always on top. Rows are two or three lines high (51 to 76 px at 1280 px); a table that holds this much per row has no
+fixed row height. Alternatives stay under their original, by make then tier, whatever the sort: **a sort orders the originals** (or every part with *List every part*).
+
+#### The filters, by group
+
+Each filter reads the part's **own fields**, never its tags (the table gives the field and the rule). A part added in the app has no built tags, and the filters treat
+it exactly as a shipped part; the only thing it lacks is the tag words in the search, and the port count word ("28-port") is read from its ports (`components.md` "Part search").
+Counts are the parts of the shipped library in 1.28.0, for the whole list with nothing else on; the tags column shows the M101 tag the same fact carries, and the counts agree.
+
+| Group | Chips | Field and rule | Parts | Tag it matches (M101) |
+| --- | --- | --- | --- | --- |
+| **Level** | L1, L2, EXT (L3 when a part has it) | `purdue_level` equals the chip. A part with no level is left out | 9 · 45 · 22 | "L1 switch", "L2 switch", "EXT switch" on switches only; the field covers firewalls, RTACs, clocks, workstations and gateways too |
+| **Supply** | 24 V DC, 48 V DC, 125 V DC, 230 V AC (each value the library has) | `supply_type` and `voltage_v` together equal the chip. Several chips add (or) | 9 · 1 · 67 · 45 | "24 V DC", "48 V DC", "125 V DC", "230 V AC" |
+| **Also: Dual feed** | Dual feed | `power_supplies` is 2 | 49 | "dual feed" |
+| **Also: Rated to −40 °C** | Rated to −40 °C | `operating_temp_c.min` is −40 or lower. A part that states no range (349 of 417) is left out | 42 | "-40 °C" |
+| **Also: Rack-mount** | Rack-mount | `height_u` is 1 or more | 85 | "rack" |
+| **Ports, at least** | a number field, "e.g. 24" | `port_total` is at least the number. Counts every port, SFP slots included, as the "N-port" tag does; none on an SFP | 29 at 24 | "N-port" |
+| **Port speed** | 100M, 1G, 2.5G, 5G, 10G, 25G | a port group has this speed. Several chips add (or) | 29 · 64 · 2 · 2 · 23 · 4 | the first word of "1G SFP", "100M MM"… |
+| **Port medium** | RJ45, MM, SM, SFP | a port group has this medium; SFP is a cage (`kind` is `sfp_slot`). Several chips add (or) | 36 · 36 · 19 · 39 | the last word of the same tags |
+| **Data quality** | Any, Confirmed, Partial, Unverified (a select) | `verified` equals it, as built | | |
+| **Has alternatives**, **Assumed values** | checkboxes | `has_alternatives`, `assumed`, as built | | |
+
+- **Across groups the filters narrow (and); inside Level, Supply, Port speed and Port medium they add (or).** The three "Also" chips are separate yes-or-no filters, so
+  "125 V DC" and "Dual feed" means a 125 V part with two feeds. (The picker's Supply group put "Dual supply" among the voltages, which reads as "or"; `components.md` says
+  where it changes.)
+- **Port speed and medium mean one port group that has both.** With 1G and MM on, a part qualifies only if one group is 1G and multi-mode (15 parts, the same as the
+  tag "1G MM"); a part with 1G copper and 100M fibre does not. The picker's single "1G MM" chip is the same filter with one choice in each group.
+- **Why no DIN-rail chip.** 298 parts state a height of 0, among them every cable and the software, so "DIN rail" would list parts that are not mounted at all; 34 state none.
+  The Mounting filter is the one fact the data supports, "takes 1 U or more".
+- **Why no voltage-range filter.** `input_v_min` and `input_v_max` are stated on 83 of 417 parts; a filter on "takes 125 V" would list 83 parts and call the other 334 wrong.
+  The range is shown in the pane's figures (plan N19) and read by the supply check.
+- **What a filter leaves out.** A part that does not state the figure is not listed by that filter. The popover says so once ("A filter lists only the parts that state the
+  figure…"), and so does a list that comes up empty.
+- **Counts** on a chip are the parts the list would show if that chip were the only one on in its group, with every other filter and the search applied. A chip whose count is 0
+  stays where it is, dashed and muted, and does nothing (`aria-disabled`); chips do not appear and disappear, so the popover does not rearrange itself under the pointer. (The
+  picker hides a chip that cannot narrow the list: its popover is small, and its chips are few.)
+
+#### Where it sits, and the states
+
+- **Toolbar** (one row at 1280 px): Search (400 px), Category (180 px), **Filters** (with the number of filters on in a cobalt count, `aria-label` "Filters, 3 on"), *List every part*, then the count
+  at the right ("12 of 113 devices"; "40 of 417 parts" with *List every part*). At 960 px it wraps to two rows and the count stays at the right of the second.
+- **The Filters popover** opens under the toolbar, left-aligned with the page, 640 px wide (the page's width when that is less), at most 520 px high (and 140 px less than the window
+  is high), scrolling inside. Top to bottom: a header ("Filters", close); the groups, one row each with its label at the left and its chips; one muted sentence; a foot with the live
+  count ("**31** parts match, 12 devices listed"), *Clear all* and the primary button **Show 31 parts**. It applies as you press; nothing waits for a button. A press outside closes it. It opens with
+  the focus on the first chip, scrolls itself into view, and Esc returns the focus to the Filters button.
+- **Active filters** are chips under the toolbar, one per value ("Supply: 125 V DC", "Rated to −40 °C", "At least 24 ports", "Category: Network switch", "Data: Partial"), each with an x that removes
+  it (`aria-label` "Remove the filter Supply: 125 V DC"), then the link *Clear filters*. The row is not drawn when nothing is on. The search text is not a chip: it has its own box, and *Clear filters* leaves it.
+- **No match.** One row: "**No part matches "rst" with Speed: 25G, Medium: RJ45.**", a muted sentence ("A filter leaves out the parts that do not state its figure. Check the spelling, or search by
+  make, model, ordering code or a figure such as 24-port or 125 V DC."; the first half only when a figure filter is on) and the two recoveries that apply: *Clear the filters*, *Clear the search*.
+- **No library, no devices, could not read:** as built.
+- **The table's foot** says what the order is: "In the library's order. Select a column heading to sort." or "Sorted by ports, most ports first. *Back to the library's order*".
+
+#### Sort: how it is shown, announced and kept
+
+| | |
+| --- | --- |
+| Press a heading | First press ascending (the first phrase in the table above: "fewest ports first"), second descending, third back to the library's order. Another heading starts at ascending |
+| Shown | the heading's `th` carries `aria-sort` (`ascending`, `descending`, otherwise `none`); its button shows a chevron in the action colour and the heading turns heading-colour; an unsorted heading shows the muted two-arrow icon; the table's foot says it in words |
+| Announced | a polite status line says "Sorted by ports, most ports first." or "In the library's order."; the heading's button has a hidden suffix that says ", sorted ascending. Press to reverse" or ", not sorted. Press to sort" |
+| Focus | stays on the heading's button |
+| Ties | keep the library's order |
+| Kept | the sort, the filters, the search, *List every part*, the open alternatives and the selected part live in the page's state for the session: they survive leaving the Library for another screen and coming back, and the selected row is scrolled into view on return. They are not written to disk and not part of any project file |
+
+#### Widths: 1280 × 720 and 960 × 540 (measured in the prototype with `getBoundingClientRect`)
+
+- **1280 px window** (page 1000 px wide): the table is 576 px and the pane 400 px. Device gets 242 px, Ports 132, Supply 96, Data 104. No cell is clipped; the longest port line is cut to two lines with
+  its tooltip.
+- **Below a page width of 944 px** (a window of about 1230 px or less, and every 960 px window: page 680 px) the list takes the full width and **the pane becomes its own view**: selecting a row (click, Enter, Space)
+  replaces the list with the pane under a **Back to the list** button; Esc or the button returns, with the focus on the row and the row in view. The toolbar, the filters and the sort wait where they were. The
+  rule is a container query on the list's own width, not on the window's, so the 125% and 150% Windows scalings of plan G7 follow it. Why not a drawer: it hides the list and takes focus management; why not stacking
+  the pane under the list: the selected part is then below a scroll.
+- **960 × 540**: the page header, the tabs and the toolbar take the first 290 px, so the list starts below the fold and the page scrolls (as every Library page does there). The Filters popover scrolls itself into view and
+  its body scrolls inside at 400 px high or less. The table at 680 px gives Device 346 px.
+
+#### Keyboard
+
+| Key | Does |
+| --- | --- |
+| Tab | search, Category, Filters, *List every part*, the active chips, the column headings, then the table (one tab stop per row, as built), then the pane |
+| Enter, Space | on Filters: opens or closes it; on a heading: sorts; on a row: selects it (a second view on a narrow page); on a chip: turns it on or off |
+| ↑ ↓, Home, End | on a row: the previous, next, first or last row |
+| ← → | in the popover: between the chips of a group (one tab stop per group); Tab goes to the next group |
+| Esc | in the popover: closes it and returns to Filters; in the narrow pane: back to the list |
+
+#### The list's field set (conflict C3)
+
+`library-parts` trims the reply to exactly these fields and no others; the order of the reply is the library's order. The call that carries them is the Devices tab's (today `library_overview`, which also
+carries the library facts, the catalogues and every device record). The pane reads the rest for the selected part with `library_device`, which exists.
+
+| # | Field | Type | Shown | Searched | Filters | Sorts |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | `part_id` | text | "Part ID …" line when found only by it; the row's key | yes | | |
+| 2 | `make` | text or null | Device name | yes | | Device |
+| 3 | `model` | text or null | Device name | yes | | Device |
+| 4 | `ordering_code` | text or null | "Code …" line when found only by it | yes | | |
+| 5 | `description` | text, `{placeholders}` removed | Device name for a part with no make or model | yes | | |
+| 6 | `category` | enum | role ("Patch panel"); Category select | yes (its words) | Category | |
+| 7 | `purdue_level` | L1, L2, EXT, L3 or null | role of a switch ("L2 switch") | yes ("L2") | Level | |
+| 8 | `tier` | low, mid, high or null | "Low tier" | no | | alternatives' order |
+| 9 | `original` | part id or null | folds an alternative under its original (today `alternative_of`) | no | | |
+| 10 | `state` | draft, reviewed, released, obsolete | state badge | no | | |
+| 11 | `tags` | list of text | no | yes | | |
+| 12 | `supply_type` | VDC, VAC or null | Supply | no | Supply | Supply |
+| 13 | `voltage_v` | whole number or null | Supply | no | Supply | Supply |
+| 14 | `power_supplies` | 0, 1, 2 | "dual feed" | no | Also: Dual feed | |
+| 15 | `unit_power_w` | number or null | Supply, line 2 | no | | |
+| 16 | `ports` | list of `count`, `speed`, `media`, `kind` | Ports, line 2 | no | Port speed, Port medium | |
+| 17 | `port_total` | whole number or null (none on an SFP) | Ports, line 1 | yes, as "28-port" | Ports, at least | Ports |
+| 18 | `height_u` | whole number or null | "1 U" in the Device line 2 | no | Also: Rack-mount | |
+| 19 | `operating_temp_c` | `min`, `max` or null | "−40 to 85 °C" in the Device line 2 | no | Also: Rated to −40 °C | |
+| 20 | `verified` | confirmed, partial, unverified or null | Data | no | Data quality | Data |
+| 21 | `has_alternatives` | true or false | no | no | Has alternatives | |
+| 22 | `assumed` | true or false | the Assumed mark | no | Assumed values | |
+
+- **22 fields, against 43 and the device records.** On the prototype's data (every part of 1.28.0) the 417 parts are about 225 KB of compact JSON, a fifth of today's 1.1 MB; `library-parts` measures the real reply.
+- **`port_total` is the API's number**, the one the "N-port" tag carries, so the UI sums nothing. **`description`** loses each `{placeholder}` and the spaces round it; what is left around it ("for", "LAN-") is harmless for search
+  and is shown only for a part with no make and no model.
+- **Not in the list, read for the selected part:** the figures with their sources, where used, the datasheet, the alternatives, `tag_type`, `min_branch_mcb_a`, `hwio_points`, the children and every `sources` entry.
+- **Not stored:** the chips' counts and the rows' text; the page computes them from the fields. It applies no rule of the library's to them: a filter compares a stated figure with a number the person pressed.
+
+#### What `library-parts` and others need
+
+- **`library-parts`:** the trimmed reply above and `library_device` for the pane; the filters, the active row, the sortable headings, the narrow layout and the kept state in `screens-library.js`; the shared search function
+  (`components.md` "Part search") written once and called by the picker; tests: the reply's keys are exactly the table's 22; a part with no `tags` is filtered by its fields; every word must match; the sort puts parts that state nothing last
+  in both directions; the counts agree with the filtered list; the narrow layout at 944 px.
+- **`parts-network`:** calls the same search function from the picker (the search paragraph changes there, `components.md`).
+- **Order:** N4 (the cache) first, as the plan says; the trim goes with this change, not before it.
 
 ### Device editor
 - **Route:** `#/library/device/<part id>`, or the same page for a new device. Breadcrumb Library › part id.
+- **Plan N12 (M140, proposed):** seven fields the editor lacks (`input_v_min`, `input_v_max`, `inrush_ms`, `tag_pattern`, `media`, `length_m`, `note`), each placed beside its neighbours: see `editing.md` "Field inventory ›
+  Library › Device editor, the seven fields of plan N12".
 - **Layout:** title (part id), make and model, header actions *Copy as alternative…* and *Delete…*; an
   "in use" banner; tabs *Identity*, *Electrical*, *Ports and mounting*, *Parts it brings*, *Datasheet*,
   *Alternatives*. Field list in `editing.md`. It is a form: save bar "Save device", Ctrl+S, leave dialog.
@@ -388,7 +616,13 @@ Per substation, under Loose material in the rail.
 - **Behaviour:** each edit writes one field at once (`spares_list.items`, `excluded`, `extra`), so
   there is no save bar. Typing a spare quantity sets it by hand ("Set by hand", basis "set to n (rule
   gives m)"); *Reset* gives the policy's back. *Add item…* takes a library part or a description and
-  a quantity.
+  a quantity. A line *left out* is listed under the table **by name** (make and model, else its description), never by its ordering code
+  or key, and the library part select names a part by make and model (M143, N11.30 and N11.31). *Remove* and *Leave out* use the
+  row-delete button style of the other tables.
+- **States:** reading ("Reading the spares list…"); **could not read** (the failure block, title "Could not read the spares list", with
+  Retry and Open Checks; `components.md` "Failure block"; M148); **the engine stopped** (a `bad` banner "Nothing to show. The spares list stopped
+  inside the app. Nothing was changed." with the engine's own sentence under it and *Open checks* and *Copy details*; the rule and its reason are in
+  `states.md` section 7.1); errors in the input files (the page says how many and sends to Checks); no spares yet.
 
 ### Checks
 Per substation. Problems in the project files (register, defaults) appear here
@@ -405,7 +639,9 @@ colours and icons are in [`states.md`](states.md); this section says what is on 
 - **Behaviour:** the checks run when the substation opens, after every successful save and on "Run
   checks again" (a busy button, then a toast "Checks finished"). While errors exist the checks that
   cannot run are one Not checked row with the reason. A run that fails shows the failure block
-  ("Checks could not run", `components.md`).
+  ("Checks could not run", `components.md`). **A run the engine stopped** (the call worked, the engine said no) is one Not checked row, Item
+  "Engine checks": "The checks stopped inside the app. Nothing was changed.", the engine's own sentence under it as a muted line (it often names
+  what to fix) and *Copy details* in the Action cell (`states.md` section 7.1). The Item's first line is medium weight, the second muted.
 - **Accepted warnings (ADR 0036):** a Warning has **Accept…**, a dialog
   with a reason and an optional name, saved to `checks.accepted:`. The row then
   shows **Accepted** with its reason and no longer counts as open. Failures
@@ -460,6 +696,9 @@ front view. The Workbook preview (above) is unchanged.
   warning marker in its row with the reason in the tooltip and the accessible name. A one-line legend
   above the table says what the warning marker and the override dot mean. A pinned unit's U cell
   reads "Pinned" in words.
+- **Marks and names on a unit (design rulings, M135).** A selected unit carries the `check` icon before its name; a KVM or console at waist height carries the
+  `waist` glyph (a short dashed rule), never a check (`components.md` "Rack", "Two marks, two meanings"). A unit is named by its row's label as Parts shows it, and a row with
+  several units adds "(1 of 2)" after it (`components.md` "Part row", "Names of rows").
 - **Keyboard:** the same key map as the Panels board (`editing.md` "Racks: one component and one key map"); the
   selection bar is above the front views and offers the board's actions (Up 1 U, Down 1 U, Move…, Pin here or
   Unpin, Open on Parts, Delete, Keys). Plain arrow keys no longer move a unit.
@@ -472,15 +711,16 @@ front view. The Workbook preview (above) is unchanged.
 
 ### Build
 - **Layout:** two columns. Left: file name (from the pattern), save folder,
-  options (highlight changes since the previous issue with a file picker, add a
-  Summary BOM sheet, saved to `output.include` at once (ADR 0035), open when written), the Build button and the result area. Right: what the
+  **two groups of switches** (`states.md` section 5.5, polish N17.8): *Optional sheets*, "Saved with this substation: every build includes these" (Summary BOM,
+  Notes, IED Schedule; each writes `output.include` at once (ADR 0035) and a toast says so), and *This build*, "This build only: not remembered" (highlight changes since the previous issue with a file picker; open when written),
+  the two Build buttons, each with a note that says what it does, and the result area. Right: what the
   workbook contains (the Loose Material sheet only when it will be written), library, project revision and warning count.
 - **Status lines (`states.md` sections 5.5 and 6.1):** a **readiness line** (red "N errors block the
   build", red "N checks failed. Do not issue", info "N checks skipped", info "Not checked yet") and an
   **issue line** (the register's rev, the last issue and whether the substation was edited since).
   The buttons read **Build a draft** and **Build as issued…** (G11; with decision D2 (a) the draft is
   primary); the last result clears when an input changes.
-- **States:** blocked (errors: red banner, disabled buttons with a reason);
+- **States:** blocked (errors: red banner; both buttons disabled and described by that banner, no second sentence beside them: `states.md` section 5.5);
   ready; building (button busy, four named steps with a progress bar);
   success ("Draft written." or "Rev B issued.": path, size, sheet count, Open workbook primary, Show in
   folder, Export PDF…, Export summary as CSV, and a short check report); a **build with failed checks**
@@ -500,6 +740,92 @@ front view. The Workbook preview (above) is unchanged.
   reason off Windows or without Excel). It writes `<workbook>.pdf` next to the
   workbook, warns before replacing one, and opens it.
 
+### Keys and words (the Help button; plans D7 and N16, M140, proposed)
+
+**Proposed, not approved.** Decision D7: the Help button opens "The user guide is not written yet." (`ui.js` `ACTIONS.help`). D7's recommended answer is to ship a shortcuts and glossary dialog with
+N16, which has to show the board's keys anyway. This is that dialog. Prototype: **Prototype states ▸ Keys and words**, the "?" button in the top bar, and the `?` key.
+
+- **What the Help button does until the dialog is built (D7 (a), the plan's default): it is not there.** Plan L1.14 removes the button and `ACTIONS.help`; no stub text stays. Nothing else claims a guide
+  exists. With D7 (b) the dialog is built first and the button opens it.
+- **When it is built** the button keeps its place and icon; its accessible name and tooltip are **Keys and words**, with `aria-keyshortcuts="?"`.
+- **`?` opens it** from any screen, and `?` again closes it. It does nothing while the focus is in a text field, a text area, a select or an editable cell (a "?" must be typeable), nor while another dialog is open.
+  On the Panels board and Panel layout the key map of plan N9 gave `?` the board's own legend and the **Keys** button the same: both now open **this** dialog, scrolled to that screen's block, so the app has one list of keys
+  and not a second one that can drift. (Question M140-6.)
+- **The dialog** is the reference variant of the Dialog (`components.md` "Keys and words dialog"): 720 px wide, two tabs, **Keys** and **Words**, one button, **Close**. It opens on Keys with the focus on the active tab. From a screen
+  that has keys of its own, that block comes first under "On this screen:"; from any other, "Everywhere" does.
+- **Keys tab**, in this order: the current screen's block (when it has one), **Everywhere**, **Dialogs**, **Tabs and tables**, then the other screens that have keys: **Library: the Devices list**, **Panels and Panel layout**,
+  **Parts: the rows**, **The part picker**. Each block is a table of keys and what they do, in the words of the screens that handle them.
+- **Words tab**: the words the product fixes, in four groups, one line or two each (the table below). It is read-only and has no search; 20 entries do not need one.
+
+**The keys, and when each row may be listed.** A row is listed only when its handler exists. Each screen registers its own rows in the same change that adds the handler (below), so the dialog never promises a key that does nothing.
+
+| Block | Row | Built today (main at `1ce85fd`) | Arrives with |
+| --- | --- | --- | --- |
+| Everywhere | Tab and the "Skip to content" link, F6 and Shift+F6, Ctrl+O, Ctrl+S on form pages, Esc | yes (`ui.js`, `index.html`) | |
+| Everywhere | Ctrl+Z | on the Panels board only (`screens-panels.js`) | N9 puts it on Panel layout too. The row says where it works: "on the Panels board and Panel layout. Other screens show an Undo button in the message that follows the action" |
+| Everywhere | `?` | no | this dialog |
+| Dialogs | Enter presses the main button from a text field (a delete has none); Esc cancels; Tab stays inside | yes (G4) | |
+| Tabs and tables | ← → switch tab; Enter and Space open a row | yes (`ui.js`) | Home and End in a tab list are designed and not built; they join the row when built |
+| Library: the Devices list | Filters, headings, rows, the popover | no | plan N2 |
+| Panels | Enter, Space, Alt+arrows, Delete, Ctrl+Z, Esc | yes (M136) | |
+| Panel layout | Enter, Space, ↑ ↓ on a selected 1 U unit, Esc | yes (M136) | |
+| Panels and Panel layout | one block: Tab, Enter or Space, Alt+↑ ↓ ← →, P, U, O, Delete, Ctrl+Z, Esc | no | plan N9 (`editing.md` "The key map"). Until then the dialog shows two blocks, Panels and Panel layout, with what each does today, and says so in one line |
+| Parts: the rows | ↑ ↓, Home, End, Enter, Space, Alt+↑ ↓, Esc | no (plan N10 designed them) | N10 |
+| The part picker | ↓, type, ↑ ↓, PgUp, PgDn, Enter, Tab, ← →, Esc | the search, ↑ ↓, Enter, Esc, Tab (`screens-parts.js`) | plan N19 adds PgUp, PgDn, ← → and the chips |
+
+**The words** (the copy; the six check words and the readiness words are `states.md`'s, unchanged).
+
+| Group | Word | Says |
+| --- | --- | --- |
+| What a check says | **Error** | An input is wrong and the build cannot run. |
+| | **Failed** | The check ran and the result is not acceptable, for example a fan too small. You can still build a draft. Do not issue it. |
+| | **Warning** | The check ran and a person needs to read the result. It may be fine. A warning never blocks. |
+| | **Passed** | The check ran and the result is acceptable. |
+| | **Skipped** | The check did not run because something it needs is not stated, for example the design basis. Stating it runs the check. |
+| | **Not checked** | No result exists yet: the checks have not run for these files, or an error upstream stopped them. |
+| | **Accepted** | A warning you accepted with a reason. It stays on the record and is no longer counted as a warning. Errors and failed checks cannot be accepted. |
+| | **Assumed** | A value the app filled in, or a library figure with no datasheet or contractor behind it, that nobody has confirmed. |
+| Whether you can issue | **Blocked** | At least one error. The build cannot run. |
+| | **Do not issue** | No error, but a check failed. A draft can be built; an issue cannot be recorded. |
+| | **Partly checked** | Everything that ran is fine, but some checks did not run. It is never shown as ready. |
+| | **Ready** | The checks ran on the saved files and found no error, no failed check and no skipped check. Warnings may remain and are shown beside it. |
+| | **Draft and issue** | A draft is a workbook you build as often as you like. An issue records a revision, who checked it, and the warnings accepted at that time. |
+| Panels | **Generated panel** | A panel the layout writes from the equipment on Parts. Change it there, or pin a device on the board. The next layout writes it again. |
+| | **Hand-written panel** | A panel you write and edit yourself. The layout leaves it alone, and the board shows it read-only. |
+| | **Mirror** | A panel that copies another panel's kind, enclosure, devices and port plans, so the second side of a redundant pair stays the same as the first. Change the original and the mirror follows. |
+| | **Pinned** | A device you placed on purpose. It stays where you put it when the network changes. |
+| Parts and the library | **Override** | A value you set in place of the one the engine works out. Checks lists every override. One that weakens a check is a warning until you give it a reason. |
+| | **Pending changes** | Edits to the library that are not applied yet. Projects keep using the version they record until you apply them. |
+| | **Local library version** | A library version made on this PC when you apply pending changes, named like 1.4.0+local.1. It is newer than 1.4.0 and older than 1.4.1. A project records the version it was built with. |
+
+**Check before it ships:** the **Mirror** line follows ADR 0010 item 6 (`mirror_of` copies kind, enclosure, devices and port plans); the layout design (spec section on generated panels) writes generated B panels in full, so the line is about a panel
+file that says it mirrors another. If that is not how the engineers use the word, the line changes; the other nineteen do not depend on it.
+
+**What the lead builds, and what each owner adds** (D7 puts the dialog with the lead's files):
+
+- **The lead** (`ui.js`, `index.html`, `styles.css`, `ui.js` key handler): the dialog, the `?` handler with its guards, one registry, `App.registerKeys({ id, title, route, note, rows })`, where a row is `{ keys, join, does }`
+  (`join` "or" for alternatives), the two tabs with the arrow-key switching of every tab list, the Help button's name and `aria-keyshortcuts`, the words, and a dialog variant `dialog--ref`
+  (`components.md`). The registry is also what the boards' own "Keys:" line (M136) and, later, the N9 hint and tooltips read, so a key is written once.
+- **Each screen's owner** registers that screen's block when it adds a handler: `panel-layout` (Panels, Panel layout, then N9), `parts-network` (Parts rows, the picker), `library-parts` (the Library list, N2).
+- **Tests:** the dialog lists every registered row; `?` opens and closes it and does not fire in a field or over another dialog; Esc and Close return the focus to the Help button (or, when `?` opened it, to the element that had it);
+  a row for a key whose handler is missing fails a node test where the handler can be called; the words tab holds the 20 entries above.
+- **Needed from Ali's PC:** `?` on a non-US layout (it is Shift+/ on a US keyboard, Shift+, on some others; `event.key` is "?" on both, which is what the handler reads); Narrator reading the two tabs and the tables.
+
+### Open questions of M140 (for Ali; the recommendation is first, and stands until he answers)
+
+| # | Question | Options |
+| --- | --- | --- |
+| M140-1 | Where do the Library filters sit? | **(a) A Filters button with a popover and the active filters as chips under the toolbar.** No layout shift, room for ten groups, fits 540 px high. (b) An inline panel that pushes the list down: the list stays visible while filtering, but at 720 px high it leaves four rows. (c) Every filter a control in the toolbar: it does not fit 960 px. |
+| M140-2 | Below a page width of 944 px, what happens to the detail pane? | **(a) It becomes its own view with Back to the list.** Cheapest, no focus trap. (b) A drawer over the list. (c) Stacked under the list, so the selected part is below a scroll. |
+| M140-3 | The list's default order and the sort cycle. | **(a) The library's own order, ascending, descending, back to the library's order.** The library's order groups by kind of part. (b) Device name A to Z by default, a two-state sort. |
+| M140-4 | Does the search read the description? | **(a) Yes, in the Library and the picker, with the `{placeholders}` removed.** Seven parts (cables, spool, splice holder, patch cords) lack a make or a model and are known only by their description. It amends the N19 picker, which left it out. (b) No: leave the picker as it is and read the description in the Library only (two behaviours). |
+| M140-5 | Sorting by power. | **(a) Not offered:** Supply sorts by voltage, and the watts sit under it. (b) A Power column when the list is 700 px or wider, folded under Supply below that: one more heading, two layouts. |
+| M140-6 | The board's `?` and **Keys** button (plan N9). | **(a) Both open the Keys and words dialog on the board's block.** One list of keys. (b) A small legend of its own on each board, as N9 wrote it, next to this dialog. |
+| M140-7 | The Help button until the dialog is built (D7). | **(a) Not shown** (plan L1.14). (b) Build the dialog now, with the keys that exist, and keep the button. |
+| M140-8 | What `note` is in the device editor. | **(a) "Note on the last change":** the model's `note` is stamped on each apply with the set's note, so the field says the truth. (b) A new lasting remark on the part: a new model field, an ADR and the engine's say. |
+| M140-9 | When do the seven new editor fields show? | **(a) When they apply to the part (a supply type, the Cable category) or already hold a value.** (b) Always, on every part, disabled when they do not apply, with the reason. (c) Always, as the editor shows every other field today. |
+| M140-10 | The picker's chips for dual feed and rack. | **(a) "Dual feed" and "Rack-mount" are single yes-or-no chips in both places, as above** (the tags are "dual feed" and "rack"). (b) Leave the picker's "Dual supply" inside its Supply group, which reads as "or". |
+
 ## Departures in the built app
 
 The app (M10) follows this design except where listed here. Each departure was
@@ -516,8 +842,9 @@ reviewed by the design owner and is the intended behaviour; the prototype in
   Workbook preview, for cells revised since the previous issue.
 - **Panels board of hand-written panels (v0.2).** When the substation's panels are
   hand-written files the board is read-only: no grips, no pins, no delete, and a
-  one-line banner says why ("Hand-written panels. The board shows what `bomgen
-  layout` would write; Build uses your panel files."). See `editing.md`, "Panels
+  banner says why ("Hand-written panels. The board shows what the automatic layout
+  would write. Build uses your panel files as they are, so the board cannot move, pin
+  or delete devices."; the words no longer name a command, M131 and M132). See `editing.md`, "Panels
   board: drag, drop, pin, delete".
 - **Move… dialog (v0.2, #129).** Position is a choice of "Where the layout puts
   it", "At the top" or "At the bottom", not a numbered select; the destination
@@ -567,19 +894,18 @@ reviewed by the design owner and is the intended behaviour; the prototype in
 - **Settings › General (v0.2.1, #207).** The catalogue brands sit in a two-column
   form; the first option of each select names the resolved brand, "Same as the
   project (Schneider Acti9 2P)", and for the DC MCB set "Same as AC branches".
-- **Settings › Documents.** The register select shows the document key only; the
-  number, revision and date of the chosen document appear in the row's cells.
+- **Settings › Documents.** The register select names a document by its number, then its title (its key only
+  when both are empty: M141, N11.20); the revision and date of the chosen document appear in the row's cells.
 - **Settings › Design constants.** The Default column reads a muted "Default" on
   unchanged rows and "Changed from X" on rows that differ from the project.
 - **Project › Documents (v0.2, #192).** Register rows are editable in place; an
   assumed issue date gets an "Assumed date" badge with a Confirm action on the
-  same line, and Used by lists the panels and sheets without repeating the
-  substation prefix inside its group.
+  same line, and Used by lists the panels by their names and the sheets without repeating the
+  substation prefix inside its group; it reads "Not known" while the project has errors (M150).
 - **Network pin.** "Use this one" and "Unpin" are not offered; the pin is written
   in `substation.yaml`. The ranking table's last column is "Use".
-- **Panels board.** The banner for hand-written panels is one line ("Hand-written
-  panels. The board shows what `bomgen layout` would write; Build uses your panel
-  files.") with a "Show N problem(s)" button; the expanded list starts with
+- **Panels board.** The banner for hand-written panels (words above) carries
+  a "Show N problem(s)" button; the expanded list starts with
   "Running it would report N problems:". The line under it is one sentence
   ("Select a device to see its part and size.") with a ? help icon whose tooltip
   explains blank plates and the cable manager. Both columns of a pair have the
@@ -589,9 +915,11 @@ reviewed by the design owner and is the intended behaviour; the prototype in
   id. The decision banner sits at the top and says that Replace backs up the
   existing project first. Restoring a backup uses the same dialog with a
   "Restore" action.
-- **Workbook preview (was Preview).** Sheet tabs use short labels (Sheet 1 to Sheet 4, Power, Heat
-  dissipation, Heat calculations) so they fit one row; the cabinet name is the
-  tooltip and the title block. The "Show revised cells" switch is removed. An
+- **Workbook preview (was Preview).** The calculation tabs use short labels (Power, Heat
+  dissipation, Heat calculations). A cabinet's tab is its sheet number, muted, then the
+  panel's name cut at 24 characters, with the full name as its title (M143, N17.13); a cabinet
+  with no name keeps "Sheet 1". The strip scrolls when the tabs do not fit. The "Show revised cells" switch is removed; the
+  row's Mark button shows on hover or focus and a marked row keeps its "Marked" badge (L1.21). An
   ordering code equal to the model reads "Same as model" (muted).
 - **Build.** The running state is an indeterminate bar (a pulsing full-width
   fill, no sliding stripe) with "This takes a few seconds." instead of four
@@ -612,7 +940,28 @@ reviewed by the design owner and is the intended behaviour; the prototype in
   ports* show only in the first section; the second reads "Edited above: the device's rows share one
   port plan." and shows only its own engine result (Q97 (a)).
 - **Home.** With no projects the table is replaced by "No projects yet" with the
-  workspace folder, and the library-update banner stays.
+  workspace folder. The library-update banner follows the same rule with or without projects (M129,
+  "Library update" under Home): it shows **only while the library the app ships is newer than the
+  installed one**, with *Import…* and *Dismiss*, and an empty Home with nothing newer shows no banner at
+  all. (The prototype's banner, "Got a device library update?", is the M9 design and always shows.)
+- **Shell (M137, M145; plans N16, L1.14, L1.19).** The prototype's top bar still has a help button, the rail's Library
+  item still shows the library's version, and `components.md` described a tooltip on a disabled item ("Open a substation first"). The
+  built app has no help button until the keys and words dialog is built, shows the version only on the library chip, and
+  says why the items are grey in a line under the switcher (`components.md` "Navigation rail"). The theme follows
+  Windows until one is chosen, and is remembered; the prototype starts light and forgets.
+- **Build (G9 to G11, M143).** The prototype's Build shows one "Build workbook" button, one "Options" group of
+  switches and the sentence "Unavailable until the 2 errors are fixed." The built app follows
+  `states.md` section 5.5: two buttons, two groups of switches, and the readiness banner as the reason.
+- **A stopped engine counts as one error (M143).** `states.md` section 4 says Blocked needs an Error; for a stop of the
+  engine the app counts one error, so the rail reads **Blocked** and Checks says "1 error blocks the build", while the one
+  row below reads **Not checked** (`states.md` section 9, question 7).
+- **A key no screen names keeps its key, file and line (M133).** `states.md` section 7 says a screen shows no key and no
+  `file:line`. For a mistyped key in a hand-edited file (a key no screen has a label for) the message leads with the key as
+  written and the place is the file and its line ("substation.yaml, line 142": "not_a_field: unknown key (check spelling)"),
+  because they are the only way to find it. Every key the screens do name is shown by its label.
+- **Project and Settings still carry style attributes (L1.25).** `components.md` "No style attribute" is the rule;
+  `screens-projects.js` and `screens-substation.js` still hold about 60 static `style` attributes between them. The
+  other screens are clear except for engine-given sizes.
 
 ## Cross-cutting behaviour
 
@@ -622,6 +971,14 @@ reviewed by the design owner and is the intended behaviour; the prototype in
 - **Validation:** the checks run when a substation opens, after every successful save and on "Run checks
   again"; the counts in the rail and the status bar update after each run, without opening Checks
   (`states.md` sections 4 and 5; plan G9, decision D1 (a)).
+- **A screen change is heard** (M137, plan N16). The window title names the screen and where the engineer is:
+  "Checks · GIS Substation 01 · BOM Generator" (the screen, then the substation, or the project on the Project
+  page, then the app; Home and Library carry no place). The screen's heading takes the focus (`tabindex="-1"`,
+  no ring from the mouse) so a screen reader announces it; a redraw of the same screen keeps the focus where it
+  is, and a failure block that appears on a page just opened takes the focus from the heading
+  (`components.md` "Failure block").
+- **Theme:** Follows Windows until the engineer chooses Light or Dark; the choice is remembered (`components.md`
+  "Top bar").
 - **Library version:** opening a project whose recorded library differs from
   the active one adds a warning to Checks, never blocks.
 - **Keyboard:** Ctrl+S saves, Ctrl+O opens a project, F6 moves between the

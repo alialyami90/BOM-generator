@@ -273,3 +273,6 @@ class BranchMcb(BranchSizing):
     load: str
     unit_tag: str | None = None  # the unit it feeds; None for a loose load
     feed: Literal[1, 2] | None = None  # None on a QCOD
+    # the load's make and model, which the screens print; ``load`` stays the BOM
+    # description (polish-v07 N11.2, plan Q148)
+    make_model: str | None = None

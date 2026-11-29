@@ -9,7 +9,7 @@ after. Units are named by equipment id and unit number, never by tag.
 import re
 import shutil
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Literal
 import yaml
 
 from bomgen.engine.errors import EngineError
+from bomgen.engine.names import row_names
 from bomgen.engine.sizing import (
     L1Candidate,
     L2Link,
@@ -42,7 +43,7 @@ from bomgen.engine.units import expand_devices
 from bomgen.io.derived import effective_part_id
 from bomgen.io.loader import LoadedSubstation, load_substation
 from bomgen.io.references import NETWORK_DEVICES
-from bomgen.models.library import Category, Media, PortSpeed, PurdueLevel
+from bomgen.models.library import Category, DeviceType, Media, PortSpeed, PurdueLevel
 from bomgen.models.panel import (
     DeviceInstance,
     Lan,
@@ -51,7 +52,7 @@ from bomgen.models.panel import (
     PortAllocation,
     PortPlan,
 )
-from bomgen.models.project import LayoutDefaults
+from bomgen.models.project import LayoutDefaults, LooseExtra
 from bomgen.models.substation import DeviceMove, Equipment, EquipmentRole, PairMove, Side, UnitRef
 from bomgen.models.substation import Layout as LayoutInputs
 
@@ -130,6 +131,55 @@ class LayoutIssue:
     @property
     def is_error(self) -> bool:
         return self.kind not in WARNING_KINDS
+
+
+@dataclass(frozen=True)
+class Names:
+    """How the layout's sentences name a device and a panel: as the engineer knows them
+    (docs/ui/states.md section 7, polish N11.15), never by a unit key. The substation
+    adapter gives each equipment row's name as Parts gives it (plan M146) and the panels'
+    name pattern; without them a device is named by its part id. ``units`` is each row's
+    units per side, so a unit is counted, "(2 of 3)", only where a row has more than one
+    (design ruling 4 of M135, docs/ui/components.md "Names of rows")."""
+
+    devices: Mapping[str, str] = field(default_factory=dict)  # equipment id -> row's name
+    panel_name: str = "Panel {n}"
+    units: Mapping[str, int] = field(default_factory=dict)
+
+    def panel(self, number: int) -> str:
+        return self.panel_name.format(n=number)
+
+    def unit(self, unit: Unit, side: bool = True) -> str:
+        letter = unit.side.value if side and unit.side is not Side.NONE else None
+        return self._qualified(self.devices[unit.device], unit.device, unit.n, letter)
+
+    def ref(self, ref: UnitRef, side: str | None = None) -> str | None:
+        """The device a pin or deletion names; None when the substation has no such row."""
+        name = self.devices.get(ref.device)
+        return (
+            None if name is None else self._qualified(name, ref.device, ref.unit, side or ref.side)
+        )
+
+    def _qualified(self, name: str, device: str, n: int | None, side: str | None) -> str:
+        count = self.units.get(device, 0)
+        parts: list[str] = []
+        if n is not None and n > count:  # a unit the row no longer has
+            parts = [f"unit {n}"]
+        elif n is not None and count > 1:
+            parts = [f"{n} of {count}"]
+        parts += [f"side {side.upper()}"] if side else []
+        return f"{name} ({', '.join(parts)})" if parts else name
+
+
+def _names(names: Names, units: Sequence[Unit]) -> Names:
+    """``names`` with every unit's row named (by part id when the adapter gave no name) and
+    counted."""
+    counts = Counter((x.device, x.side) for x in units)
+    return replace(
+        names,
+        devices={**{x.device: x.part_id for x in units}, **names.devices},
+        units={device: n for (device, _), n in counts.items()},
+    )
 
 
 def blank_plates(units: Iterable[Unit]) -> int:
@@ -284,6 +334,18 @@ class PanelFill:
         """A layout override placed this unit here, even where the fill would have."""
         return unit in self.pins
 
+    def away_from_waist(self, unit: Unit, top: int | None, rules: LayoutRules) -> bool:
+        """A KVM or console pinned to a place, ``top`` its top U, whose bottom edge misses
+        waist height: Panel layout and the Panels board flag it (plan M152)."""
+        pinned = self.pins.get(unit) is not None or unit in self.fixed
+        return (
+            unit.waist
+            and pinned
+            and top is not None
+            and rules.waist_u is not None
+            and top - unit.block_u + 1 != rules.waist_u
+        )
+
     def position(self, unit: Unit) -> int | None:
         """The unit's place among the panel's rack devices, 1 = top; None on DIN rail."""
         rack = [x for x in self.stack() if x.block_u > 0]
@@ -320,10 +382,6 @@ def _free_top(unit: Unit, top: int, blocks: dict[Unit, int], rules: LayoutRules)
     return top
 
 
-def _label(unit: Unit) -> str:
-    return unit.key if unit.side is Side.NONE else f"{unit.key}/{unit.side.value}"
-
-
 def _span(unit: Unit, top: int) -> str:
     bottom = top - unit.block_u + 1
     return f"U{top}" if bottom == top else f"U{top} to U{bottom}"
@@ -340,8 +398,9 @@ class Layout:
 
 
 class _Builder:
-    def __init__(self, rules: LayoutRules) -> None:
+    def __init__(self, rules: LayoutRules, names: Names) -> None:
         self.rules = rules
+        self.names = names
         self.panels: list[PanelFill] = []
         self.issues: list[LayoutIssue] = []
 
@@ -361,8 +420,9 @@ class _Builder:
         cap = self.rules.max_panels
         return cap is None or len(self.panels) + (2 if both else 1) <= cap
 
-    def refuse(self, key: str, trials: Iterable[PanelFill]) -> None:
-        """A unit the capped panels cannot take, with the U it is short in the best one."""
+    def refuse(self, unit: Unit, trials: Iterable[PanelFill]) -> None:
+        """A unit the capped panels cannot take, with the U it is short in the best one;
+        a pair is refused whole, so its side is not named."""
         short = min(
             used_u(trial.stack(), self.rules.blank_plate_u) - self.rules.capacity_u
             for trial in trials
@@ -370,8 +430,10 @@ class _Builder:
         self.issues.append(
             LayoutIssue(
                 "panel-limit",
-                key,
-                f"{key} does not fit in {_panels(self.rules.max_panels)}: {short} U short",
+                unit.key,
+                f"{self.names.unit(unit, side=False)} does not fit in "
+                f"{_panels(self.rules.max_panels)}: it is {short} U short. "
+                "Raise Most panels on Parts, or remove a device.",
             )
         )
 
@@ -382,7 +444,8 @@ class _Builder:
             LayoutIssue(
                 "device-too-tall",
                 f"{unit.key}/{unit.side.value}",
-                f"{unit.part_id} needs {unit.block_u} U; a panel has {self.rules.capacity_u} U",
+                f"{self.names.devices[unit.device]} needs {unit.block_u} U; "
+                f"a panel has {self.rules.capacity_u} U.",
             )
         )
         return False
@@ -400,14 +463,17 @@ class _Builder:
                 for side, x in halves.items()
             )
             if current is None and not self.can_open(both=True):
-                key = next(iter(halves.values())).key
-                message = f"{key} does not fit in 1 panel: it needs a panel for each side"
-                self.issues.append(LayoutIssue("panel-limit", key, message))
+                first = next(iter(halves.values()))
+                message = (
+                    f"{self.names.unit(first, side=False)} does not fit in 1 panel: an A and B "
+                    "pair needs a panel for each side. Set Most panels on Parts to 2 or more."
+                )
+                self.issues.append(LayoutIssue("panel-limit", first.key, message))
                 continue
             if current is None or not fits or any(tall):
                 if current is not None and not any(tall) and not self.can_open(both=True):
                     self.refuse(
-                        next(iter(halves.values())).key,
+                        next(iter(halves.values())),
                         [_with(current[0 if s is Side.A else 1], x) for s, x in halves.items()],
                     )
                     continue
@@ -428,7 +494,7 @@ class _Builder:
             best = max(usable, key=lambda p: (p.free_u(self.rules), -p.number), default=None)
             if tall or best is None or not best.fits(unit, self.rules):
                 if best is not None and not tall and not self.can_open(both=False):
-                    self.refuse(unit.key, [_with(p, unit) for p in usable])
+                    self.refuse(unit, [_with(p, unit) for p in usable])
                     continue
                 best = self.open_pair()[0]
             best.add(unit)
@@ -438,13 +504,17 @@ class _Builder:
     def missed_hint(self, unit: Unit, placed: int, panels: int | None) -> None:
         """A panel hint the fill could not follow (plan M74): a warning, never an error.
         ``panels`` is how many there were when the hinted panel is not one of them."""
+        name, there = self.names.unit(unit), self.names.panel(placed)
         if panels is None:
-            message = f"does not fit in panel {unit.panel_hint}, its panel_hint"
+            hint = self.names.panel(unit.panel_hint or 0)
+            message = f"{name} does not fit in {hint}, the panel set for it on Parts"
         else:
-            there = f"there {'is' if panels == 1 else 'are'} {_panels(panels)}"
-            message = f"has panel_hint {unit.panel_hint}, but {there}"
+            message = (
+                f"{name} is set on Parts to go in panel {unit.panel_hint}, but the layout has "
+                f"{_panels(panels)}"
+            )
         self.issues.append(
-            LayoutIssue("panel-hint", unit.key, f"{unit.key} {message}: placed in panel {placed}")
+            LayoutIssue("panel-hint", unit.key, f"{message}, so it goes in {there}.")
         )
 
     def move(
@@ -452,16 +522,20 @@ class _Builder:
         units: Sequence[Unit],
         number: int,
         what: str,
+        name: str,
         position: int | None = None,
         top_u: int | None = None,
     ) -> None:
+        """Move ``units`` to panel ``number``; ``what`` is the issue's subject (the unit key)
+        and ``name`` the device as its sentence names it."""
         target = self.panel(number)
         if target is None:
             self.issues.append(
                 LayoutIssue(
                     "unknown-panel",
                     what,
-                    f"cannot move {what} to panel {number}: there are {len(self.panels)} panels",
+                    f"{name} cannot go to panel {number}: the layout has "
+                    f"{_panels(len(self.panels))}. Pin it in one of them.",
                 )
             )
             return
@@ -480,8 +554,9 @@ class _Builder:
                 LayoutIssue(
                     "move-does-not-fit",
                     f"panel {number}",
-                    f"moving {what} fills panel {number} to {target.used_u(self.rules)} U "
-                    f"of {self.rules.capacity_u} U",
+                    f"{self.names.panel(number)} cannot take {name}: that makes "
+                    f"{target.used_u(self.rules)} U of {self.rules.capacity_u} U. "
+                    "Pick another panel.",
                 )
             )
 
@@ -499,18 +574,19 @@ class _Builder:
                     LayoutIssue(
                         "waist-height",
                         f"panel {panel.number}",
-                        f"panel {panel.number} has {self.rules.capacity_u} U; a KVM or "
-                        f"console at waist height needs {span}",
+                        f"{self.names.panel(panel.number)} has {self.rules.capacity_u} U, but "
+                        f"a KVM or console at waist height needs {span}. Pin it inside the "
+                        "rack, or lower the Waist height on Project.",
                     )
                 )
-            self.issues += _pin_issues(panel, self.rules)
+            self.issues += _pin_issues(panel, self.rules, self.names)
             if not panel.units:
                 self.issues.append(
                     LayoutIssue(
                         "panel-empty",
                         f"panel {panel.number}",
-                        f"panel {panel.number} has no devices left; move a device into it "
-                        "or move the later panels' devices down",
+                        f"{self.names.panel(panel.number)} has no devices left. Move a device "
+                        "into it, or move the devices of the later panels down.",
                     )
                 )
         return Layout(self.panels, self.issues)
@@ -524,10 +600,10 @@ def _with(panel: PanelFill, unit: Unit) -> PanelFill:
     return PanelFill(panel.number, [*panel.units, unit], dict(panel.pins), dict(panel.fixed))
 
 
-def _pin_issues(panel: PanelFill, rules: LayoutRules) -> list[LayoutIssue]:
+def _pin_issues(panel: PanelFill, rules: LayoutRules, names: Names) -> list[LayoutIssue]:
     """A top U pin that leaves the rack or overlaps another fixed block (ADR 0013, M24)."""
     issues: list[LayoutIssue] = []
-    where = f"panel {panel.number}"
+    where, name = f"panel {panel.number}", names.panel(panel.number)
     blocks = panel.blocks(rules)
     order = [x for x in panel.stack() if x in blocks]
     for i, unit in enumerate(order):
@@ -537,8 +613,8 @@ def _pin_issues(panel: PanelFill, rules: LayoutRules) -> list[LayoutIssue]:
                 LayoutIssue(
                     "pin-outside-rack",
                     where,
-                    f"{_label(unit)} at {_span(unit, top)} leaves the rack of {where} "
-                    f"(U1 to U{rules.capacity_u})",
+                    f"{names.unit(unit)} pinned at {_span(unit, top)} leaves the rack of {name} "
+                    f"(U1 to U{rules.capacity_u}). Pin it inside the rack.",
                 )
             )
         for other in order[i + 1 :]:
@@ -550,16 +626,16 @@ def _pin_issues(panel: PanelFill, rules: LayoutRules) -> list[LayoutIssue]:
                     LayoutIssue(
                         "pin-overlaps",
                         where,
-                        f"{_label(unit)} at {_span(unit, top)} overlaps {_label(other)} at "
-                        f"{_span(other, other_top)} in {where}",
+                        f"{names.unit(unit)} at {_span(unit, top)} overlaps {names.unit(other)} "
+                        f"at {_span(other, other_top)} in {name}. Pin one of them elsewhere.",
                     )
                 )
     return issues
 
 
-def fill(units: Sequence[Unit], rules: LayoutRules) -> Layout:
+def fill(units: Sequence[Unit], rules: LayoutRules, names: Names | None = None) -> Layout:
     """The automatic fill (R5, R6)."""
-    builder = _Builder(rules)
+    builder = _Builder(rules, _names(names or Names(), units))
     builder.fill_streams([x for x in units if x.side is not Side.NONE])
     builder.place_common([x for x in units if x.side is Side.NONE])
     return builder.finish()
@@ -585,6 +661,7 @@ def auto_layout(
     *,
     removed: Sequence[UnitRef] = (),
     moves: Sequence[DeviceMove | PairMove] = (),
+    names: Names | None = None,
 ) -> Layout:
     """Drop ``removed``, fill, then apply ``moves`` in order (R7).
 
@@ -596,21 +673,20 @@ def auto_layout(
     A move to the next one or two panel numbers opens a new pair, as when a device is
     dragged onto the board's empty column; the unit keeps its own LAN letter there.
     """
-    issues: list[LayoutIssue] = []
+    builder = _Builder(rules, _names(names or Names(), units))
     kept = list(units)
     for ref in removed:
         matched = [x for x in kept if _matches(x, ref)]
         if not matched:
-            issues.append(
+            builder.issues.append(
                 LayoutIssue(
                     "stale-removal",
                     _describe(ref),
-                    f"layout.removed names {_describe(ref)}, which the substation no longer has",
+                    f"A deletion on the Panels board names {_gone(builder.names.ref(ref))}. "
+                    "Restore it on the Panels board to clear this.",
                 )
             )
         kept = [x for x in kept if x not in matched]
-    builder = _Builder(rules)
-    builder.issues = issues
     builder.fill_streams([x for x in kept if x.side is not Side.NONE])
     builder.place_common([x for x in kept if x.side is Side.NONE])
     for move in moves:
@@ -621,15 +697,26 @@ def auto_layout(
             ref = move
             targets = [(None, move.panel)]
         matched = [x for x in kept if _matches(x, ref)]
-        if isinstance(move, PairMove) and all(x.side is Side.NONE for x in matched):
-            matched = []  # not a redundant entry: it has no A/B pair to move
+        name = builder.names.ref(ref)
+        if isinstance(move, PairMove) and matched and all(x.side is Side.NONE for x in matched):
+            # not a redundant entry: it has no A/B pair to move
+            builder.issues.append(
+                LayoutIssue(
+                    "stale-override",
+                    _describe(ref),
+                    f"A pin on the Panels board names {name} as an A and B pair, but this "
+                    "substation has no A and B units of it. Unpin it on the Panels board to "
+                    "clear this.",
+                )
+            )
+            continue
         if not matched:
             builder.issues.append(
                 LayoutIssue(
                     "stale-override",
                     _describe(ref),
-                    f"a layout override names {_describe(ref)}, which the substation has no "
-                    f"{'pair of' if isinstance(move, PairMove) else 'unit'} for",
+                    f"A pin on the Panels board names {_gone(name)}. Unpin it on the Panels "
+                    "board to clear this.",
                 )
             )
             continue
@@ -638,8 +725,16 @@ def auto_layout(
             if not group:
                 continue
             what = _describe(ref) if side is None else f"{_describe(ref)} side {side.upper()}"
-            builder.move(group, number, what, move.position, move.top_u)
+            said = builder.names.ref(ref, side) or what
+            builder.move(group, number, what, said, move.position, move.top_u)
     return builder.finish()
+
+
+def _gone(name: str | None) -> str:
+    """A device a pin or deletion names that the substation no longer has."""
+    if name is None:  # its equipment row is gone, and with it its name
+        return "a device this substation no longer has"
+    return f"{name}, which this substation no longer has"
 
 
 def fill_lines(layout: Layout, rules: LayoutRules) -> list[str]:
@@ -765,8 +860,9 @@ def _units(loaded: LoadedSubstation, plan: NetworkPlan, issues: list[LayoutIssue
                     LayoutIssue(
                         "desk-part",
                         entry.id,
-                        f"{entry.part_id} sits on the workstation desk, so no generated panel "
-                        "takes it; list it in the console panel to have it in the BOM",
+                        f"{make_model(device)} sits on the workstation desk, so no generated "
+                        "panel takes it. Add it to the console panel's devices to have it in "
+                        "the BOM.",
                     )
                 )
             continue
@@ -775,7 +871,8 @@ def _units(loaded: LoadedSubstation, plan: NetworkPlan, issues: list[LayoutIssue
                 LayoutIssue(
                     "missing-height",
                     entry.id,
-                    f"{part_id} has no height_u in the library; placed as 0 U",
+                    f"{make_model(device)} has no height in the library, so the layout gives "
+                    "it no rack space. Set its Height in the Library.",
                 )
             )
         height = device.height_u or 0
@@ -783,10 +880,7 @@ def _units(loaded: LoadedSubstation, plan: NetworkPlan, issues: list[LayoutIssue
         if entry.cable_manager is not None:
             managed = entry.cable_manager
         manager = 1 if managed and height > 0 else 0
-        count = {
-            EquipmentRole.L1_SWITCH: plan.l1_per_side,
-            EquipmentRole.L2_SWITCH: plan.l2_per_side,
-        }.get(entry.role, entry.qty)
+        count = units_per_side(entry, plan)
         sides = [Side.A, Side.B] if entry.redundant else [entry.side]
         priority = entry.priority or PRIORITY.get(device.category, 4)  # M76: the row's own
         waist = device.category in WAIST
@@ -798,6 +892,35 @@ def _units(loaded: LoadedSubstation, plan: NetworkPlan, issues: list[LayoutIssue
             for side in sides
         ]
     return units
+
+
+def units_per_side(entry: Equipment, plan: NetworkPlan) -> int:
+    """The units an equipment row has on each side, the deleted ones included: the sizing's
+    count for the L1 and L2 switches, else the row's quantity."""
+    return {
+        EquipmentRole.L1_SWITCH: plan.l1_per_side,
+        EquipmentRole.L2_SWITCH: plan.l2_per_side,
+    }.get(entry.role, entry.qty)
+
+
+def make_model(device: DeviceType) -> str:
+    """A library part as the engineer knows it: make and model, else its part id."""
+    return " ".join(x for x in (device.make, device.model) if x) or device.part_id
+
+
+def _substation_names(loaded: LoadedSubstation) -> Names:
+    """Each equipment row as Parts names it (plan M146), each panel by its name."""
+    devices = row_names(loaded.substation.equipment, loaded.library)
+    spec = loaded.substation.generated_panels
+    return Names(devices, spec.cabinet_name if spec is not None else Names.panel_name)
+
+
+def unit_names(loaded: LoadedSubstation) -> Names:
+    """Each unit as the layout's sentences name it: its row as Parts names it, counted by
+    the row's units per side, the deleted ones included (plan M152, for Checks' pins and
+    deletions)."""
+    plan = layout_preview(loaded).plan
+    return _names(_substation_names(loaded), _units(loaded, plan, []))
 
 
 def _part_id(entry: Equipment, plan: NetworkPlan) -> str:
@@ -859,9 +982,10 @@ def _capacity_issues(
                 LayoutIssue(
                     "port-capacity",
                     f"side {letter} L1",
-                    f"{ports.l1_switches} L1 switches leave "
-                    f"{ports.l1_switches * plan.l1_usable_ports} IED ports on side {letter}; "
-                    "the IEDs need more (a removed L1 switch?)",
+                    f"Side {letter} has {ports.l1_switches} L1 "
+                    f"{'switch' if ports.l1_switches == 1 else 'switches'} with "
+                    f"{ports.l1_switches * plan.l1_usable_ports} IED ports, too few for the "
+                    "IEDs. Restore a deleted L1 switch on the Panels board.",
                 )
             )
         l2 = sum(
@@ -874,8 +998,9 @@ def _capacity_issues(
                 LayoutIssue(
                     "port-capacity",
                     f"side {letter} L2",
-                    f"{ports.demand} L2 ports needed on side {letter}, "
-                    f"{l2 * plan.l2_usable_ports} usable (a removed L2 switch?)",
+                    f"Side {letter} needs {ports.demand} L2 ports and its L2 switches have "
+                    f"{l2 * plan.l2_usable_ports}. Restore a deleted L2 switch on the Panels "
+                    "board.",
                 )
             )
     return issues
@@ -1174,7 +1299,8 @@ def layout_preview(loaded: LoadedSubstation, overrides: LayoutInputs | None = No
         units = _units(loaded, kept_plan, [])
         kept = [x for x in units if not _removed(x, inputs.removed)]
     plan = kept_plan
-    layout = auto_layout(units, rules, removed=inputs.removed, moves=inputs.overrides)
+    names = _substation_names(loaded)
+    layout = auto_layout(units, rules, removed=inputs.removed, moves=inputs.overrides, names=names)
     panels = [_panel(f, layout.panels, loaded, plan, net, sides) for f in layout.panels if f.units]
     issues += _capacity_issues(plan, sides, kept, loaded)
     issues += _loose_material_issues(loaded, panels)
@@ -1192,10 +1318,17 @@ def _loose_material_issues(loaded: LoadedSubstation, panels: Sequence[Panel]) ->
     loose = loaded.substation.loose_material
     if loose is None:
         return []
-    known = {p.id for p in panels} | set(loaded.manual_panel_ids)
-    named = [("loose_material.host_panel", loose.host_panel)]
+    manual = [p for p in loaded.panels if p.id in loaded.manual_panel_ids]
+    known = {p.id: p.cabinet_name for p in (*panels, *manual)}
+    names = {p.id: p.cabinet_name for p in loaded.panels} | known
+    # where (the CLI's path), and the place and field label a screen shows (polish N11.15)
+    named = [("loose_material.host_panel", "Loose material: Document of", loose.host_panel)]
     named += [
-        (f"loose_material.items[{i}].fed_from", item.fed_from)
+        (
+            f"loose_material.items[{i}].fed_from",
+            f"Loose material, item {i + 1}{_loose_label(loaded, item)}: Fed from",
+            item.fed_from,
+        )
         for i, item in enumerate(loose.items)
         if item.fed_from is not None
     ]
@@ -1203,12 +1336,19 @@ def _loose_material_issues(loaded: LoadedSubstation, panels: Sequence[Panel]) ->
         LayoutIssue(
             "missing-panel",
             where,
-            f"{where} names panel '{panel}', which the layout does not write; "
-            f"name one of {', '.join(sorted(known))}",
+            f'{field} is "{names.get(panel, panel)}", which the layout does not write. '
+            f"Pick one of {', '.join(known.values())}.",
         )
-        for where, panel in named
+        for where, field, panel in named
         if panel not in known
     ]
+
+
+def _loose_label(loaded: LoadedSubstation, item: LooseExtra) -> str:
+    """`` (make and model)`` of a fed loose item's part (only a library part is fed), or
+    nothing when the library lacks the part."""
+    part = loaded.library.get(item.part_id) if item.part_id else None
+    return f" ({make_model(part)})" if part is not None else ""
 
 
 def layout_substation(loaded: LoadedSubstation) -> LayoutResult:
@@ -1252,8 +1392,8 @@ def with_layout(loaded: LoadedSubstation) -> tuple[LoadedSubstation, LayoutRepor
         LayoutIssue(
             "replaced-panel",
             p.id,
-            f"{loaded.panel_files[p.id]} is hand-written but listed in panels, which the "
-            "layout writes; move it to manual_panels to keep it, or remove it from panels",
+            f"{p.cabinet_name} is hand-written and also listed to be laid out. Keep it "
+            "hand-written, or let the layout write it.",
         )
         for p in listed
         if not p.generated

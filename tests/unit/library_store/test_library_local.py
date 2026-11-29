@@ -296,7 +296,7 @@ def test_edits_that_break_a_reference_are_refused(store: LibraryStore) -> None:
         save_edits(store, "psa", [Remove(path=["devices", used])])
 
     assert caught.value.kind is RefusalKind.VALIDATION_FAILED
-    assert f"unknown part_id '{used}'" in str(caught.value)
+    assert f'"{used}" is not in this library' in str(caught.value)
     assert store.versions("psa") == ["1.0.0"]
 
 

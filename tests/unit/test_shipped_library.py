@@ -15,14 +15,18 @@ from typing import Any
 import pytest
 import yaml
 
-from bomgen.app.parts import parts_page
+from bomgen.app.parts import parts_page, row_choices, supply_text
 from bomgen.build import build_substation
 from bomgen.engine.layout import layout_preview, with_layout
+from bomgen.engine.network import automatic_sfp
 from bomgen.engine.pipeline import build as build_bom
 from bomgen.io.loader import load_library, load_substation
+from bomgen.library_store.csv_export import export_csv
+from bomgen.library_store.csv_import import preview_csv_import
+from bomgen.library_store.package import pack
 from bomgen.library_store.store import LibraryStore
-from bomgen.models.library import SOURCED_FIELDS, DeviceType, Library, McbBrand
-from bomgen.models.substation import Equipment
+from bomgen.models.library import SOURCED_FIELDS, Category, DeviceType, Library, McbBrand
+from bomgen.models.substation import Equipment, EquipmentRole
 
 REPO = Path(__file__).resolve().parents[2]
 SHIPPED = REPO / "data" / "library" / "psa-devices.yaml"
@@ -70,8 +74,13 @@ def test_the_shipped_library_is_the_example_plus_the_originals_datasheet_figures
     originals = shipped.devices[: len(example.devices)]
 
     assert [d.part_id for d in originals] == [d.part_id for d in example.devices]
-    fan = {"housekeeping": {"fan", "larger_fans"}}  # plan Q29, ADR 0029: the next tests
-    assert shipped.catalogues.model_dump(exclude=fan) == example.catalogues.model_dump(exclude=fan)
+    changed_catalogues = {
+        "housekeeping": {"fan", "larger_fans", "heater", "hygrostat"},  # Q29, ADR 0029, M103
+        "mcb": {"ratings_a"},  # plan M103, Q111: the ratings above 16 A
+    }
+    assert shipped.catalogues.model_dump(exclude=changed_catalogues) == (
+        example.catalogues.model_dump(exclude=changed_catalogues)
+    )
     brands = shipped.catalogue_brands.model_dump(exclude={"mcb"})  # mcb: the next tests
     assert brands == example.catalogue_brands.model_dump(exclude={"mcb"})
     for ours, theirs in zip(originals, example.devices, strict=True):
@@ -92,8 +101,10 @@ def test_the_shipped_library_ends_with_the_additions(shipped: Library) -> None:
     assert [d.part_id for d in added] == [a["part_id"] for a in additions]
     built = {"sources", "tags", "operating_temp_c"}  # operating_temp_c: ADR 0042, at the end
     for device, entry in zip(added, additions, strict=True):
-        expected = DeviceType.model_validate(entry).model_dump(exclude=built)
-        assert device.model_dump(exclude=built) == expected, device.part_id
+        # an SFP alternative's port: the M85 tests below (plan M103)
+        derived = built | ({"ports"} if entry["category"] == "sfp" and entry.get("tier") else set())
+        expected = DeviceType.model_validate(entry).model_dump(exclude=derived)
+        assert device.model_dump(exclude=derived) == expected, device.part_id
 
 
 def test_each_addition_is_a_valid_part_new_to_the_example() -> None:
@@ -170,7 +181,9 @@ def test_the_shipped_mcb_brand_sets_are_the_examples_then_the_additions(shipped:
     example = load_library(EXAMPLE).catalogue_brands.mcb
     additions = yaml.safe_load(ADDITIONS.read_text(encoding="utf-8"))["catalogue_brands"]["mcb"]
 
-    assert shipped.catalogue_brands.mcb[: len(example)] == example
+    ratings = {"ratings_a", "codes"}  # plan M103, Q111: the ratings above 16 A
+    ours = [b.model_dump(exclude=ratings) for b in shipped.catalogue_brands.mcb[: len(example)]]
+    assert ours == [b.model_dump(exclude=ratings) for b in example]
     added = shipped.catalogue_brands.mcb[len(example) :]
     assert added == [McbBrand.model_validate(entry) for entry in additions]
 
@@ -292,6 +305,27 @@ def test_an_override_of_a_part_the_example_lacks_is_refused() -> None:
     )
 
     with pytest.raises(ValueError, match="NOPE"):
+        build.build(EXAMPLE.read_text(encoding="utf-8"), {}, additions, build.Evidence({}, {}))
+
+
+def test_m103_a_key_an_override_adds_at_a_mappings_end_stays_above_the_next_heading() -> None:
+    # the heater and hygrostat roles follow the nameplate, before the comment that heads
+    # catalogue_brands
+    lines = SHIPPED.read_text(encoding="utf-8").splitlines()
+    heading = lines.index("catalogue_brands:")
+
+    assert lines[heading - 2].startswith("# Brand sets a project can pick")
+    assert lines[heading - 4].startswith("    hygrostat: { part_id: SK3118-HYGROSTAT }")
+
+
+def test_m103_an_override_of_an_mcb_set_the_example_lacks_is_refused() -> None:
+    build = _build_module()
+    additions = (
+        "devices: []\ncatalogue_brands: {mcb: []}\n"
+        "overrides:\n  catalogue_brands:\n    mcb:\n      nope-set: {ratings_a: [1]}\n"
+    )
+
+    with pytest.raises(ValueError, match="nope-set"):
         build.build(EXAMPLE.read_text(encoding="utf-8"), {}, additions, build.Evidence({}, {}))
 
 
@@ -485,7 +519,7 @@ def test_every_shipped_part_has_a_source_or_assumed(shipped: Library) -> None:
 def test_the_shipped_library_is_released_but_for_the_retired_duplicates(shipped: Library) -> None:
     retired = {part.part_id for part in shipped.devices if part.state != "released"}
 
-    assert retired == set(RETIRED)  # plan M93
+    assert retired == set(RETIRED) | set(MOVED_TO_100M_SM)  # plans M93 and M103
 
 
 # plan M93 (Q80 (a), finding 33): the FR-TRAN-SX alternatives are the SFP-1G-SX-MM ones
@@ -632,7 +666,54 @@ def test_q106_finding_30_an_alternatives_power_cites_the_document_its_note_names
     assert scalance is not None
 
     assert ipc.sources["unit_power_w"].ref == IPC647E_INSTRUCTIONS
-    assert scalance.sources["unit_power_w"].ref.endswith("6GK53244GG104JR2_datasheet_en.pdf")
+    assert scalance.sources["unit_power_w"].ref.endswith("6GK53244GG104JR2_datasheet_de.pdf?v=75")
+
+
+def test_finding_30_the_scalance_42_w_and_rst2228_77_w_cite_siemens_own_documents(
+    shipped: Library,
+) -> None:
+    # 2026-11-28: the figures are confirmed; the mouser and manualslib copies refused download
+    scalance = shipped.get("SEL-2730M-EXT.SIEMENS-LOW")
+    rst2228 = shipped.get("SEL-2730M-EXT.SIEMENS-HIGH")
+    assert scalance is not None
+    assert rst2228 is not None
+
+    assert scalance.unit_power_w == 42
+    assert scalance.sources["unit_power_w"].ref.startswith("https://static.mercateo.com/")
+    assert (scalance.input_v_min, scalance.input_v_max) == (60, 250)  # until the 2025 sheet
+    assert rst2228.unit_power_w == 77
+    assert rst2228.sources["unit_power_w"].ref == (
+        "https://cache.industry.siemens.com/dl/files/856/109752856/att_1092860/v1/"
+        "C79000-G8976-1359_RST2228_InstallationManual.pdf"
+    )
+
+
+PFANNENBERG_PF65000 = "https://www.pfannenberg.com/en/PF-65000-230V-T12-7035/11665104055"
+
+
+def test_finding_2_the_pfannenberg_pf_65000_draws_100_w_at_60_hz(shipped: Library) -> None:
+    # The maker's page for 11665104055: 80 W at 50 Hz, 100 W at 60 Hz (65 W was an older sheet's)
+    fan = shipped.get("SK3243-FAN.PFANNENBERG-LOW")
+    assert fan is not None
+
+    assert fan.unit_power_w == 100
+    assert fan.sources["unit_power_w"].ref == PFANNENBERG_PF65000
+    assert fan.description_template.endswith(", 100W")
+
+
+def test_finding_2_the_pfannenberg_pf_65000_moves_380_m3h_with_its_outlet_filter(
+    shipped: Library,
+) -> None:
+    # The maker's page: 380 m3/h with the PFA 60.000 outlet filter; 505 m3/h is unimpeded at 60 Hz
+    tier = _records()["SK3243-FAN"]["alternatives"][0]["tiers"]["low"]
+    fan = shipped.get("SK3243-FAN.PFANNENBERG-LOW")
+    assert fan is not None
+
+    assert (tier["model"], tier["airflow_m3h"]) == ("PF 65.000 230 V", 380)
+    assert PFANNENBERG_PF65000 in tier["sources"]
+    assert "Throughput: 380 m3/h with filter" in fan.description_template
+    fans = [shipped.catalogues.housekeeping.fan, *shipped.catalogues.housekeeping.larger_fans]
+    assert fan.part_id not in {f.part_id for f in fans}  # no fan choice reads this alternative
 
 
 def test_q106_a_power_note_that_names_a_site_cites_that_sites_source(shipped: Library) -> None:
@@ -698,13 +779,15 @@ def test_m81_a_switch_is_tagged_with_its_level_and_port_count(shipped: Library) 
     switch = shipped.get("C9300-24T-A")
     assert switch is not None
 
-    assert switch.tags == ["Network switch", "L2 switch", "24-port"]  # its largest group
+    # plan M101: the count is all its ports (24 + 8 + 1), then each kind, supply and rack
+    tags = ["Network switch", "L2 switch", "33-port", "1G RJ45", "10G SFP", "230 V AC", "rack"]
+    assert switch.tags == tags
 
 
 def test_m81_a_part_without_ports_has_no_port_tag(shipped: Library) -> None:
     fan = next(p for p in shipped.devices if p.category.value == "fan")
 
-    assert fan.tags == ["Fan"]
+    assert not [tag for tag in fan.tags if tag.endswith("-port")]
 
 
 def test_m93_an_acronym_in_a_category_tag_is_in_capitals(shipped: Library) -> None:
@@ -714,11 +797,133 @@ def test_m93_an_acronym_in_a_category_tag_is_in_capitals(shipped: Library) -> No
     assert found == set(expected.items())
 
 
+# plan M101: function tags from what a part already states (audit 4.4 item 2, W14)
+
+_M101_PORT_TAG = re.compile(r"^[0-9.]+[MG] (SFP|MM|SM|RJ45)$")
+
+
+def _m101_port_tags(part: DeviceType) -> list[str]:
+    return [tag for tag in part.tags if _M101_PORT_TAG.match(tag)]
+
+
+def _m101_tagged(shipped: Library, tag: str) -> set[str]:
+    """The parts a search of the tags for ``tag`` finds, as the Library list matches."""
+    return {p.part_id for p in shipped.devices if tag.lower() in " ".join(p.tags).lower()}
+
+
+def test_m101_a_switch_is_tagged_with_its_ports_by_speed_and_medium(shipped: Library) -> None:
+    switch = shipped.get("RST2228-L1-24MM")  # 24 x 100M MM fixed, 4 x 1G SFP slots
+    assert switch is not None
+
+    assert _m101_port_tags(switch) == ["100M MM", "1G SFP"]
+
+
+def test_m101_each_port_kind_is_one_tag_in_the_order_of_the_groups(shipped: Library) -> None:
+    for part in shipped.devices:
+        kinds = [
+            f"{g.speed} SFP" if g.kind == "sfp_slot" else f"{g.speed} {g.media}" for g in part.ports
+        ]
+
+        assert _m101_port_tags(part) == list(dict.fromkeys(kinds)), part.part_id
+
+
+def test_m101_an_sfp_is_tagged_with_the_port_it_serves_and_no_port_count(
+    shipped: Library,
+) -> None:
+    sfp = shipped.get("SFP-1G-SX-MM")
+    assert sfp is not None
+
+    assert sfp.tags == ["SFP", "1G MM", "-40 °C"]
+    sfps = [p for p in shipped.devices if p.category == "sfp"]
+    assert not [p.part_id for p in sfps if any(t.endswith("-port") for t in p.tags)]
+
+
+def test_m101_the_port_count_is_the_total_of_every_port_group(shipped: Library) -> None:
+    for part in shipped.devices:
+        total = sum(group.count for group in part.ports)
+        expected = [f"{total}-port"] if total and part.category != "sfp" else []
+
+        assert [t for t in part.tags if t.endswith("-port")] == expected, part.part_id
+
+
+def test_m101_the_rst2228_l2_reads_24_port(shipped: Library) -> None:
+    switch = shipped.get("RST2228-L2")  # 20 SFP slots and 4 uplink slots
+    assert switch is not None
+
+    assert "24-port" in switch.tags
+    assert "20-port" not in switch.tags
+
+
+def test_m101_a_powered_part_is_tagged_with_its_supply_as_the_picker_shows_it(
+    shipped: Library,
+) -> None:
+    for part in shipped.devices:
+        supply = [t for t in part.tags if t.endswith((" V DC", " V AC"))]
+
+        assert supply == ([supply_text(part)] if part.supply_type else []), part.part_id
+
+
+def test_m101_a_part_with_two_supplies_is_tagged_dual_feed(shipped: Library) -> None:
+    dual = {p.part_id for p in shipped.devices if p.power_supplies == 2}
+
+    assert dual
+    assert {p.part_id for p in shipped.devices if "dual feed" in p.tags} == dual
+
+
+def test_m101_a_part_rated_down_to_minus_40_is_tagged_with_the_class(shipped: Library) -> None:
+    rated = {
+        p.part_id
+        for p in shipped.devices
+        if p.operating_temp_c is not None and p.operating_temp_c.min <= -40
+    }
+
+    assert "SFP-1G-SX-MM.CISCO-LOW" not in rated  # -5 °C
+    assert {p.part_id for p in shipped.devices if "-40 °C" in p.tags} == rated
+
+
+def test_m101_a_part_one_or_more_units_high_is_tagged_rack(shipped: Library) -> None:
+    racked = {p.part_id for p in shipped.devices if (p.height_u or 0) >= 1}
+
+    assert {p.part_id for p in shipped.devices if "rack" in p.tags} == racked
+
+
+def test_m101_a_search_for_1g_sfp_finds_every_switch_and_firewall_with_1g_cages(
+    shipped: Library,
+) -> None:
+    hosts = {
+        p.part_id
+        for p in shipped.devices
+        if p.category in ("network_switch", "firewall")
+        and any(g.kind == "sfp_slot" and g.speed == "1G" for g in p.ports)
+    }
+    caged = {
+        p.part_id
+        for p in shipped.devices
+        if any(g.kind == "sfp_slot" and g.speed == "1G" for g in p.ports)
+    }
+    found = _m101_tagged(shipped, "1G SFP")
+
+    assert "RST2228-L2" in hosts
+    assert hosts <= found
+    assert found == caged  # and no part without 1G cages
+
+
+def test_m101_a_search_for_24_v_dc_finds_the_24_v_parts(shipped: Library) -> None:
+    parts = {p.part_id for p in shipped.devices if p.supply_type == "VDC" and p.voltage_v == 24}
+
+    assert len(parts) == 10  # audit 2.3, and the FPM-3171G rack monitor (plan M105)
+    assert _m101_tagged(shipped, "24 V DC") == parts
+
+
 # plan M85: an SFP is matched to a link by its port's speed and media
 
-# Single-mode parts in the 100M multimode group (data/device-db/network.yaml): no port until
-# the device database settles them
-SINGLE_MODE_IN_A_MULTIMODE_GROUP = ["SFP-100M-FX-MM.CISCO-HIGH", "SFP-100M-FX-MM.MOXA-HIGH"]
+# Plan M103 (finding 35 (c)): the single-mode parts M14 put in the 100M multimode group are
+# retired for the same parts in SFP-100M-LX-SM, their own group. They keep no port: an
+# automatic SFP pick does not pass over a retired part.
+MOVED_TO_100M_SM = {
+    "SFP-100M-FX-MM.CISCO-HIGH": "SFP-100M-LX-SM.CISCO-LOW",
+    "SFP-100M-FX-MM.MOXA-HIGH": "SFP-100M-LX-SM.MOXA-LOW",
+}
 
 
 def test_every_sfp_part_declares_its_speed_and_media(shipped: Library) -> None:
@@ -728,7 +933,22 @@ def test_every_sfp_part_declares_its_speed_and_media(shipped: Library) -> None:
         if part.category == "sfp" and not any(p.media is not None for p in part.ports)
     ]
 
-    assert without == SINGLE_MODE_IN_A_MULTIMODE_GROUP
+    assert without == list(MOVED_TO_100M_SM)
+
+
+def test_m103_the_100m_single_mode_tiers_are_retired_for_their_own_groups_parts(
+    shipped: Library,
+) -> None:
+    for part_id, successor_id in MOVED_TO_100M_SM.items():
+        part, successor = shipped.get(part_id), shipped.get(successor_id)
+        assert part is not None
+        assert successor is not None
+
+        assert (part.state, part.successor, part.ports) == ("obsolete", successor_id, [])
+        assert (successor.state, successor.alt_group) == ("released", "SFP-100M-LX-SM")
+        same = (part.make, part.model, part.ordering_code)
+        assert same == (successor.make, successor.model, successor.ordering_code)
+        assert [(p.speed, p.media) for p in successor.ports] == [("100M", "SM")]
 
 
 def test_m85_an_sfp_alternative_takes_the_port_of_the_part_it_replaces(
@@ -737,12 +957,10 @@ def test_m85_an_sfp_alternative_takes_the_port_of_the_part_it_replaces(
     alternatives = [
         part
         for part in shipped.devices
-        if part.category == "sfp"
-        and part.tier is not None
-        and part.part_id not in SINGLE_MODE_IN_A_MULTIMODE_GROUP
+        if part.category == "sfp" and part.tier is not None and part.part_id not in MOVED_TO_100M_SM
     ]
 
-    assert len(alternatives) == 21
+    assert len(alternatives) == 29  # M103: 2 for 100M SM, 4 for 10G LR and 2 for 10G SR
     for part in alternatives:
         original = shipped.get(str(part.alt_group))
         assert original is not None
@@ -766,9 +984,10 @@ def test_m85_the_parts_page_offers_the_alternative_sfps_for_a_link(tmp_path: Pat
     lx = "SFP-1G-LX-SM"
     assert offered[("1G", "SM")] == [lx] + [
         f"{lx}.{make}-{tier}" for make in ("CISCO", "MOXA") for tier in ("LOW", "MID", "HIGH")
-    ]
+    ] + ["SEL-8130-01", "FR-TRAN-LX"]  # plan M103: every 1G single-mode SFP, in library order
     fx = "SFP-100M-FX-MM"  # its single-mode high tiers serve no multimode link
-    assert offered[("100M", "MM")] == [fx, f"{fx}.CISCO-LOW", f"{fx}.CISCO-MID", f"{fx}.MOXA-LOW"]
+    group = [fx, f"{fx}.CISCO-LOW", f"{fx}.CISCO-MID", f"{fx}.MOXA-LOW"]
+    assert offered[("100M", "MM")] == [*group, "SEL-8109-01"]  # plan M103
 
 
 # M98, ADR 0042: each part's operating temperature comes from its device-database record
@@ -802,10 +1021,22 @@ def test_adr_0042_each_part_carries_the_temperature_its_record_gives(shipped: Li
     assert carried == {pid: rated for pid, rated in recorded.items() if shipped.get(pid)}
 
 
+# Finding 35 (e): SEL publishes no operating temperature per SFP; ADR 0042 (ii) (a): a part
+# with no figure does not count as rated down to -40 C
+SEL_SFPS = [
+    "SEL-8131-01",
+    "SEL-8130-01",
+    "SEL-8109-01",
+    "SEL-8104-01",
+    "SEL-8145-01",
+    "SEL-8145-02",
+]
+
+
 def test_m98_every_shipped_sfp_gives_its_operating_temperature(shipped: Library) -> None:
     without = [p.part_id for p in shipped.devices if p.category == "sfp" and not p.operating_temp_c]
 
-    assert without == []
+    assert without == SEL_SFPS  # but the SEL SFPs, whose record gives none (M103)
 
 
 def test_m98_the_cisco_sx_tiers_are_extended_mid_and_industrial_high(shipped: Library) -> None:
@@ -878,7 +1109,9 @@ def test_finding_34_the_redbox_and_the_media_converter_are_shipped_parts(shipped
         (1, "100M", "RJ45", "fixed"),
         (1, "100M", "MM", "fixed"),
     ]
-    assert (rbx.tags, mc.tags) == (["RedBox", "3-port"], ["Media converter", "1-port"])
+    # plan M101: the count is every port, then each kind, supply, dual feed and -40 °C
+    assert rbx.tags == ["RedBox", "3-port", "1G SFP", "125 V DC", "dual feed", "-40 °C"]
+    assert mc.tags == ["Media converter", "2-port", "100M RJ45", "100M MM", "125 V DC", "-40 °C"]
 
 
 def test_finding_34_a_researched_original_cites_its_record_not_the_contractor(
@@ -902,7 +1135,7 @@ def test_finding_34_the_alternatives_with_a_power_figure_are_parts(shipped: Libr
     assert (hirschmann.category, hirschmann.model, hirschmann.unit_power_w) == (
         "redbox",
         "RSPE35",
-        18,
+        36,
     )
     assert (comnet.category, comnet.model, comnet.unit_power_w) == (
         "media_converter",
@@ -914,6 +1147,25 @@ def test_finding_34_the_alternatives_with_a_power_figure_are_parts(shipped: Libr
     assert groups == {RBX, MC, hirschmann.part_id, comnet.part_id}
     assert hirschmann.sources["unit_power_w"].kind == "datasheet"
     assert comnet.sources["unit_power_w"].kind == "datasheet"
+
+
+def test_finding_34_the_rspe35_draws_the_36_w_maximum_of_its_makers_brochure(
+    shipped: Library,
+) -> None:
+    # 2026-11-28: the RSPE brochure gives "Maximum 36 W plus PoE"; 18 W was a distributor's figure
+    hirschmann = shipped.get(f"{RBX}.HIRSCHMANN-LOW")
+    alternatives = _records()[RBX]["alternatives"]
+    tiers = next(a["tiers"] for a in alternatives if a["make"] == "Hirschmann")
+    assert hirschmann is not None
+
+    assert hirschmann.unit_power_w == 36
+    assert hirschmann.sources["unit_power_w"].ref == (
+        "https://assets.belden.com/m/3fda572a24156070/original/"
+        "RSPE-Modular-Managed-Industrial-DIN-Rail-Switches-Hirschmann-2020-07.pdf"
+    )
+    assert {name: (t["unit_power_w"], t["power_basis"]) for name, t in tiers.items()} == {
+        name: (36, "datasheet_max") for name in ("low", "mid", "high")
+    }
 
 
 def test_adr_0038_a_redbox_and_a_media_converter_build_with_their_l2_link_and_mcb(
@@ -963,3 +1215,611 @@ def test_q98_the_fgr_60f_moxa_high_tier_orders_the_mxsecurity_licence(shipped: L
     by_id = {device.part_id: device for device in shipped.devices}
     mid, high = by_id["FGR-60F.MOXA-MID"], by_id["FGR-60F.MOXA-HIGH"]
     assert high.ordering_code == f"{mid.ordering_code} + LIC-MXsecurity-NEW-XN-SR"
+
+
+# plan M103: the records of M102 (finding 35) as shipped parts and catalogue entries
+
+
+def _records() -> dict[str, dict[str, Any]]:
+    return {
+        r["part_id"]: r
+        for p in (REPO / "data" / "device-db").glob("*.yaml")
+        for r in yaml.safe_load(p.read_text(encoding="utf-8"))["records"]
+    }
+
+
+PORTED = ("sfp", "network_switch", "firewall", "redbox", "media_converter")
+
+
+def test_m103_every_sfp_switch_firewall_redbox_and_media_converter_lists_its_ports(
+    shipped: Library,
+) -> None:
+    without = [p.part_id for p in shipped.devices if p.category in PORTED and not p.ports]
+
+    assert without == list(MOVED_TO_100M_SM)  # retired: see MOVED_TO_100M_SM
+
+
+def test_m103_every_cable_with_a_length_has_a_media(shipped: Library) -> None:
+    cables = [p for p in shipped.devices if p.category == "cable" and p.length_m is not None]
+
+    assert cables
+    assert [p.part_id for p in cables if p.media is None] == []
+
+
+# the roles a panel option asks for (ADR 0032): heater, hygrostat, smoke_detector supplied,
+# a socket. M102 found no smoke detector that can be sourced (finding 35 (h)).
+ASKED_FOR = ("heater", "hygrostat", "smoke_detector", "socket")
+UNSOURCED_ROLES = ("smoke_detector",)
+
+
+def test_m103_the_housekeeping_catalogue_names_a_part_for_every_role_a_panel_asks_for(
+    shipped: Library,
+) -> None:
+    kit = shipped.catalogues.housekeeping
+
+    unset = [role for role in ASKED_FOR if getattr(kit, role) is None]
+
+    assert unset == list(UNSOURCED_ROLES)
+    for role in ASKED_FOR:
+        if (ref := getattr(kit, role)) is not None:
+            assert shipped.get(ref.part_id) is not None, role
+
+
+def test_m103_the_patch_cords_carry_their_media_and_length(shipped: Library) -> None:
+    cords = {
+        "PATCH-LC-MM-2M": ("MM", 2, "FX2ELLNLNSNM002"),
+        "PATCH-LC-MM-5M": ("MM", 5, "FX2ELLNLNSNM005"),
+        "PATCH-LC-SM-2M": ("SM", 2, "F92ELLNLNSNM002"),
+        "PATCH-LC-SM-5M": ("SM", 5, "F92ELLNLNSNM005"),
+    }
+    for part_id, (media, length, code) in cords.items():
+        cord = shipped.get(part_id)
+        assert cord is not None
+        assert (cord.category, cord.make, cord.ordering_code) == ("cable", "Panduit", code)
+        assert (cord.media, cord.length_m) == (media, length)
+        corning = shipped.get(f"{part_id}.CORNING-LOW")  # the record's one other brand
+        assert corning is not None
+        assert (corning.alt_group, corning.media, corning.length_m) == (part_id, media, length)
+
+
+def test_m103_the_heater_states_its_ac_watts_from_its_datasheet(shipped: Library) -> None:
+    heater = shipped.get("SK3105-HEATER")
+    assert heater is not None
+    assert shipped.catalogues.housekeeping.heater is not None
+
+    assert shipped.catalogues.housekeeping.heater.part_id == "SK3105-HEATER"
+    assert (heater.make, heater.model, heater.supply_type, heater.voltage_v) == (
+        "Rittal",
+        "SK 3105.360",
+        "VAC",
+        230,
+    )
+    assert (heater.unit_power_w, heater.sources["unit_power_w"].kind) == (100, "datasheet")
+
+
+def test_m103_the_hygrostat_draws_nothing_and_says_why(shipped: Library) -> None:
+    # as the thermostat (plan Q29): a switching contact whose sheet gives no consumption
+    hygrostat = shipped.get("SK3118-HYGROSTAT")
+    assert hygrostat is not None
+    assert shipped.catalogues.housekeeping.hygrostat is not None
+
+    assert shipped.catalogues.housekeeping.hygrostat.part_id == "SK3118-HYGROSTAT"
+    assert (hygrostat.supply_type, hygrostat.unit_power_w) == ("VAC", 0)
+    source = hygrostat.sources["unit_power_w"]
+    assert source.kind == "assumed"
+    assert "no power consumption" in source.ref
+
+
+def test_m103_the_door_switch_is_a_passive_part_no_kit_role_adds(shipped: Library) -> None:
+    # the example's lamp part includes its door switch (SZ 2500.210, SZ 2500.470)
+    switch = shipped.get("SZ4127-DOORSWITCH")
+    assert switch is not None
+
+    assert (switch.category, switch.ordering_code, switch.excluded_from_power) == (
+        "door_switch",
+        "SZ 4127.010",
+        True,
+    )
+    assert shipped.catalogues.housekeeping.door_switch is None
+
+
+def test_m103_each_new_sfp_is_the_automatic_pick_of_its_library_hosts(shipped: Library) -> None:
+    records = _records()
+    new = [p for p in shipped.devices if p.category == "sfp" and p.tier is None]
+    picked = {}
+    for sfp in new:
+        hosts = (records.get(sfp.part_id) or {}).get("datasheet", {}).get("ratings", {})
+        for host_id in hosts.get("library_hosts", []):
+            host = shipped.get(host_id)
+            assert host is not None, host_id
+            (port,) = sfp.ports
+            assert port.media is not None
+            pick = automatic_sfp(host, port.speed, port.media, shipped)
+            assert pick is not None
+            picked[(sfp.part_id, host_id)] = pick.alt_group
+
+    assert len(picked) == 24  # the hosts M102 named for its 10 SFPs
+    assert [key for key, group in picked.items() if group != key[0]] == []
+
+
+def test_m103_the_new_sfps_are_rated_as_their_records_say(shipped: Library) -> None:
+    expected = {
+        "SEL-8131-01": ("SEL", "1G", "MM"),
+        "SEL-8130-01": ("SEL", "1G", "SM"),
+        "SEL-8109-01": ("SEL", "100M", "MM"),
+        "SEL-8104-01": ("SEL", "100M", "SM"),
+        "SEL-8145-01": ("SEL", "10G", "MM"),
+        "SEL-8145-02": ("SEL", "10G", "SM"),
+        "SFP-100M-LX-SM": ("Siemens", "100M", "SM"),
+        "SFP-10G-LR-SM": ("Siemens", "10G", "SM"),
+        "SFP-10G-SR-MM": ("Cisco", "10G", "MM"),
+        "FR-TRAN-LX": ("Fortinet", "1G", "SM"),
+    }
+    for part_id, (make, speed, media) in expected.items():
+        sfp = shipped.get(part_id)
+        assert sfp is not None, part_id
+        assert sfp.make == make, part_id
+        assert [(p.count, p.speed, p.media, p.kind) for p in sfp.ports] == [
+            (1, speed, media, "fixed")
+        ], part_id
+        assert sfp.sources["ports"].kind == "datasheet", part_id
+    for part_id in SEL_SFPS:
+        sfp = shipped.get(part_id)
+        assert sfp is not None
+        assert sfp.operating_temp_c is None  # finding 35 (e)
+
+
+# Q111 (a): ratings above 16 A only. The C60H-DC 2P C range has no 32 A (30 A is its
+# nearest, finding 35 (a)), so that set skips it.
+ABOVE_16 = [20, 25, 32, 40, 63]
+
+
+def test_m103_every_shipped_mcb_set_has_its_ratings_above_16a(shipped: Library) -> None:
+    sets = {"default": shipped.catalogues.mcb, **{b.id: b for b in shipped.catalogue_brands.mcb}}
+
+    above = {brand: [a for a in s.ratings_a if a > 16] for brand, s in sets.items()}
+
+    assert above == {
+        "default": ABOVE_16,
+        "schneider-c60h-dc": [20, 25, 40, 63],
+        "abb-s200m-uc": ABOVE_16,
+        "siemens-5sy5": ABOVE_16,
+        "hager-mcn-2p": ABOVE_16,
+        "hager-ncn-2p": ABOVE_16,
+    }
+    assert [a for a in load_library(EXAMPLE).catalogues.mcb.ratings_a if a > 16] == []
+
+
+def test_m103_each_new_mcb_rating_orders_its_recorded_code(shipped: Library) -> None:
+    sets = {"default": shipped.catalogues.mcb, **{b.id: b for b in shipped.catalogue_brands.mcb}}
+    checked = []
+    for record in _records().values():
+        ratings = record["datasheet"].get("ratings") or {}
+        rating = ratings.get("rated_current_a")
+        if not record["part_id"].startswith("MCB-A9F742") or rating is None or rating <= 16:
+            continue
+        checked.append(rating)
+        tiers = {a["make"]: a["tiers"]["low"]["ordering_code"] for a in record["alternatives"]}
+        expected = {
+            "default": record["part_id"].removeprefix("MCB-"),
+            "abb-s200m-uc": tiers["ABB"],
+            "siemens-5sy5": tiers["Siemens"],
+            "hager-mcn-2p": ratings["hager_mcn"]["ordering_code"],
+            "hager-ncn-2p": ratings["hager_ncn"]["ordering_code"],
+        }
+        if dc_code := (ratings.get("same_brand_dc_range") or {}).get("ordering_code"):
+            expected["schneider-c60h-dc"] = dc_code
+        assert {brand: sets[brand].code_for(rating) for brand in expected} == expected, rating
+
+    assert sorted(checked) == ABOVE_16
+
+
+def test_m103_the_hubbell_shelves_carry_their_fibre_count(shipped: Library) -> None:
+    counts = _records()["HUBBELL-FEUR-SHELVES"]["datasheet"]["ratings"]["cores_by_part_id"]
+    shelves = {d.part_id: d.cores for d in shipped.devices if d.part_id.startswith("HUBBELL-FEUR")}
+
+    assert shelves == {**counts, "HUBBELL-FEURFSPD": None}  # the unloaded frame has none
+
+
+def test_m103_the_redbox_and_converter_alternatives_list_their_tiers_ports(
+    shipped: Library,
+) -> None:
+    hirschmann, comnet = shipped.get(f"{RBX}.HIRSCHMANN-LOW"), shipped.get(f"{MC}.COMNET-LOW")
+    assert hirschmann is not None
+    assert comnet is not None
+
+    assert [(g.count, g.speed, g.media, g.kind) for g in hirschmann.ports] == [
+        (4, "1G", None, "sfp_slot"),
+        (8, "100M", "RJ45", "fixed"),
+    ]
+    assert [(g.count, g.speed, g.media, g.kind) for g in comnet.ports] == [
+        (1, "100M", "RJ45", "fixed"),
+        (1, "100M", "MM", "fixed"),
+    ]
+    assert hirschmann.sources["ports"].kind == "datasheet"
+    assert comnet.sources["ports"].kind == "assumed"  # its tier is not verified
+
+
+def test_m103_the_shipped_library_survives_the_csv_round_trip(tmp_path: Path) -> None:
+    store = LibraryStore(tmp_path / "libraries")
+    package = tmp_path / "psa-devices-1.0.0.bomlib"
+    pack(SHIPPED, package, name="psa-devices", version="1.0.0")
+    store.import_package(package)
+    base = load_library(store.library_file("psa-devices"))
+    out = tmp_path / "csv"
+    export_csv(base, out, name="psa-devices", based_on="1.0.0")
+
+    preview = preview_csv_import(out, store, "psa-devices")
+
+    assert preview.problems == []
+    assert preview.library == base
+
+
+# plan M105: the records of M104 (findings 36 and 37, data/device-db/new-class-parts.yaml) as
+# shipped parts. Each part: category, make, model, ordering code, supply, watts, feeds, height.
+M105_PARTS: dict[str, tuple[Any, ...]] = {
+    "CONSOLE-ADV-96KVM-R17V1C": (
+        "console",
+        "Advantech",
+        "96KVM-R17V1C",
+        "96KVM-R17V1C-EU",
+        "230 V AC",
+        25,
+        0,
+        1,
+    ),
+    # plan M153 (Q159 (3) (a)): the Austin Hughes drawers as their AC standard models
+    "CONSOLE-AH-F1417": ("console", "Austin Hughes", "F1417", "F1417", "230 V AC", 14, 0, 1),
+    "KVM-AH-F1417-801K": (
+        "kvm",
+        "Austin Hughes",
+        "F1417-801K",
+        "F1417-801K",
+        "230 V AC",
+        45,
+        0,
+        1,
+    ),
+    "SEL-3610": ("gateway", "SEL", "SEL-3610", None, "125 V DC", 30, 1, 1),
+    "NPORT-6650-16-HV-T": (
+        "gateway",
+        "Moxa",
+        "NPort 6650-16-HV-T",
+        "NPort 6650-16-HV-T",
+        "125 V DC",
+        17.6,
+        1,
+        1,
+    ),
+    "RMC30-HI": ("gateway", "Siemens", "RUGGEDCOM RMC30", None, "125 V DC", 2, 1, 0),
+    "IMS-M1000S": ("gps_clock", "Meinberg", "LANTIME IMS-M1000S", None, "125 V DC", 100, 2, 1),
+    "RMC8388-HI": ("component", "Siemens", "RUGGEDCOM RMC8388", None, "125 V DC", 7, 1, 0),
+    "SEL-3360E": ("workstation", "SEL", "SEL-3360E", None, "125 V DC", 48, 1, 0),
+    "FPM-3171G-X0AE": ("console", "Advantech", "FPM-3171G", "FPM-3171G-X0AE", "24 V DC", 42, 1, 8),
+    "HP-LJ-M404DN": ("peripheral", "HP", "LaserJet Pro M404dn", "W1A53A", "230 V AC", 495, 0, 0),
+    "PATCH-RJ45-2M": ("cable", "Panduit", "UTP28SP2MBU", "UTP28SP2MBU", None, None, 0, 0),
+    "PATCH-RJ45-5M": ("cable", "Panduit", "UTP28SP5MBU", "UTP28SP5MBU", None, None, 0, 0),
+    "RBX-RSG907R-HI": (
+        "redbox",
+        "Siemens",
+        "RUGGEDCOM RSG907R",
+        "6GK6490-7RB00-1CN0-Z",
+        "125 V DC",
+        15.3,
+        2,
+        0,
+    ),
+    "MC-RMC40-HI": (
+        "media_converter",
+        "Siemens",
+        "RUGGEDCOM RMC40",
+        "RMC40-HI-MLML-XX",
+        "125 V DC",
+        5,
+        1,
+        0,
+    ),
+    "MC-PTC-101-M-SC-HV": (
+        "media_converter",
+        "Moxa",
+        "PTC-101-M-SC-HV",
+        "PTC-101-M-SC-HV",
+        "125 V DC",
+        4.1,
+        1,
+        0,
+    ),
+}
+# The records that give no part, and why: what device-research or Ali has to give first
+M105_LEFT_OUT = {
+    "PANDUIT-DP24688TGY": "a copper panel would take the FOPP's tag (ADR 0030, Q58)",
+    # already parts as alternatives: SEL-3555-GW.SIEMENS-LOW at 15 W assumed (the record's
+    # 12 W is the PS-8622's output), and FGR-60F.CISCO-HIGH, whose 30 A inrush and 67.5 W the
+    # record gives since finding 38 (c) and whose supply code it orders since plan M153
+    "SICAM-A8000-CP-8031": "no input power: 12 W is the supply's output rating",
+    "IR8340-K9": "already a part as FGR-60F.CISCO-HIGH, with the record's figures",
+    "DCDC-QUINT4-PS-48-110DC-24DC-2-5": "a record only (gap-closure L8); no category",
+    "DCDC-CP-E-24-2-5": "a record only (gap-closure L8); no category",
+    "INV-CSI500-5E-FX": "a record only (gap-closure L8); no category",
+}
+
+
+def _m105_records() -> dict[str, dict[str, Any]]:
+    path = REPO / "data" / "device-db" / "new-class-parts.yaml"
+    return {r["part_id"]: r for r in yaml.safe_load(path.read_text(encoding="utf-8"))["records"]}
+
+
+def _m105_part(shipped: Library, part_id: str) -> DeviceType:
+    part = shipped.get(part_id)
+    assert part is not None, part_id
+    return part
+
+
+def test_m105_each_new_class_record_is_a_shipped_part_or_left_out_with_a_reason(
+    shipped: Library,
+) -> None:
+    records = _m105_records()
+
+    assert set(records) == set(M105_PARTS) | set(M105_LEFT_OUT)
+    assert [p for p in M105_LEFT_OUT if shipped.get(p) is not None] == []
+    for part_id in M105_PARTS:
+        part = _m105_part(shipped, part_id)
+        # Q112 (a): a record of its own, with no alternatives, is an original in its own group
+        assert (part.alt_group, part.tier, part.state) == (part_id, None, "released"), part_id
+        assert records[part_id]["alternatives"] == [], part_id
+
+
+def test_m105_each_new_part_is_the_part_its_list_entry_names(shipped: Library) -> None:
+    for part_id, expected in M105_PARTS.items():
+        part = _m105_part(shipped, part_id)
+
+        assert (
+            part.category,
+            part.make,
+            part.model,
+            part.ordering_code,
+            supply_text(part),
+            part.unit_power_w,
+            part.power_supplies,
+            part.height_u,
+        ) == expected, part_id
+
+
+def _m105_groups(groups: list[dict[str, Any]]) -> list[tuple[Any, ...]]:
+    """A record's port groups as the library writes them: an SFP cage names no media."""
+    return [
+        (
+            g["count"],
+            g["speed"],
+            g["media"] if g["kind"] == "fixed" else None,
+            g["kind"],
+            g["usable_for"],
+        )
+        for g in groups
+    ]
+
+
+def test_m105_each_new_part_carries_the_figures_its_record_gives(shipped: Library) -> None:
+    for part_id in M105_PARTS:
+        record = _m105_records()[part_id]
+        part, datasheet = _m105_part(shipped, part_id), record["datasheet"]
+        power = datasheet.get("power") or {}
+        rated = datasheet.get("operating_temp_c")
+
+        assert part.category == datasheet["ratings"]["library_category"], part_id
+        assert part.make == record["make"], part_id
+        assert part.height_u == datasheet["height_u"], part_id
+        assert (part.input_v_min, part.input_v_max) == (
+            datasheet.get("input_v_min"),
+            datasheet.get("input_v_max"),
+        ), part_id
+        assert part.inrush_a == datasheet.get("inrush_a"), part_id
+        if part.supply_type is not None:
+            assert part.unit_power_w in (power.get("typical_w"), power.get("max_w")), part_id
+        if part.supply_type == "VDC":
+            assert part.power_supplies == (2 if power["redundant_psu"] else 1), part_id
+        ports = [(g.count, g.speed, g.media, g.kind, g.usable_for) for g in part.ports]
+        assert ports == _m105_groups(datasheet.get("port_groups") or []), part_id
+        temperature = part.operating_temp_c.model_dump() if part.operating_temp_c else None
+        assert temperature == rated, part_id
+
+
+def test_m105_a_serial_server_is_a_shipped_part_with_its_sourced_power(shipped: Library) -> None:
+    records = _m105_records()
+    for part_id, watts in (("SEL-3610", 30), ("NPORT-6650-16-HV-T", 17.6), ("RMC30-HI", 2)):
+        server = _m105_part(shipped, part_id)
+
+        assert (server.category, server.unit_power_w, server.supply_type) == (
+            "gateway",
+            watts,
+            "VDC",
+        ), part_id
+        source = server.sources["unit_power_w"]
+        assert (source.kind, source.ref) == (
+            "datasheet",
+            records[part_id]["datasheet"]["datasheet_url"],
+        ), part_id
+
+
+def test_m105_each_sized_figure_cites_its_record(shipped: Library) -> None:
+    records = _m105_records()
+    for part_id in M105_PARTS:
+        part = _m105_part(shipped, part_id)
+        sheet = records[part_id]["datasheet"]["datasheet_url"]
+
+        cited = {name: (s.kind, s.ref) for name, s in part.sources.items()}
+
+        expected = {
+            name: ("datasheet", sheet)
+            for name in SOURCED_FIELDS
+            if getattr(part, name) not in (None, [])
+        }
+        assert cited == expected, part_id
+
+
+def test_m105_the_new_parts_get_the_tags_their_data_implies(shipped: Library) -> None:
+    tags = {
+        "CONSOLE-ADV-96KVM-R17V1C": ["Console", "230 V AC", "rack"],
+        "CONSOLE-AH-F1417": ["Console", "230 V AC", "rack"],
+        "KVM-AH-F1417-801K": ["KVM", "230 V AC", "rack"],
+        "SEL-3610": ["Gateway", "2-port", "100M RJ45", "125 V DC", "-40 °C", "rack"],
+        "NPORT-6650-16-HV-T": ["Gateway", "1-port", "100M RJ45", "125 V DC", "-40 °C", "rack"],
+        "RMC30-HI": ["Gateway", "1-port", "100M RJ45", "125 V DC", "-40 °C"],
+        "IMS-M1000S": [
+            "GPS clock",
+            "2-port",
+            "1G RJ45",
+            "1G SFP",
+            "125 V DC",
+            "dual feed",
+            "rack",
+        ],
+        "RMC8388-HI": ["Component", "1-port", "100M RJ45", "125 V DC", "-40 °C"],
+        "SEL-3360E": ["Workstation", "125 V DC", "-40 °C"],
+        "FPM-3171G-X0AE": ["Console", "24 V DC", "rack"],
+        "HP-LJ-M404DN": ["Peripheral", "230 V AC"],
+        "PATCH-RJ45-2M": ["Cable"],
+        "PATCH-RJ45-5M": ["Cable"],
+        "RBX-RSG907R-HI": [
+            "RedBox",
+            "7-port",
+            "100M MM",
+            "1G SFP",
+            "125 V DC",
+            "dual feed",
+            "-40 °C",
+        ],
+        "MC-RMC40-HI": ["Media converter", "4-port", "100M RJ45", "100M MM", "125 V DC", "-40 °C"],
+        "MC-PTC-101-M-SC-HV": [
+            "Media converter",
+            "2-port",
+            "100M RJ45",
+            "100M MM",
+            "125 V DC",
+            "-40 °C",
+        ],
+    }
+
+    assert {p: _m105_part(shipped, p).tags for p in M105_PARTS} == tags
+
+
+def test_m105_the_networked_parts_carry_their_level_and_type(shipped: Library) -> None:
+    # ADR 0030: the serial servers as gateways, the clock and the computer at L2 with their
+    # category's type, as the ADR 0038 roles
+    levels = {
+        "SEL-3610": ("L2", "GW"),
+        "NPORT-6650-16-HV-T": ("L2", "GW"),
+        "RMC30-HI": ("L2", "GW"),
+        "IMS-M1000S": ("L2", "GPS"),
+        "SEL-3360E": ("L2", "SRV/OAS/EAS"),
+        "RBX-RSG907R-HI": ("L2", "RBX"),
+        "MC-RMC40-HI": ("L2", "MC"),
+        "MC-PTC-101-M-SC-HV": ("L2", "MC"),
+    }
+
+    for part_id, expected in levels.items():
+        part = _m105_part(shipped, part_id)
+        assert (part.purdue_level, part.tag_type) == expected, part_id
+        assert part.tag_pattern is None, part_id
+
+
+def test_m105_the_rj45_cords_carry_their_media_and_length(shipped: Library) -> None:
+    for part_id, length in (("PATCH-RJ45-2M", 2), ("PATCH-RJ45-5M", 5)):
+        cord = _m105_part(shipped, part_id)
+
+        assert (cord.media, cord.length_m, cord.excluded_from_power) == ("RJ45", length, True)
+
+
+def test_m105_the_sel_3360e_takes_its_typical_power_and_its_datasheet_inrush(
+    shipped: Library,
+) -> None:
+    # as plan Q54 for the SEL computers: 48 W typical; its 157 W is the cold start
+    computer = _m105_part(shipped, "SEL-3360E")
+
+    assert (computer.unit_power_w, computer.inrush_a, computer.inrush_ms) == (48, 15, None)
+
+
+def test_m105_the_printer_draws_its_printing_watts_as_an_intermittent_load(
+    shipped: Library,
+) -> None:
+    printer = _m105_part(shipped, "HP-LJ-M404DN")
+
+    assert (printer.unit_power_w, printer.load_type, printer.height_u) == (495, "INTERMITTENT", 0)
+
+
+def test_m105_the_console_role_offers_the_console_drawer_and_the_rack_monitor(
+    shipped: Library,
+) -> None:
+    offered = row_choices(shipped, EquipmentRole.CONSOLE, Category.CONSOLE, None)
+
+    assert [p.part_id for p in offered] == [
+        "CONSOLE-ADV-96KVM-R17V1C",
+        "CONSOLE-AH-F1417",  # plan M153
+        "FPM-3171G-X0AE",
+    ]
+
+
+# plan M153: what the second pass on the M105 records (finding 38) allowed (Q159 (3), (7), (8))
+M153_AC_MODELS = {"CONSOLE-AH-F1417": ("F1417", 14), "KVM-AH-F1417-801K": ("F1417-801K", 45)}
+
+
+def _m153_tier(original: str, make: str, tier: str) -> dict[str, Any]:
+    path = REPO / "data" / "device-db" / "network.yaml"
+    records = yaml.safe_load(path.read_text(encoding="utf-8"))["records"]
+    record = next(r for r in records if r["part_id"] == original)
+    alternative = next(a for a in record["alternatives"] if a["make"] == make)
+    found: dict[str, Any] = alternative["tiers"][tier]
+    return found
+
+
+def test_q159_the_cisco_alternative_orders_the_supply_ciscos_sheet_lists(
+    shipped: Library,
+) -> None:
+    # finding 38 (c): the IR8340 data sheet's Table 3 orders PWR-RGD-AC-DC; it has no -H code
+    router = _m105_part(shipped, "FGR-60F.CISCO-HIGH")
+
+    assert router.ordering_code == "IR8340-K9 + 2 x PWR-RGD-AC-DC"
+    assert _m153_tier("FGR-60F", "Cisco", "high")["ordering_code"] == router.ordering_code
+    assert _m105_part(load_library(EXAMPLE), router.part_id).ordering_code == router.ordering_code
+    assert (router.unit_power_w, router.inrush_a, router.power_supplies) == (67.5, 30, 2)
+    for tier in ("LOW", "MID", "HIGH"):  # the IE9300 data sheet's -H stays on the IE9320s
+        switch = _m105_part(shipped, f"RST2228-L2.CISCO-{tier}")
+        assert (switch.ordering_code or "").endswith(" + 2 x PWR-RGD-AC-DC-H"), tier
+
+
+def test_q159_the_austin_hughes_ac_drawer_and_kvm_are_shipped_parts(shipped: Library) -> None:
+    records = _m105_records()
+    for part_id, (model, watts) in M153_AC_MODELS.items():
+        part, datasheet = _m105_part(shipped, part_id), records[part_id]["datasheet"]
+        standard = datasheet["ratings"]["ac_standard_model"]
+
+        assert standard.startswith(f"{model}, auto-sensing 100-240 V AC"), part_id
+        assert f" {watts} W max " in standard, part_id
+        assert (part.model, part.ordering_code, supply_text(part), part.unit_power_w) == (
+            model,
+            model,
+            "230 V AC",
+            watts,
+        ), part_id
+        assert (part.height_u, part.ports) == (datasheet["height_u"], []), part_id
+        source = part.sources["unit_power_w"]
+        assert (source.kind, source.ref) == ("datasheet", datasheet["datasheet_url"]), part_id
+
+
+def test_q159_no_part_is_shipped_for_the_austin_hughes_dc_option(shipped: Library) -> None:
+    # the maker publishes no code, input range or power for its 125 V DC option (finding 38 (a))
+    parts = [p for p in shipped.devices if p.make == "Austin Hughes"]
+
+    assert {p.part_id for p in parts} == set(M153_AC_MODELS)
+    assert {(p.supply_type, p.voltage_v) for p in parts} == {("VAC", 230)}
+
+
+def test_q159_the_kvm_role_offers_the_austin_hughes_kvm_drawer(shipped: Library) -> None:
+    kvms = row_choices(shipped, EquipmentRole.KVM, Category.KVM, None)
+
+    assert [p.part_id for p in kvms] == ["KVM-AH-F1417-801K"]
+
+
+def test_q159_the_sel_3610_still_ships_with_no_ordering_code(shipped: Library) -> None:
+    # finding 38 (d): its grid reads 3610HA00 by the sheet's structure, a code SEL prints nowhere
+    assert _m105_part(shipped, "SEL-3610").ordering_code is None

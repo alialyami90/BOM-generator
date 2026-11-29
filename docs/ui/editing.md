@@ -371,7 +371,8 @@ Alt+drag moves one unit of a pair, as before. The keys do nothing on a read-only
 **Where the keys are shown.** (1) The **Keys** button at the right of the selection bar and of the hint, on both
 screens, opens the legend; `?` opens it from anywhere on the page. (2) Each bar button carries its key in its
 tooltip and in `aria-keyshortcuts`. (3) The hint says "Press ? for the keys." (4) The menus show them where a
-menu offers the action (the Parts row menu: Move up `Alt+↑`). Nothing is shown only in a tooltip.
+menu offers the action (the Parts row menu: Move up `Alt+↑`). Nothing is shown only in a tooltip. **Plan D7 (M140, proposed):** the Keys button and `?` open the app's Keys and words dialog on this screen's block, instead of a
+legend of their own, so the app keeps one list of keys (`screens.md` "Keys and words"; question M140-6).
 
 **Delete on Panel layout.** The unit and its table row are the same thing the board shows, and a unit that
 should not be in the BOM is as likely to be noticed here as there, so Panel layout offers Delete with the same
@@ -551,6 +552,7 @@ Step 2 of 2, blank substations only (five fields, each prefilled and marked Assu
 | Prepared, Checked, Approved | Text | Optional names; printed on the Revision History sheet only (ADR 0036, Q67) |
 | Name | Shown in the row; edited in the dialog | |
 | Used by | Read-only | Sheet or panel that picks the document |
+| Used by, as built (M150) | Read-only | The panels and sheets that pick the document, **named by their names** ("PSA Cabinet - 001", not `panel psa1`), the substation by its name; the substation's own name is left off inside its own band, where it would repeat the band's heading, and stays in the Remove button's reason ("Used by GIS Substation: PSA Cabinet - 001. Pick another document there first."). The workbook, the sheets and a generated panel keep the words the engine gives them. **"Not used"** (muted) when nothing picks it, **"Not known"** (muted) while the project has errors, because the users cannot be read from files that do not load (M150 #513; the Remove button is then disabled with "Fix the project's problems first: what uses it is not known.") |
 | Add / remove | **Add** per substation band; trash per row | Remove is disabled while *Used by* is set |
 
 ### Project › Vendor lists (ADR 0031, plan M53b)
@@ -629,6 +631,56 @@ A **generated panel** shows the same tabs read-only under a banner that says wha
 page that does (Parts, Panels board). Those fields are not disabled inputs that look editable: they are
 shown as plain values.
 
+### Part picker and Where used (plan N19, proposed)
+
+Nothing here is a field the app saves: the picker chooses a value another field then holds, and Where used only reads.
+Listed so the inventory says so.
+
+| Control | Where | Writes | Validation sentence |
+| --- | --- | --- | --- |
+| Part field | every place a part is picked (`screens.md` "Part picking everywhere"); the value is held by that place's own field (`equipment[i].part_id`, a panel device, a loose item, a spare, a library child part) | nothing itself | "Pick a part from the library." when a required one is empty on save; "Not in psa-devices 1.1.0. Pick another part." when the library lacks it |
+| Search, filter chips, *Show parts not offered* | the picker's popover | nothing; they are forgotten when the popover closes | none |
+| Where used (*Show where*, *Open*, a use) | Library › detail pane › Overview | nothing; *Open* and a use switch the open project and substation, after the "Save your changes?" dialog if needed | none |
+
+### Library › Device editor, the seven fields of plan N12 (M140, proposed)
+
+**Proposed, not approved.** Workflow finding 16 and audit 4.5: the device editor cannot set `input_v_min`, `input_v_max`, `inrush_ms`, `tag_pattern`, `media`, `length_m` or `note`, although the engine reads them: the supply check
+(`checks.py` `supply_checks`, G14, and `design_basis_checks`), the battery float check, the branch MCB sizing (`dc_dist.branch_sizing`), the generated tags (`engine/tags.py`) and the cable suggestions (`engine/cables.py`). A cord or a
+supply range added in the app therefore cannot be used until a spreadsheet round trip. Prototype: **Prototype states ▸ Device editor fields (N12, proposed)**; a label there ends "· proposed", which is the prototype's mark and not the app's.
+
+Every label is the engineer's word, the unit is an affix on the control, the help says what the engine does with the value and what an empty field means, and a placeholder is an example that starts "e.g." (plan N17's rule,
+`components.md` "Text input"). The validation sentences are the app's, not the model's: "Input should be greater than 0" is never shown. Each saves as one pending edit per changed field, like the others in "Library editing".
+
+| Field (model) | Tab and place | Label | Unit, control | Placeholder | Help | Validation message | Shown for |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `input_v_min` | **Electrical**, in the row after Supply type, Voltage and Power supplies, left of Rated power | Lowest input voltage | V; number, decimals allowed | e.g. 88 | The lowest supply voltage it works from, as the datasheet gives it. Give one end alone if the datasheet states only that. | not a number or 0 or less: "Enter a number above 0, for example 88." | a part with a supply type, or one that holds a value |
+| `input_v_max` | **Electrical**, beside it | Highest input voltage | V; number, decimals allowed | e.g. 300 | The highest supply voltage it works to. Checked against the station voltage and, for a DC part, the battery float voltage. Its source is asked under Sources. | the same sentence with "300"; **the pair:** "The lowest input voltage must not be above the highest." under the end just left, as the temperature pair does | as above |
+| `inrush_ms` | **Electrical**, right of Inrush current | Inrush duration | ms; number, decimals allowed | e.g. 3.6 | How long the inrush lasts. One shorter than the design constant "Shortest inrush that sizes an MCB" does not size the branch MCB. Empty: the inrush counts. | "Enter a number above 0, for example 3.6." | as above |
+| `tag_pattern` | **Identity**, full width under Tag type and Purdue level | Tag pattern | none; mono text | e.g. {prefix}-MONITOR | Replaces the generated tag. Words in braces are filled in by the engine: {prefix} the panel's tag prefix, {nn} the unit number (01, 02…), {level}, {type}, {lan} and {lan_index}. Leave empty to build the tag from the tag type. | an unknown word: "Use only {prefix}, {level}, {type}, {lan}, {lan_index} and {nn}. {unit} is not one of them." A brace not closed: "Close each brace. Write {nn}, not {nn." | every part |
+| `media` | **Ports and mounting**, in the row under Height and Fibre cores | Cable media | a select: Not set, "MM (multi-mode fibre)", "SM (single-mode fibre)", "RJ45 (copper)" | (the select's first option, "Not set") | The type of cord. It is suggested for a link only when its media and length both match the link's. | none for the choice; with a length and no media (or the reverse), a muted line, not an error: "A cord is suggested only when both are given." | the Cable category, or a part that holds a value |
+| `length_m` | **Ports and mounting**, beside it | Cable length | m; number, decimals allowed | e.g. 2 | In metres. It must equal one of the standard cord lengths in Settings › Design basis to be suggested. | not a number or 0 or less: "Enter a length in metres above 0, for example 2." | as above |
+| `note` | **Identity**, last, full width under State and Successor | Note on the last change | none; a two-row text area, prose (not mono) | e.g. Waiting for the datasheet of the 125 V version | Shown in Review beside the date and who. The next set you apply that changes this part replaces it with that set's note, unless you edit this field in that set. | none | every part |
+
+**Where each sits, and why.**
+
+- **The input range** goes with the supply: Electrical has Supply type, Voltage and Power supplies in its first row, and the range belongs under them, before the power figures. The rows become: Supply type, Voltage, Power supplies · Lowest input
+  voltage, Highest input voltage, Rated power · Inrush current, Inrush duration, Load type · the rest as built. Three columns stay three.
+- **`input_v_max` is a sourced figure (ADR 0037).** It is already a row of the Sources table (power, inrush, highest input voltage, height, ports). Once the field can be typed, the editor marks its source row when the value changes and
+  the apply is refused without a source, exactly as for power and inrush ("Changing a sized figure marks its source row until the source changes too"). `input_v_min`, `inrush_ms`, `tag_pattern`, `media`, `length_m` and `note` are not sourced.
+- **Which parts show a field.** A field shows when it applies to the part's category or supply, **or when the part already holds a value**, so a figure that came in by CSV is never hidden. The range and the duration apply to a part with a supply
+  type (a cable, a patch panel or software has none); the cable fields to the Cable category (`engine/cables.py` reads only that category); the tag pattern and the note to every part. Question M140-9 has the other two ways.
+- **Review and the pending set.** `labelOf` and `withUnit` gain the seven labels and units, so a pending line reads "Highest input voltage: 300 to 280 V" and "Cable length: empty to 2 m". The CSV export and import carry the fields already.
+- **`note`.** The model stamps `changed_by`, `changed_on` and `note` on each part an applied set touches (`library_store/local.py` `_stamped`); a note the set gave that part itself is kept over the set's. So the field is the note on the last
+  change, and the editor says so in its label and help (question M140-8). The line "Last changed 2026-11-03 by ali." (from `changed_on` and `changed_by`) sits under it, read-only, when they are set.
+- **The Identity tab's help line for the description is wrong in the built editor** (`screens-libedit.js`, the "Description in the BOM" help names `{side}` and `{level}`): the model allows `{lan}`, `{level}` and `{purpose}` (`DESCRIPTION_PLACEHOLDERS`) and
+  rejects the rest. The help reads "Placeholders in braces are filled in by the engine: {lan}, {level} and {purpose}." (fixed in the prototype). It goes in the same change.
+
+**What `library-parts` builds** (`screens-libedit.js` `TABS`): the seven rows above, in the places above, with `shownWhen` (category or supply, or a value present); a decimal-number kind that refuses 0 with the sentences above, mapped from the model's
+`greater_than` error so the model's wording is never shown; a `tag_pattern` check that names the unknown word (the model's message lists the allowed ones; the app says it in its own words and names the word the engineer typed); a prose text area kind for `note`; the
+labels and units in `labelOf`/`withUnit`; `choices.media` from `library_device`; the `input_v_max` source row. **Tests:** each field round-trips through a pending edit and Review; a part with a value shows the field whatever its category; the sentences appear for 0,
+for `300`-over-`88`, for `{unit}` and for an open brace; setting `input_v_max` without a source is refused on apply with the part and the field named; with `media` and `length_m` set a cord is suggested (`engine/cables.py`); with `inrush_ms` 3.6 the branch MCB ignores
+the inrush.
+
 ## Library editing (v0.2)
 
 The library is edited by the person who owns it, so every value in it is editable and every edit is reversible
@@ -688,6 +740,9 @@ Tabs and fields, mapped to the model's `DeviceType`:
 | Datasheet | Supply range, Operating temperature, Typical and Maximum power, Ports, Dimensions, Weight, Certifications, Datasheet link, Data quality, Sources. A datasheet height is labelled **Height in the datasheet** with the help "The layout uses Ports and mounting › Height.", so the two heights never read as one field |
 | Alternatives | Alternative group key and the comparison list below, *Add alternative…* |
 
+**Plan N12 (M140, proposed)** adds seven fields to these tabs: Lowest and Highest input voltage and Inrush duration on Electrical, Tag pattern and Note on the last change on Identity, Cable media and Cable length on Ports and mounting.
+Their labels, units, help, placeholders, validation and the parts that show them are in "Field inventory › Library › Device editor, the seven fields of plan N12".
+
 Lifecycle and sources (ADR 0037): `state`, `successor`, a `source` per sized field (`unit_power_w`,
 `inrush_a`, `height_u`, `input_v_max`, `ports`) and `changed_by`, `changed_on`, `note` are library fields
 (M67a). Applying a pending set, or importing a CSV, that changes a sized field without that field's source is
@@ -708,11 +763,22 @@ record's, kept apart as with the two heights.
 
 - **In use:** a banner says how many equipment rows in the open substation use the device, and that an edit
   reaches a project only when it records the version you apply. *Delete…* names the rows that use it and
-  warns that the substation will report an error until another part is picked.
+  warns that the substation will report an error until another part is picked. **Plan N19 (proposed):** the banner and
+  the delete warning read the same scan as the Library's *Where used* (`screens.md` "Library"), so they count every
+  project Home lists, not only the open substation, and the banner links to it. The scan reads project files and
+  never writes one: replacing a part in another project is done on that project's Parts page.
 - **Part ID is a record, not a value:** it cannot change once saved. To rename, copy and retire.
 - **Add device** (dialog): start from a blank device or a copy of an existing one (a copy keeps electrical
   data, ports and parts), then Part ID (unique, checked), Category, Make, Model. *Create and edit* opens the
   editor on the new device, which exists only in the pending set until saved and applied.
+  **A new part starts as a draft** (plan N13, decision D11 (a), M149 #511): a blank device, a copy and an
+  alternative (*Add alternative…* on the comparison list) are all written with State **Draft**, so a part
+  nobody has checked cannot reach a project as if it were released, and it waits in **Library › Review**
+  until someone marks it Reviewed and then Released. **A copy leaves behind** what is true of the source and not
+  of the copy: its alternative group and tier (a copy is a new part, not a member of the source's group), its
+  **successor** (an obsolete part's successor is not the copy's) and its **last change** (who, when and the
+  note: the copy has not been changed by anyone yet). It keeps the source's electrical data, ports, parts and
+  sources. The shipped library is not touched by this: only parts added in the app or from a CSV start as drafts.
 
 ### Alternatives: one comparison list per device
 
@@ -746,6 +812,10 @@ part's alternatives first under "Alternatives to X".
   shows accents and symbols. A note says to keep `part_id` and `alt_group` as they are: they link rows.
   `devices.csv` has `state`, `successor` and a `source_<field>` column per sized field, written
   `kind|ref|date` (`datasheet|RST2228 p. 12|2026-10-31`); a blank cell is no source (ADR 0037).
+  **A blank `state` cell keeps the part's state; on a row for a part the library does not have it means
+  draft** (plan N13, M149): so a spreadsheet that drops the column, or an engineer who clears a cell,
+  never releases or demotes a part by accident, and a new row never arrives released. A stated state
+  (`released`, `reviewed`, `obsolete`, `draft`) is taken as written.
   Backup writes a complete package of the active version that can be kept or handed on as an update.
 - **Import…** is a menu: *Update package (.bomlib)…* (the existing flow) and *Spreadsheet (CSV)…*.
 - **CSV import** (`#/library/csv`) has a review step before anything is added: (1) choose or drop a file;

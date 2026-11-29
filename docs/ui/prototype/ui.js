@@ -197,6 +197,10 @@
       ${sel('partsState', 'Parts page (M22)', [['clean', 'Set up, one row focused (N10)'], ['draft', 'Unsaved draft on two rows (N10)'], ['new', 'New substation'], ['invalid', 'An invalid override'], ['missing', 'A part not in the library'], ['many', '24 rows']], S.partsState || 'clean')}
       ${sel('designBasis', 'Design basis (N8)', [['confirmed', 'Confirmed'], ['assumed', 'Five values assumed']], S.designBasis)}
       ${sel('previewState', 'Panel layout (M22)', [['clean', 'Placed, two warnings'], ['overflow', 'A panel overflows'], ['nowaist', 'KVM cannot sit at waist height'], ['error', 'Engine error'], ['unsaved', 'Unsaved changes on Parts']], S.previewState || 'clean')}
+      ${sel('pickerState', 'Part picker and where used (N19, proposed)', [['', 'Choose a state…'], ['figures', 'Library: figures and sources'], ['used', 'Library: where used'], ['used-brought', 'Library: where used, brought by a part'], ['used-none', 'Library: where used, nothing'], ['row', 'Part picker on a Parts row'], ['others', 'Picker: parts not offered, with reasons'], ['code', 'Picker: found by ordering code'], ['nomatch', 'Picker: no match'], ['dialog', 'Picker in Add a hand-written panel']], '')}
+      ${sel('n2State', 'Library list: search, filters, sort (N2, proposed)', [['', 'Choose a state…'], ['plain', 'The list, in the library’s order'], ['search', 'Search: every word (moxa 24-port)'], ['code', 'Search: an ordering code'], ['spec', 'Filters open: 24+ ports, MM, 125 V DC, −40 °C'], ['sorted', 'Sorted by ports, L2 only'], ['nomatch', 'No part matches'], ['narrow', 'A 960 px window: the list, a row opens the detail']], '')}
+      ${sel('keysState', 'Keys and words (D7, N16, proposed)', [['', 'Choose a state…'], ['keys', 'Keys, opened on Library'], ['board', 'Keys, opened on Panels'], ['words', 'Words']], '')}
+      ${sel('n12State', 'Device editor fields (N12, proposed)', [['', 'Choose a state…'], ['electrical', 'Electrical: input range, inrush duration'], ['identity', 'Identity: tag pattern, note'], ['cable', 'Ports and mounting: a cable’s media and length'], ['errors', 'The four validation messages']], '')}
       ${sel('density', 'Table density', [['default', 'Default (28 px rows)'], ['comfort', 'Comfortable (36 px rows)']], S.density)}
     </div>`;
   }
@@ -271,6 +275,11 @@
     if (k === 'firstRun' || k === 'launch') go('#/home');
     if (k === 'partsState') { S.pp = null; App.clearEdits(); go('#/parts'); }
     if (k === 'previewState') { S.dp = null; go('#/device-preview'); }
+    if (k === 'n2State') { S.n2State = ''; if (el.value) App.protoN2(el.value); }
+    if (k === 'keysState') { S.keysState = ''; if (el.value) App.protoKeys(el.value); }
+    if (k === 'n12State') { S.n12State = ''; if (el.value) App.protoN12(el.value); }
+    if (k === 'pickerState') S.libN2 = false;
+    if (k === 'pickerState') { S.pickerState = ''; if (el.value) App.protoPicker(el.value); }
     if (k === 'designBasis') { S.dbConfirmed = new Set(); go('#/settings/basis'); }
     render(); const p = $('#proto-panel'); if (!p) ACTIONS.proto();
   };

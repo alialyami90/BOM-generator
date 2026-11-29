@@ -11,6 +11,10 @@ differs, `screens.md` "Departures in the built app" says so, and the prototype i
 to match. M22 adds the **Parts** page (replacing Network) and **Panel layout** (was Device preview) from the part picking
 design (`docs/superpowers/specs/2026-10-31-part-picking-design.md`) to the specs and the prototype;
 the app builds them in M23 and M24.
+M154 (2026-11-29) brought the written pages in line with what was built after M140 (G9 to G11, M133 to M150): the buttons of a blocked
+build and Build's two groups of switches, the engine stop and a label that carries its subject (`states.md` 5.5, 7.1, 7.2), one name for a row, the shell (theme, rail,
+window title, no help button), a part added in the app starting as a draft, and the new departures. What is still **proposed, not approved** stays marked so: N8, N9, N10 (M125 to M127), N19 (M135)
+and N2, N12 and the keys and words dialog (M140). The prototype is not changed.
 
 ## Read in this order
 
@@ -23,6 +27,7 @@ the app builds them in M23 and M24.
 | `editing.md` | v0.2 editing model: save bar, validation, create and delete rules, every editable field, library editing, loose material, back-end needs |
 | `states.md` | The six words for a check, readiness and what each screen shows for them, the words other items use, the screen renames (Panel layout, Workbook preview) |
 | `screens.md` | Screen map, flows, per-screen layout and states, what the app needs from the engine |
+| `polish-v07.md` | The fix list for plan items N11, N17 and L1: internal names off the screens, the Checks table in `states.md`'s words, layout and wording, the polish list. Each row has the screen, file and line, what is shown, what it should be, the owner and a size. Earlier pass: `polish-v02.md` |
 | `prototype/` | Clickable prototype (vanilla HTML/CSS/JS) |
 | `fonts/` | Hanken Grotesk and JetBrains Mono (variable, SIL OFL 1.1, licences included) |
 | `../decisions/0011-ui-design-language.md` | The ADR |
@@ -43,6 +48,19 @@ focused" and "Unsaved draft on two rows" (try Move up, Remove and Add a device w
 row's summary); **Project ▸ Substations ▸ New substation…** is the two-step dialog, and **Prototype states ▸ Design
 basis** shows the Assumed marks on Settings › Design basis and the Checks row; **Panels** and **Panel layout** share
 the rack, the selection bar, the Keys button and the key map (select a unit with Space, then P, U, O, Delete, Alt+arrows, `?`).
+Plan N19 (**proposed, not approved**) is in it too: **Prototype states ▸ Part picker and where used** opens the Library detail
+pane with the figures the engine uses and their sources, and its Where used section (a part used in several projects, one brought by
+another part, one used nowhere); the one part picker on a Parts row (try the keys: ↓ on the field, type, ↑ ↓, Enter, Esc, Tab to the
+chips, ← →), the parts a row does not offer with their reasons, a search by ordering code, a search that finds nothing, and the picker
+inside *Add a hand-written panel*. Panel layout shows the two marks of the M132 ruling: select the KVM (a check before the name, a dashed
+rule for waist height).
+M140 (**proposed, not approved**) is in it too, in three more entries of the Prototype states panel. **Library list (N2)**: the Devices list on every part of psa-devices 1.28.0 (`data-libn2.js`, generated from
+`data/library/psa-devices.yaml` and the device database; the real strings and counts), with the search by every word (try "moxa 24-port", or an ordering code), the Filters popover (the state "Filters open" is the
+specification "24 or more ports, multi-mode, 125 V DC, −40 °C", which two parts meet), the sortable headings (click Ports twice), the active filters, the empty state, and, in "A 960 px window", the detail pane as its own view
+(the prototype keeps its 1280 px floor, so that state narrows the list to the 680 px a 960 px window leaves). **Keys and words (D7, N16)**: the dialog behind the "?" button and
+the `?` key, opened on the Library's block, on the board's, and on Words. **Device editor fields (N12)**: Electrical, Identity and Ports and mounting of real parts that hold the seven fields, and the four validation messages; a label that ends
+"· proposed" is the prototype's mark. Specs: `screens.md` "Library list", "Keys and words" and the questions M140-1 to 10; `components.md` "Library filters", "Sortable column heading", "Part search" and "Keys and words dialog"; `editing.md` "the
+seven fields of plan N12".
 `prototype/engine-stub.js` stands in for the layout engine so the board can be tried; it is
 not UI code: it applies the sizes in the layout design (32 U usable, one blank plate between neighbours, A in odd panels, B in even) just well enough to demonstrate, and the layout engine is authoritative.
 
@@ -59,11 +77,14 @@ node docs/ui/tools/build-tokens.mjs --check  # fail if out of date
 
 Ctrl+S, Ctrl+O and F6 (Ctrl+Z works on the Panels board only), the unsaved-changes dialog, overwrite confirmation, the empty
 recent-projects state, Home/End in tab lists, the "Open a project first" nav
-tooltip, sortable table headers, Undo after removing a device row, keyboard
+tooltip, sortable table headers (except the Library list of plan N2, proposed), Undo after removing a device row, keyboard
 reorder.
 
 In the prototype: deep links (`#/panels/<id>/<tab>`, `#/project/<tab>`) and the
-device picker keys (↑ ↓ Enter Esc). They are in `components.md` and `screens.md` and belong to M10.
+part picker keys (↑ ↓ Enter Esc).
+
+Part picker (N19) states not in the prototype: reading, nothing in the category, no library installed and could not read; the
+picker on the SFP, accessory, Loose material, Spares and Library call sites (one component, so one prototype use stands for them). They are in `components.md` and `screens.md` and belong to M10.
 
 ## Depends on other work
 

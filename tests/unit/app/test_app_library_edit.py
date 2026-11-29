@@ -7,6 +7,7 @@ the bridge replies.
 
 import json
 import shutil
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
@@ -16,10 +17,13 @@ from bomgen.app import api
 from bomgen.app.library_edit import Pending, PendingEdits, describe, merge
 from bomgen.io.loader import load_library
 from bomgen.io.yaml_source import read_yaml
+from bomgen.library_store import device_db
 from bomgen.library_store.package import pack
 from bomgen.library_store.store import LibraryStore
 
 EXAMPLES = Path(__file__).parents[3] / "examples"
+# the shipped library's version, written once (plan N5)
+SHIPPED_VERSION = (EXAMPLES.parent / "data" / "library" / "VERSION").read_text("utf-8").strip()
 NAME = "psa-devices"
 PART = "SEL-3555-RTAC"
 
@@ -171,7 +175,7 @@ def test_check_field_reports_the_models_message(app: api.Api) -> None:
     assert ok(app.check_library_field(PART, "unit_power_w", 30)) is None
     message = ok(app.check_library_field(PART, "voltage_v", -5))
     assert message
-    assert "greater than 0" in message
+    assert "Enter a number above 0." in message
 
 
 def test_an_edit_that_breaks_the_library_is_refused_and_not_kept(app: api.Api) -> None:
@@ -343,6 +347,60 @@ def test_a_new_device_with_a_part_id_in_use_is_refused(app: api.Api) -> None:
     error = refused(app.add_library_device(PART, "rtac", "SEL", "x", None))
     assert error["kind"] == "invalid_edit"
     assert ok(app.library_pending())["count"] == 0
+
+
+# Plan N13 (D11 (a)): a part the engineer adds starts as a draft, so Review lists it
+
+
+def test_n13_a_part_added_in_the_library_starts_as_draft(app: api.Api) -> None:
+    ok(app.add_library_device("SITE-CABLE", "component", "Local", "Cable", None))
+
+    assert ok(app.library_device("SITE-CABLE"))["device"]["state"] == "draft"
+    assert [r["part_id"] for r in ok(app.library_health())["review"]] == ["SITE-CABLE"]
+
+
+def test_n13_a_copy_starts_as_a_draft_with_no_successor_or_last_change(app: api.Api) -> None:
+    ok(
+        app.add_library_edits(
+            [
+                {"op": "set", "path": ["devices", PART, "state"], "value": "obsolete"},
+                {"op": "set", "path": ["devices", PART, "successor"], "value": "SEL-2488"},
+                {"op": "set", "path": ["devices", PART, "note"], "value": "replaced, ECN 12"},
+            ]
+        )
+    )
+
+    ok(app.add_library_device("SEL-3555-RTAC-B", "rtac", "SEL", "SEL-3555 B", PART))
+
+    device = ok(app.library_device("SEL-3555-RTAC-B"))["device"]
+    assert device["state"] == "draft"
+    assert device["successor"] is None
+    assert device["note"] is None
+    assert device["unit_power_w"] == ok(app.library_device(PART))["device"]["unit_power_w"]
+
+
+def test_n13_an_added_alternative_starts_as_a_draft(app: api.Api) -> None:
+    ok(app.add_library_device("RST-NEW", "network_switch", "X", "Y", "RST2228-L2", "RST2228-L2"))
+
+    assert ok(app.library_device("RST-NEW"))["device"]["state"] == "draft"
+
+
+def test_n13_a_new_part_is_saved_as_a_draft(app: api.Api) -> None:
+    ok(app.add_library_device("SITE-CABLE", "component", "Local", "Cable", None))
+
+    ok(app.apply_library_edits("site cable"))
+
+    reply = ok(app.library_device("SITE-CABLE"))
+    assert reply["saved"]["state"] == "draft"
+    assert ok(app.library_pending())["count"] == 0
+
+
+def test_n13_an_edit_keeps_the_state_of_a_part_in_the_library(app: api.Api) -> None:
+    ok(app.add_library_edits([state(PART, "reviewed")]))
+
+    ok(app.add_library_edits([{"op": "set", "path": ["devices", PART, "make"], "value": "Acme"}]))
+
+    assert ok(app.library_device(PART))["device"]["state"] == "reviewed"
 
 
 def test_a_deleted_device_is_listed_as_removed(app: api.Api) -> None:
@@ -551,7 +609,7 @@ def test_a_type_error_in_a_list_is_given_in_words(app: api.Api) -> None:
 
 def test_an_engine_message_already_in_words_is_kept(app: api.Api) -> None:
     message = ok(app.check_library_field(PART, "children", [{"part_id": "NOPE", "qty": 1}]))
-    assert message == "unknown part_id 'NOPE' (not in library.yaml)"
+    assert message == '"NOPE" is not in this library. Pick another part.'
 
 
 # ADR 0037 in the device editor (M67c)
@@ -636,7 +694,9 @@ def project_on_installed_library(tmp_path: Path) -> tuple[str, int]:
     folder = tmp_path / "workspace" / "jfgp2"
     shutil.copytree(EXAMPLES, folder)
     text = (folder / "project.yaml").read_text(encoding="utf-8")
-    text = text.replace("  file: library.yaml\n", "").replace("version: 1.25.0", "version: 1.0.0")
+    text = text.replace("  file: library.yaml\n", "").replace(
+        f"version: {SHIPPED_VERSION}", "version: 1.0.0"
+    )
     (folder / "project.yaml").write_text(text, encoding="utf-8")
     equipment = read_yaml(folder / "substations" / "gis01" / "substation.yaml").data["equipment"]
     index = next(i for i, e in enumerate(equipment) if e.get("part_id") == PART)
@@ -699,3 +759,46 @@ def test_a_project_on_its_own_library_file_cannot_propose(app: api.Api, tmp_path
     error = refused(app.propose_library_edit(project, "gis01", 0, "unit_power_w", "measured", "x"))
 
     assert error["kind"] == "invalid_edit"
+
+
+# -- the device records are read once (gap-closure N4, audit 3.3) ---------------------------
+
+
+@pytest.fixture
+def n4_app_parses(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """An empty records cache, and one entry per parse of a device database."""
+    monkeypatch.setattr(device_db, "_RECORDS", OrderedDict())
+    parses: list[int] = []
+    real = device_db.parse_device_records
+
+    def counted(*args: Any, **kwargs: Any) -> Any:
+        parses.append(1)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(device_db, "parse_device_records", counted)
+    return parses
+
+
+def test_n4_the_records_are_read_once_for_two_library_calls(
+    app_db: api.Api, n4_app_parses: list[int]
+) -> None:
+    ok(app_db.library_overview())
+    ok(app_db.library_device(PART))
+    ok(app_db.library_alternatives(PART))
+    ok(app_db.library_catalogues())
+    ok(app_db.library_health())
+
+    assert len(n4_app_parses) == 1
+
+
+def test_n4_an_edit_that_writes_a_local_version_is_seen_at_once(
+    app_db: api.Api, n4_app_parses: list[int]
+) -> None:
+    assert ok(app_db.library_overview())["records"][PART]["datasheet"]["weight_kg"] == 9.07
+    ok(app_db.set_library_record_fields(PART, {"datasheet.weight_kg": 10.5}))
+
+    ok(app_db.apply_library_edits("datasheet"))
+
+    overview = ok(app_db.library_overview())
+    assert overview["library"]["version"] == "1.0.0+local.1"
+    assert overview["records"][PART]["datasheet"]["weight_kg"] == 10.5

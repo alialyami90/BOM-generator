@@ -456,7 +456,7 @@ def test_removing_a_device_another_part_uses_fails_the_library_check(
 
     check = _by_id(preview)["library"]
     assert check.status is CheckStatus.FAILED
-    assert f"unknown part_id '{used}'" in check.detail
+    assert f'"{used}" is not in this library' in check.detail
     assert not preview.can_import
 
 
@@ -1059,3 +1059,91 @@ def test_function_tags_survive_the_round_trip(
 
     assert preview.problems == []
     assert preview.library == edited
+
+
+# Plan N13 (D11 (a)): a new row starts as a draft; a part already in the library keeps its state
+
+
+def _m149_new_row(folder: Path, **cells: str) -> None:
+    new = {c: "" for c in TABLES["devices.csv"]}
+    new.update(part_id="NEW-1", category="component", description_template="New", **cells)
+    _edit(folder, "devices.csv", lambda rows: [*rows, new])
+
+
+def _m149_reviewed_switch(store: LibraryStore, base: Library) -> None:
+    data = base.model_dump(mode="json")
+    next(d for d in data["devices"] if d["part_id"] == SWITCH)["state"] = "reviewed"
+    save_local_version(store, "psa", Library.model_validate(data))
+
+
+def test_n13_a_new_csv_row_with_no_state_is_a_draft(store: LibraryStore, folder: Path) -> None:
+    _m149_new_row(folder)
+
+    preview = _preview(store, folder)
+
+    assert preview.can_import
+    assert preview.library is not None
+    assert _device(preview.library, "NEW-1").state == "draft"
+    insert = next(e for e in preview.edits if isinstance(e, Insert))
+    assert isinstance(insert.value, dict)
+    assert insert.value["state"] == "draft"
+
+
+def test_n13_a_new_csv_row_that_states_its_state_keeps_it(
+    store: LibraryStore, folder: Path
+) -> None:
+    _m149_new_row(folder, state="released")
+
+    preview = _preview(store, folder)
+
+    assert preview.library is not None
+    assert _device(preview.library, "NEW-1").state == "released"
+
+
+def test_n13_a_csv_row_for_an_existing_part_keeps_its_state(
+    store: LibraryStore, folder: Path, base: Library
+) -> None:
+    _m149_reviewed_switch(store, base)
+    _edit(folder, "devices.csv", lambda rows: _set(rows, SWITCH, state="", make="Acme"))
+
+    preview = _preview(store, folder)
+
+    assert preview.library is not None
+    assert _device(preview.library, SWITCH).state == "reviewed"
+    assert preview.diff is not None
+    assert "make" in preview.diff.changed[SWITCH]
+    assert "state" not in preview.diff.changed[SWITCH]
+
+
+def test_n13_a_csv_row_that_states_a_new_state_for_an_existing_part_sets_it(
+    store: LibraryStore, folder: Path, base: Library
+) -> None:
+    _m149_reviewed_switch(store, base)
+    _edit(folder, "devices.csv", lambda rows: _set(rows, SWITCH, state="released"))
+
+    preview = _preview(store, folder)
+
+    assert preview.library is not None
+    assert _device(preview.library, SWITCH).state == "released"
+
+
+def test_n13_a_file_without_the_state_column_adds_drafts_and_keeps_the_rest(
+    store: LibraryStore, folder: Path, base: Library
+) -> None:
+    _m149_reviewed_switch(store, base)
+    _m149_new_row(folder)
+    columns = [c for c in TABLES["devices.csv"] if c != "state"]
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(
+        buffer, fieldnames=columns, lineterminator="\r\n", extrasaction="ignore"
+    )
+    writer.writeheader()
+    writer.writerows(_read(folder, "devices.csv"))
+    (folder / "devices.csv").write_bytes(buffer.getvalue().encode("utf-8-sig"))
+
+    preview = _preview(store, folder)
+
+    assert preview.library is not None
+    assert _device(preview.library, "NEW-1").state == "draft"
+    assert _device(preview.library, SWITCH).state == "reviewed"
+    assert _device(preview.library, RTAC).state == "released"

@@ -175,7 +175,7 @@ def test_a_hand_written_panel_naming_a_removed_override_is_an_unknown_part(
     base = first_row_part(EXAMPLES)
     with pytest.raises(InputError) as caught:
         load_project(panel_naming(tmp_path, f"{base}+gone", generated=False))
-    assert [(i.location, f"'{base}+gone'" in i.message) for i in caught.value.issues] == [
+    assert [(i.location, f'"{base}+gone"' in i.message) for i in caught.value.issues] == [
         ("devices[0].part_id", True)
     ]
 
@@ -190,7 +190,10 @@ def test_a_cable_manager_is_only_for_network_devices(tmp_path: Path) -> None:
     with pytest.raises(InputError) as caught:
         load_project(project_file)
     assert [(i.location, i.message) for i in caught.value.issues] == [
-        (f"equipment[{rtac}].cable_manager", "only network devices have a cable manager")
+        (
+            f"equipment[{rtac}].cable_manager",
+            "Only network devices have a cable manager. Leave it unset for this part.",
+        )
     ]
 
 
@@ -205,5 +208,8 @@ def test_a_hand_written_row_with_a_cable_manager_must_be_a_network_device(
     with pytest.raises(InputError) as caught:
         load_project(project_file)
     assert [(i.location, i.message) for i in caught.value.issues] == [
-        ("devices[0].cable_manager", "only network devices have a cable manager")
+        (
+            "devices[0].cable_manager",
+            "Only network devices have a cable manager. Leave it unset for this part.",
+        )
     ]

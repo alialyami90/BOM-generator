@@ -5,7 +5,9 @@ with where they came from, the port plans and what the engine made of them, and 
 """
 
 import json
+import re
 import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -163,7 +165,7 @@ def test_an_engine_error_still_gives_the_panel_and_says_why(app: api.Api, genera
 
     page = ok(app.panel_page(str(generated), "gis01", "psa2"))
     assert page["panel"]["id"] == "psa2"
-    assert "aux_socket_a is 16 A" in page["engine_error"]
+    assert "aux_socket_a is 16 A" in page["detail"]
     assert all(p["lines"] == [] for p in page["ports"])
 
 
@@ -210,7 +212,9 @@ def test_an_unknown_part_names_the_installed_library_not_its_file(
 
     problems = ok(app.panel_page(str(project), "gis01", "psa1"))["problems"]
     [message] = [p["message"] for p in problems if "NOPE" in p["message"]]
-    assert message == f"unknown part_id 'NOPE' (not in {library['name']} {library['version']})"
+    assert message == (
+        f'"NOPE" is not in {library["name"]} {library["version"]}. Pick another part.'
+    )
 
 
 def test_a_generated_panel_page_gives_the_shared_numbering_patterns(
@@ -444,3 +448,496 @@ def test_r3_each_ports_entry_names_its_rows_bom_tag(app: api.Api, generated: Pat
         "PSA1-L1-ESW-A11 to A13",
         "PSA1-L1-ESW-B11",
     ]
+
+
+# -- M131: the panel editor in the engineer's words (docs/ui/polish-v07.md) --
+
+UI = Path(__file__).parents[3] / "src" / "bomgen" / "app" / "ui"
+
+
+def _editor_run(pages: dict[str, Any], steps: str, tmp_path: Path) -> Any:
+    """Draws the panel editor in node on ``pages`` (``panel_page`` replies by panel id), with
+    ui.js's own components. ``steps`` is the body of an async function: ``await view(id, tab)``
+    draws a tab once the panel has loaded, ``said`` holds the toasts and dialogs, ``forms`` the
+    two draft forms (generated, hand-written), ``replies[name]`` what another bridge call
+    answers, ``await tick()`` lets the replies land; it ends with ``out(value)``."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    ui = (UI / "ui.js").read_text(encoding="utf-8")
+    start = ui.index("  const esc = (v)")
+    parts = ui[start : ui.index("\n", start)]
+    parts += "\n" + ui[ui.index("  const badge = (kind") : ui.index("  /* Import reviews")]
+    script = tmp_path / "panel-editor.js"
+    script.write_text(
+        "const document = { addEventListener: () => {}, getElementById: () => null,\n"
+        "  querySelector: () => null, querySelectorAll: () => [] };\n"
+        'const icon = (n) => `<svg data-icon="${n}"></svg>`;\n'
+        f"{parts}\n"
+        "const said = [], forms = [], replies = {}, route = { a: 'panels', c: '' };\n"
+        "const S = { project: { file: 'p.yaml' }, sub: 'gis01', tab: {}, dirty: false };\n"
+        "const draftForm = (o) => { const D = { draft: {}, errors: {},\n"
+        "  err: (k) => D.errors[k] || '', mark: (k, h) => h,\n"
+        "  shown: (k) => (k in D.draft ? D.draft[k] : o.saved(k)),\n"
+        "  dirty: () => Object.keys(D.draft).length > 0, bar: () => '', reset: () => {},\n"
+        "  set: (k, v) => { D.draft[k] = v; }, apply: () => {} }; forms.push(D); return D; };\n"
+        "const ACTIONS = {};\n"
+        "const App = { esc, S, ACTIONS, badge, banner, tabs, field, input, select, pageHead,\n"
+        "  derived, draftForm, toast: (t) => said.push(['toast', t]),\n"
+        "  dialog: (d) => said.push(['dialog', d.title, d.body]), closeDialog: () => {},\n"
+        "  onDiskChange: () => {}, sub: { resets: [], reload: () => {} },\n"
+        "  network: { reload: () => {} }, devicePreview: { reload: () => {}, select: () => {} },\n"
+        "  route: () => route, render: () => {}, fixButtons: () => '', fix: () => {},\n"
+        "  go: () => {}, curSub: () => null };\n"
+        f"const pages = {json.dumps(pages)};\n"
+        "const Bridge = { call: (name, ...a) => Promise.resolve(name === 'panel_page'\n"
+        "  ? pages[a[2]] : replies[name]) };\n"
+        f"{(UI / 'screens-panel-editor.js').read_text(encoding='utf-8')}\n"
+        "const tick = () => new Promise((r) => setTimeout(r, 0));\n"
+        "const view = async (id, tab = '') => { route.c = tab; App.panelEditor(id);\n"
+        "  await tick(); return App.panelEditor(id); };\n"
+        "const out = (v) => console.log(JSON.stringify(v));\n"
+        f"(async () => {{\n{steps}\n}})();\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    return json.loads(run.stdout)
+
+
+@pytest.fixture
+def hand_pages(app: api.Api, project: Path) -> dict[str, Any]:
+    """The example's panels as the editor reads them: psa1 and ws hand-written, psa2 its mirror."""
+    return {i: ok(app.panel_page(str(project), "gis01", i)) for i in ("psa1", "psa2", "ws")}
+
+
+def test_m131_while_it_loads_the_page_reads_reading_the_panel_with_no_title(
+    hand_pages: dict[str, Any], tmp_path: Path
+) -> None:
+    """polish-v07 N11.42: before the page arrives the panel's name is not known, and its id is
+    no title."""
+    html = _editor_run(hand_pages, "out(App.panelEditor('psa1'));", tmp_path)
+
+    assert '<h1></h1><p class="lede">Reading the panel…</p>' in html
+    assert "psa1" not in html
+
+
+def test_m131_a_mirror_names_the_panel_it_mirrors(
+    hand_pages: dict[str, Any], tmp_path: Path
+) -> None:
+    """polish-v07 N11.42: the page gives the mirrored panel's name; its id is only the link."""
+    assert hand_pages["psa2"]["panel"]["mirror_name"] == "PSA Cabinet - 001"
+
+    html = _editor_run(hand_pages, "out(await view('psa2'));", tmp_path)
+
+    assert "<b>Mirror of PSA Cabinet - 001.</b>" in html
+    assert "Change them on PSA Cabinet - 001." in html
+    assert 'href="#/panels/psa1">Open PSA Cabinet - 001</a>' in html
+    assert "psa1" not in html.replace('href="#/panels/psa1"', "")
+
+
+def test_m131_unsaved_changes_on_another_panel_name_that_panel(
+    hand_pages: dict[str, Any], tmp_path: Path
+) -> None:
+    """polish-v07 N11.42: the open draft keeps its panel's name for the warning on another."""
+    steps = (
+        "await view('psa1', 'enclosure');\n"
+        "forms[1].draft['c.cabinet_name'] = 'PSA 1';\n"
+        "out(await view('ws', 'enclosure'));"
+    )
+    html = _editor_run(hand_pages, steps, tmp_path)
+
+    assert "<b>Unsaved changes on PSA Cabinet - 001.</b>" in html
+    assert 'href="#/panels/psa1">Open PSA Cabinet - 001</a>' in html
+
+
+def test_m131_the_reason_dialog_names_the_panel_and_the_field_by_its_label(
+    hand_pages: dict[str, Any], tmp_path: Path
+) -> None:
+    """polish-v07 N11.41: "PSA Cabinet - 001 · Main MCB rating", not the override's
+    subject; a strip's reason names "Terminal strip <code>"."""
+    page = hand_pages["psa1"]
+    page["override_reasons"] = {"main_mcb": "Client feeds it at 16 A", "terminals.XIP": "Spare"}
+    overrides = next(o for o in page["options"] if o["key"] == "terminal_overrides")
+    overrides |= {"own": True, "value": {"XIP": 2}}
+    steps = (
+        "const opened = (html, subject) => {\n"
+        '  const at = html.indexOf(`data-action="pe-reason" data-subject="${subject}"`);\n'
+        "  const tag = html.slice(at, html.indexOf('>', at));\n"
+        '  const dataset = Object.fromEntries([...tag.matchAll(/data-(\\w+)="([^"]*)"/g)]\n'
+        "    .map((m) => [m[1], m[2]]));\n"
+        "  ACTIONS['pe-reason']({ dataset }); return said[said.length - 1][2]; };\n"
+        "out([opened(await view('psa1', 'options'), 'main_mcb'),\n"
+        "  opened(await view('psa1', 'terminals'), 'terminals.XIP')]);"
+    )
+    main, strip = _editor_run({"psa1": page}, steps, tmp_path)
+
+    assert main.startswith('<div class="form"><p>PSA Cabinet - 001 · Main MCB rating</p>')
+    assert strip.startswith('<div class="form"><p>PSA Cabinet - 001 · Terminal strip XIP</p>')
+
+
+def test_m131_hand_written_devices_lead_with_make_and_model(
+    hand_pages: dict[str, Any], tmp_path: Path
+) -> None:
+    """polish-v07 N11.43 and L1.3: the label leads and the part id is the muted line under it;
+    the buttons and toasts say the label; the row delete is the muted row-delete button."""
+    replies = json.dumps({"set_panel_field": hand_pages["psa1"]})
+    steps = (
+        f"Object.assign(replies, {replies});\n"
+        "const html = await view('psa1', 'devices');\n"
+        "ACTIONS['ph-dev-remove']({ dataset: { i: '1' } });\n"
+        "ACTIONS['ph-dev-move']({ dataset: { i: '3', by: '-1' } });\n"
+        "document.getElementById = () => ({ value: 'SEL-2488' });\n"
+        "ACTIONS['ph-dev-add']();\n"
+        "await tick();\n"
+        "out([html, said.map((x) => x[1])]);"
+    )
+    html, toasts = _editor_run(hand_pages, steps, tmp_path)
+
+    assert (
+        '<td>Siemens RST-2228<span class="cell-sub"><span class="mono">RST2228-L2</span></span>'
+    ) in html
+    assert 'aria-label="Move Siemens RST-2228 up"' in html
+    assert 'for="ph-d.1.qty">Quantity of Siemens RST-2228</label>' in html
+    assert 'class="btn btn--ghost btn--icon btn--sm btn--del" data-action="ph-dev-remove"' in html
+    assert re.search(r'aria-label="Remove Siemens RST-2228" (disabled|>)', html)
+    assert '<option value="SEL-2488">SEL SEL-2488 · SEL-2488</option>' in html
+    assert sorted(toasts) == sorted(
+        ["Removed Siemens RST-2228", "Moved SEL SEL-2730M up", "Added SEL SEL-2488"]
+    )
+
+
+def test_m131_a_mirrors_devices_lead_with_make_and_model(
+    hand_pages: dict[str, Any], tmp_path: Path
+) -> None:
+    """polish-v07 N11.43: the read-only devices table of a mirror."""
+    html = _editor_run(hand_pages, "out(await view('psa2', 'devices'));", tmp_path)
+
+    assert '<td>Hubbell FEUR96LCSM<span class="cell-sub"><span class="mono">FOPP-96SM' in html
+
+
+def test_m131_generated_devices_and_port_plans_lead_with_make_and_model(
+    app: api.Api, generated: Path, tmp_path: Path
+) -> None:
+    """polish-v07 N11.43, N17.6 and L1.3: the Part column and a sized switch's heading give
+    make and model with the id under it or not at all, an engine line leads with its part's
+    make and model, the serial ports read "Default 0" and an allocation's delete is the muted
+    row-delete button."""
+    page = ok(app.panel_page(str(generated), "gis01", "psa1"))
+    l2 = next(p for p in page["ports"] if p["device"] == "l2")
+    assert l2["label"] == "Siemens RST-2228"
+    assert all(x["label"] and x["label"] != x["part_id"] for x in l2["lines"])
+    steps = "out([await view('psa1', 'devices'), await view('psa1', 'ports')]);"
+    devices, ports = _editor_run({"psa1": page}, steps, tmp_path)
+
+    assert (
+        '<td>Siemens RST-2228<span class="cell-sub"><span class="mono">RST2228-L2</span></span>'
+    ) in devices
+    at = ports.index("<h3>L2 switch")
+    head = ports[at : ports.index("</h3>", at)]
+    assert "Siemens RST-2228" in head
+    assert "RST2228-L2" not in head
+    line = l2["lines"][0]
+    assert f"{line['qty']} \N{MULTIPLICATION SIGN} {line['label']}</span>" in ports
+    assert 'placeholder="Default 0"' in ports
+    assert 'class="btn btn--ghost btn--icon btn--sm btn--del" data-action="pe-alloc-remove"' in (
+        ports
+    )
+
+
+def test_m131_a_mirrors_tabs_read_the_labels_of_the_editable_tabs(
+    hand_pages: dict[str, Any], tmp_path: Path
+) -> None:
+    """polish-v07 N11.44: a mirror's enclosure, options and document as labels and values, the
+    way the editable tabs name them: no keys, no JSON, no register key."""
+    steps = (
+        "out([await view('psa2', 'enclosure'), await view('psa2', 'options'),\n"
+        "  await view('psa2', 'document')]);"
+    )
+    enclosure, options, document = _editor_run(hand_pages, steps, tmp_path)
+
+    for label, value in (
+        ("Make", "Rawabi"),
+        ("Height", "2100 mm"),
+        ("Base frame height", "100 mm"),
+        ("Cable entry", "Top"),
+    ):
+        assert f"<dt>{label}</dt><dd>{value}</dd>" in enclosure
+    for label, value in (
+        ("Main MCB rating", "16 A"),
+        ("DC spare rating", "2 A, automatic"),
+        ("Ventilation", "Automatic (from the heat calculation)"),
+        ("Auxiliary socket", "10 A"),
+        ("DC spare branches per feed", "3"),
+        ("Grounding busbars", "AC SAFETY POWER-GROUND, INSTRUMENT-GROUND"),
+        ("Heater", "No"),
+        ("Miscellaneous rows", "None"),
+    ):
+        assert f"<dt>{label}</dt><dd>{value}</dd>" in options
+    assert "<dt>Register document</dt><dd>VD-EL0009-861GISPSA-001</dd>" in document
+    for text in (enclosure, options, document):
+        assert "_mm" not in text
+        assert "{" not in text
+        assert "gis01-bom" not in text
+        assert "main_mcb" not in text
+
+
+def test_m131_deleting_a_panel_names_it_and_its_in_use_list_has_no_location(
+    hand_pages: dict[str, Any], tmp_path: Path
+) -> None:
+    """polish-v07 N11.45: the dialog names the panel, not its file; the writer's sentences stand
+    without their list path; the register select reads the document's number."""
+    refusal = {
+        "written": False,
+        "issues": [
+            {"location": "loose_material.items[0].fed_from", "message": "Loose material uses it."}
+        ],
+    }
+    steps = (
+        f"replies.delete_panel = {json.dumps(refusal)};\n"
+        "const doc = await view('ws', 'document');\n"
+        "ACTIONS['pe-delete'](); ACTIONS['pe-delete-go'](); await tick();\n"
+        "out([doc, said.map((x) => x[2])]);"
+    )
+    doc, (asked, refused) = _editor_run(hand_pages, steps, tmp_path)
+
+    assert asked == "<p>This deletes WS Console and its sheet in the workbook. You can undo it.</p>"
+    assert "<li>Loose material uses it.</li>" in refused
+    assert "loose_material" not in refused
+    assert '<option value="gis01-bom" selected>VD-EL0009-861GISPSA-001</option>' in doc
+
+
+def test_m131_stand_ins_say_automatic_default_and_shared_in_words(
+    app: api.Api, hand_pages: dict[str, Any], generated: Path, tmp_path: Path
+) -> None:
+    """polish-v07 N17.6: a placeholder is a word and a value, never bare data or "Auto"."""
+    steps = "out([await view('psa1', 'devices'), await view('psa1', 'options')]);"
+    devices, options = _editor_run(hand_pages, steps, tmp_path)
+
+    assert 'placeholder="Automatic"' in devices  # HWIO
+    assert 'placeholder="Automatic: PSA1-L2-ESW-A01"' in devices  # the tag the engine gives
+    assert 'placeholder="Auto"' not in devices
+    assert 'placeholder="Default 1"' in options  # AC spare branches, and the kit's counts
+    assert 'placeholder="Default:' not in options
+    assert 'placeholder="Spec:' not in options
+
+    page = ok(app.panel_page(str(generated), "gis01", "psa1"))
+    steps = "S.optScope = 'own'; out(await view('psa1', 'options'));"
+    shared = _editor_run({"psa1": page}, steps, tmp_path)
+    assert 'placeholder="Shared 1"' in shared
+    assert 'placeholder="Shared:' not in shared
+
+
+# -- M142: the panel editor's follow-ups to M133 (docs/ui/polish-v07.md) --
+
+
+def test_n11_41_the_page_carries_each_override_items_label_and_panel_name(
+    hand_pages: dict[str, Any],
+) -> None:
+    """polish-v07 N11.41: the words Checks and Build print for an override of this panel."""
+    assert hand_pages["psa1"]["overrides"]["main_mcb"] == {
+        "label": "Main MCB rating",
+        "panel_name": "PSA Cabinet - 001",
+    }
+
+
+def test_n11_41_the_reason_dialog_names_its_item_from_the_engines_label(
+    hand_pages: dict[str, Any], tmp_path: Path
+) -> None:
+    """polish-v07 N11.41: the dialog's line is the item's ``panel_name · label``, not the
+    button's; with no item yet (a strip with no override) the button's label stays."""
+    page = hand_pages["psa1"]
+    page["override_reasons"] = {"main_mcb": "Client feeds it at 16 A", "terminals.XIP": "Spare"}
+    page["overrides"]["main_mcb"] = {"label": "Main MCB (engine)", "panel_name": "PSA one"}
+    overrides = next(o for o in page["options"] if o["key"] == "terminal_overrides")
+    overrides |= {"own": True, "value": {"XIP": 2}}
+    steps = (
+        "const opened = (html, subject) => {\n"
+        '  const at = html.indexOf(`data-action="pe-reason" data-subject="${subject}"`);\n'
+        "  const tag = html.slice(at, html.indexOf('>', at));\n"
+        '  const dataset = Object.fromEntries([...tag.matchAll(/data-(\\w+)="([^"]*)"/g)]\n'
+        "    .map((m) => [m[1], m[2]]));\n"
+        "  ACTIONS['pe-reason']({ dataset }); return said[said.length - 1][2]; };\n"
+        "out([opened(await view('psa1', 'options'), 'main_mcb'),\n"
+        "  opened(await view('psa1', 'terminals'), 'terminals.XIP')]);"
+    )
+    main, strip = _editor_run({"psa1": page}, steps, tmp_path)
+
+    assert main.startswith('<div class="form"><p>PSA one · Main MCB (engine)</p>')
+    assert strip.startswith('<div class="form"><p>PSA Cabinet - 001 · Terminal strip XIP</p>')
+
+
+def test_l1_12_the_hand_written_banner_links_to_the_board(
+    hand_pages: dict[str, Any], tmp_path: Path
+) -> None:
+    """polish-v07 L1.12: "Hand-written panels" is a link to the board, where it is explained
+    once; the panel editor does not explain it again."""
+    html = _editor_run(hand_pages, "out(await view('ws'));", tmp_path)
+
+    assert (
+        '<b><a href="#/panels">Hand-written panels</a>.</b> Everything on this panel is yours to '
+        "set here."
+    ) in html
+    assert "The layout does not touch it" not in html
+
+
+# -- M147: a generated panel's devices take the name every other screen uses --
+
+
+def _m147_preview_names(app: api.Api, project: Path, panel_id: str) -> dict[Any, str]:
+    """Panel layout's name of each unit of ``panel_id``, by device, number and side."""
+    preview = ok(app.device_preview(str(project), "gis01"))
+    panel = next(p for p in preview["panels"] if p["panel_id"] == panel_id)
+    return {(u["device"], u["n"], u["side"]): u["name"] for u in panel["units"]}
+
+
+def test_m147_a_generated_panels_devices_are_named_as_parts_and_panel_layout_name_them(
+    app: api.Api, generated: Path
+) -> None:
+    """docs/ui/components.md "Names of rows": a unit by its row's label as Parts shows it, and
+    "(2 of 3)" after it when its row has several on a side; not the editor's own role names."""
+    page = ok(app.panel_page(str(generated), "gis01", "psa1"))
+    named = {(d["device"], d["n"], d["side"]): d["name"] for d in page["devices"]}
+
+    assert named[("l1", 2, "A")] == "L1 switch (2 of 3)"
+    assert named[("gps", 1, None)] == "Time server clock"
+    assert named[("gw", 1, "A")] == "Gateway"
+    preview = _m147_preview_names(app, generated, "psa1")
+    assert {(k, n, s.lower() if s else None): v for (k, n, s), v in named.items()} == preview
+
+
+def test_m147_rows_that_share_a_label_are_numbered_in_the_panel_editor(
+    app: api.Api, project: Path
+) -> None:
+    """Number all of them, or none: the I/O rack row on the time server clock's part makes two
+    "Time server clock" rows, "Time server clock 1" and "Time server clock 2", as on Parts."""
+    old, new = "{ id: hwio, part_id: SEL-2240,", "{ id: hwio, part_id: SEL-2488,"
+    page = ok(app.panel_page(str(_layout_with(app, project, old, new)), "gis01", "psa1"))
+    devices = {d["device"]: d["name"] for d in page["devices"]}
+    ports = {r["device"]: r["name"] for r in page["ports"]}
+
+    assert devices["gps"] == ports["gps"] == "Time server clock 1"
+    assert devices["hwio"] == ports["hwio"] == "Time server clock 2"
+
+
+def test_m147_a_port_plan_section_is_named_by_its_row(app: api.Api, generated: Path) -> None:
+    """A port plan section is one generated row, told apart by its BOM tag: it takes its row's
+    name, with no unit number ("L1 switch" over "PSA1-L1-ESW-A11 to A13")."""
+    ports = ports_of(app, generated, "psa1")
+
+    assert ports["l1"]["name"] == "L1 switch"
+    assert ports["gw"]["name"] == "Gateway"
+    assert ports["fopp"]["name"] == "Fibre patch panel"
+
+
+def test_m147_the_devices_tab_and_port_headings_print_the_name_and_still_say_the_part(
+    app: api.Api, generated: Path, tmp_path: Path
+) -> None:
+    """The name leads; under it (Devices) or after the tag (Port plans) the make, model and
+    purpose the cell said before, so no row loses which part it is."""
+    page = ok(app.panel_page(str(generated), "gis01", "psa1"))
+    steps = "out([await view('psa1', 'devices'), await view('psa1', 'ports')]);"
+    devices, ports = _editor_run({"psa1": page}, steps, tmp_path)
+
+    sub = '<span class="cell-sub">'
+    assert f"<td>L1 switch (2 of 3){sub}Siemens RST-2228</span></td>" in devices
+    assert f"<td>Gateway{sub}SEL SEL-3555 for Dhahran PCC connection</span></td>" in devices
+    assert f"<td>Time server clock{sub}SEL SEL-2488</span></td>" in devices
+    assert f"<td>Fibre patch panel{sub}Hubbell FEUR96LCSM L2-L3 Interface</span></td>" in devices
+    assert (
+        '<h3>Gateway <span class="mono pe-head-sub">PSA1-L2-GW-A01</span> '
+        '<span class="muted pe-head-sub">SEL SEL-3555 for Dhahran PCC connection</span></h3>'
+    ) in ports
+    assert (
+        '<h3>L1 switch <span class="mono pe-head-sub">PSA1-L1-ESW-A11 to A13</span> '
+        '<span class="muted pe-head-sub">Siemens RST-2228</span></h3>'
+    ) in ports
+    js = (UI / "screens-panel-editor.js").read_text(encoding="utf-8")
+    assert "devName" not in js
+    assert "const ROLES" not in js
+
+
+# -- M160: the panel editor's follow-ups (Q166 (2), Q167 (3)) --
+
+_M160_STOPPED = (
+    "The automatic values for this substation stopped inside the app. Nothing was changed."
+)
+
+
+def _m160_stopped_page(app: api.Api, generated: Path) -> Any:
+    """psa2 with an aux socket the engine refuses: the page loads and the engine stops."""
+    ok(app.set_panel_option(str(generated), "gis01", "aux_socket_a", 16, 2))
+    return ok(app.panel_page(str(generated), "gis01", "psa2"))
+
+
+def test_an_engine_stop_in_the_panel_editor_gives_the_sentence_and_the_engines_text(
+    app: api.Api, generated: Path
+) -> None:
+    """docs/ui/states.md 7.1: the reply carries ``reason``, the sentence in words from
+    ``output.stopped``, and ``detail``, the engine's own text, as Spares and Checks do."""
+    page = _m160_stopped_page(app, generated)
+
+    assert page["panel"]["id"] == "psa2"
+    assert page["reason"] == _M160_STOPPED
+    assert "aux_socket_a is 16 A" in page["detail"]
+    assert "engine_error" not in page
+
+
+def test_a_panel_the_engine_runs_on_has_no_stop(app: api.Api, generated: Path) -> None:
+    page = ok(app.panel_page(str(generated), "gis01", "psa1"))
+
+    assert (page["reason"], page["detail"]) == (None, None)
+
+
+def test_an_engine_stop_in_the_panel_editor_says_so_in_words_and_keeps_the_engines_text(
+    app: api.Api, generated: Path, tmp_path: Path
+) -> None:
+    """The banner reads as on every other page: the sentence in words, the engine's own text
+    under it as a muted line, Open checks and Copy details, which copies both lines; the panel
+    under it still shows and can still be edited."""
+    page = _m160_stopped_page(app, generated)
+    steps = (
+        "Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {\n"
+        "  clipboard: { writeText: (t) => { said.push(['copy', t]); return Promise.resolve(); } }\n"
+        "} });\n"
+        "const html = await view('psa2', 'enclosure');\n"
+        "ACTIONS['pe-copy'](); await tick();\n"
+        "out([html, said]);"
+    )
+    html, said = _editor_run({"psa2": page}, steps, tmp_path)
+
+    detail = page["detail"]
+    assert f'<b>{_M160_STOPPED}</b><div class="small muted">{detail}</div>' in html
+    assert "The engine stopped" not in html
+    assert (
+        '<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>'
+        '<button class="btn btn--ghost btn--sm" data-action="pe-copy">Copy details</button>'
+    ) in html
+    assert 'class="banner banner--warn" role="status"' in html  # not a page that failed
+    assert "Cabinet name" in html
+    assert ["copy", f"{_M160_STOPPED}\n{detail}"] in said
+    assert ["toast", "Copied"] in said
+
+
+def test_a_panel_the_engine_runs_on_shows_no_stop_banner(
+    app: api.Api, generated: Path, tmp_path: Path
+) -> None:
+    page = ok(app.panel_page(str(generated), "gis01", "psa1"))
+    html = _editor_run({"psa1": page}, "out(await view('psa1', 'enclosure'));", tmp_path)
+
+    assert "stopped inside the app" not in html
+    assert "pe-copy" not in html
+
+
+def test_q166_show_on_panel_layout_names_its_unit(
+    app: api.Api, generated: Path, tmp_path: Path
+) -> None:
+    """Each row's button says which unit it shows, the visible words first, for a screen
+    reader that reads the button alone."""
+    page = ok(app.panel_page(str(generated), "gis01", "psa1"))
+    html = _editor_run({"psa1": page}, "out(await view('psa1', 'devices'));", tmp_path)
+
+    labels = re.findall(r'aria-label="([^"]*)" data-action="pe-show"', html)
+    assert "Show on Panel layout, L1 switch (2 of 3)" in labels
+    assert "Show on Panel layout, Gateway" in labels
+    assert len(labels) == len(page["devices"]) == len(set(labels))
+    assert "Show on Panel layout</button>" in html

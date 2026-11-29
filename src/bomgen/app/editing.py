@@ -15,7 +15,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from bomgen.app.network import layout_page
-from bomgen.app.substations import layout_message, resolve
+from bomgen.app.substations import described, places, resolve
 from bomgen.engine.errors import EngineError
 from bomgen.engine.layout import layout_preview
 from bomgen.io.edit import EditError, EditResult
@@ -80,13 +80,17 @@ def layout_check(
         after = layout_preview(loaded, candidate)
     except (ValidationError, EngineError):
         return {"issues": [], "panels": []}
+    at = places(project_file, found.file, loaded, loaded.library)
     issues = [
-        {
-            "file": found.file,
-            "location": f"layout: {issue.subject}",
-            "message": layout_message(issue),
-            "line": None,
-        }
+        described(  # polish-v07 N11.13
+            {
+                "file": found.file,
+                "location": f"layout: {issue.subject}",
+                "message": issue.message,
+                "line": None,
+            },
+            at,
+        )
         for issue in after.report.issues
         if issue.is_error and (issue.subject, issue.message) not in before
     ]

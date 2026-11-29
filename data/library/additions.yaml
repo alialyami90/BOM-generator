@@ -7,7 +7,9 @@
 # No datasheet states a purdue_level: the switches' levels are a design call (plan M28), L2
 # for those with 10G uplinks and L1 for the 1G bay switches. Ports as delivered, management
 # ports included.
-# The delivery's fiber_patch_panel parts take the library's patch_panel category.
+# The delivery's fiber_patch_panel parts take the library's patch_panel category; their cores
+# are their fibre positions (data/device-db/fibre-feature-parts.yaml HUBBELL-FEUR-SHELVES,
+# plan M103).
 devices:
   - part_id: C9300-24T-A  # Cisco Catalyst 9300 Series Switches Data Sheet C78-738977 C78-738977-46 09/26, p. 65
     category: "network_switch"
@@ -389,6 +391,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 12
   - part_id: HUBBELL-FEUR12LCDOM3  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR12LCDOM3"
@@ -399,6 +402,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 12
   - part_id: HUBBELL-FEUR12LCDSM  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR12LCDSM"
@@ -409,6 +413,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 12
   - part_id: HUBBELL-FEUR12SCM  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR12SCM"
@@ -419,6 +424,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 12
   - part_id: HUBBELL-FEUR12SCOM3  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR12SCOM3"
@@ -429,6 +435,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 12
   - part_id: HUBBELL-FEUR12SCSM  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR12SCSM"
@@ -439,6 +446,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 12
   - part_id: HUBBELL-FEUR12STM  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR12STM"
@@ -449,6 +457,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 12
   - part_id: HUBBELL-FEUR24LCDM  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR24LCDM"
@@ -459,6 +468,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 24
   - part_id: HUBBELL-FEUR24LCDOM3  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR24LCDOM3"
@@ -469,6 +479,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 24
   - part_id: HUBBELL-FEUR24LCDSM  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR24LCDSM"
@@ -479,6 +490,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 24
   - part_id: HUBBELL-FEUR24SCM  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR24SCM"
@@ -489,6 +501,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 24
   - part_id: HUBBELL-FEUR24SCOM3  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR24SCOM3"
@@ -499,6 +512,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 24
   - part_id: HUBBELL-FEUR24SCSM  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR24SCSM"
@@ -509,6 +523,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 24
   - part_id: HUBBELL-FEUR24STM  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR24STM"
@@ -519,6 +534,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 24
   - part_id: HUBBELL-FEUR48LCDM  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR48LCDM"
@@ -529,6 +545,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 48
   - part_id: HUBBELL-FEUR48LCDOM3  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR48LCDOM3"
@@ -539,6 +556,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 48
   - part_id: HUBBELL-FEUR48LCDSM  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR48LCDSM"
@@ -549,6 +567,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 48
   - part_id: HUBBELL-FEUR48SCM  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR48SCM"
@@ -559,6 +578,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 48
   - part_id: HUBBELL-FEUR48SCOM3  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR48SCOM3"
@@ -569,6 +589,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 48
   - part_id: HUBBELL-FEUR48SCSM  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEUR48SCSM"
@@ -579,6 +600,7 @@ devices:
     tag_type: "FOPP"  # M44: as FOPP-96SM (ADR 0030, Q58)
     tag_pattern: "{prefix}-FOPP-CCR-{lan}01"
     height_u: 1
+    cores: 48
   - part_id: HUBBELL-FEURFSPD  # FEUR fiber enclosures, p. 1
     category: "patch_panel"
     alt_group: "HUBBELL-FEURFSPD"
@@ -885,11 +907,21 @@ devices:
     purdue_level: L2
     supply_type: VDC
     voltage_v: 125
-    unit_power_w: 18
+    unit_power_w: 36
     load_type: CONTINUOUS
     power_supplies: 1
     input_v_min: 48
     input_v_max: 320
+    ports:  # plan M103: its tier's port groups (combo ports as SFP cages, as the RedBox's)
+    - count: 4
+      speed: 1G
+      kind: sfp_slot
+      usable_for: any
+    - count: 8
+      speed: 100M
+      media: RJ45
+      kind: fixed
+      usable_for: ied
     alt_group: RBX-PT-G503-PHR-PTP-HV
     tier: low
   - part_id: MC-RMC41-HI-MC.COMNET-LOW
@@ -907,22 +939,597 @@ devices:
     unit_power_w: 5
     load_type: CONTINUOUS
     power_supplies: 1
+    ports:  # plan M103: its tier's port groups (retailer listings; the tier is not verified)
+    - count: 1
+      speed: 100M
+      media: RJ45
+      kind: fixed
+      usable_for: ied
+    - count: 1
+      speed: 100M
+      media: MM
+      kind: fixed
+      usable_for: uplink
     alt_group: MC-RMC41-HI-MC
     tier: low
+  # Plan M103: the parts M102 researched to complete features (data/device-db
+  # fibre-feature-parts.yaml and housekeeping-feature-parts.yaml, finding 35). Originals the
+  # build sources to their record, then their alternatives, appended by library_entries.py.
+  # LC-LC duplex cords at the suggestions' default lengths: 2 m in a cabinet, 5 m between
+  # cabinets (design_basis.cables).
+  - part_id: PATCH-LC-MM-2M  # Panduit Opti-Core specification sheet
+    category: "cable"
+    alt_group: "PATCH-LC-MM-2M"
+    make: "Panduit"
+    model: "FX2ELLNLNSNM002"
+    ordering_code: "FX2ELLNLNSNM002"
+    description_template: "LC-LC duplex patch cord, multimode OM3, 2 m"
+    height_u: 0
+    media: "MM"
+    length_m: 2
+  - part_id: PATCH-LC-MM-5M  # Panduit Opti-Core specification sheet (finding 35 (g))
+    category: "cable"
+    alt_group: "PATCH-LC-MM-5M"
+    make: "Panduit"
+    model: "FX2ELLNLNSNM005"
+    ordering_code: "FX2ELLNLNSNM005"
+    description_template: "LC-LC duplex patch cord, multimode OM3, 5 m"
+    height_u: 0
+    media: "MM"
+    length_m: 5
+  - part_id: PATCH-LC-SM-2M  # Panduit Opti-Core specification sheet
+    category: "cable"
+    alt_group: "PATCH-LC-SM-2M"
+    make: "Panduit"
+    model: "F92ELLNLNSNM002"
+    ordering_code: "F92ELLNLNSNM002"
+    description_template: "LC-LC duplex patch cord, singlemode OS2, 2 m"
+    height_u: 0
+    media: "SM"
+    length_m: 2
+  - part_id: PATCH-LC-SM-5M  # Panduit Opti-Core specification sheet
+    category: "cable"
+    alt_group: "PATCH-LC-SM-5M"
+    make: "Panduit"
+    model: "F92ELLNLNSNM005"
+    ordering_code: "F92ELLNLNSNM005"
+    description_template: "LC-LC duplex patch cord, singlemode OS2, 5 m"
+    height_u: 0
+    media: "SM"
+    length_m: 5
+  # SFPs: RUGGEDCOM 100M and 10G single-mode (make Siemens, ADR 0043; first, so a host of a
+  # make with no such SFP takes them, rated -40 C), SEL's for the SEL switches (SEL gives no
+  # operating temperature per part, finding 35 (e)), 10G SR multimode (no RUGGEDCOM part,
+  # finding 35 (d)) and the FortiGate Rugged's 1G LX.
+  - part_id: SFP-100M-LX-SM  # RUGGEDCOM RST2228 brochure 09/2018, accessories table
+    category: "sfp"
+    alt_group: "SFP-100M-LX-SM"
+    make: "Siemens"
+    model: "RUGGEDCOM SFP1131-1FX20"
+    ordering_code: "6GK6000-8FE52-0AA0"
+    description_template: "100BASE-LX SM SFP"
+    height_u: 0
+    ports:
+      - { count: 1, speed: 100M, media: SM, kind: fixed }
+  - part_id: SFP-10G-LR-SM  # RUGGEDCOM RST2228 brochure 09/2018, accessories table
+    category: "sfp"
+    alt_group: "SFP-10G-LR-SM"
+    make: "Siemens"
+    model: "RUGGEDCOM SFP2133-1LR10"
+    ordering_code: "6GK6000-8FT51-0AA0"
+    description_template: "10GBASE-LR SM SFP+ (1310nm, 10 Km)"
+    height_u: 0
+    ports:
+      - { count: 1, speed: 10G, media: SM, kind: fixed }
+  - part_id: SEL-8131-01  # selinc.com/products/sfp ordering table
+    category: "sfp"
+    alt_group: "SEL-8131-01"
+    make: "SEL"
+    model: "8131-01"
+    ordering_code: "8131-01"
+    description_template: "1000BASE-SX MM SFP (850nm, 550m)"
+    height_u: 0
+    ports:
+      - { count: 1, speed: 1G, media: MM, kind: fixed }
+  - part_id: SEL-8130-01  # selinc.com/products/sfp ordering table
+    category: "sfp"
+    alt_group: "SEL-8130-01"
+    make: "SEL"
+    model: "8130-01"
+    ordering_code: "8130-01"
+    description_template: "1000BASE-LX SM SFP (1310nm, 10 Km)"
+    height_u: 0
+    ports:
+      - { count: 1, speed: 1G, media: SM, kind: fixed }
+  - part_id: SEL-8109-01  # selinc.com/products/sfp ordering table
+    category: "sfp"
+    alt_group: "SEL-8109-01"
+    make: "SEL"
+    model: "8109-01"
+    ordering_code: "8109-01"
+    description_template: "100BASE-FX MM SFP (1310nm, 2km)"
+    height_u: 0
+    ports:
+      - { count: 1, speed: 100M, media: MM, kind: fixed }
+  - part_id: SEL-8104-01  # selinc.com/products/sfp ordering table
+    category: "sfp"
+    alt_group: "SEL-8104-01"
+    make: "SEL"
+    model: "8104-01"
+    ordering_code: "8104-01"
+    description_template: "100BASE-LX SM SFP (1310nm, 20 Km)"
+    height_u: 0
+    ports:
+      - { count: 1, speed: 100M, media: SM, kind: fixed }
+  - part_id: SEL-8145-01  # selinc.com/products/sfp ordering table
+    category: "sfp"
+    alt_group: "SEL-8145-01"
+    make: "SEL"
+    model: "8145-01"
+    ordering_code: "8145-01"
+    description_template: "10GBASE-SR MM SFP+ (850nm, 300m OM3)"
+    height_u: 0
+    ports:
+      - { count: 1, speed: 10G, media: MM, kind: fixed }
+  - part_id: SEL-8145-02  # selinc.com/products/sfp ordering table
+    category: "sfp"
+    alt_group: "SEL-8145-02"
+    make: "SEL"
+    model: "8145-02"
+    ordering_code: "8145-02"
+    description_template: "10GBASE-LR SM SFP+ (1310nm, 10 Km)"
+    height_u: 0
+    ports:
+      - { count: 1, speed: 10G, media: SM, kind: fixed }
+  - part_id: SFP-10G-SR-MM  # Cisco 10GBASE SFP+ Modules Data Sheet c78-455693
+    category: "sfp"
+    alt_group: "SFP-10G-SR-MM"
+    make: "Cisco"
+    model: "SFP-10G-SR-X"
+    ordering_code: "SFP-10G-SR-X"
+    description_template: "10GBASE-SR MM SFP+ (850nm)"
+    height_u: 0
+    ports:
+      - { count: 1, speed: 10G, media: MM, kind: fixed }
+  - part_id: FR-TRAN-LX  # Fortinet Transceivers data sheet (finding 35 (f))
+    category: "sfp"
+    alt_group: "FR-TRAN-LX"
+    make: "Fortinet"
+    model: "FR-TRAN-LX"
+    ordering_code: "FR-TRAN-LX"
+    description_template: "Industrial SFP (1Gig, SM)"
+    height_u: 0
+    ports:
+      - { count: 1, speed: 1G, media: SM, kind: fixed }
+  # Housekeeping roles (ADR 0032). The heater's AC watts size its branch; the hygrostat and
+  # door switch sheets give no consumption (finding 35 (h)).
+  - part_id: SK3105-HEATER  # Rittal SK 3105.360 variant datasheet (rittal.com pdf-creator, ca-en 3105360)
+    category: "component"
+    alt_group: "SK3105-HEATER"
+    make: "Rittal"
+    model: "SK 3105.360"
+    ordering_code: "SK 3105.360"
+    description_template: "Enclosure Heater, 230V AC, 100W"
+    tag_type: "HTR"
+    tag_pattern: "{prefix}-HTR"
+    supply_type: "VAC"
+    voltage_v: 230
+    unit_power_w: 100  # the top of its 86-100 W output at 10 C: a PTC heater's input (record)
+    load_type: "INTERMITTENT"  # switched by its thermostat or hygrostat, as the fans
+    height_u: 0
+  - part_id: SK3118-HYGROSTAT  # Rittal SK 3118.000 variant datasheet (rittal.com pdf-creator, uk-en 3118000)
+    category: "component"
+    alt_group: "SK3118-HYGROSTAT"
+    make: "Rittal"
+    model: "SK 3118.000"
+    ordering_code: "SK 3118.000"
+    description_template: "Hygrostat"
+    tag_type: "HYG"
+    tag_pattern: "{prefix}-HYG"
+    supply_type: "VAC"
+    voltage_v: 230
+    unit_power_w: 0  # a switching contact, as the thermostat (plan Q29)
+    load_type: "INTERMITTENT"
+    height_u: 0
+    sources:
+      unit_power_w: { kind: "assumed", ref: "Rittal's sheet gives no power consumption: a switching contact, so 0 W as the thermostat SK 3110.000 (plan Q29)" }
+  - part_id: SZ4127-DOORSWITCH  # Rittal SZ 4127.010 variant datasheet (rittal.com pdf-creator, us-en 4127010)
+    category: "door_switch"
+    alt_group: "SZ4127-DOORSWITCH"
+    make: "Rittal"
+    model: "SZ 4127.010"
+    ordering_code: "SZ 4127.010"
+    description_template: "Door-operated Switch"
+    height_u: 0
+  - part_id: PATCH-LC-MM-2M.CORNING-LOW
+    category: cable
+    height_u: 0
+    make: Corning
+    model: Fiber Optic Jumper, 2 F, LC Duplex to LC Duplex, zipcord, riser, 2.0 mm, 2 m
+    ordering_code: 050502T5120002M
+    description_template: LC-LC duplex patch cord, multimode OM3, 2 m
+    media: MM
+    length_m: 2
+    alt_group: PATCH-LC-MM-2M
+    tier: low
+  - part_id: PATCH-LC-MM-5M.CORNING-LOW
+    category: cable
+    height_u: 0
+    make: Corning
+    model: Fiber Optic Jumper, 2 F, LC Duplex to LC Duplex, zipcord, riser, 2.0 mm, 5 m
+    ordering_code: 050502T5120005M
+    description_template: LC-LC duplex patch cord, multimode OM3, 5 m
+    media: MM
+    length_m: 5
+    alt_group: PATCH-LC-MM-5M
+    tier: low
+  - part_id: PATCH-LC-SM-2M.CORNING-LOW
+    category: cable
+    height_u: 0
+    make: Corning
+    model: Fiber Optic Jumper, 2 F, LC Duplex to LC Duplex, zipcord, LSZH, 2.0 mm, 2 m
+    ordering_code: 040402G5Z20002M
+    description_template: LC-LC duplex patch cord, singlemode OS2, 2 m
+    media: SM
+    length_m: 2
+    alt_group: PATCH-LC-SM-2M
+    tier: low
+  - part_id: PATCH-LC-SM-5M.CORNING-LOW
+    category: cable
+    height_u: 0
+    make: Corning
+    model: Fiber Optic Jumper, 2 F, LC Duplex to LC Duplex, zipcord, zipcord, 2.0 mm, 5 m
+    ordering_code: 040402G5120005M
+    description_template: LC-LC duplex patch cord, singlemode OS2, 5 m
+    media: SM
+    length_m: 5
+    alt_group: PATCH-LC-SM-5M
+    tier: low
+  - part_id: SFP-100M-LX-SM.CISCO-LOW
+    category: sfp
+    height_u: 0
+    make: Cisco
+    model: GLC-FE-100LX-RGD
+    ordering_code: GLC-FE-100LX-RGD
+    description_template: 100BASE-LX SM SFP
+    alt_group: SFP-100M-LX-SM
+    tier: low
+  - part_id: SFP-100M-LX-SM.MOXA-LOW
+    category: sfp
+    height_u: 0
+    make: Moxa
+    model: SFP-1FESLC-T
+    ordering_code: SFP-1FESLC-T
+    description_template: 100BASE-LX SM SFP
+    alt_group: SFP-100M-LX-SM
+    tier: low
+  - part_id: SFP-10G-LR-SM.CISCO-LOW
+    category: sfp
+    height_u: 0
+    make: Cisco
+    model: SFP-10G-LR-S
+    ordering_code: SFP-10G-LR-S
+    description_template: 10GBASE-LR SM SFP+ (1310nm, 10 Km)
+    alt_group: SFP-10G-LR-SM
+    tier: low
+  - part_id: SFP-10G-LR-SM.CISCO-MID
+    category: sfp
+    height_u: 0
+    make: Cisco
+    model: SFP-10G-LR-X
+    ordering_code: SFP-10G-LR-X
+    description_template: 10GBASE-LR SM SFP+ (1310nm, 10 Km)
+    alt_group: SFP-10G-LR-SM
+    tier: mid
+  - part_id: SFP-10G-LR-SM.FORTINET-LOW
+    category: sfp
+    height_u: 0
+    make: Fortinet
+    model: FN-TRAN-SFP+LR
+    ordering_code: FN-TRAN-SFP+LR
+    description_template: 10GBASE-LR SM SFP+ (1310nm, 10 Km)
+    alt_group: SFP-10G-LR-SM
+    tier: low
+  - part_id: SFP-10G-LR-SM.FORTINET-MID
+    category: sfp
+    height_u: 0
+    make: Fortinet
+    model: FN-TRAN-SFP+LRI
+    ordering_code: FN-TRAN-SFP+LRI
+    description_template: 10GBASE-LR SM SFP+ (1310nm, 10 Km)
+    alt_group: SFP-10G-LR-SM
+    tier: mid
+  - part_id: SFP-10G-SR-MM.FORTINET-LOW
+    category: sfp
+    height_u: 0
+    make: Fortinet
+    model: FN-TRAN-SFP+SR
+    ordering_code: FN-TRAN-SFP+SR
+    description_template: 10GBASE-SR MM SFP+ (850nm)
+    alt_group: SFP-10G-SR-MM
+    tier: low
+  - part_id: SFP-10G-SR-MM.FORTINET-MID
+    category: sfp
+    height_u: 0
+    make: Fortinet
+    model: FN-TRAN-SFP+SRI
+    ordering_code: FN-TRAN-SFP+SRI
+    description_template: 10GBASE-SR MM SFP+ (850nm)
+    alt_group: SFP-10G-SR-MM
+    tier: mid
+  # Plan M105: the new device classes M104 researched (data/device-db new-class-parts.yaml,
+  # findings 36 and 37), each a record of its own with no alternative (Q112 (a)), so an
+  # original in its own group that the build sources to its record. Left out: the Austin
+  # Hughes drawers' 125 V DC option (no code, input range or power, finding 38 (a)): plan
+  # M153 ships the two drawers as their AC standard models (Q159 (3)); the copper patch
+  # panel (the FOPP's tag, ADR 0030), the SICAM A8000 CP-8031 and the IR8340 (alternatives
+  # here already, as SEL-3555-GW.SIEMENS-LOW, with other figures, and FGR-60F.CISCO-HIGH,
+  # with the record's since finding 38 (c)) and the DC/DC converters and inverter (records
+  # only, gap-closure L8). Networked parts at L2 (ADR 0030, 0038).
+  - part_id: CONSOLE-ADV-96KVM-R17V1C  # Advantech datasheet PS-CV-751-96KVM-R17V1C-XX-0817V1 (2017)
+    category: "console"
+    alt_group: "CONSOLE-ADV-96KVM-R17V1C"
+    make: "Advantech"
+    model: "96KVM-R17V1C"
+    ordering_code: "96KVM-R17V1C-EU"
+    description_template: "1U 17\" LCD console drawer, keyboard and touchpad, one server, 230 VAC"
+    supply_type: "VAC"
+    voltage_v: 230  # auto-sensing 100-240 VAC
+    unit_power_w: 25  # datasheet maximum, screen on
+    load_type: "CONTINUOUS"
+    height_u: 1
+  # Plan M153 (Q159 (3) (a)): the Austin Hughes drawers as their AC standard models, the
+  # records' ac_standard_model; nothing for the 125 V DC option, which has no published figure
+  - part_id: CONSOLE-AH-F1417  # Austin Hughes datasheet PS-CV-751-F1417-Q326V3, p. 1
+    category: "console"
+    alt_group: "CONSOLE-AH-F1417"
+    make: "Austin Hughes"
+    model: "F1417"
+    ordering_code: "F1417"
+    description_template: "1U 17.3\" FHD LCD console drawer, keyboard and touchpad, HDMI and VGA input, one server, 400 mm deep, 230 VAC"
+    supply_type: "VAC"
+    voltage_v: 230  # auto-sensing 100-240 VAC
+    unit_power_w: 14  # datasheet maximum, screen on
+    load_type: "CONTINUOUS"
+    height_u: 1
+  - part_id: KVM-AH-F1417-801K  # Austin Hughes datasheet PS-CV-751-F1417-Q326V3, pp. 1-2
+    category: "kvm"
+    alt_group: "KVM-AH-F1417-801K"
+    make: "Austin Hughes"
+    model: "F1417-801K"
+    ordering_code: "F1417-801K"
+    description_template: "1U 17.3\" FHD LCD console drawer with 8-port HDMI KVM switch, keyboard and touchpad, 230 VAC"
+    supply_type: "VAC"
+    voltage_v: 230  # auto-sensing 100-240 VAC
+    unit_power_w: 45  # datasheet maximum, screen on
+    load_type: "CONTINUOUS"
+    height_u: 1
+  - part_id: SEL-3610  # SEL-3610 Data Sheet PDS3610-01 Date Code 20221003, p. 12
+    category: "gateway"
+    alt_group: "SEL-3610"
+    make: "SEL"
+    model: "SEL-3610"  # no ordering code: by its grid's structure the sheet gives 3610HA00, which SEL prints nowhere (finding 38 (d), Q159 (7))
+    description_template: "Serial port server, 1U rack, 16 DB-9 and 1 isolated serial port, 2 x 10/100BASE-T, 125/250 VDC"
+    tag_type: "GW"
+    purdue_level: "L2"  # ADR 0030: station level
+    supply_type: "VDC"
+    voltage_v: 125
+    unit_power_w: 30  # datasheet: DC < 30 W
+    load_type: "CONTINUOUS"
+    power_supplies: 1
+    height_u: 1
+    input_v_min: 85
+    input_v_max: 300
+    ports:
+      - { count: 2, speed: 100M, media: RJ45, kind: fixed }
+  - part_id: NPORT-6650-16-HV-T  # Moxa NPort 6400/6600 Series datasheet v1.2 (2020)
+    category: "gateway"
+    alt_group: "NPORT-6650-16-HV-T"
+    make: "Moxa"
+    model: "NPort 6650-16-HV-T"
+    ordering_code: "NPort 6650-16-HV-T"
+    description_template: "16-port RS-232/422/485 secure terminal server, 1U rack, 10/100BASE-TX, 125 VDC"
+    tag_type: "GW"
+    purdue_level: "L2"  # ADR 0030: station level
+    supply_type: "VDC"
+    voltage_v: 125  # HV input 88-300 VDC
+    unit_power_w: 17.6  # computed in the record: 200 mA x 88 VDC, the series' figure (finding 36 (c))
+    load_type: "CONTINUOUS"
+    power_supplies: 1
+    height_u: 1
+    input_v_min: 88
+    input_v_max: 300
+    ports:
+      - { count: 1, speed: 100M, media: RJ45, kind: fixed }
+  - part_id: RMC30-HI  # Siemens RUGGEDCOM RMC30 datasheet 02/2014 rev 01
+    category: "gateway"
+    alt_group: "RMC30-HI"
+    make: "Siemens"
+    model: "RUGGEDCOM RMC30"  # the HI variant's ordering code was not found
+    description_template: "2-port serial device server, RS-232 and RS-232/422/485 to 10/100BASE-TX, DIN rail, 125 VDC"
+    tag_type: "GW"
+    purdue_level: "L2"  # ADR 0030: station level
+    supply_type: "VDC"
+    voltage_v: 125  # HI supply 88-300 VDC
+    unit_power_w: 2  # datasheet: power loss nominal value
+    load_type: "CONTINUOUS"
+    power_supplies: 1
+    height_u: 0
+    input_v_min: 88
+    input_v_max: 300
+    ports:
+      - { count: 1, speed: 100M, media: RJ45, kind: fixed }
+  - part_id: IMS-M1000S  # Meinberg IMS-LANTIME M1000S product sheet rev 2026.0930.1604
+    category: "gps_clock"
+    alt_group: "IMS-M1000S"
+    make: "Meinberg"
+    model: "LANTIME IMS-M1000S"  # modular: CPU, receiver, PTP and output modules are ordered apart
+    description_template: "Modular NTP and PTP time server, 1U rack, two AD10 supplies at 125 VDC, IRIG-B and PPS by module"
+    tag_type: "GPS"
+    purdue_level: "L2"  # ADR 0030: station level
+    supply_type: "VDC"
+    voltage_v: 125  # AD10 supply 90-250 VDC
+    unit_power_w: 100  # Pmax 50 W per supply module, two fitted
+    load_type: "CONTINUOUS"
+    power_supplies: 2
+    height_u: 1
+    input_v_min: 90
+    input_v_max: 250
+    ports:
+      - { count: 1, speed: 1G, media: RJ45, kind: fixed }
+      - { count: 1, speed: 1G, kind: sfp_slot }
+  - part_id: RMC8388-HI  # RUGGEDCOM RMC8388 Installation Guide, Table 4.1
+    category: "component"
+    alt_group: "RMC8388-HI"
+    make: "Siemens"
+    model: "RUGGEDCOM RMC8388"  # base article 6GK6083-8AC2; the HI suffix was not seen
+    description_template: "PTP to IRIG-B time protocol converter, 2 TTL and 1 AM IRIG-B outputs, DIN rail, 125 VDC"
+    supply_type: "VDC"
+    voltage_v: 125  # HI supply 88-300 VDC
+    unit_power_w: 7  # maximum power consumption
+    load_type: "CONTINUOUS"
+    power_supplies: 1
+    height_u: 0
+    input_v_min: 88
+    input_v_max: 300
+    ports:
+      - { count: 1, speed: 100M, media: RJ45, kind: fixed }
+  - part_id: SEL-3360E  # SEL-3360E Data Sheet PF00356 (20260626), specifications
+    category: "workstation"
+    alt_group: "SEL-3360E"
+    make: "SEL"
+    model: "SEL-3360E"  # configured online: the data sheet has no ordering code
+    description_template: "Substation computer, surface mount, internal SEL-9331 supply at 125 VDC"
+    tag_type: "SRV/OAS/EAS"  # as the SEL-3355 (plan Q59)
+    purdue_level: "L2"  # ADR 0030: station level
+    supply_type: "VDC"
+    voltage_v: 125
+    unit_power_w: 48  # plan Q54: typical, as the SEL computers; 157 W at cold startup
+    load_type: "CONTINUOUS"
+    power_supplies: 1
+    height_u: 0  # surface mount: no rack height
+    inrush_a: 15
+  - part_id: FPM-3171G-X0AE  # Advantech FPM-3171G datasheet (5 May 2015)
+    category: "console"  # plan M94: a rack-mount monitor is a console part
+    alt_group: "FPM-3171G-X0AE"
+    make: "Advantech"
+    model: "FPM-3171G"
+    ordering_code: "FPM-3171G-X0AE"
+    description_template: "17\" SXGA industrial monitor, 8U rack mount, VGA and DVI-D, 24 VDC"
+    supply_type: "VDC"
+    voltage_v: 24  # its AC adapter runs it from 230 VAC on a 125 VDC station
+    unit_power_w: 42  # the datasheet's 35 W + 20 %
+    load_type: "CONTINUOUS"
+    power_supplies: 1
+    height_u: 8
+  - part_id: HP-LJ-M404DN  # HP spec sheet W1A53A
+    category: "peripheral"
+    alt_group: "HP-LJ-M404DN"
+    make: "HP"  # plan Q113 (a): no library make builds a printer
+    model: "LaserJet Pro M404dn"
+    ordering_code: "W1A53A"
+    description_template: "Black and white A4 laser printer, duplex, Gigabit Ethernet, 230 VAC"
+    supply_type: "VAC"
+    voltage_v: 230
+    unit_power_w: 495  # active printing; 5.5 W ready
+    load_type: "INTERMITTENT"  # it prints in bursts
+    height_u: 0  # a desk part
+  # RJ45 cords at the suggestions' default lengths, as the LC-LC cords above
+  - part_id: PATCH-RJ45-2M  # Panduit TX6 PLUS product page UTP28SP2MBU
+    category: "cable"
+    alt_group: "PATCH-RJ45-2M"
+    make: "Panduit"
+    model: "UTP28SP2MBU"
+    ordering_code: "UTP28SP2MBU"
+    description_template: "Cat6 UTP RJ45 patch cord, 28 AWG, blue, 2 m"
+    height_u: 0
+    media: "RJ45"
+    length_m: 2
+  - part_id: PATCH-RJ45-5M  # Panduit TX6 PLUS product page UTP28SP5MBU
+    category: "cable"
+    alt_group: "PATCH-RJ45-5M"
+    make: "Panduit"
+    model: "UTP28SP5MBU"
+    ordering_code: "UTP28SP5MBU"
+    description_template: "Cat6 UTP RJ45 patch cord, 28 AWG, blue, 5 m"
+    height_u: 0
+    media: "RJ45"
+    length_m: 5
+  - part_id: RBX-RSG907R-HI  # RUGGEDCOM RSG907R equipment manual C79000-G8976-1387-21 (02/2025), section 5.2
+    category: "redbox"
+    alt_group: "RBX-RSG907R-HI"
+    make: "Siemens"
+    model: "RUGGEDCOM RSG907R"
+    ordering_code: "6GK6490-7RB00-1CN0-Z"  # built from the brochure's matrix: not seen
+    description_template: "PRP/HSR RedBox switch, 4 x 100BASE-FX LC and 3 x 1G SFP (LAN A, LAN B, coupler), DIN rail, dual 125 VDC inputs"
+    tag_type: "RBX"  # ADR 0038
+    purdue_level: "L2"
+    supply_type: "VDC"
+    voltage_v: 125  # HI supply 88-300 VDC
+    unit_power_w: 15.3  # maximum on DC input
+    load_type: "CONTINUOUS"
+    power_supplies: 2
+    height_u: 0
+    input_v_min: 88
+    input_v_max: 300
+    ports:
+      - { count: 4, speed: 100M, media: MM, kind: fixed, usable_for: ied }
+      - { count: 2, speed: 1G, kind: sfp_slot, usable_for: uplink }  # LAN A and LAN B
+      - { count: 1, speed: 1G, kind: sfp_slot, usable_for: uplink }  # the coupler port
+  - part_id: MC-RMC40-HI  # RuggedCom RMC40 data sheet
+    category: "media_converter"
+    alt_group: "MC-RMC40-HI"
+    make: "Siemens"
+    model: "RUGGEDCOM RMC40"
+    ordering_code: "RMC40-HI-MLML-XX"  # built from the data sheet's pattern: not seen
+    description_template: "4-port media and speed converter, 2 x 10/100BASE-TX and 2 x 100BASE-FX multimode LC, DIN rail, 125 VDC"
+    tag_type: "MC"  # ADR 0038
+    purdue_level: "L2"
+    supply_type: "VDC"
+    voltage_v: 125  # HI supply 88-300 VDC
+    unit_power_w: 5  # datasheet maximum
+    load_type: "CONTINUOUS"
+    power_supplies: 1
+    height_u: 0
+    input_v_min: 88
+    input_v_max: 300
+    ports:
+      - { count: 2, speed: 100M, media: RJ45, kind: fixed, usable_for: ied }
+      - { count: 2, speed: 100M, media: MM, kind: fixed }
+  - part_id: MC-PTC-101-M-SC-HV  # Moxa PTC-101 Series datasheet v1.4
+    category: "media_converter"
+    alt_group: "MC-PTC-101-M-SC-HV"
+    make: "Moxa"
+    model: "PTC-101-M-SC-HV"
+    ordering_code: "PTC-101-M-SC-HV"
+    description_template: "Copper-to-fibre media converter, 10/100BASE-TX RJ45 to 100BASE-FX multimode SC, DIN rail, 125 VDC"
+    tag_type: "MC"  # ADR 0038
+    purdue_level: "L2"
+    supply_type: "VDC"
+    voltage_v: 125  # HV supply 88-300 VDC
+    unit_power_w: 4.1  # computed in the record: 47 mA x 88 VDC, the upper bound
+    load_type: "CONTINUOUS"
+    power_supplies: 1
+    height_u: 0
+    input_v_min: 88
+    input_v_max: 300
+    ports:
+      - { count: 1, speed: 100M, media: RJ45, kind: fixed, usable_for: ied }
+      - { count: 1, speed: 100M, media: MM, kind: fixed, usable_for: uplink }
 catalogue_brands:
   mcb:
     - id: hager-mcn-2p  # AC set: Hager gives no DC rating, so no dc_rating_v
       family: MCN 2P C 6 kA  # VD-EL0009-007 p. 347 (MCN201 to MCN216)
       make: Hager
       poles: 2
-      ratings_a: [1, 2, 6, 10, 16]
+      ratings_a: [1, 2, 6, 10, 16, 20, 25, 32, 40, 63]  # M103: MCN225, MCN232 not seen (finding 35 (b))
       code_pattern: "MCN2{rating:02d}"
       trip_curve: C
     - id: hager-ncn-2p  # also DC rated, poles in series (contractor v2 mcb_ratings.csv)
       family: NCN 2P C 10 kA  # VD-EL0009-007 p. 356 (NCN201A to NCN216A)
       make: Hager
       poles: 2
-      ratings_a: [1, 2, 6, 10, 16]
+      ratings_a: [1, 2, 6, 10, 16, 20, 25, 32, 40, 63]  # M103: NCN232A, NCN240A not seen (finding 35 (b))
       code_pattern: "NCN2{rating:02d}A"
       trip_curve: C
       magnetic_trip_multiple_dc: 7  # C curve on DC: 7 to 15 In (Hager Protection devices catalogue p. 93)
@@ -994,7 +1601,7 @@ overrides:  # values the shipped library changes in the example's parts and cata
     SZ2500-LAMP.NVENT-HOFFMAN-HIGH:
       description_template: "Illumination Lamp with motion sensor, 12W"
     SK3243-FAN.PFANNENBERG-LOW:
-      description_template: "230V AC Inlet and Exhaust Fan, Throughput: 505 m3/h with filter, 65W"
+      description_template: "230V AC Inlet and Exhaust Fan, Throughput: 380 m3/h with filter, 100W"
     SK3243-FAN.PFANNENBERG-MID:
       description_template: "230V AC Inlet and Exhaust Fan, Throughput: 445 m3/h with filter, 160W"
     SK3243-FAN.PFANNENBERG-HIGH:
@@ -1065,8 +1672,36 @@ overrides:  # values the shipped library changes in the example's parts and cata
     FR-TRAN-SX.MOXA-HIGH:
       state: obsolete
       successor: SFP-1G-SX-MM.MOXA-HIGH
+    # plan M103 (finding 35 (c)): the single-mode parts M14 put in the 100M multimode group
+    # are retired for the same parts in SFP-100M-LX-SM. They keep no port: an automatic SFP
+    # pick does not pass over a retired part, and the multimode port would be wrong.
+    SFP-100M-FX-MM.CISCO-HIGH:
+      state: obsolete
+      successor: SFP-100M-LX-SM.CISCO-LOW
+      ports: []
+    SFP-100M-FX-MM.MOXA-HIGH:
+      state: obsolete
+      successor: SFP-100M-LX-SM.MOXA-LOW
+      ports: []
+  catalogue_brands:  # plan M103, Q111 (a): the ratings above 16 A (data/device-db/mcb-ratings.yaml)
+    mcb:
+      # the C60H-DC 2P C range has no 32 A: its nearest is 30 A (A9N61534), which Q111 (a)
+      # leaves out, so a 32 A need takes 40 A (finding 35 (a))
+      schneider-c60h-dc:
+        ratings_a: [1, 2, 6, 10, 16, 20, 25, 40, 63]
+        codes: { 20: A9N61532, 25: A9N61533, 40: A9N61537, 63: A9N61539 }
+      abb-s200m-uc:  # 32 A, 2CDS272061R0324, is built from the pattern (finding 35 (b))
+        ratings_a: [1, 2, 6, 10, 16, 20, 25, 32, 40, 63]
+      siemens-5sy5:
+        ratings_a: [1, 2, 6, 10, 16, 20, 25, 32, 40, 63]
   catalogues:
+    mcb:
+      ratings_a: [1, 2, 6, 10, 16, 20, 25, 32, 40, 63]  # plan M103, Q111 (a): A9F74220 to A9F74263
     housekeeping:
+      heater: { part_id: SK3105-HEATER }  # plan M103 (ADR 0032)
+      hygrostat: { part_id: SK3118-HYGROSTAT }
+      # no smoke_detector: M102 found none that can be sourced (finding 35 (h)); no
+      # door_switch: the lamp part includes its door switch (SZ 2500.210, SZ 2500.470)
       fan:  # plan Q29: per fan, with the SK 3243.200 outlet filter at 60 Hz
         airflow_m3h: 460
       # ADR 0029: per fan, 60 Hz, one SK 3243.200 outlet filter (the same cut-out). SK 3245.500

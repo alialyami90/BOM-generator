@@ -106,6 +106,13 @@ def test_preview_marks_overridden_values_and_the_part_number(example: LoadedSubs
     assert (gps.bom_code, gps.has_part_number, gps.overridden) == (None, False, ())
 
 
+def test_preview_names_each_units_part_by_make_and_model(example: LoadedSubstation) -> None:
+    """Polish N11.39: Panel layout's Part column and blocks print this, not the part id."""
+    preview = device_preview(example)
+    assert unit(preview, "gps").part_name == "SEL SEL-2488"
+    assert unit(preview, "l1", "a").part_name == "Siemens RST-2228"
+
+
 def test_preview_lists_the_unit_strips(example: LoadedSubstation) -> None:
     preview = device_preview(example)
     assert unit(preview, "hwio").strips == ("XDIPD", "XDIPE", "XDIPF", "XDIPG")  # its DI slots
@@ -122,8 +129,37 @@ def test_a_kvm_pinned_away_from_waist_height_is_a_warning(example: LoadedSubstat
     assert (gps.top_u, gps.pinned, gps.away_from_waist) == (30, True, True)
     warnings = [i for i in preview.issues if i.kind == "pinned-away-from-waist"]
     assert [(i.severity, i.message, i.device, i.panel) for i in warnings] == [
-        ("warning", "gps#1 is pinned at U30, away from waist height (U18)", "gps", 1)
+        (
+            "warning",
+            f"KVM ({gps.tag}) is pinned at U30, away from waist height (U18). "  # M146
+            "Unpin it to place it at waist height.",
+            "gps",
+            1,
+        )
     ]
+
+
+def test_q156_a_the_waist_warning_names_the_row_as_parts_does(example: LoadedSubstation) -> None:
+    """Plan M146: the row's numbered label in place of make and model; the BOM tag stays
+    in brackets as the unit's identity."""
+    kvm = with_part(example, "SEL-2488", category=Category.KVM)
+    pinned = LayoutInputs(overrides=[DeviceMove(device="gps", panel=1, top_u=30)])
+    preview = device_preview(kvm, pinned)
+    gps = unit(preview, "gps")
+    [warning] = [i for i in preview.issues if i.kind == "pinned-away-from-waist"]
+    assert warning.message.startswith(f"KVM ({gps.tag}) is pinned at U30, away from waist")
+
+
+def test_m152_a_check_carries_its_label_to_panel_layout(example: LoadedSubstation) -> None:
+    """A branch MCB's check names the breaker and its load by make and model in its label
+    (M142); the preview carries it beside the message, which is unchanged."""
+    preview = device_preview(with_part(example, "SEL-2488", min_branch_mcb_a=10))
+    issue = next(i for i in preview.issues if i.subject == "PSA1-Q1.8")
+    assert (
+        issue.label == "Branch MCB PSA1-Q1.8 for power supply 1 of SEL SEL-2488 (PSA1-L2-GPS-A01)"
+    )
+    assert issue.message.startswith("2 A for L2_GPS_A01 PS1: running 0.52 A")
+    assert all(i.label is None for i in preview.issues if i.kind == "capacity")
 
 
 def test_a_layout_error_names_its_panel(example: LoadedSubstation) -> None:

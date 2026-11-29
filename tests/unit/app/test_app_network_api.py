@@ -12,6 +12,7 @@ import pytest
 from typer.testing import CliRunner
 
 from bomgen.app import api
+from bomgen.app.device_preview import device_preview_page
 from bomgen.app.parts import parts_page
 from bomgen.cli import app as cli
 from bomgen.engine.layout import l1_candidates
@@ -84,6 +85,21 @@ def test_the_result_card_names_the_library_part_not_a_derived_one(
     plan = page(app, project)["plan"]
 
     assert plan["l1_part_id"] == "RST2228-L1-24MM"  # not RST2228-L1-24MM+l1 (ADR 0024)
+
+
+def test_the_result_card_names_each_switch_by_make_and_model(app: api.Api, project: Path) -> None:
+    """Polish N11.36: the card prints the switch as the engineer knows it, not its part id."""
+    plan = page(app, project)["plan"]
+
+    assert (plan["l1_name"], plan["l2_name"]) == ("Siemens RST-2228", "Siemens RST-2228")
+
+
+def test_each_board_unit_carries_its_part_by_make_and_model(app: api.Api, project: Path) -> None:
+    """Polish N11.39: the block's second line and the selection bar print this."""
+    units = page(app, project)["panels"][0]["units"]
+
+    gps = next(u for u in units if u["device"] == "gps")
+    assert gps["part_name"] == "SEL SEL-2488"
 
 
 def test_an_unpinned_l1_uses_the_tools_pick(app: api.Api, project: Path, substation: Path) -> None:
@@ -178,7 +194,9 @@ def test_hand_written_panels_are_listed_and_the_board_is_what_the_layout_would_w
     # the example still feeds the annunciator from psa3, which the layout does not write
     [issue] = data["issues"]
     assert issue["subject"] == "loose_material.items[0].fed_from"
-    assert issue["message"].startswith("names panel 'psa3'")
+    assert issue["message"].startswith(
+        'Loose material, item 1 (Ultraview NAP-K55): Fed from is "PSA'
+    )
     assert data["generated"] is False
     assert [(p["id"], p["generated"]) for p in data["list"]] == [
         ("psa1", False),
@@ -289,7 +307,16 @@ def test_a_switch_count_below_the_sizing_gives_the_reason(
     edit(substation, "  l3_uplinks_per_l2: 2\n", "  l3_uplinks_per_l2: 2\n  l1_per_side: 2\n")
     data = page(app, project)
     assert data["plan"] is None
-    assert "fewer than the 3" in data["reason"]
+    # M151 (Q161): the engine's own sentence, which names the count to fix, is the detail
+    assert data["reason"] == "The panel layout stopped inside the app. Nothing was changed."
+    assert data["detail"] == (
+        "L1 switches per side is set to 2, fewer than the 3 the sizing needs: "
+        "40 IED ports per side, 19 usable on each switch"
+    )
+
+
+def test_a_layout_with_no_stop_has_no_detail(app: api.Api, project: Path) -> None:
+    assert page(app, project)["detail"] is None
 
 
 def test_r5_a_desk_part_row_offers_no_panel_or_rack_priority(
@@ -304,3 +331,101 @@ def test_r5_a_desk_part_row_offers_no_panel_or_rack_priority(
     rows = parts_page(project, "gis01", LibraryStore(tmp_path / "libraries"))["parts"]["rows"]
     desk = {r["id"]: r["placement"] for r in rows if r["id"] in ("mon", "kbd")}
     assert desk == {"mon": None, "kbd": None}
+
+
+# Design ruling 4 of M135 (M139): rows that share a label are numbered as Parts numbers
+# them, and a unit of a row with several reads "(1 of 3)" (docs/ui/components.md "Names
+# of rows")
+
+
+def _m139_second_io_rack(substation: Path) -> None:
+    row = "  - { id: hwio, part_id: SEL-2240, role: other }"
+    edit(substation, row, row + "\n  - { id: hwio-2, part_id: SEL-2240, role: other }")
+
+
+def _m139_units(found: Any) -> list[Any]:
+    return [u for p in found["panels"] for u in p["units"]]
+
+
+def test_m135_ruling_4_the_board_numbers_shared_labels_as_parts_does(
+    tmp_path: Path, app: api.Api, project: Path, substation: Path
+) -> None:
+    _m139_second_io_rack(substation)
+    rows = parts_page(project, "gis01", LibraryStore(tmp_path / "libraries"))["parts"]["rows"]
+    parts = {r["id"]: r["label"] for r in rows}
+    units = _m139_units(page(app, project))
+    assert (parts["hwio"], parts["hwio-2"]) == ("I/O rack 1", "I/O rack 2")
+    assert {u["device"]: u["row"] for u in units} == {
+        u["device"]: parts[u["device"]] for u in units
+    }
+    names = {u["device"]: u["name"] for u in units}
+    assert (names["hwio"], names["hwio-2"], names["rtac"]) == ("I/O rack 1", "I/O rack 2", "RTAC")
+
+
+def test_m135_ruling_4_a_unit_of_a_row_with_several_reads_n_of_count(
+    app: api.Api, project: Path
+) -> None:
+    """The count is per side, as the side is in the badge: "L1 switch (2 of 3)" on side A
+    and on side B; a row with one unit a side adds nothing."""
+    units = _m139_units(page(app, project))
+    l1 = sorted((u["side"], u["n"], u["name"]) for u in units if u["device"] == "l1")
+    assert l1 == [(s, n, f"L1 switch ({n} of 3)") for s in "AB" for n in (1, 2, 3)]
+    assert {u["name"] for u in units if u["device"] == "l2"} == {"L2 switch"}
+
+
+def test_m135_ruling_4_a_deleted_unit_does_not_renumber_the_others(
+    app: api.Api, project: Path, substation: Path
+) -> None:
+    edit(substation, "  removed: []", "  removed: [{ device: l1, unit: 2 }]")
+    units = [u for u in _m139_units(page(app, project)) if u["device"] == "l1"]
+    assert sorted({(u["n"], u["of"], u["name"]) for u in units}) == [
+        (1, 3, "L1 switch (1 of 3)"),
+        (3, 3, "L1 switch (3 of 3)"),
+    ]
+
+
+# Plan M152, Q156 (3) option (a): the board marks a KVM or console at waist height as Panel
+# layout does (docs/ui/components.md "Rack", "Two marks, two meanings")
+
+
+def _m152_gps_as_kvm(project: Path) -> None:
+    """The example's GPS clock, 1 U in panel 1, made a KVM outside its clocks' alt group."""
+    head = "  - part_id: SEL-2488  # 'Panel 3' row 4: PSA3-GPS\n"
+    clock = f"{head}    category: gps_clock\n    alt_group: SEL-2488  # M14 (ADR 0017)\n"
+    edit(project.parent / "library.yaml", clock, f"{head}    category: kvm\n")
+
+
+def _m152_marks(found: Any) -> dict[tuple[str, int, str | None], tuple[bool, bool]]:
+    return {
+        (u["device"], u["n"], u["side"] and u["side"].lower()): (u["waist"], u["away_from_waist"])
+        for u in _m139_units(found)
+    }
+
+
+def test_q156_the_board_marks_a_kvm_at_waist_height(app: api.Api, project: Path) -> None:
+    _m152_gps_as_kvm(project)
+    marks = _m152_marks(page(app, project))
+    assert marks.pop(("gps", 1, None)) == (True, False)
+    assert set(marks.values()) == {(False, False)}  # no other unit is a KVM or console
+
+
+def test_q156_the_board_flags_a_kvm_pinned_away_from_waist_height(
+    app: api.Api, project: Path, substation: Path
+) -> None:
+    _m152_gps_as_kvm(project)
+    edit(substation, "  overrides: []", "  overrides: [{ device: gps, panel: 1, top_u: 30 }]")
+    assert _m152_marks(page(app, project))[("gps", 1, None)] == (True, True)
+
+
+def test_q156_the_board_and_panel_layout_mark_waist_height_by_one_rule(
+    tmp_path: Path, app: api.Api, project: Path, substation: Path
+) -> None:
+    _m152_gps_as_kvm(project)
+    edit(substation, "  overrides: []", "  overrides: [{ device: gps, panel: 1, top_u: 30 }]")
+    preview = device_preview_page(project, "gis01", LibraryStore(tmp_path / "libraries"))
+    layout = {
+        (u["device"], u["n"], u["side"]): (u["waist"], u["away_from_waist"])
+        for p in preview["panels"]
+        for u in p["units"]
+    }
+    assert _m152_marks(page(app, project)) == layout

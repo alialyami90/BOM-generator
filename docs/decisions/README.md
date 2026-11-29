@@ -49,4 +49,4 @@ An ADR stays "Proposed" until Ali accepts it in review.
 | 0041 | [An SFP choice on any row with fibre ports](0041-sfp-choice-on-any-fibre-row.md) | Accepted (Ali, 2026-11-27) |
 | 0042 | [Operating temperature on library parts](0042-operating-temperature-on-library-parts.md) | Accepted |
 | 0043 | [One make name for the RUGGEDCOM family](0043-one-make-name-for-the-ruggedcom-family.md) | Accepted (Ali, 2026-11-27) |
-| 0044 | [A check that cannot run is reported as Skipped](0044-a-check-that-cannot-run-is-reported-as-skipped.md) | Proposed |
+| 0044 | [A check that cannot run is reported as Skipped](0044-a-check-that-cannot-run-is-reported-as-skipped.md) | Accepted (Ali, 2026-11-29) |

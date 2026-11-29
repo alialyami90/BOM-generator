@@ -7,7 +7,10 @@ the substation writes itself (``docs/ui/screens.md``, Substation settings).
 
 from __future__ import annotations
 
+import contextlib
 import copy
+import dataclasses
+import re
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -17,10 +20,12 @@ from pydantic import BaseModel, ValidationError
 from bomgen.app.projects import brands, load_with_issues, project_only
 from bomgen.engine.errors import EngineError
 from bomgen.engine.layout import LayoutIssue, with_layout
+from bomgen.engine.names import category_of, label_of, numbered_labels
 from bomgen.io.edit import substation_file
 from bomgen.io.errors import InputError, Issue
 from bomgen.io.fields import check_yaml
 from bomgen.io.loader import LoadedSubstation, load_library, with_design_basis
+from bomgen.io.references import ALL_GENERATED, BRANCH_LABELS, RATING_FIELDS, ROLE_FIELDS
 from bomgen.io.yaml_source import read_yaml
 from bomgen.library_store.errors import LibraryPackageError
 from bomgen.library_store.store import LibraryStore
@@ -33,7 +38,13 @@ from bomgen.models.project import (
     Spares,
     merge_defaults,
 )
-from bomgen.models.substation import CableDefaults, SparesPolicy, Substation, Tagging
+from bomgen.models.substation import (
+    CableDefaults,
+    EquipmentRole,
+    SparesPolicy,
+    Substation,
+    Tagging,
+)
 
 CALCULATION_SHEETS = ("power_consumption", "heat_dissipation", "heat_calculations")
 
@@ -45,9 +56,10 @@ class SubstationNotFoundError(LookupError):
 class ProjectInvalidError(Exception):
     """project.yaml itself cannot be read, so no substation in it can be found."""
 
-    def __init__(self, issues: list[Issue]) -> None:
+    def __init__(self, issues: list[Issue], problems: Sequence[dict[str, Any]] = ()) -> None:
         super().__init__("\n".join(str(i) for i in issues))
         self.issues = issues
+        self.problems = problems  # the issues as Checks lists them (plan Q140)
 
 
 def _rows(
@@ -142,6 +154,7 @@ def _page(
         text = file.read_text(encoding="utf-8")
     except OSError:
         text = ""
+    at = places(project_file, file, loaded, library)
     page: dict[str, Any] = {
         "id": substation.substation.id if substation else file.parent.name,
         "name": substation.substation.name if substation else file.parent.name,
@@ -157,7 +170,9 @@ def _page(
             else None
         ),
         "yaml": text,
-        "problems": problems,
+        "problems": [  # N11.13; each is an error, as on Checks (`fixButtons` looks for one)
+            described({"level": "error", **dataclasses.asdict(i)}, at) for i in problems
+        ],
     }
     if substation is None:
         return page
@@ -250,6 +265,288 @@ class Resolved(NamedTuple):
     source: LoadedSubstation | None = None  # as loaded, before the layout
 
 
+# polish-v07 N11.13: a located problem's field by the label its screen gives it
+# (docs/ui/editing.md "Field inventory"), by its path with the list indices left out
+_FIELD_LABELS = {
+    "substation.name": "Substation name",
+    "document": "Main document",
+    "output.file_name": "File name pattern",
+    "output.include": "Optional sheets",
+    "design_basis.dc_voltage_v": "DC supply voltage",
+    "design_basis.ac_voltage_v": "AC supply voltage",
+    "design_basis.lan": "LAN redundancy",
+    "design_basis.time_sync": "Time synchronisation",
+    "design_basis.purdue_scope": "Purdue scope",
+    "design_basis.vendor_list": "Vendor list",
+    "design_basis.notes": "Notes",
+    "design_basis.spares_policy.minimum_per_part": "Minimum spares per part",
+    "design_basis.spares_policy.categories": "Spare parts",
+    "design_basis.cables.in_cabinet_m": "Patch cord length inside a cabinet",
+    "design_basis.cables.inter_cabinet_m": "Patch cord length between cabinets",
+    "design_basis.cables.external_m": "Cord length to the L3 network and external links",
+    "network.ied_count": "Field IEDs",
+    "network.topology": "Topology",
+    "network.ring_max_switches": "Switches per ring",
+    "network.l1_uplinks_per_switch": "L1 uplinks per switch",
+    "network.l1_interlink": "A-B interlink",
+    "network.l3_uplinks_per_l2": "L3 uplinks per L2",
+    "network.l1_per_side": "L1 switches per side",
+    "network.l2_per_side": "L2 switches per side",
+    "network.ied_schedule": "IED schedule",
+    "network.external_links": "External links",
+    "spares.port_fraction": "Ports kept free on each switch",
+    "spares.sfp_per_l1": "Spare SFPs on each L1 switch",
+    "spares.dc_branches_per_feed": "Spare DC branches per feed",
+    "spares.ac_branches": "Spare AC branches",
+    "spares.rack_u_reserved": "Rack space kept free",
+    "spares.terminals_fraction": "Spare terminals on each wiring strip",
+    "catalogue_choice.mcb": "MCB make and series, AC",
+    "catalogue_choice.mcb_dc": "MCB make and series, DC",
+    "catalogue_choice.terminal_blocks": "Terminal blocks",
+    "layout.max_panels": "Most panels",
+    "loose_material.host_panel": "Document of",
+    "equipment": "Parts",
+    "panels": "Panels",
+    "library": "Device library",
+    "layout": "Panel layout",
+}
+# the last key of a path, where it means the same in every list
+_KEY_LABELS = {
+    "part_id": "Part",
+    "ordering_code": "Part number",
+    "qty": "Qty",
+    "redundant": "A and B",
+    "cable_manager": "Cable manager",
+    "purpose": "Purpose",
+    "tag": "Tag",
+    "tag_type": "Type code",
+    "first_nn": "First number",
+    "hwio_points": "HWIO points",
+    "note": "Note",
+    "l2_ports": "Ports of the link to the L2 switch",
+    "l2_speed": "Speed of the link to the L2 switch",
+    "l2_media": "Media of the link to the L2 switch",
+    "sfp": "SFP",
+    "description": "Description",
+    "fed_from": "Fed from",
+    "cable": "Cable",
+    "children": "Kit items",
+    "cabinet_name": "Cabinet name",
+    "cabinet_number": "Cabinet number",
+    "tag_prefix": "Tag prefix",
+    "ventilation": "Ventilation",
+    "terminal_overrides": "Terminal quantities",
+    "doc_no": "Document no.",
+    "rev": "Rev",
+    "issue_date": "Issue date",
+    **{key: label for key, (label, _dc) in RATING_FIELDS.items()},
+    **BRANCH_LABELS,
+}
+_CONSTANT_LABELS = {
+    "dc_voltage_v": "DC supply voltage",
+    "ac_voltage_v": "AC supply voltage",
+    "power_margin": "Power margin",
+    "current_factor": "Current factor",
+    "btu_per_w": "Heat conversion",
+    "t_max_c": "Maximum ambient",
+    "t_int_c": "Internal limit",
+    "air_constant_m3k_per_wh": "Air constant",
+    "steel_coefficient_w_per_m2c": "Sheet-steel heat transfer",
+    "min_main_mcb_a": "Minimum main MCB",
+    "min_branch_mcb_a": "Smallest branch MCB",
+    "inrush_min_ms": "Shortest inrush that sizes an MCB",
+    "dc_float_v": "Battery float voltage",
+}
+# where in the app a substation.yaml key is set, by its first key
+_SUBSTATION_PLACES = {
+    "substation": "Settings, General",
+    "document": "Settings, Output",
+    "output": "Settings, Output",
+    "calculations": "Settings, Documents",
+    "constants": "Settings, Design constants",
+    "design_basis": "Settings, Design basis",
+    "network": "Parts",
+    "spares": "Parts",
+    "catalogue_choice": "Parts",
+    "equipment": "Parts",
+    "loose_material": "Loose material",
+    "layout": "Panels board",
+    "panels": "Panels",
+    "library": "Device library",
+}
+_PROJECT_PLACES = {
+    "documents": "Project, Documents",
+    "vendor_lists": "Project, Vendor lists",
+}
+
+
+class Places(NamedTuple):
+    """What names the places of one substation's problems: its panels, its parts and the
+    rows of its substation.yaml as written, so a file that does not load is named too."""
+
+    project_file: Path
+    file: Path  # substation.yaml
+    data: dict[str, Any]  # substation.yaml as written
+    panels: dict[str, str]  # panel id to cabinet name
+    library: Library | None
+
+
+def places(
+    project_file: Path, file: Path, loaded: LoadedSubstation | None, library: Library | None
+) -> Places:
+    try:
+        data = read_yaml(file).data
+    except InputError:
+        data = {}
+    panels = {p.id: p.cabinet_name for p in loaded.panels} if loaded is not None else {}
+    return Places(project_file, file, data if isinstance(data, dict) else {}, panels, library)
+
+
+def _tokens(location: str) -> list[str | int]:
+    return [int(t) if t.isdigit() else t for t in re.findall(r"[^.\[\]]+", location)]
+
+
+def _part_name(at: Places, part_id: object) -> str | None:
+    part = at.library.get(str(part_id)) if at.library is not None and part_id else None
+    if part is None:
+        return str(part_id) if part_id else None
+    return f"{part.make or ''} {part.model or part.part_id}".strip()
+
+
+def _row_names(at: Places) -> list[str]:
+    """The equipment rows as Parts names them (plan M146), from the rows as written, so a
+    file that does not load is named too."""
+    rows = at.data.get("equipment")
+    labels = []
+    for row in rows if isinstance(rows, list) else []:
+        written = row if isinstance(row, dict) else {}
+        role = None
+        with contextlib.suppress(ValueError):
+            role = EquipmentRole(str(written.get("role")))
+        part_id = written.get("part_id")
+        part = at.library.get(str(part_id)) if at.library is not None and part_id else None
+        labels.append({"label": label_of(role, category_of(role, part))})
+    numbered_labels(labels)
+    return [r["label"] for r in labels]
+
+
+def _row(data: dict[str, Any], key: str, index: int) -> dict[str, Any]:
+    rows = data.get(key)
+    row = rows[index] if isinstance(rows, list) and 0 <= index < len(rows) else None
+    return row if isinstance(row, dict) else {}
+
+
+def _field_label(tokens: Sequence[str | int]) -> str | None:
+    keys = [t for t in tokens if isinstance(t, str)]
+    if not keys:
+        return None
+    if keys[0] == "constants" and len(keys) > 1:
+        return _CONSTANT_LABELS.get(keys[1])
+    if keys[:2] == ["design_basis", "tagging"]:
+        return "Device tags"
+    if keys[:3] == ["design_basis", "spares_policy", "percent"]:
+        return "Spare percentage"
+    if keys[:2] == ["output", "sheet_names"]:
+        return "Sheet name"
+    if keys[0] == "calculations":
+        return "Calculation sheet document"
+    for path, _asks, label in ROLE_FIELDS.values():  # a housekeeping part, by its own label
+        if tuple(keys[-len(path) :]) == path and keys[-len(path) - 1 : -len(path)] in (
+            ["options"],
+            ["options_by_panel"],
+        ):
+            return label
+    return _FIELD_LABELS.get(".".join(keys)) or _KEY_LABELS.get(keys[-1])
+
+
+def _substation_place(at: Places, tokens: Sequence[str | int]) -> tuple[str | None, str | None]:
+    """Where a substation.yaml path is set, and the panel it is on (``where``, ``panel``)."""
+    head = tokens[0] if tokens else None
+    if head == "equipment" and len(tokens) > 1 and isinstance(tokens[1], int):
+        labels = _row_names(at)
+        if not 0 <= tokens[1] < len(labels):
+            return f"Parts, row {tokens[1] + 1}", None
+        name = _part_name(at, _row(at.data, "equipment", tokens[1]).get("part_id"))
+        label = labels[tokens[1]]  # the part in brackets tells which part (states.md section 7)
+        return (f"Parts, {label} ({name})" if name else f"Parts, {label}"), None
+    if tokens[:2] == ["loose_material", "items"] and len(tokens) > 2 and isinstance(tokens[2], int):
+        loose = at.data.get("loose_material")
+        item = _row(loose if isinstance(loose, dict) else {}, "items", tokens[2])
+        loose_name = item.get("description") or _part_name(at, item.get("part_id"))
+        number = f"Loose material, item {tokens[2] + 1}"
+        return (f"{number} ({loose_name})" if loose_name else number), None
+    if head == "generated_panels":
+        generated = at.data.get("generated_panels")
+        template = generated.get("cabinet_name") if isinstance(generated, dict) else None
+        if tokens[1:2] == ["options_by_panel"] and len(tokens) > 2 and isinstance(template, str):
+            with contextlib.suppress(KeyError, IndexError, ValueError):
+                name = template.format(n=tokens[2])
+                return name, name
+        return ALL_GENERATED, None
+    return _SUBSTATION_PLACES.get(str(head)), None
+
+
+def _layout_place(at: Places, subject: str) -> tuple[str | None, str | None]:
+    """The place a layout issue's subject names: a path, a panel or a panel number."""
+    if subject in at.panels:
+        return at.panels[subject], at.panels[subject]
+    number = re.fullmatch(r"panel (\d+)", subject)
+    generated = at.data.get("generated_panels")
+    template = generated.get("cabinet_name") if isinstance(generated, dict) else None
+    if number and isinstance(template, str):
+        with contextlib.suppress(KeyError, IndexError, ValueError):
+            name = template.format(n=int(number[1]))
+            return name, name
+    if "." in subject or "[" in subject:
+        return _substation_place(at, _tokens(subject))
+    rows = at.data.get("equipment")
+    for index, row in enumerate(rows if isinstance(rows, list) else []):
+        if isinstance(row, dict) and row.get("id") == subject.split("#")[0].split("/")[0]:
+            return _substation_place(at, ["equipment", index])
+    return None, None
+
+
+def described(problem: dict[str, Any], at: Places) -> dict[str, Any]:
+    """``problem`` with the ``label`` of its field and ``where`` it is set, in the words of
+    the screens (polish-v07 N11.13; ``docs/ui/states.md`` section 7), and the ``panel_name``
+    of the panel it is on. ``file`` and ``location`` stay, for Go to the field and the log."""
+    file, location = Path(problem["file"]).resolve(), str(problem.get("location") or "")
+    label = where = panel = None
+    if location.startswith("layout: "):
+        label = _FIELD_LABELS["layout"]
+        where, panel = _layout_place(at, location.removeprefix("layout: "))
+    elif file.parent.name == "panels" and file.parent.parent == at.file.resolve().parent:
+        tokens = _tokens(location)
+        label = _field_label(tokens)
+        panel = at.panels.get(file.stem)
+        if panel is None:
+            with contextlib.suppress(InputError):
+                named = read_yaml(file).data.get("cabinet_name")
+                panel = named if isinstance(named, str) else None
+        where = panel
+    elif file == at.project_file.resolve():
+        tokens = _tokens(location)
+        label = _field_label(tokens)
+        where = _PROJECT_PLACES.get(str(tokens[0]) if tokens else "", "Project")
+    else:
+        tokens = _tokens(location)
+        label = _field_label(tokens)
+        where, panel = _substation_place(at, tokens)
+    if label is None:  # a key no screen names (a typo in a hand-edited file): its file and line
+        where = ", ".join(filter(None, (panel, _file_line(file, problem.get("line"), at))))
+    return {**problem, "label": label, "where": where, "panel_name": panel}
+
+
+def _file_line(file: Path, line: object, at: Places) -> str:
+    """``file`` as the engineer finds it: from the open substation's folder for its own
+    files, else with its folder (``gis02/substation.yaml``), then the line when known."""
+    own = at.file.resolve().parent
+    name = (
+        file.relative_to(own).as_posix() if file.is_relative_to(own) else "/".join(file.parts[-2:])
+    )
+    return f"{name}, line {line}" if line else name
+
+
 def layout_message(issue: LayoutIssue) -> str:
     """The issue's message without the subject it repeats at the start."""
     lead = f"{issue.subject} "
@@ -268,12 +565,10 @@ def _laid_out(found: Resolved) -> Resolved:
     if report is None:
         return found._replace(loaded=loaded)
     errors = [
-        Issue(found.file, f"layout: {i.subject}", layout_message(i))
-        for i in report.issues
-        if i.is_error
+        Issue(found.file, f"layout: {i.subject}", i.message) for i in report.issues if i.is_error
     ]
     warnings = [
-        Issue(found.file, f"layout: {i.subject}", layout_message(i))
+        Issue(found.file, f"layout: {i.subject}", i.message)
         for i in report.issues
         if not i.is_error
     ]
@@ -294,7 +589,9 @@ def resolve(project_file: Path, substation_id: str, store: LibraryStore) -> Reso
         raise SubstationNotFoundError(substation_id)
     project = project_only(project_file)
     if project is None:
-        raise ProjectInvalidError(issues)
+        at = places(project_file, project_file, None, None)
+        located = [described({"level": "error", **dataclasses.asdict(i)}, at) for i in issues]
+        raise ProjectInvalidError(issues, located)
     file = _substation_file(project_file, project, substation_id)
     others = {(project_file.parent / p).parent.resolve() for p in project.substations} - {
         file.parent.resolve()

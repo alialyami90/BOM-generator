@@ -10,6 +10,7 @@ from collections.abc import Mapping, Sequence
 
 from bomgen.engine.housekeeping import missing_roles
 from bomgen.engine.mcb import amps_list
+from bomgen.engine.names import ROLE_LABEL, numbered_labels, row_label
 from bomgen.io.errors import Issue, Loc, format_location
 from bomgen.io.yaml_source import YamlSource
 from bomgen.models.library import (
@@ -24,11 +25,10 @@ from bomgen.models.library import (
     PurdueLevel,
 )
 from bomgen.models.panel import Panel, PanelMirror
-from bomgen.models.project import Project, RegisterEntry
+from bomgen.models.project import Project, RegisterEntry, SheetNames
 from bomgen.models.substation import (
     Equipment,
     EquipmentRole,
-    GeneratedPanels,
     PairMove,
     Substation,
     UnitRef,
@@ -45,7 +45,7 @@ NETWORK_DEVICES = frozenset(
         Category.MEDIA_CONVERTER,
     }
 )
-NO_CABLE_MANAGER = "only network devices have a cable manager"
+NO_CABLE_MANAGER = "Only network devices have a cable manager. Leave it unset for this part."
 
 
 def _issue(source: YamlSource, loc: Loc, message: str) -> Issue:
@@ -53,11 +53,22 @@ def _issue(source: YamlSource, loc: Loc, message: str) -> Issue:
 
 
 def _unknown_part(source: YamlSource, loc: Loc, part_id: str, library_name: str) -> Issue:
-    return _issue(source, loc, f"unknown part_id '{part_id}' (not in {library_name})")
+    return _issue(source, loc, f'"{part_id}" is not in {library_name}. Pick another part.')
 
 
-def _unknown_busbar(source: YamlSource, loc: Loc, busbar: str) -> Issue:
-    return _issue(source, loc, f"unknown busbar '{busbar}' (not in catalogues.busbars)")
+def unknown_busbar(source: YamlSource, loc: Loc, busbar: str) -> Issue:
+    """A grounding busbar the library's catalogue lacks, wherever it is named."""
+    message = f'"{busbar}" is not one of the library\'s busbars. Choose the busbars from the list.'
+    return _issue(source, loc, message)
+
+
+def _part_name(device: DeviceType) -> str:
+    """A part by make and model, as the app's screens name it (states.md section 7)."""
+    return f"{device.make or ''} {device.model or device.part_id}".strip()
+
+
+def _category(category: Category) -> str:
+    return category.value.replace("_", " ")
 
 
 def socket_issues(source: YamlSource, loc: Loc, part_id: object, library: Library) -> list[Issue]:
@@ -66,12 +77,12 @@ def socket_issues(source: YamlSource, loc: Loc, part_id: object, library: Librar
         return []  # absent, or refused by the model
     part = library.get(part_id)
     if part is None:
-        message = f"unknown part_id '{part_id}' (not in the library)"
+        message = f'"{part_id}" is not in the library.'
     elif part.category is not Category.SOCKET:
-        message = f"part '{part_id}' is not a socket (its category is {part.category.value})"
+        message = f'"{part_id}" is not a socket (its category is {_category(part.category)}).'
     else:
         return []
-    return [_issue(source, loc, message)]
+    return [_issue(source, loc, f"{message} Pick a socket from the list.")]
 
 
 def library_issues(library: Library, source: YamlSource) -> list[Issue]:
@@ -80,12 +91,14 @@ def library_issues(library: Library, source: YamlSource) -> list[Issue]:
     first_at: dict[str, int] = {}
     for index, device in enumerate(library.devices):
         if device.part_id in first_at:
-            first = first_at[device.part_id]
-            message = f"duplicate part_id '{device.part_id}' (first at devices[{first}])"
+            first = _part_name(library.devices[first_at[device.part_id]])
+            message = (
+                f'"{device.part_id}" is already used by {first}. Give each part its own Part ID.'
+            )
             issues.append(_issue(source, ("devices", index, "part_id"), message))
         else:
             first_at[device.part_id] = index
-    name = source.path.name
+    name = "this library"
     for index, device in enumerate(library.devices):
         for k, child in enumerate(device.children):
             if child.part_id not in first_at:
@@ -102,7 +115,8 @@ def library_issues(library: Library, source: YamlSource) -> list[Issue]:
             if rule.block not in library.catalogues.terminal_blocks:
                 loc = ("devices", index, "terminals", k, "block")
                 message = (
-                    f"unknown terminal block '{rule.block}' (not in catalogues.terminal_blocks)"
+                    f'"{rule.block}" is not in the library\'s terminal blocks. '
+                    "Pick a terminal block from the catalogue."
                 )
                 issues.append(_issue(source, loc, message))
     housekeeping_sets: list[tuple[Loc, Housekeeping]] = [
@@ -134,22 +148,27 @@ def catalogue_choice_issues(
         brand_id = getattr(choice, kind)
         known = library.brand_ids(kind)
         if brand_id is not None and brand_id != DEFAULT_BRAND and brand_id not in known:
-            message = f"no {kind} brand '{brand_id}' in {library_name} (it has: {', '.join(known)})"
+            message = (
+                f'"{brand_id}" is not in {library_name}, which has {", ".join(known)}. '
+                "Pick one of them."
+            )
             issues.append(_issue(source, (*prefix, kind), message))
         elif kind == "mcb" and brand_id in _dc_only_mcb_brands(library):
             ac_rated = [b for b in known if b not in _dc_only_mcb_brands(library)]
             message = (
-                f"mcb brand '{brand_id}' is not rated for AC, and this choice also sizes the AC "
-                f"branches; choose an AC-rated brand ({', '.join(ac_rated)})"
+                f'"{brand_id}" is not rated for AC, and this choice also sizes the AC branches. '
+                f"Pick an AC-rated one: {', '.join(ac_rated)}."
             )
             issues.append(_issue(source, (*prefix, kind), message))
         elif kind == "mcb_dc" and brand_id is not None:
             rated = [b for b in known if _dc_set(library, b).dc_rating_v is not None]
             if brand_id not in rated:
-                choices = ", ".join(rated) or "the library has none"
+                cannot = f'"{brand_id}" has no DC rating, so it cannot size the DC branches'
                 message = (
-                    f"mcb_dc brand '{brand_id}' has no dc_rating_v, so it cannot size the DC "
-                    f"branches; choose a DC-rated brand ({choices})"
+                    f"{cannot}. Pick a DC-rated one: {', '.join(rated)}."
+                    if rated
+                    else f"{cannot}, and the library has no DC-rated one. "
+                    "Give one a DC rating in the library."
                 )
                 issues.append(_issue(source, (*prefix, kind), message))
     return issues
@@ -198,41 +217,35 @@ BRANCH_LABELS: dict[str, str] = {
 ALL_GENERATED = "All generated panels"  # the name of the options they share
 
 
-def generated_name(generated: GeneratedPanels, loc: Loc) -> str:
-    """Who ``generated_panels.options`` (every panel) or ``options_by_panel.<n>`` speaks for."""
-    return generated.cabinet_name.format(n=loc[-1]) if len(loc) == 3 else ALL_GENERATED
-
-
 def rating_issues(
     source: YamlSource,
-    name: str,
     options: Mapping[str, object],
     library: Library,
     prefix: Loc = ("options",),
 ) -> list[Issue]:
     """Each MCB rating in ``options`` (found at ``prefix`` in ``source``) that its catalogue
-    set lacks (plan M106), in the engineer's words: the panel's name, the field's label and
-    the set's ratings."""
+    set lacks (plan M106), in the engineer's words: the rating and the set's ratings. The
+    screen names the panel and the field in front (polish-v07 N11.11)."""
     catalogues = library.catalogues
-    found: list[tuple[Loc, str, bool, object]] = [
-        ((*prefix, key), label, dc, options.get(key)) for key, (label, dc) in RATING_FIELDS.items()
+    found: list[tuple[Loc, bool, object]] = [
+        ((*prefix, key), dc, options.get(key)) for key, (_label, dc) in RATING_FIELDS.items()
     ]
     housekeeping = options.get("housekeeping")
     branches = housekeeping.get("branch_ratings") if isinstance(housekeeping, Mapping) else None
     if isinstance(branches, Mapping):
-        for load, label in BRANCH_LABELS.items():
+        for load in BRANCH_LABELS:
             loc: Loc = (*prefix, "housekeeping", "branch_ratings", load)
-            found.append((loc, label, False, branches.get(load)))
+            found.append((loc, False, branches.get(load)))
     issues: list[Issue] = []
-    for loc, label, dc, rating in found:
+    for loc, dc, rating in found:
         mcb = catalogues.dc_mcb if dc else catalogues.mcb
         if not isinstance(rating, int) or isinstance(rating, bool) or rating < 1:
             continue  # absent, or refused by the model (a mirror's options are raw)
         if rating in mcb.ratings_a:
             continue
         message = (
-            f"{name}, {label}: {rating} A is not in the {'DC' if dc else 'AC'} MCB set "
-            f"({mcb.family}); it has {amps_list(mcb)}"
+            f"{rating} A is not in the {'DC' if dc else 'AC'} MCB set "
+            f"({mcb.family}); it has {amps_list(mcb)}."
         )
         issues.append(_issue(source, loc, message))
     return issues
@@ -249,22 +262,21 @@ ROLE_FIELDS: dict[str, tuple[Loc, object, str]] = {
 
 def role_issues(
     source: YamlSource,
-    name: str,
     options: Mapping[str, object],
     library: Library,
     prefix: Loc = ("options",),
 ) -> list[Issue]:
     """Each housekeeping part ``options`` (found at ``prefix`` in ``source``) asks for that
-    the library has none of (plan M124), in the engineer's words: the panel's name, the
-    field's label and the reason."""
+    the library has none of (plan M124), in the engineer's words: the reason. The screen
+    names the panel and the field in front (polish-v07 N11.11)."""
     missing = missing_roles(library)
     issues: list[Issue] = []
-    for role, (path, asks, label) in ROLE_FIELDS.items():
+    for role, (path, asks, _label) in ROLE_FIELDS.items():
         value: object = options
         for key in path:
             value = value.get(str(key)) if isinstance(value, Mapping) else None
         if role in missing and type(value) is type(asks) and value == asks:
-            issues.append(_issue(source, (*prefix, *path), f"{name}, {label}: {missing[role]}"))
+            issues.append(_issue(source, (*prefix, *path), f"{missing[role]}."))
     return issues
 
 
@@ -289,17 +301,20 @@ def panel_issues(
     # a generated panel keys a row that shares its part by the row's BOM tag (plan M96, Q95)
     for key in () if panel.generated else panel.port_plans:
         if key not in keys:
-            message = f"no device in this panel has part_id or tag '{key}'"
+            message = (
+                f'No device in this panel has the part or tag "{key}". '
+                "Use the part or the tag of one of its devices."
+            )
             issues.append(_issue(source, ("port_plans", key), message))
     for index, busbar in enumerate(panel.options.grounding_busbars):
         if busbar not in library.catalogues.busbars:
-            issues.append(_unknown_busbar(source, ("options", "grounding_busbars", index), busbar))
+            issues.append(unknown_busbar(source, ("options", "grounding_busbars", index), busbar))
     socket_loc: Loc = ("options", "housekeeping", "socket")
     issues += socket_issues(source, socket_loc, panel.options.housekeeping.socket, library)
     read = set(RATING_FIELDS) | {"housekeeping", "smoke_detector"}
     options = panel.options.model_dump(include=read)
-    issues += rating_issues(source, panel.cabinet_name, options, library)
-    issues += role_issues(source, panel.cabinet_name, options, library)
+    issues += rating_issues(source, options, library)
+    issues += role_issues(source, options, library)
     return issues
 
 
@@ -313,13 +328,13 @@ def mirror_issues(mirror: PanelMirror, source: YamlSource, library: Library) -> 
     housekeeping = mirror.options.get("housekeeping")
     socket = housekeeping.get("socket") if isinstance(housekeeping, dict) else None
     issues = socket_issues(source, ("options", "housekeeping", "socket"), socket, library)
-    issues += rating_issues(source, mirror.cabinet_name, mirror.options, library)
-    issues += role_issues(source, mirror.cabinet_name, mirror.options, library)
+    issues += rating_issues(source, mirror.options, library)
+    issues += role_issues(source, mirror.options, library)
     busbars = mirror.options.get("grounding_busbars")
     if not isinstance(busbars, list):
         return issues
     return issues + [
-        _unknown_busbar(source, ("options", "grounding_busbars", index), busbar)
+        unknown_busbar(source, ("options", "grounding_busbars", index), busbar)
         for index, busbar in enumerate(busbars)
         if isinstance(busbar, str) and busbar not in library.catalogues.busbars
     ]
@@ -334,39 +349,39 @@ def substation_issues(
 ) -> list[Issue]:
     """Duplicate panel ids, tag prefixes and sheet names, and loose-material references."""
     issues: list[Issue] = []
-    sheets: dict[str, str] = {}
+    sheets: dict[str, str] = {}  # a sheet's name, casefolded, to the sheet in words
     for key, name in substation.output.sheet_names.model_dump().items():
         if name.casefold() in sheets:
-            message = f"duplicate sheet name '{name}' (also used by {sheets[name.casefold()]})"
+            message = _sheet_taken(name, sheets[name.casefold()])
             issues.append(_issue(source, ("output", "sheet_names", key), message))
         else:
-            sheets[name.casefold()] = f"output.sheet_names.{key}"
-    ids: dict[str, str] = {}
+            sheets[name.casefold()] = f"the {SheetNames.model_fields[key].default} sheet"
+    ids: dict[str, str] = {}  # a panel's id to its name
     prefixes: dict[str, str] = {}
     for panel, panel_source in panels:
         if panel.id in ids:
-            message = f"duplicate panel id '{panel.id}' (first in {ids[panel.id]})"
+            message = f'"{panel.id}" is already used by panel {ids[panel.id]}. {_EACH_PANEL}'
             issues.append(_issue(panel_source, ("id",), message))
         else:
-            ids[panel.id] = panel_source.path.name
+            ids[panel.id] = panel.cabinet_name
         if panel.tag_prefix in prefixes:
             owner = prefixes[panel.tag_prefix]
-            message = f"duplicate tag_prefix '{panel.tag_prefix}' (first used by panel '{owner}')"
+            message = f'"{panel.tag_prefix}" is already used by panel {owner}. {_EACH_PANEL}'
             issues.append(_issue(panel_source, ("tag_prefix",), message))
         else:
-            prefixes[panel.tag_prefix] = panel.id
+            prefixes[panel.tag_prefix] = panel.cabinet_name
         sheet = panel.sheet_name.casefold()
         if sheet in sheets:
-            message = f"duplicate sheet name '{panel.sheet_name}' (also used by {sheets[sheet]})"
+            message = _sheet_taken(panel.sheet_name, sheets[sheet])
             issues.append(_issue(panel_source, ("sheet_name",), message))
         else:
-            sheets[sheet] = f"panel '{panel.id}'"
+            sheets[sheet] = f"the sheet of panel {panel.cabinet_name}"
 
     loose = substation.loose_material
     if loose is not None:
         known_parts = set(library.part_ids())
         if ids and loose.host_panel not in ids:  # none yet: a new substation (plan M55)
-            message = f"host_panel '{loose.host_panel}' is not a panel id in this substation"
+            message = _no_panel(loose.host_panel)
             issues.append(_issue(source, ("loose_material", "host_panel"), message))
         for index, item in enumerate(loose.items):
             base: Loc = ("loose_material", "items", index)
@@ -378,9 +393,20 @@ def substation_issues(
                         _unknown_part(source, (*base, "children", k), child, library_name)
                     )
             if item.fed_from is not None and item.fed_from not in ids:
-                message = f"fed_from '{item.fed_from}' is not a panel id in this substation"
+                message = _no_panel(item.fed_from)
                 issues.append(_issue(source, (*base, "fed_from"), message))
     return issues
+
+
+_EACH_PANEL = "Give each panel its own."
+
+
+def _sheet_taken(name: str, owner: str) -> str:
+    return f'"{name}" is already the name of {owner}. Give each sheet its own name.'
+
+
+def _no_panel(panel_id: str) -> str:
+    return f'"{panel_id}" is not one of this substation\'s panels. Pick a panel from the list.'
 
 
 def project_issues(
@@ -394,18 +420,29 @@ def project_issues(
     for substation, sub_source in substations:
         basis = substation.design_basis
         if basis is not None and basis.vendor_list is not None and basis.vendor_list not in lists:
-            known = ", ".join(lists) or "none"
-            message = f"no vendor list '{basis.vendor_list}' in the project (it has: {known})"
+            message = (
+                f'"{basis.vendor_list}" is not in the project, which has {", ".join(lists)}. '
+                "Pick one of them."
+                if lists
+                else f'"{basis.vendor_list}" is not in the project, which has no vendor list. '
+                "Leave it empty, or add the list to the project."
+            )
             issues.append(_issue(sub_source, ("design_basis", "vendor_list"), message))
         sub_id = substation.substation.id
         if sub_id in first:
-            message = f"duplicate substation id '{sub_id}' (first in {first[sub_id]})"
+            message = (
+                f'"{sub_id}" is already used by substation {first[sub_id]}. '
+                "Give each substation its own."
+            )
             issues.append(_issue(sub_source, ("substation", "id"), message))
         else:
-            first[sub_id] = sub_source.path.as_posix()
+            first[sub_id] = substation.substation.name
     for index, entry in enumerate(project.documents):
         if entry.substation not in first:
-            message = f"substation '{entry.substation}' is not listed in substations"
+            message = (
+                f'"{entry.substation}" is not one of the project\'s substations. '
+                "Pick a substation from the list."
+            )
             issues.append(_issue(source, ("documents", index, "substation"), message))
     return issues
 
@@ -415,9 +452,13 @@ def _document_issue(
 ) -> Issue | None:
     entry = register.get(key)
     if entry is None:
-        return _issue(source, loc, f"unknown document key '{key}' (not in the project's documents)")
+        message = f'"{key}" is not in the project\'s documents. Pick a document from the list.'
+        return _issue(source, loc, message)
     if entry.substation != sub_id:
-        message = f"document '{key}' belongs to substation '{entry.substation}', not '{sub_id}'"
+        message = (
+            f'"{key}" belongs to substation "{entry.substation}", not this one. '
+            "Pick one of this substation's documents."
+        )
         return _issue(source, loc, message)
     return None
 
@@ -445,14 +486,15 @@ def document_issues(
 def equipment_issues(
     substation: Substation, source: YamlSource, library: Library, library_name: str
 ) -> list[Issue]:
-    """Equipment parts exist, have a rack height, and the switch roles are switches."""
-    issues: list[Issue] = []
+    """Equipment ids are unique, the parts exist, have a rack height, and the switch roles
+    are switches."""
+    issues = _duplicate_equipment_issues(substation, source, library)
     for index, item in enumerate(substation.equipment):
         if item.part_id is None:
             if not any(_is_l1_switch(d) and d.height_u is not None for d in library.devices):
                 message = (
-                    f"no L1 network_switch with height_u in {library_name} for the tool "
-                    "to pick; add one or set part_id"
+                    f"{library_name} has no L1 switch with a rack height to pick. "
+                    "Add one to the library, or pick the part for this row."
                 )
                 issues.append(_issue(source, ("equipment", index), message))
             continue
@@ -462,44 +504,70 @@ def equipment_issues(
             issues.append(_unknown_part(source, loc, item.part_id, library_name))
             continue
         if device.height_u is None and item.role is not EquipmentRole.ANNUNCIATOR:  # loose (M45)
-            message = f"height_u is needed for the panel layout ('{item.part_id}' has none)"
+            message = (
+                f'"{item.part_id}" has no rack height, and the panel layout needs one. '
+                "Add it in the library, or pick another part."
+            )
             issues.append(_issue(source, loc, message))
         if item.cable_manager is not None and device.category not in NETWORK_DEVICES:
             issues.append(_issue(source, ("equipment", index, "cable_manager"), NO_CABLE_MANAGER))
         switch_roles = (EquipmentRole.L1_SWITCH, EquipmentRole.L2_SWITCH)
         if item.role in switch_roles and device.category is not Category.NETWORK_SWITCH:
-            message = f"an {item.role.value} must be a network_switch part, not {device.category}"
+            message = (
+                f'"{item.part_id}" is not a network switch (its category is '
+                f"{_category(device.category)}), so it cannot be an {ROLE_LABEL[item.role]}. "
+                "Pick a switch."
+            )
             issues.append(_issue(source, loc, message))
         elif item.role is EquipmentRole.L1_SWITCH and not _is_l1_switch(device):
-            level = device.purdue_level or "no purdue_level"
+            level = device.purdue_level
+            what = f"is an {level} switch" if level else "has no Purdue level"
             message = (
-                f"a pinned l1_switch must be an L1 network_switch part ({item.part_id} is {level})"
+                f'"{item.part_id}" {what}, and this row needs an L1 switch. Pick an L1 switch.'
             )
             issues.append(_issue(source, loc, message))
     return issues
 
 
-def layout_issues(substation: Substation, source: YamlSource) -> list[Issue]:
-    """Equipment ids are unique, and layout overrides and removals name them correctly."""
+def _duplicate_equipment_issues(
+    substation: Substation, source: YamlSource, library: Library
+) -> list[Issue]:
+    """An equipment id given twice, the first row named as Parts names it (plan M146)."""
+    rows = [{"label": row_label(item, library)} for item in substation.equipment]
+    numbered_labels(rows)
     issues: list[Issue] = []
-    by_id: dict[str, tuple[int, Equipment]] = {}
+    first: dict[str, int] = {}
     for index, item in enumerate(substation.equipment):
-        if item.id in by_id:
-            message = (
-                f"duplicate equipment id '{item.id}' (first at equipment[{by_id[item.id][0]}])"
-            )
-            issues.append(_issue(source, ("equipment", index, "id"), message))
-        else:
-            by_id[item.id] = (index, item)
-    entries = {name: item for name, (_index, item) in by_id.items()}
+        if item.id not in first:
+            first[item.id] = index
+            continue
+        at = substation.equipment[first[item.id]]
+        part = library.get(at.part_id) if at.part_id else None
+        row = rows[first[item.id]]["label"]
+        name = f"{row} ({_part_name(part)})" if part is not None else row
+        message = f'"{item.id}" is already used by the row {name}. Give each row its own.'
+        issues.append(_issue(source, ("equipment", index, "id"), message))
+    return issues
+
+
+def layout_issues(substation: Substation, source: YamlSource) -> list[Issue]:
+    """Layout overrides and removals name the equipment correctly. An id given twice is
+    ``equipment_issues``'s; the first of the two is the one meant here."""
+    issues: list[Issue] = []
+    entries: dict[str, Equipment] = {}
+    for item in substation.equipment:
+        entries.setdefault(item.id, item)
     for index, move in enumerate(substation.layout.overrides):
         base: Loc = ("layout", "overrides", index)
         if isinstance(move, PairMove):
             entry = entries.get(move.pair)
             if entry is None:
-                issues.append(_issue(source, (*base, "pair"), f"no equipment id '{move.pair}'"))
+                issues.append(_issue(source, (*base, "pair"), _no_row(move.pair)))
             elif not entry.redundant:
-                message = f"'{move.pair}' is not redundant, so it has no pair"
+                message = (
+                    f'"{move.pair}" is not set to A and B, so it has no pair. '
+                    "Move it as one device."
+                )
                 issues.append(_issue(source, (*base, "pair"), message))
             else:
                 issues.extend(_unit_issues(source, base, entry, move.unit))
@@ -521,12 +589,12 @@ def _unit_ref_issues(
 ) -> list[Issue]:
     entry = entries.get(ref.device)
     if entry is None:
-        return [_issue(source, (*base, "device"), f"no equipment id '{ref.device}'")]
+        return [_issue(source, (*base, "device"), _no_row(ref.device))]
     if entry.redundant and ref.side is None and side_required:
-        message = f"'{ref.device}' is redundant; name the side (a or b) to move"
+        message = f'"{ref.device}" is set to A and B. Name the side to move, a or b.'
         return [_issue(source, (*base, "side"), message)]
     if not entry.redundant and ref.side is not None:
-        message = f"'{ref.device}' is not redundant; leave side out"
+        message = f'"{ref.device}" is not set to A and B. Leave the side out.'
         return [_issue(source, (*base, "side"), message)]
     return _unit_issues(source, base, entry, ref.unit)
 
@@ -535,8 +603,13 @@ def _unit_issues(source: YamlSource, base: Loc, entry: Equipment, unit: int | No
     # The L1 switch count is computed from the IED count, so its units are not known here.
     if unit is None or entry.role is EquipmentRole.L1_SWITCH or unit <= entry.qty:
         return []
-    message = f"'{entry.id}' has qty {entry.qty}; there is no unit {unit}"
+    units = f"Name a unit from 1 to {entry.qty}." if entry.qty > 1 else "Name unit 1."
+    message = f'"{entry.id}" has a Qty of {entry.qty}, so it has no unit {unit}. {units}'
     return [_issue(source, (*base, "unit"), message)]
+
+
+def _no_row(equipment_id: str) -> str:
+    return f'"{equipment_id}" names no row of Parts. Check the spelling.'
 
 
 def _is_l1_switch(device: DeviceType) -> bool:

@@ -70,7 +70,13 @@ product.
 - The yellow `#FFFF00` exists only to show which cells the workbook will
   highlight as revised; it is not a UI colour.
 - **Theme.** Light first. Dark uses the same roles from the `semantic.dark`
-  set and follows the Windows setting unless the user picks one.
+  set and follows the Windows setting unless the user picks one. Built (M137):
+  the app starts on **Follows Windows**, follows a change of the Windows setting
+  while it runs, and keeps the engineer's choice (Light, Dark or Follows Windows)
+  in its own settings across starts; the page's markup names no theme, the script
+  sets it as the first screen draws (whether the first frame can show the wrong one is a check
+  for Ali's PC). The dark `actionHover` is `#4866F6`
+  (4.6:1 under the white label; the first value, `#5573FF`, was 4.0:1).
 
 ## Typography
 
@@ -81,6 +87,9 @@ product.
 - **JetBrains Mono** (variable, SIL OFL 1.1), bundled. Only for things that are
   code or data: part ids, ordering codes, tags, quantities in inputs, YAML,
   file paths. Never as decoration.
+- **No text under 12 px**, in the app or in a drawing (a rack block, a ruler, a
+  band). The smallest sizes are the 12 px label and small text; a thing too small
+  for 12 px is made larger, or its text moves out of it.
 - Numerals in tables are tabular so columns align. Numbers align right in
   tables and left in forms (right next to a unit suffix).
 - Uppercase is only for table column labels, navigation group labels and
@@ -95,7 +104,10 @@ product.
 - **Content:** left-aligned, up to 1280 px wide, 32 px side padding. Pages are
   built from sections separated by space and hairlines, not from nested cards.
   Lists of records are tables.
-- **Spacing:** 4 px unit; 8, 12, 16 inside groups, 24 to 32 between groups.
+- **Spacing:** 4 px unit; 8, 12, 16 inside groups, 24 to 32 between groups. A screen
+  gets its spacing from the shared classes (`.mt-2` to `.mt-6`, `.mb-3`, `.mb-4`,
+  `.lede-block`, `.table-wrap--tall`) or from classes of its own, never from a
+  `style` attribute (`components.md` "No style attribute").
 - **Shape:** near-square (2 px) controls, tables and badges; 4 px dialogs and
   popovers. Round only for status dots.
 - **Depth:** hairline borders carry structure. Shadows (offset and blur) appear

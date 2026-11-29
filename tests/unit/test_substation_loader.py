@@ -146,7 +146,12 @@ def test_substation_listed_twice(tmp_path: Path) -> None:
     ]
     issues = issues_for(write_project(tmp_path, project=project))
     assert where(issues) == [
-        ("project.yaml", "substations[1]", "substation file listed twice (first at substations[0])")
+        (
+            "project.yaml",
+            "substations[1]",
+            '"substations/../substations/s1/substation.yaml" is substation Dhahran, '
+            "listed already. List each substation once.",
+        )
     ]
 
 
@@ -170,8 +175,7 @@ def test_duplicate_substation_id(tmp_path: Path) -> None:
     assert (
         "substation.yaml",
         "substation.id",
-        "duplicate substation id 's1' (first in "
-        f"{(tmp_path / SUBSTATION_DIR / 'substation.yaml').as_posix()})",
+        '"s1" is already used by substation Dhahran. Give each substation its own.',
     ) in where(issues)
 
 
@@ -182,7 +186,7 @@ def test_register_entry_names_unknown_substation(tmp_path: Path) -> None:
     assert (
         "project.yaml",
         "documents[3].substation",
-        "substation 's9' is not listed in substations",
+        '"s9" is not one of the project\'s substations. Pick a substation from the list.',
     ) in where(issues)
 
 
@@ -191,7 +195,11 @@ def test_panel_document_key_must_exist(tmp_path: Path) -> None:
     p1["document"] = "nope"
     issues = issues_for(write_project(tmp_path, panels={"p1.yaml": p1}))
     assert where(issues) == [
-        ("p1.yaml", "document", "unknown document key 'nope' (not in the project's documents)")
+        (
+            "p1.yaml",
+            "document",
+            '"nope" is not in the project\'s documents. Pick a document from the list.',
+        )
     ]
 
 
@@ -211,7 +219,8 @@ def test_panel_document_key_of_other_substation(tmp_path: Path) -> None:
     assert (
         "p1.yaml",
         "document",
-        "document 'p1-bom' belongs to substation 's2', not 's1'",
+        '"p1-bom" belongs to substation "s2", not this one. '
+        "Pick one of this substation's documents.",
     ) in where(issues)
 
 
@@ -223,7 +232,7 @@ def test_calculation_document_key_must_exist(tmp_path: Path) -> None:
         (
             "substation.yaml",
             "calculations.heat_dissipation.document",
-            "unknown document key 'zz' (not in the project's documents)",
+            '"zz" is not in the project\'s documents. Pick a document from the list.',
         )
     ]
 
@@ -232,14 +241,17 @@ def test_equipment_part_needs_height_u(tmp_path: Path) -> None:
     substation = with_equipment(default_substation())
     substation["equipment"][1]["part_id"] = "RST2228-L2"
     issues = issues_for(write_project(tmp_path, substation=substation))
-    message = "height_u is needed for the panel layout ('RST2228-L2' has none)"
+    message = (
+        '"RST2228-L2" has no rack height, and the panel layout needs one. '
+        "Add it in the library, or pick another part."
+    )
     assert where(issues) == [
         ("substation.yaml", "equipment[0].part_id", message),
         ("substation.yaml", "equipment[1].part_id", message),
         (
             "substation.yaml",
             "equipment[1].part_id",
-            "a pinned l1_switch must be an L1 network_switch part (RST2228-L2 is L2)",
+            '"RST2228-L2" is an L2 switch, and this row needs an L1 switch. Pick an L1 switch.',
         ),
     ]
     del substation["equipment"][1]["part_id"]
@@ -255,8 +267,8 @@ def test_unpinned_l1_switch_needs_a_library_candidate(tmp_path: Path) -> None:
     library["devices"][0]["height_u"] = 1
     issues = issues_for(write_project(tmp_path, library=library, substation=substation))
     message = (
-        "no L1 network_switch with height_u in library.yaml for the tool to pick; "
-        "add one or set part_id"
+        "library.yaml has no L1 switch with a rack height to pick. "
+        "Add one to the library, or pick the part for this row."
     )
     assert where(issues) == [("substation.yaml", "equipment[1]", message)]
     library = library_with_heights()
@@ -289,16 +301,25 @@ def test_layout_refs_are_located_and_reported_together(tmp_path: Path) -> None:
         write_project(tmp_path, library=library_with_heights(), substation=substation)
     )
     assert [(i.location, i.message) for i in issues] == [
-        ("equipment[3].id", "duplicate equipment id 'gw' (first at equipment[2])"),
-        ("layout.overrides[0].device", "no equipment id 'nope'"),
-        ("layout.overrides[1].side", "'l1' is redundant; name the side (a or b) to move"),
-        ("layout.overrides[2].pair", "'gw' is not redundant, so it has no pair"),
-        ("layout.overrides[3].side", "'gw' is not redundant; leave side out"),
-        ("layout.overrides[4].unit", "'gw' has qty 2; there is no unit 3"),
-        ("layout.overrides[5].unit", "'l2' has qty 1; there is no unit 2"),
-        ("layout.removed[0].device", "no equipment id 'ghost'"),
-        ("layout.removed[1].side", "'gw' is not redundant; leave side out"),
-        ("layout.removed[2].unit", "'l2' has qty 1; there is no unit 2"),
+        (
+            "equipment[3].id",
+            '"gw" is already used by the row Switch 1 (Ruggedcom RST-2228). Give each row its own.',
+        ),
+        ("layout.overrides[0].device", '"nope" names no row of Parts. Check the spelling.'),
+        ("layout.overrides[1].side", '"l1" is set to A and B. Name the side to move, a or b.'),
+        (
+            "layout.overrides[2].pair",
+            '"gw" is not set to A and B, so it has no pair. Move it as one device.',
+        ),
+        ("layout.overrides[3].side", '"gw" is not set to A and B. Leave the side out.'),
+        (
+            "layout.overrides[4].unit",
+            '"gw" has a Qty of 2, so it has no unit 3. Name a unit from 1 to 2.',
+        ),
+        ("layout.overrides[5].unit", '"l2" has a Qty of 1, so it has no unit 2. Name unit 1.'),
+        ("layout.removed[0].device", '"ghost" names no row of Parts. Check the spelling.'),
+        ("layout.removed[1].side", '"gw" is not set to A and B. Leave the side out.'),
+        ("layout.removed[2].unit", '"l2" has a Qty of 1, so it has no unit 2. Name unit 1.'),
     ]
     assert all(i.line is not None for i in issues)
 
@@ -314,12 +335,13 @@ def test_equipment_unknown_part_and_non_switch_role(tmp_path: Path) -> None:
         (
             "substation.yaml",
             "equipment[1].part_id",
-            "an l1_switch must be a network_switch part, not lamp",
+            '"LAMP" is not a network switch (its category is lamp), '
+            "so it cannot be an L1 switch. Pick a switch.",
         ),
         (
             "substation.yaml",
             "equipment[2].part_id",
-            "unknown part_id 'GHOST' (not in library.yaml)",
+            '"GHOST" is not in library.yaml. Pick another part.',
         ),
     ]
 
@@ -335,7 +357,7 @@ def test_generated_panel_options_are_checked_per_panel(tmp_path: Path) -> None:
         (
             "substation.yaml",
             "generated_panels.options_by_panel[2].bogus",
-            "unknown key (check spelling)",
+            "This setting is not known. Check the spelling.",
         )
     ]
 
@@ -449,7 +471,7 @@ def test_generated_panel_busbars_are_checked(tmp_path: Path) -> None:
     assert [(i.location, i.message) for i in issues] == [
         (
             "generated_panels.options.grounding_busbars[0]",
-            "unknown busbar 'nope' (not in catalogues.busbars)",
+            '"nope" is not one of the library\'s busbars. Choose the busbars from the list.',
         )
     ]
 
@@ -481,7 +503,8 @@ def test_manual_panel_cannot_be_generated(tmp_path: Path) -> None:
         (
             "p3.yaml",
             "generated",
-            "a manual panel is never written by the layout; remove generated: true",
+            '"true" asks the layout to write this panel, but it is a manual panel, '
+            "which the layout never writes. Remove it.",
         )
     ]
 
@@ -507,5 +530,5 @@ def test_design_basis_vendor_list_must_name_a_project_list(tmp_path: Path) -> No
     assert (
         "substation.yaml",
         "design_basis.vendor_list",
-        "no vendor list 'avl2' in the project (it has: avl)",
+        '"avl2" is not in the project, which has avl. Pick one of them.',
     ) in where(issues)

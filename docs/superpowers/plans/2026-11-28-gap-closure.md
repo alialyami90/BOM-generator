@@ -162,7 +162,7 @@ No decision needed for any of these.
     returns the message before anything is written, and `build` prints one line with no
     traceback. A file that already holds such a value still opens the panel editor, with the
     message on the field. One test per field, named after the rule.
-- [ ] **G2. A failed load is never a dead end.** (UI 5, with A2.1)
+- [x] **G2. A failed load is never a dead end.** (UI 5, with A2.1) *M107, #477.*
   - **Proof:** Substation, Checks, Preview, Panels, Loose material and Device preview mark a
     failed load as loaded and show a muted line or "Generating…" for good.
   - **Fix:** one shared failure block: the message, Retry, a link to Checks, and a link to the
@@ -194,7 +194,7 @@ No decision needed for any of these.
   - **Owner:** `setup-design-basis`.
   - **Done when:** removing a list a substation uses asks first and names the substations, and
     every removal offers Undo.
-- [ ] **G7. The window works below 1280 × 720.** (UI 10)
+- [x] **G7. The window works below 1280 × 720.** (UI 10) *M112, #471.*
   - **Proof:** `styles.css:10-14`: `min-width`, `min-height: 720px` and `overflow: hidden` on
     `body`; at 1100 px the right edge is cut off and cannot be reached. 1920 × 1080 at 150 % is
     1280 × 720; 1366 × 768 at 125 % is about 1093 px.
@@ -211,7 +211,9 @@ No decision needed for any of these.
     Checks.
   - **Owner:** `ui-design`, docs only.
   - **Done when:** the page is in `docs/ui` and Ali has read it.
-- [ ] **G9. Readiness is never blank or out of date.** (UI 1, UI 16, UI 33) **Needs D1.**
+- [x] **G9. Readiness is never blank or out of date.** (UI 1, UI 16, UI 33) **Needs D1.**
+      *M114, on D1 (a): #487 (the shell, Checks and Build) and #492 (the Home and
+      Project lists).*
   - **Proof:** only the Checks page sets `S.verify` (`screens-verify.js:48`); nothing clears it
     on a save elsewhere. "Ready" means "no load errors" in the Home and Project lists and "the
     last checks run had no errors" on the rail.
@@ -253,7 +255,8 @@ No decision needed for any of these.
   - **Owner:** lead (`checks.py`), `issue-outputs` (Checks page).
   - **Done when:** with no design basis Checks lists "Design basis not stated: N checks skipped"
     as Skipped, and readiness is not "Clear".
-- [ ] **G14. A part for another supply voltage is flagged.** (A2.3, W3) **Needs D3.**
+- [x] **G14. A part for another supply voltage is flagged.** (A2.3, W3) **Needs D3.**
+      *M119, #468, on D3 (a).*
   - **Proof:** `FGR-60F.MOXA-LOW` (9.6 to 60 V DC) on the 125 V bus gets one float warning;
     `NAP-F23.ADVANTECH-MID` (24 V DC) gets nothing. Ten shipped parts are 24 or 48 V DC only, and
     ten alternatives of a 125 V DC part are 230 V AC. The picker shows "DC" and the watts, no
@@ -271,7 +274,7 @@ No decision needed for any of these.
   - **Owner:** `panel-detailing`, lead (`checks.py:268`). After G17.
   - **Done when:** both panels get a `dc_main` warning naming the branch; no rating and no golden
     value moves; an AC branch override at or above CINC warns the same way.
-- [ ] **G16. An automatic SFP of another make is flagged.** (A2.4)
+- [x] **G16. An automatic SFP of another make is flagged.** (A2.4) *M121, #478.*
   - **Proof:** `SEL-2743` as the L1 switch gets `6GK6000-8FG51-0AA0` SFPs with no message
     (`engine/network.py:130`).
   - **Owner:** lead (`checks.py`), `parts-network`. After Q99 is built (C12).
@@ -299,7 +302,8 @@ No decision needed for any of these.
 
 This step uses other agents than steps 1 and 2, so it can run beside them from the start.
 
-- [ ] **G19. The parts that complete features: M102, then M103.** (A2.6, A2.7, A4.2) **On the
+- [x] **G19. The parts that complete features: M102, then M103.** *#450, then #480 as
+      psa-devices 1.26.0.* (A2.6, A2.7, A4.2) **On the
       defaults of D5 and D6 (Q111, Q112).**
   - **Proof:** heater, hygrostat and supplied smoke detector each stop the build; a 13 A socket
     cannot be built (every MCB set stops at 16 A); all 44 suggested patch cords are free text; a
@@ -350,32 +354,32 @@ cheap. In rough order of value.
 
 | # | Work | From | Owner | Needs |
 | --- | --- | --- | --- | --- |
-| N1 | M101: function tags from what a part already states (speed, medium, supply, temperature class, rack) | A4.4 item 2, W14 | `library-parts` | nothing; can start now |
-| N2 | Library list: search the ordering code and description; filters for level, supply, voltage, temperature, mounting, speed and medium; sortable columns | W13, W15, UI 31 | `library-parts` | after N1; fixes the list's field set (C3) |
-| N3 | Use the C YAML loader: 0.71 s becomes 0.084 s for the library files, same result | A3.2 | lead | check the frozen app carries `yaml._yaml` |
-| N4 | Cache the device records: Library calls go from 0.45 s to about 0.05 s; trim the 1.1 MB overview after N2 | A3.3 | `library-parts` | |
-| N5 | One version file and one notes file for psa-devices, in place of four hand edits per version | A3.5, A4.4 item 7 | lead | pays most before M103 and the step 0 library PRs merge |
-| N6 | Say which library a project uses and when the installed one is older; the Home banner compares versions and offers the import | UI 13, UI 39 (C4) | lead, `library-parts`, `setup-design-basis` | |
-| N7 | I/O capacity: the failed check names the shortfall in modules and where to add them. Today it reads "N DIs for M HWIO points; too few DIs" (`checks.py:473-479`) | W4 | lead | D10 |
+| N1 | **Done (#490, psa-devices 1.28.0).** M101: function tags from what a part already states (speed, medium, supply, temperature class, rack) | A4.4 item 2, W14 | `library-parts` | nothing; can start now |
+| N2 | **Designed (#502, M140), waits for Ali (Q157).** Library list: search the ordering code and description; filters for level, supply, voltage, temperature, mounting, speed and medium; sortable columns | W13, W15, UI 31 | `library-parts` | after N1; fixes the list's field set (C3) |
+| N3 | **Done (#472).** Use the C YAML loader: 0.71 s becomes 0.084 s for the library files, same result | A3.2 | lead | check the frozen app carries `yaml._yaml` |
+| N4 | **Done (#499, M138).** Cache the device records: Library calls go from 0.45 s to about 0.05 s; trim the 1.1 MB overview after N2 | A3.3 | `library-parts` | |
+| N5 | **Done (#473).** One version file and one notes file for psa-devices, in place of four hand edits per version | A3.5, A4.4 item 7 | lead | pays most before M103 and the step 0 library PRs merge |
+| N6 | **Done (#484, M129).** Say which library a project uses and when the installed one is older; the Home banner compares versions and offers the import | UI 13, UI 39 (C4) | lead, `library-parts`, `setup-design-basis` | |
+| N7 | **Done (#476, M128).** I/O capacity: the failed check names the shortfall in modules and where to add them. Today it reads "N DIs for M HWIO points; too few DIs" (`checks.py:473-479`) | W4 | lead | D10 |
 | N8 | New substation: the setup asks for the design basis; prefilled values are marked "Assumed"; a two-step dialog | W2, UI 34 (C1) | `ui-design`, `setup-design-basis` | D8 |
 | N9 | One rack component and one key map for Panels board and Panel layout | UI 14 (decided) | `ui-design`, `panel-layout` | after G17 |
 | N10 | Parts: the details strip opens only for the focused row; structural actions work with an unsaved draft | UI 17, UI 18 (C2) | `ui-design`, `parts-network` | before or with M88 |
-| N11 | Sweep the internal names off the screens and bring the Checks table to G8's words | UI 11, UI 12 | each screen's owner | after G8 |
-| N12 | Device editor: `input_v_min`, `input_v_max`, `inrush_ms`, `tag_pattern`, `media`, `length_m`, `note` | W16, A4.5 | `library-parts` | G14 and the cable suggestions read these |
-| N13 | A part added in the app or from a CSV starts as `draft` | W18, A4.5 | `library-parts` | D11 |
-| N14 | The cable manager and serial cable come from a catalogue role, not from the library's file order | A2.8 (C2) | `parts-network` | a line in ADR 0017 |
+| N11 | **In work:** the rows of `parts-network`, `panel-detailing` and `panel-layout` are done (#485, #486, #488), with M133 (#498), the lead's Loose material rows (#501) and the panel editor's follow-ups (#503), M141 (#505), M143 (#507), the lead's shell rows (#508) and the library's (#511); and the last rows (#515, #523, #526 to #528): every row is done; only the engine's own check messages wait for Ali (golden). Sweep the internal names off the screens and bring the Checks table to G8's words | UI 11, UI 12 | each screen's owner | after G8 |
+| N12 | **Designed (#502, M140), waits for Ali (Q157).** Device editor: `input_v_min`, `input_v_max`, `inrush_ms`, `tag_pattern`, `media`, `length_m`, `note` | W16, A4.5 | `library-parts` | G14 and the cable suggestions read these |
+| N13 | **Done (#511, M149).** A part added in the app or from a CSV starts as `draft` | W18, A4.5 | `library-parts` | D11 |
+| N14 | **Draft #495 (M134), waits for Ali (Q151).** The cable manager and serial cable come from a catalogue role, not from the library's file order | A2.8 (C2) | `parts-network` | a line in ADR 0017 |
 | N15 | *Start the next revision*: sets the rev and date of every document of the substation | W8 (C9) | `issue-outputs`, `setup-design-basis` | must-do if D2 is (b) |
-| N16 | Keyboard and accessibility: the board's shortcuts shown and deletes announced; the unsaved marker at 3:1; dark hover contrast; theme follows Windows and is remembered; greyed rail items say why; window title and focus on a screen change | UI 21 to 25, UI 28 | lead, `panel-layout` | D7 for the shortcuts dialog |
-| N17 | Layout and wording: placeholders look unlike values; switch counts look clickable; a row menu on substations; the unsaved tab mark on Project; a note on how Build switches save; preview tabs named after panels | UI 19, 20, 26, 27, 30, 32 | each screen's owner | |
-| N18 | M104, then M105: new device classes (KVM and console, serial servers, clocks, servers, RedBoxes, routers) | A4.2, A4.4 item 3 | `device-research`, `library-parts` | D9 (Q113); after M103 |
-| N19 | Library detail pane shows the sized fields and the model's sources; *where used* across projects; one part picker for every screen | W15, W17, W19, W20 | `ui-design`, `library-parts`, `parts-network` | |
+| N16 | **Done but for the keys dialog:** the board (#493, M136) and the shell (#496, M137); the dialog is designed (#502, M140) and waits for Ali (Q157). Keyboard and accessibility: the board's shortcuts shown and deletes announced; the unsaved marker at 3:1; dark hover contrast; theme follows Windows and is remembered; greyed rail items say why; window title and focus on a screen change | UI 21 to 25, UI 28 | lead, `panel-layout` | D7 for the shortcuts dialog |
+| N17 | **Done** (#485, #486, #488, #501, #505, #507, #508, #526). Layout and wording: placeholders look unlike values; switch counts look clickable; a row menu on substations; the unsaved tab mark on Project; a note on how Build switches save; preview tabs named after panels | UI 19, 20, 26, 27, 30, 32 | each screen's owner | |
+| N18 | **Done (#504, M105):** 14 of the 22 records are parts, 8 wait (Q159). M104, then M105: new device classes (KVM and console, serial servers, clocks, servers, RedBoxes, routers) | A4.2, A4.4 item 3 | `device-research`, `library-parts` | D9 (Q113); after M103 |
+| N19 | **Designed (#494, M135), waits for Ali (Q153).** Library detail pane shows the sized fields and the model's sources; *where used* across projects; one part picker for every screen | W15, W17, W19, W20 | `ui-design`, `library-parts`, `parts-network` | |
 | N20 | The spares policy reaches breakers and terminals; a fibre-core check against the patch panel | W7, W11 | `issue-outputs`, lead | D12 for the first |
 
 ## 6. Later
 
 | # | Work | From | Needs |
 | --- | --- | --- | --- |
-| L1 | UI polish: text under 12 px, three delete-button styles, inline styles, drag feedback in words, repeated banners, the Help stub, selection against focus on the board, the logo and Spares icons, Settings order, truncated and doubled labels, the Preview "Mark" link, toasts over content | UI 35 to 46, less UI 39 | D7 for Help |
+| L1 | **In work:** rows done in #485, #486, #488, #500, #501, #505, #507, #508, #511, #519 and #520, #523 and #527: every row is done; the side bar of L1.8 waits for Ali (Q171). UI polish: text under 12 px, three delete-button styles, inline styles, drag feedback in words, repeated banners, the Help stub, selection against focus on the board, the logo and Spares icons, Settings order, truncated and doubled labels, the Preview "Mark" link, toasts over content | UI 35 to 46, less UI 39 | D7 for Help |
 | L2 | Remove or keep the three unused endpoints and three test-only helpers | A3.4 | after steps 1 and 2: a fix may want `panel_options` |
 | L3 | Time sync, serial ports and protocols on library parts, with checks on the clock, RTAC and gateway; protocol tags | W5, W6, W14 | D13, an ADR, research |
 | L4 | A project-wide Summary BOM and CSV | W9 | D14 |
@@ -385,7 +389,7 @@ cheap. In rough order of value.
 | L8 | A place in the model for the DC/DC converter or inverter a 24 V or 230 V part needs; the branch and the power line then agree for such a part | A2.3, A4.3 item 6, M104 class 10 | an ADR |
 | L9 | One way to say how sure a figure is: the device database's `verified` and the model's `sources` | A4.3 item 4, W20 | |
 | L10 | The 20 agent worktrees under `.claude/worktrees/` | A3.5 | Ali clears them, or says to |
-| L11 | "Low-tier" against "Low tier"; `pdf.py` on a sheet with no print area | `NEXT.md` section 3 | |
+| L11 | **Done (#525):** the PDF fix; "Low tier" is the label and "Low-tier …" the same words before a noun, so both stay. "Low-tier" against "Low tier"; `pdf.py` on a sheet with no print area | `NEXT.md` section 3 | |
 | L12 | The earlier open questions: Q11, Q23, Q51, Q55 and the rest of `NEXT.md` section 3 | `NEXT.md` | Ali |
 
 ## 7. Where every source item went

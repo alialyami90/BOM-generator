@@ -47,7 +47,7 @@ def test_set_a_substation_override_and_remove_it_again(project: Path) -> None:
 def test_validate_field_returns_the_engines_message(project: Path) -> None:
     before = project.read_text("utf-8")
     message = fields.validate_field(project, ("defaults", "spares", "port_fraction"), 1.5)
-    assert message == "Input should be less than 1"
+    assert message == "Enter a number below 1."
     assert fields.validate_field(project, ("defaults", "spares", "port_fraction"), 0.3) is None
     assert project.read_text("utf-8") == before
 

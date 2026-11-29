@@ -122,6 +122,25 @@ def test_accepted_rows_go_to_the_pending_set(app: api.Api, tmp_path: Path) -> No
     assert applied["version"] == "1.0.0+local.1"
 
 
+def test_n13_a_new_csv_row_waits_in_review_as_a_draft(app: api.Api, tmp_path: Path) -> None:
+    folder = Path(ok(app.export_library_csv(["devices", "catalogues"], str(tmp_path)))["folder"])
+    path = folder / "devices.csv"
+    text = path.read_text(encoding="utf-8-sig")
+    rows = list(csv.DictReader(io.StringIO(text)))
+    new = dict.fromkeys(rows[0], "")
+    new.update(part_id="SITE-CABLE", category="component", description_template="Site cable")
+    out = io.StringIO()
+    writer = csv.DictWriter(out, fieldnames=list(rows[0]), lineterminator="\r\n")
+    writer.writeheader()
+    writer.writerows([*rows, new])
+    path.write_text(out.getvalue(), encoding="utf-8-sig")
+
+    ok(app.add_library_csv(str(path)))
+
+    assert ok(app.library_device("SITE-CABLE"))["device"]["state"] == "draft"
+    assert [r["part_id"] for r in ok(app.library_health())["review"]] == ["SITE-CABLE"]
+
+
 def test_a_csv_with_no_changes_adds_nothing(app: api.Api, tmp_path: Path) -> None:
     folder = Path(ok(app.export_library_csv(["devices", "catalogues"], str(tmp_path)))["folder"])
     assert ok(app.preview_library_csv(str(folder)))["changes"] == []

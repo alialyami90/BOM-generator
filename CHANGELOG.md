@@ -9,6 +9,140 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A file that names something that is not there, or names it twice, reads in the engineer's
+  words on every page and in the command line: the value as typed, what exists instead, where the
+  first of a pair is by name, and one thing to do ('"psa9" is not one of this substation's
+  panels. Pick a panel from the list.'). A rating the breaker set lacks and a housekeeping part
+  the library lacks no longer say their panel and field twice (N11.11, M158).
+- Toasts keep to a lane: at most three at once, the oldest that is not an error going first, and
+  the end of a page scrolls clear of them. Before, an error toast, which stays until dismissed,
+  could sit over a table's buttons for good (L1.13, M161).
+- On the Panels board and Panel layout a selected unit is no longer drawn with the focus ring,
+  so a keyboard user can tell the focused unit from the selected one; the ring sits 2 px outside
+  a unit and is no longer hidden by the unit below (L1.8, M159).
+- The panel editor's engine-stop banner reads as every other page's does, with the engine's own
+  sentence under it and *Copy details*; each *Show on Panel layout* button names its unit for a
+  screen reader (M160).
+- Spares and Settings have icons of their own in the rail, and the logo is six parts on a board
+  where it was a menu button's three bars (L1.15 to L1.17, M161).
+- A PDF export of a sheet with no print area lays it out over its used cells; it stopped before
+  (no build could reach it) (L11).
+- A mistake in a file reads in the engineer's words on every page and in the command line:
+  "Enter a whole number, for example 2.", "This setting is not known. Check the spelling.", "A
+  value is needed here.", "Enter 2 or more.", "Use one of: A or B.", "Use letters, digits, dots
+  and dashes." Before, the app showed the data library's own text ("Input should be a valid
+  integer, unable to parse string as an integer") or a regular expression (N11.12, M156).
+- An engine stop reads the same on every page: Workbook preview, the Panels board, the Result
+  card on Parts, *Suggest cables* and Build say it in words with the engine's own sentence under
+  it and *Copy details*, as Checks and Spares do (M151).
+- The panel editor names a generated panel's devices as Parts, the board and Panel layout do:
+  "L1 switch (2 of 3)", "Gateway", "I/O rack", with make, model and purpose under the name
+  (M147).
+- A pin or a deletion on Checks is named by its row and its part ("Pin on the Panels board, RTAC
+  2 (SEL SEL-3555)"). The Panels board marks a KVM or console at waist height and flags one
+  pinned away from it, as Panel layout does. Panel layout's trial rows for a branch MCB name the
+  breaker and its load (M152).
+- Settings and Parts name the first problem in words (where, the field, the message) with its fix
+  and *Open checks*; the Project page lists its problems the same way. A mistyped key still shows
+  its file, line and key. Settings opens on General with Design basis second. The register,
+  vendor lists, the import review, Export and the delete dialog name things in words, not keys.
+  A substation row has Open and a "⋯" menu, and Enter on a button in a row presses that button
+  (it opened the substation before). A Project tab with unsaved or refused values is marked
+  (M141).
+- Spares no longer stays on "Reading the spares list…" when its list cannot be read: it shows
+  the failure block with Retry. An engine stop on Checks and on Spares says so in words and
+  keeps the engine's own sentence under it, with *Copy details* (M143, M148).
+- The fix button on every problem banner names what it leads to for a screen reader ("Go to the
+  field: Field IEDs, Parts"). The import checklist reads "Signature: Skipped. Packages are not
+  signed." and "2 later checks: Not checked". The Help button, which only said the guide is not
+  written, is gone until its dialog is built. A project name cut in the rail shows in full as a
+  tooltip. A derived value has a dotted line under it, so it shows it can be pressed (M145).
+- The register's "Used by" names panels by their names, and reads "Not known", not "Not used",
+  while the project has errors (M150).
+- Checks lists every problem and every engine check in one table (State, Item, What it found,
+  Action), each named by its field and the panel's name ("Main MCB covers the feed current ·
+  PSA Cabinet - 001"), never by a key, a file path or a panel id. Passed checks sit behind their
+  chip. A mistyped key keeps its key, file and line ("substation.yaml, line 142"; "not_a_field:
+  unknown key"). Build's lines are named the same way (M133).
+- When the project's files cannot be read, the failure block offers *Go to the field*. An
+  unexpected failure reads in words, and its technical text goes to *Copy details* (M133).
+- A branch MCB's check names its breaker and its load: "Branch MCB PSA1-Q1.1 for power supply 1
+  of Siemens RST-2228 (PSA1-L2-ESW-A01)". The panel editor's Reason dialog uses the words Checks
+  and Build use, and its hand-written banner links to the board. BOM descriptions are unchanged
+  (M142).
+- The Panels board and Panel layout name every unit as Parts names its row ("I/O rack 2"), and a
+  unit of a row with several on a side reads "L1 switch (2 of 3)", not "L1 switch 2": on the
+  tiles, the selection bar, the delete announcement, pins and the layout's messages. On Panel
+  layout the check marks only the selected unit; a KVM or console at waist height has its own
+  dashed-rule mark (M139).
+- Loose material names a part by make and model with its id under it, in the rows, the *Add from
+  library* list, *Suggest cables* and the messages. A row fed from a panel the substation does
+  not have reads "psa9 (no such panel)" and is flagged. Placeholders read "e.g. HMI-01" and
+  "Length in m" (M144).
+- "Ready" means one thing everywhere. Home and Project › Substations show each substation's
+  readiness from its checks (Blocked, Do not issue, Checks could not run, Not checked, Partly
+  checked or Ready) with its counts, and a project the worst of its substations; before, "Ready"
+  there meant only that the files load. "Library out of date" is one warning, not a status. The
+  rail's Project item says "1 warning" or "2 errors" in words (G9, M114).
+- The theme follows Windows and is remembered. With no theme chosen the app takes Windows' light
+  or dark setting, also when it changes while the app is open; a chosen theme is there after a
+  restart. The button reads "Theme: Follows Windows", "Light" or "Dark" (N16, M137).
+- A greyed item in the rail says why: "Choose a substation to open these pages." under the
+  substation switcher, and "Needs parts" on Panel layout (N16, M137).
+- Changing screen is heard and seen: the title names the screen ("Parts · GIS Substation · BOM
+  Generator") and the focus goes to the page's heading, where it stays when the data arrives
+  (N16, M137).
+- The dot beside an unsaved field stands out on a light page (it was 1.8:1 against the page and
+  is 5.5:1 or more), and the dark theme's primary button keeps its white label readable under
+  the pointer (4.66:1, was 4.0:1) (N16, M137).
+- The Panels board and Panel layout show the keys they take, beside the selection bar and in
+  each unit's description. Deleting a board unit says what was deleted and how to undo it
+  ("Deleted L1 switch 2 (Siemens RST-2228, both units) from the BOM. Press Ctrl+Z to undo.") and
+  moves the focus to the next unit (N16, M136).
+- The board's Delete and Ctrl+Z no longer act from other screens. Before, Delete pressed on
+  Checks or Parts deleted the unit still selected on the board, unseen (M136).
+- Readiness is never blank or out of date. The checks run when a substation opens, after every
+  save made on any screen and after a change on disk. The rail's Checks and Build items and a new
+  button in the status bar say "Not checked", "Checking…", "Checks could not run", or the
+  engine's Blocked, Do not issue, Partly checked or Ready with the counts. Checks, Build and the
+  build itself read the same answer, and Build is disabled with the reason while an error blocks
+  it (G9, M114). Seen in Edge: a save made on Parts, a file broken on disk and mended again. The
+  Home and Project lists follow.
+- Layout messages are in the engineer's words on the Panels board, Panel layout, Checks and the
+  command line: a panel by its name and a device by make and model, with no key or file path. For
+  example: Loose material, item 1 (Ultraview NAP-K55): Fed from is "PSA Cabinet - 003", which the
+  layout does not write. Pick one of PSA Cabinet - 001, PSA Cabinet - 002, WS Console. (M132)
+- Parts names parts as the engineer knows them: a row's title is its label without the row id,
+  and rows that share a label are numbered. The part-change, propose, Add a device and accessory
+  messages name the part by make and model. Placeholders read "Automatic: <tag>", "e.g. 1x100M
+  MM" and "Length in m". The IED and external-link rows use the muted row delete (M130).
+- The panel editor names things as the engineer knows them: the mirrored panel and the panel
+  with unsaved changes by name, devices by make and model with the part id under it, a mirror's
+  tabs as a list of label and value under the editable tabs' labels, the Reason dialog by the
+  field's label, the delete dialog by the panel's name, and the register document by its number.
+  Placeholders read Automatic, Default and Shared (M131).
+- A page whose data could not be read is no longer a dead end. Settings, Checks, Build, Workbook
+  preview, Panels, Loose material and Panel layout show one failure block: it says in plain words
+  what went wrong, with Retry, a link to Checks and Copy details for support. Error codes and
+  file names no longer appear on the page (G2, M107). Seen in Edge with a substation file moved
+  away: the block, Retry while it is still gone, and recovery once it is back.
+- The window works on a small or scaled-up laptop screen. The page was laid out at no less than
+  1280 x 720 with nothing to scroll, so on a 1366 x 768 screen at 125 % the Help button, three
+  rail items, the save bar and the bottom of every page were out of reach. The page now lays out
+  down to 960 x 480, its areas scroll inside the window, a long path in the status bar shortens,
+  and the window's own minimum is 960 x 540 (G7, M112). Measured in Edge at 1093 x 560.
+- A part for another supply voltage is flagged. Checks warns for every BOM row whose part's
+  input range, or else its nominal voltage, does not take the station's 125 V DC or 230 V AC (or
+  what the design basis states), even with no design basis. The Parts picker shows each part's
+  supply ("24 V DC", "230 V AC") and marks an alternative on another supply than the row's part
+  (G14, M119).
+- An automatic SFP of another make than its switch, firewall or other fibre row is a Checks
+  warning, "SFPs of the host make". It names the row's BOM tag, both makes and models, and says to
+  choose an SFP on Parts or add one of that make to the library. An SFP chosen on Parts is never
+  flagged (G16, M121).
+- The digital-input capacity check says what to do when it fails: how many points and how many
+  modules of the DI module already on the I/O rack are missing, the rack's tag and the panel's
+  name, and where to add them (N7, M128).
 - Typing in a field and pressing Tab keeps the focus on the next field, and the first click after
   typing is taken. Before, every change redrew the page in the middle of the key press or the
   click: the focus fell back to the top of the page and a click on Save or Discard right after
@@ -79,6 +213,13 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Library psa-devices 1.26.0: LC-LC patch cords (OM3 and OS2, 2 m and 5 m) that the cable
+  suggestions pick; a Rittal enclosure heater and hygrostat as the heater and hygrostat roles, so
+  a panel that asks for one builds; SFPs for the SEL switches, 100M and 10G single-mode RUGGEDCOM
+  SFPs, a 10G SR SFP and the FortiGate Rugged 1G LX; MCB ratings of 20 to 63 A in every set, so a
+  13 A socket builds (the C60H-DC set has no 32 A); the fibre count of the Hubbell FEUR shelves
+  and the ports of the RSPE35 and RLMC1005M2-HV alternatives. The two 100M single-mode SFPs
+  listed under the multimode group are retired for the same parts in their own group (M103).
 - An SFP part and quantity on a firewall, an EXT switch and any row with fibre ports (M88, ADR
   0041). The Parts page shows SFP rows on every row whose port plan has fibre. A typed total is
   stored as the spare in the row's own port plan, or as the row's SFP spare for an EXT switch's
@@ -122,6 +263,74 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The "⋯" menus on Parts and Project › Substations are one component with one set of keys:
+  opening puts the focus on the first item, ↑ ↓, Home and End move, Esc closes and gives the
+  focus back, and a click elsewhere, a scroll or leaving the screen closes it. Parts' menu gains
+  the keys and the focus handling it lacked (N17.12, M157).
+- Library psa-devices 1.30.0: the KVM role offers a part, the Austin Hughes F1417-801K drawer
+  with an 8-port HDMI KVM switch, and the Console role a third, the F1417 drawer, both as their
+  230 V AC standard models (45 W and 14 W); the FGR-60F's Cisco IR8340 alternative orders the
+  supply its data sheet lists, PWR-RGD-AC-DC. The example builds as before (M153).
+- Home, Project and Settings carry no inline styles (79 attributes became classes; measured in
+  Edge, nothing looks different). Every screen is now free of them but for the sizes the rack
+  screens compute (L1.25, M155).
+- Library psa-devices 1.29.0: new device classes from the device database: an Advantech console
+  drawer and 8 U rack monitor for the console role, the SEL-3610, Moxa NPort 6650-16-HV-T and
+  RUGGEDCOM RMC30 serial servers, a Meinberg LANTIME IMS-M1000S time server, a RUGGEDCOM RMC8388
+  PTP to IRIG-B converter, an SEL-3360E substation computer, an HP laser printer, a RUGGEDCOM
+  RSG907R RedBox, RUGGEDCOM RMC40 and Moxa PTC-101 media converters, and Cat6 RJ45 patch cords
+  of 2 m and 5 m that the cable suggestions pick. The example builds as before (N18, M105).
+- A part added in the Library (Add device, a copy, an alternative) or as a new row of a CSV
+  starts as a draft: Library › Review lists it and Checks warns while a project uses it. A copy
+  no longer brings its source's successor or last change. An empty state cell in a CSV keeps an
+  existing part's state; it reset it to released before (N13, M149).
+- Build splits its switches into "Optional sheets", saved with the substation, and "This
+  build", not remembered. A blocked build's buttons point at the banner. Workbook preview's tabs
+  read "1 · PSA Cabinet - 001", and Mark shows on a row's hover or focus. Spares names left-out
+  lines and library parts by make and model (M143).
+- The engine names a Parts row as every screen does: a layout message reads "L1 switch (2 of 3,
+  side A) cannot go …", the waist warning "KVM (PSA1-L2-GPS-A01) is pinned …", a Parts override
+  on Checks "Unit power, I/O rack (SEL SEL-2240)" and a problem's place "Parts, Fibre patch panel
+  (Hubbell FEUR96LCSM)" (M146).
+- Home and the Project page load each project once, not once per substation, to show its
+  readiness: the list takes about half the time (M143, M150).
+- Checks, Build, Workbook preview, Spares, Loose material and the three Library screens carry no
+  inline styles; a test keeps each screen's count from going up (M143, M145, M149).
+- Device records: the open ends of the new device classes researched again. The Cisco IR8340's
+  inrush is 30 A at 125 V and its supply code is PWR-RGD-AC-DC; the SICAM CP-8031 draws 4.2 W
+  itself; no ordering code could be verified on a maker's page, and none is marked so. The
+  shipped library does not change.
+- The Library opens faster: the device records are parsed once and read again only when their
+  files change (an import, another active version, an edit, a change on disk). The Library
+  overview takes about 33 ms where it took 97, a device 50 where it took 127 (N4, M138).
+- Library psa-devices 1.28.0: each shipped part carries function tags from what it already
+  states: its total ports, each port kind ("1G SFP", "100M MM", "1G RJ45"; an SFP, the port it
+  serves), its supply ("125 V DC"), "dual feed", "-40 °C" and "rack". The Library search and the
+  part picker find "1G SFP" or "24 V DC". The port count is the total of every port, so the
+  RST2228-L2 reads 24-port and the RST2228-L1-24MM 28-port (N1, M101).
+- Device records: the five breaker codes that had only been seen on distributors' listings (ABB
+  S202M-C32UC and Hager MCN225, MCN232, NCN232A, NCN240A) are confirmed on the makers' own
+  documents, and the Pfannenberg PF 65.000 fan's free airflow is the maker's 505 m3/h, not 831.
+  The shipped library does not change.
+- Home shows the library update banner only when the library the app comes with is newer than
+  the installed one: "This app comes with psa-devices 1.27.0. Installed: 1.15.0." *Import…* opens
+  the usual import review for that package and *Dismiss* hides it until another version comes
+  with the app. A project that names another library version than the active one says so on Home
+  and on its Overview ("Uses psa-devices 1.24.0; 1.27.0 is installed") (N6, M129).
+- The Result card, the Panels board and Panel layout show each switch and part by make and
+  model. While a device is dragged a caption says where it will drop or why it cannot, a refused
+  panel is hatched and Esc says "Move cancelled". A selected device carries a check mark, text
+  on the board and the front views is at least 12 px, and hand-written panels are explained
+  once, on the board (M132).
+- Library psa-devices 1.27.0: the Pfannenberg PF 65.000 fan alternative draws 100 W (its maker's
+  60 Hz figure, not 65 W) and its description gives 380 m3/h with its outlet filter; the
+  Hirschmann RSPE35 RedBox alternative draws 36 W (the maximum in its maker's brochure, not
+  18 W); the SCALANCE XR324-4M EEC and RST2228 alternatives cite Siemens' own data sheet and
+  installation manual, with their figures unchanged.
+- The Parts screen, the panel editor, the board and Panel layout carry no inline styles but the
+  sizes computed from rack units (M130 to M132).
+- Projects, the Library and every check open faster: the library and device files are parsed
+  with libyaml, about eight times faster than before, with the same result (N3).
 - Build: the buttons read "Build a draft" and "Build as issued…", each with a line saying what it
   does. The result reads "Draft written." or "Rev B issued.". An issue line gives the rev, the
   last issue and whether the substation was edited since, and the last result clears once the

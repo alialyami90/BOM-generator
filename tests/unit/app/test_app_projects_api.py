@@ -3,13 +3,16 @@
 import json
 import os
 import shutil
+import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from bomgen.app import api
+from bomgen.app import api, output, projects
+from bomgen.io.loader import load_project
 from bomgen.io.yaml_source import read_yaml
+from bomgen.library_store.package import pack
 
 EXAMPLES = Path(__file__).parents[3] / "examples"
 LIBRARY = read_yaml(EXAMPLES / "project.yaml").data["library"]  # what the example asks for
@@ -89,7 +92,168 @@ def test_projects_in_the_workspace_are_listed_with_their_substations(
     assert project["library"]["name"] == LIBRARY["name"]
     assert project["library"]["version"] == LIBRARY["version"]
     assert [(s["id"], s["panels"]) for s in project["substations"]] == [("gis01", 4)]
-    assert project["status"] == {"level": "ok", "text": "Ready", "errors": 0}
+    assert project["status"] == {"level": "ok", "text": "No errors", "errors": 0}
+
+
+# -- plan G9: one meaning of Ready (docs/ui/states.md 4 and 5.4) --
+
+
+def _g9l_reading(state: str, **counts: int) -> dict[str, Any]:
+    zero = {"errors": 0, "failed": 0, "warnings": 0, "skipped": 0}
+    return {"state": state, "counts": {**zero, **counts}}
+
+
+def test_g9_a_substation_row_is_the_readiness_its_checks_give(app: api.Api, example: Path) -> None:
+    (project,) = ok(app.list_projects())
+    page = ok(app.open_project(str(example)))
+    checks = ok(app.run_checks(str(example), "gis01"))
+
+    assert project["substations"][0]["readiness"] == checks["readiness"]
+    assert page["substations"][0]["readiness"] == checks["readiness"]
+    # the example states no design basis, so three of its checks are skipped (ADR 0044)
+    assert checks["readiness"]["state"] == "partly_checked"
+
+
+@pytest.mark.parametrize(
+    ("states", "worst"),
+    [
+        (["ready", "partly_checked"], "partly_checked"),
+        (["partly_checked", "not_checked"], "not_checked"),
+        (["not_checked", "could_not_run"], "could_not_run"),
+        (["could_not_run", "do_not_issue"], "do_not_issue"),
+        (["ready", "do_not_issue", "blocked", "partly_checked"], "blocked"),
+        (["ready", "ready"], "ready"),
+    ],
+)
+def test_g9_a_project_row_takes_the_worst_readiness_of_its_substations(
+    states: list[str], worst: str
+) -> None:
+    readings = [_g9l_reading(s) for s in states]
+
+    assert projects.worst_readiness(readings)["state"] == worst
+
+
+def test_g9_a_project_row_counts_what_its_substations_count() -> None:
+    readings = [
+        _g9l_reading("do_not_issue", failed=2, warnings=1),
+        _g9l_reading("partly_checked", warnings=3, skipped=4),
+        {"state": "could_not_run"},
+    ]
+
+    assert projects.worst_readiness(readings)["counts"] == {
+        "errors": 0,
+        "failed": 2,
+        "warnings": 4,
+        "skipped": 4,
+    }
+
+
+def test_g9_a_project_with_no_substation_reads_no_substations() -> None:
+    assert projects.worst_readiness([]) == {"state": "no_substations", "counts": None}
+
+
+def test_g9_a_substation_whose_checks_cannot_run_reads_checks_could_not_run(
+    app: api.Api, example: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_: object) -> None:
+        raise RuntimeError("the run failed")
+
+    monkeypatch.setattr(output, "loaded_readiness", broken)
+
+    (project,) = ok(app.list_projects())
+
+    assert project["substations"][0]["readiness"] == {"state": "could_not_run", "counts": None}
+    assert project["readiness"]["state"] == "could_not_run"
+
+
+def _m150_count_loads(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+    """Every project file loaded from now on: the list and Checks load through ``projects``."""
+    loads: list[Path] = []
+    real = load_project
+
+    def counting(project_file: Path, **kwargs: Any) -> Any:
+        loads.append(project_file)
+        return real(project_file, **kwargs)
+
+    monkeypatch.setattr(projects, "load_project", counting)
+    return loads
+
+
+def test_q149_the_list_loads_a_project_once_for_all_its_substations(
+    app: api.Api, example: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ok(app.create_substation(str(example), "GIS 02", "gis01"))
+    loads = _m150_count_loads(monkeypatch)
+
+    (project,) = ok(app.list_projects())
+    listed = list(loads)
+    loads.clear()
+    page = ok(app.open_project(str(example)))
+
+    assert len(project["substations"]) == len(page["substations"]) == 2
+    assert listed == [example]
+    assert loads == [example]
+
+
+def test_q149_a_project_that_does_not_load_is_not_loaded_again_for_its_readiness(
+    app: api.Api, example: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ok(app.create_substation(str(example), "GIS 02", "gis01"))
+    named_library(example)  # and none installed: an error in project.yaml
+    loads = _m150_count_loads(monkeypatch)
+
+    (project,) = ok(app.list_projects())
+
+    assert [s["readiness"]["state"] for s in project["substations"]] == ["blocked", "blocked"]
+    assert loads == [example]
+
+
+def test_g9_a_project_that_does_not_load_is_blocked_with_each_error_once(
+    app: api.Api, example: Path
+) -> None:
+    """States.md 4 "Project files": an error in the project's own files blocks every
+    substation; the project row counts each problem once, as the Project page lists them."""
+    copy = ok(app.create_substation(str(example), "GIS 02", "gis01"))["id"]
+    named_library(example)  # and none installed: an error in project.yaml
+
+    (project,) = ok(app.list_projects())
+
+    assert [(s["id"], s["errors"]) for s in project["substations"]] == [("gis01", 0), (copy, 0)]
+    assert {s["readiness"]["state"] for s in project["substations"]} == {"blocked"}
+    assert project["status"]["errors"] == 1
+    assert project["readiness"]["state"] == "blocked"
+    assert project["readiness"]["counts"]["errors"] == 1  # not once per substation
+
+
+def test_g9_an_unreadable_project_file_is_blocked(app: api.Api, workspace: Path) -> None:
+    broken = workspace / "broken"
+    broken.mkdir(parents=True)
+    (broken / "project.yaml").write_text("project: [", "utf-8")
+
+    (project,) = ok(app.list_projects())
+
+    assert project["readiness"] == _g9l_reading("blocked", errors=1)
+
+
+def test_g9_a_library_out_of_date_is_one_warning_not_a_status(
+    app: api.Api, example: Path, tmp_path: Path
+) -> None:
+    """States.md 3: "Library out of date" becomes one Warning; the rail's Project tail says
+    "1 warning", and the project row counts it once, not once per substation."""
+    copy = ok(app.create_substation(str(example), "GIS 02", "gis01"))["id"]
+    named_library(example)
+    install_version(app, tmp_path, LIBRARY["version"])
+    install_version(app, tmp_path, "1.99.0")
+    first, second = (ok(app.run_checks(str(example), s))["readiness"] for s in ("gis01", copy))
+
+    (project,) = ok(app.list_projects())
+
+    assert project["status"] == {"level": "warn", "text": "1 warning", "errors": 0}
+    # a warning never changes readiness; the example's is Partly checked (ADR 0044)
+    assert project["readiness"]["state"] == "partly_checked"
+    assert project["readiness"]["counts"]["warnings"] == (
+        first["counts"]["warnings"] + second["counts"]["warnings"] - 1
+    )
 
 
 def test_a_project_with_errors_is_listed_with_the_count(app: api.Api, example: Path) -> None:
@@ -134,6 +298,196 @@ def test_a_remembered_project_that_was_deleted_is_dropped(app: api.Api, tmp_path
     assert ok(app.list_projects()) == []
 
 
+# -- Home: the library the installed app ships (plan M129) --
+
+SHIPPED_NAME = LIBRARY["name"]
+
+
+@pytest.fixture
+def ships(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
+    """Put a package of ``version`` where the installed app keeps it: ``library\\default.bomlib``
+    beside the exe (``launcher.BUNDLED_LIBRARY``). Without a call the app ships nothing."""
+    app_dir = tmp_path / "installed-app"
+    monkeypatch.setattr(sys, "executable", str(app_dir / "BOM Generator.exe"))
+
+    def put(version: str) -> Path:
+        shipped = app_dir / "library" / "default.bomlib"
+        shipped.parent.mkdir(parents=True, exist_ok=True)
+        pack(EXAMPLES / "library.yaml", shipped, name=SHIPPED_NAME, version=version)
+        return shipped
+
+    return put
+
+
+def install_version(app: api.Api, tmp_path: Path, version: str) -> None:
+    package = tmp_path / f"installed-{version}.bomlib"
+    pack(EXAMPLES / "library.yaml", package, name=SHIPPED_NAME, version=version)
+    ok(app.import_library(str(package)))
+
+
+def test_the_banner_names_the_shipped_library_when_it_is_newer_than_the_installed_one(
+    app: api.Api, ships: Any, tmp_path: Path
+) -> None:
+    shipped = ships("1.26.0")
+    install_version(app, tmp_path, "1.15.0")
+
+    assert ok(app.library_update()) == {
+        "name": SHIPPED_NAME,
+        "version": "1.26.0",
+        "installed": "1.15.0",
+        "file": str(shipped),
+    }
+
+
+def test_no_banner_when_the_app_ships_no_library(app: api.Api, ships: Any, tmp_path: Path) -> None:
+    install_version(app, tmp_path, "1.15.0")  # a development run: no package beside the exe
+
+    assert ok(app.library_update()) is None
+
+
+@pytest.mark.parametrize("installed", ["1.26.0", "1.27.0", "1.26.0+local.1"])
+def test_no_banner_when_the_same_release_or_a_newer_one_is_installed(
+    app: api.Api, ships: Any, tmp_path: Path, installed: str
+) -> None:
+    ships("1.26.0")
+    install_version(app, tmp_path, installed)
+
+    assert ok(app.library_update()) is None
+
+
+def test_the_banner_names_an_older_local_version_as_installed(
+    app: api.Api, ships: Any, tmp_path: Path
+) -> None:
+    ships("1.26.0")
+    install_version(app, tmp_path, "1.25.0+local.2")
+
+    assert ok(app.library_update())["installed"] == "1.25.0+local.2"
+
+
+def test_no_banner_when_the_shipped_library_is_not_installed(
+    app: api.Api, ships: Any, tmp_path: Path
+) -> None:
+    """Importing it would add a second library next to the one in use; the first start
+    installs the shipped package only into an empty store."""
+    ships("1.26.0")
+    other = tmp_path / "other.bomlib"
+    pack(EXAMPLES / "library.yaml", other, name="other-devices", version="1.0.0")
+    ok(app.import_library(str(other)))
+
+    assert ok(app.library_update()) is None
+
+
+def test_the_banner_is_gone_once_the_shipped_package_is_imported(
+    app: api.Api, ships: Any, tmp_path: Path
+) -> None:
+    shipped = ships("1.26.0")
+    install_version(app, tmp_path, "1.15.0")
+
+    ok(app.import_library(ok(app.library_update())["file"]))
+
+    assert ok(app.library_update()) is None
+    assert shipped.is_file()  # the installed app's package stays where it was
+
+
+def test_a_dismissed_banner_stays_away_until_another_version_ships(
+    app: api.Api, ships: Any, tmp_path: Path
+) -> None:
+    ships("1.26.0")
+    install_version(app, tmp_path, "1.15.0")
+
+    assert ok(app.dismiss_library_update(SHIPPED_NAME, "1.26.0")) is None
+
+    assert ok(app.library_update()) is None
+    restarted = api.Api(env=app._env)
+    assert ok(restarted.library_update()) is None
+    settings = json.loads((tmp_path / "app" / "settings.json").read_text("utf-8"))
+    assert settings == {"dismissed_library_updates": {SHIPPED_NAME: "1.26.0"}}
+
+    ships("1.27.0")
+    assert ok(restarted.library_update())["version"] == "1.27.0"
+
+
+def test_m141_a_dismissal_keeps_the_theme_the_app_saved(
+    app: api.Api, ships: Any, tmp_path: Path
+) -> None:
+    """M141: the banner and the theme (M137) share the app's one settings file."""
+    ships("1.26.0")
+    install_version(app, tmp_path, "1.15.0")
+    assert ok(app.set_theme("dark")) is None
+
+    ok(app.dismiss_library_update(SHIPPED_NAME, "1.26.0"))
+
+    settings = json.loads((tmp_path / "app" / "settings.json").read_text("utf-8"))
+    assert settings == {"theme": "dark", "dismissed_library_updates": {SHIPPED_NAME: "1.26.0"}}
+    assert ok(app.app_info())["theme"] == "dark"
+
+
+def test_a_damaged_settings_file_does_not_hide_the_banner(
+    app: api.Api, ships: Any, tmp_path: Path
+) -> None:
+    ships("1.26.0")
+    install_version(app, tmp_path, "1.15.0")
+    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "settings.json").write_text("{not json", "utf-8")
+
+    assert ok(app.library_update())["version"] == "1.26.0"
+
+
+def named_library(example: Path) -> Path:
+    """The example project on the installed library it names, not its own copy."""
+    text = example.read_text("utf-8")
+    example.write_text(text.replace("  file: library.yaml\n", ""), "utf-8")
+    return example
+
+
+def test_a_project_row_says_which_library_it_uses_when_another_version_is_active(
+    app: api.Api, example: Path, tmp_path: Path
+) -> None:
+    named_library(example)
+    before = example.read_bytes()
+    install_version(app, tmp_path, "1.99.0")
+
+    (row,) = ok(app.list_projects())
+    page = ok(app.open_project(str(example)))
+
+    uses = f"Uses {SHIPPED_NAME} {LIBRARY['version']}; 1.99.0 is installed"
+    assert row["library"]["uses"] == uses
+    assert page["library"]["uses"] == uses
+    assert row["library"]["version"] == LIBRARY["version"]  # the build still uses this one
+    assert example.read_bytes() == before
+
+
+def test_a_project_row_says_nothing_more_when_its_library_is_the_active_one(
+    app: api.Api, example: Path, tmp_path: Path
+) -> None:
+    named_library(example)
+    install_version(app, tmp_path, LIBRARY["version"])
+
+    (row,) = ok(app.list_projects())
+
+    assert row["library"]["uses"] is None
+
+
+def test_a_project_row_says_when_its_library_is_not_installed(app: api.Api, example: Path) -> None:
+    named_library(example)
+
+    (row,) = ok(app.list_projects())
+
+    assert row["library"]["uses"] == (
+        f"Uses {SHIPPED_NAME} {LIBRARY['version']}, which is not installed"
+    )
+
+
+def test_a_project_on_its_own_library_file_names_no_installed_version(
+    app: api.Api, example: Path, tmp_path: Path
+) -> None:
+    install_version(app, tmp_path, "1.99.0")
+
+    (row,) = ok(app.list_projects())
+
+    assert row["library"]["uses"] is None
+
+
 # -- Project page --
 
 
@@ -158,8 +512,46 @@ def test_open_project_with_errors_returns_located_problems(app: api.Api, example
     assert page["project"]["name"] == EXAMPLE_NAME
     assert page["problems"]
     problem = page["problems"][0]
-    assert set(problem) == {"file", "line", "location", "message"}
+    assert set(problem) == {
+        *("file", "line", "location", "message"),
+        *("level", "label", "where", "panel_name"),  # polish-v07 N11.22, as Checks names it
+    }
     assert problem["file"] == str(substation)
+
+
+def test_n11_22_the_project_page_names_a_problem_by_its_field_its_substation_and_its_place(
+    app: api.Api, example: Path
+) -> None:
+    file = example.parent / "substations" / "gis01" / "substation.yaml"
+    file.write_text(file.read_text("utf-8").replace("ied_count: 40", "ied_count: lots"), "utf-8")
+
+    page = ok(app.open_project(str(example)))
+
+    (found,) = [p for p in page["problems"] if p["location"] == "network.ied_count"]
+    assert (found["level"], found["label"], found["where"]) == (
+        "error",
+        "Field IEDs",
+        "GIS Substation, Parts",
+    )
+
+
+def test_n11_22_the_project_page_names_an_unknown_key_by_its_file_and_line(
+    app: api.Api, example: Path
+) -> None:
+    """A key no screen names keeps its key (``location``), its file and its line; a
+    substation's file follows that substation's name."""
+    file = example.parent / "substations" / "gis01" / "substation.yaml"
+    file.write_text(file.read_text("utf-8") + "not_a_field: 1\n", "utf-8")
+    line = len(file.read_text("utf-8").splitlines())
+
+    in_substation = ok(app.open_project(str(example)))["problems"]
+    example.write_text(example.read_text("utf-8") + "libary: 1\n", "utf-8")
+    own = len(example.read_text("utf-8").splitlines())
+    in_project = ok(app.open_project(str(example)))["problems"]
+
+    named = {p["location"]: (p["label"], p["where"]) for p in in_substation + in_project}
+    assert named["not_a_field"] == (None, f"GIS Substation, substation.yaml, line {line}")
+    assert named["libary"] == (None, f"project.yaml, line {own}")
 
 
 def test_a_substation_that_does_not_load_keeps_its_name(app: api.Api, example: Path) -> None:

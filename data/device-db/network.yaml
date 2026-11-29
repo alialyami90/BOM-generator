@@ -1068,8 +1068,12 @@ records:
         power_supplies: 2
         unit_power_w: 42
         power_basis: datasheet_typical
-        power_note: Rated power loss 42 W, Siemens data sheet 6GK53244GG104JR2 (5/29/2025), pp. 1-2.
-        power_source: https://www.mouser.com/datasheet/3/5917/1/6GK53244GG104JR2_datasheet_en.pdf
+        power_note: 'Rated power loss 42 W (supply 1: 230 V, 80-276 V, max 0.7 A), read in the Siemens
+          data sheet 6GK5324-4GG10-4JR2 of 12/01/2020, pp. 1-2 (German copy at mercateo). The 5/29/2025
+          edition on mouser could not be downloaded (bot block); that edition is where the 60-250 V
+          DC supply 2 was taken from. The sibling 6GK5324-4GG10-4ER2 (11/15/2023) shows the same 42 W
+          for supply 2 at 60-250 V DC.'
+        power_source: https://static.mercateo.com/80/585b11f7aee245c3bdbc3ecc0f108384/pdf/6GK53244GG104JR2_datasheet_de.pdf?v=75
         inrush_basis: not_given
         port_groups:
         - ports: 16 x GbE RJ45
@@ -1087,6 +1091,7 @@ records:
         sources:
         - https://mall.industry.siemens.com/mall/en/EN/Catalog/Product/6GK5324-4GG10-4JR2
         - https://www.mouser.com/datasheet/3/5917/1/6GK53244GG104JR2_datasheet_en.pdf
+        - https://static.mercateo.com/80/585b11f7aee245c3bdbc3ecc0f108384/pdf/6GK53244GG104JR2_datasheet_de.pdf?v=75
         - https://shop.electro-matic.com/6gk53244qg103hr2
         - https://www.mouser.com/datasheet/2/1412/6GK53244GG104JR2_datasheet_en-3294102.pdf
         - https://www.mouser.com/datasheet/2/1412/6GK53244GG103ER2_datasheet_en-3293853.pdf
@@ -1176,9 +1181,11 @@ records:
         supply_ok: true
         power_supplies: 2
         power_basis: datasheet_max
-        power_note: 'RST2228 installation guide section 5.1: HV AC/DC max 77 W / 76 W (based on nominal
-          input and 60 W output load).'
-        power_source: https://www.manualslib.com/manual/1618609/Siemens-Ruggedcom-Rst2228.html?page=37
+        power_note: 'RST2228 installation manual C79000-G8976-1359-16 (01/2022), section 5.2 Power Supply
+          Specifications, p. 35: HI AC/DC maximum power consumption 77 W (125-250 VDC) / 76 W (110-230 VAC),
+          footnote: based on nominal input voltages and 60 W output load. The manualslib page cited earlier
+          is an older edition where the section is numbered 5.1.'
+        power_source: https://cache.industry.siemens.com/dl/files/856/109752856/att_1092860/v1/C79000-G8976-1359_RST2228_InstallationManual.pdf
         inrush_basis: not_given
         port_groups:
         - ports: Slot 0 uplinks
@@ -1201,6 +1208,7 @@ records:
           usable_for: ied
         sources:
         - https://www.manualslib.com/manual/1618609/Siemens-Ruggedcom-Rst2228.html?page=37
+        - https://cache.industry.siemens.com/dl/files/856/109752856/att_1092860/v1/C79000-G8976-1359_RST2228_InstallationManual.pdf
         - https://cache.industry.siemens.com/dl/files/348/109766348/att_980977/v1/SIE_RST2228.pdf
         - https://assets.new.siemens.com/siemens/assets/api/uuid:7c5d5b6f-4c7a-4917-b9d4-4781694f0bb6/di-pa-ci-rst2228-brochure-en.pdf
   sources:
@@ -1345,8 +1353,8 @@ records:
         - https://www.xsnet.com.au/product/cisco/48318/isa-3000-2c2f-k9
       high:
         model: Catalyst IR8340
-        ordering_code: IR8340-K9 + 2 x PWR-RGD-AC-DC-H
-        description: 1U 19" rugged integrated-services router with firewall/IPS, IEC 61850-3, HV PSU options
+        ordering_code: IR8340-K9 + 2 x PWR-RGD-AC-DC
+        description: 2RU 19" rugged integrated-services router with firewall/IPS, IEC 61850-3, HV PSU options
         url: https://www.connection.com/product/cisco-cisco-catalyst-ir8340-rugged-r/ir8340-k9/41420808
         notes: 'Part number seen at distributors (Connection, CDW.ca, xsnet). Router platform; PSUs and
           licences are ordered separately. Power not read. M14 changed the ordering code from IR8340-K9.
@@ -1355,7 +1363,15 @@ records:
           for ventilation. Inrush (data sheet PSU table, cold start at 25 C): 150 W AC/DC module below
           30 A at 125 VDC, below 60 A at 250 VDC; 250 W module below 40 A at 125 VDC. Whether PSUs ship
           with IR8340-K9 is not stated, so order 2 x PWR-RGD-AC-DC-H. IEC 61850-3 and IEEE 1613. It is
-          a router with firewall/IPS, not a dedicated NGFW.'
+          a router with firewall/IPS, not a dedicated NGFW. Second pass 2026-11-28: the IR8340 data
+          sheet was read again. Table 3 (Product SKUs) lists PWR-RGD-AC-DC, not -H; the -H names appear
+          only in Table 10, in the row of their base SKU, and the data sheet does not explain the suffix,
+          so the code to order is PWR-RGD-AC-DC, as in new-class-parts.yaml (IR8340-K9). The ordering_code
+          above still reads -H only because examples/library.yaml (FGR-60F.CISCO-HIGH) carries that string
+          and a test pins the two together; change both together. The -H code is right on the Catalyst
+          IE9320 tiers above, which follow the IE9300 data sheet. Inrush, Table 10, per
+          150 W module: DC less than 30 A at cold start, maximum load, 25 C and 125 V (60 A at 250 V);
+          no duration. The description said 1U; the data sheet gives 2RU, as height_u says.'
         verified: true
         height_u: 2
         mounting_kind: rack
@@ -1363,7 +1379,7 @@ records:
         voltage_v: 125
         input_v_min: 88
         input_v_max: 300
-        supply_option: 'PWR-RGD-AC-DC(-H) 150 W: 100-250 VDC (88-300 VDC), 2.0 A or 100-240 VAC; dual
+        supply_option: 'PWR-RGD-AC-DC 150 W: 100-250 VDC (88-300 VDC), 2.0 A or 100-240 VAC; dual
           PSUs (default on IR8300)'
         supply_ok: true
         power_supplies: 2
@@ -1373,6 +1389,8 @@ records:
           is stated. The PoE budget (120 W) is extra and needs a PoE-capable PSU.'
         inrush_a: 30
         inrush_basis: datasheet
+        inrush_note: 'Cisco IR8340 data sheet Table 10, per PWR-RGD-AC-DC module: DC less than 30 A at cold
+          start, maximum load, 25 C and 125 V; no duration given.'
         port_groups:
         - ports: WAN GE combo (RJ45/SFP)
           count: 2

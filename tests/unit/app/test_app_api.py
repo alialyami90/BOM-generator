@@ -1,6 +1,7 @@
 """Python API the desktop app's UI calls (plan M10, ADR 0015)."""
 
 import inspect
+import json
 from datetime import datetime
 from pathlib import Path
 
@@ -56,6 +57,41 @@ def test_app_info_reports_the_bomproj_the_app_was_opened_with(
 
 def test_app_info_with_no_library_is_first_run(env: dict[str, str]) -> None:
     assert data(api.Api(env=env).app_info())["libraries"] == []
+
+
+def test_n16_the_theme_is_remembered_in_the_apps_own_settings(
+    env: dict[str, str], tmp_path: Path
+) -> None:
+    """Gap closure N16 (M137, UI 24): the theme the engineer chose is there after a restart,
+    and saving it keeps what else the settings file holds."""
+    home = tmp_path / "app-home"
+    env = env | {"BOMGEN_APP_HOME": str(home)}
+    home.mkdir()
+    (home / "settings.json").write_text('{"dismissed_library_updates": {"psa": "1.0.0"}}', "utf-8")
+    assert data(api.Api(env=env).app_info())["theme"] is None  # none chosen: follow Windows
+
+    assert api.Api(env=env).set_theme("dark") == {"ok": True, "data": None}
+
+    assert data(api.Api(env=env).app_info())["theme"] == "dark"
+    assert json.loads((home / "settings.json").read_text("utf-8")) == {
+        "dismissed_library_updates": {"psa": "1.0.0"},
+        "theme": "dark",
+    }
+
+
+def test_n16_a_theme_the_app_does_not_have_is_refused_and_one_in_the_file_is_ignored(
+    env: dict[str, str], tmp_path: Path
+) -> None:
+    home = tmp_path / "app-home"
+    env = env | {"BOMGEN_APP_HOME": str(home)}
+
+    refused = api.Api(env=env).set_theme("blue")
+
+    assert refused["ok"] is False
+    assert not (home / "settings.json").exists()
+    home.mkdir()
+    (home / "settings.json").write_text('{"theme": "blue"}', "utf-8")
+    assert data(api.Api(env=env).app_info())["theme"] is None
 
 
 def test_app_info_lists_installed_libraries(env: dict[str, str], tmp_path: Path) -> None:
@@ -114,7 +150,23 @@ def test_endpoint_turns_an_unexpected_exception_into_an_internal_error() -> None
 
     assert result["ok"] is False
     assert result["error"]["kind"] == "internal"  # type: ignore[index]
-    assert "panels" in result["error"]["message"]  # type: ignore[index]
+    assert "panels" in result["error"]["details"]  # type: ignore[index]
+
+
+def test_n11_16_an_unexpected_failure_says_so_in_words_and_keeps_the_text_for_details() -> None:
+    """polish-v07 N11.16: every toast prints the message, so it carries no exception text."""
+
+    @api.endpoint
+    def broken() -> object:
+        raise KeyError("psa9")
+
+    error: dict[str, str] = broken()["error"]  # type: ignore[assignment]
+
+    assert error["message"] == (
+        "Something went wrong inside the app. Try again, and if it happens again tell the "
+        "person who supports this app what you were doing."
+    )
+    assert error["details"] == "KeyError: 'psa9'"
 
 
 def test_endpoint_makes_results_json_ready(tmp_path: Path) -> None:

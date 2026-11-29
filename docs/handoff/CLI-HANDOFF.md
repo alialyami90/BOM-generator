@@ -14,7 +14,9 @@ project-thread work stopped so it can carry on from the CLI.
 - Last handoff docs PR in the repo: #393.
 
 ## Open pull requests
-None. All 22 project PRs (#317 to #393) are merged with green CI.
+As of 2026-11-28 late night: drafts #475 (G13) and #495 (N14), both waiting for Ali. The
+agents' states of that day are in `NEXT.md` "Start here" and `CHECKPOINT.md`; the table
+below is the state of 2026-11-21.
 
 ## Open work
 1. **W2 Issue outputs and revisions (blocked on Ali):** run Export PDF with

@@ -13,10 +13,12 @@ import pytest
 import xlsxwriter.workbook
 
 from bomgen import build, pdf
-from bomgen.app import api
+from bomgen.app import api, output
+from bomgen.app.projects import load_with_issues
 from bomgen.engine.errors import EngineError
 from bomgen.io import lifecycle
 from bomgen.io.yaml_source import read_yaml
+from bomgen.library_store.store import LibraryStore
 from bomgen.models.report import CheckItem, CheckReport, CheckStatus
 
 EXAMPLES = Path(__file__).parents[3] / "examples"
@@ -110,6 +112,34 @@ def test_a_link_no_library_sfp_serves_is_a_problem_on_its_parts_row(
     assert checks["engine"]["reason"] == checks["problems"][0]["message"]
 
 
+def test_n11_14_a_link_no_sfp_serves_names_its_parts_row_by_label_and_part(
+    app: api.Api, project: Path
+) -> None:
+    sub = project.parent / SUBSTATION
+    edit(sub, "l2_ports: 1, l2_speed: 100M }", "l2_ports: 1, l2_speed: 10G, l2_media: SM }")
+
+    (problem,) = ok(app.run_checks(str(project), "gis01"))["problems"]
+
+    assert problem["message"] == (
+        "no SFP in the library for 10G SM, so the L2 switch cannot take the link of"
+        " Time server clock (SEL SEL-2488): pick another speed or media, or add a 10G SM SFP."
+    )
+
+
+def test_n11_14_an_engine_stop_says_the_checks_stopped_and_keeps_the_text_for_copy(
+    app: api.Api, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def stops(loaded: object) -> object:
+        raise EngineError("psa1: busbar 'x' is not in the library catalogue")
+
+    monkeypatch.setattr(output, "build_bom", stops)
+    engine = ok(app.run_checks(str(project), "gis01"))["engine"]
+
+    assert engine["run"] is False
+    assert engine["reason"] == "The checks stopped inside the app. Nothing was changed."
+    assert engine["detail"] == "psa1: busbar 'x' is not in the library catalogue"
+
+
 def test_checks_list_input_errors_and_do_not_run_the_engine(app: api.Api, project: Path) -> None:
     edit(project.parent / SUBSTATION, "ied_count: 40", "ied_count: lots")
 
@@ -119,11 +149,293 @@ def test_checks_list_input_errors_and_do_not_run_the_engine(app: api.Api, projec
     assert {p["level"] for p in page["problems"]} == {"error"}
     assert page["problems"][0]["file"].endswith("substation.yaml")
     assert page["engine"]["run"] is False
-    assert "error" in page["engine"]["reason"]
+    # polish-v07 N11.14, C9: the Not checked row's sentence
+    assert page["engine"]["reason"] == "1 error must be fixed before the checks can run."
+
+
+def _m133_problem(app: api.Api, project: Path, location: str) -> dict[str, Any]:
+    """The one problem Checks and Build give at ``location``, the same on both."""
+    checks = ok(app.run_checks(str(project), "gis01"))["problems"]
+    target = ok(app.build_target(str(project), "gis01"))["problems"]
+    found: dict[str, Any]
+    (found,) = [p for p in checks if p["location"] == location]
+    assert found in target
+    return found
+
+
+def test_n11_13_a_problem_names_its_field_by_label_and_where_it_is(
+    app: api.Api, project: Path
+) -> None:
+    """polish-v07 N11.13: the screen prints the label and the place, never the key or file."""
+    edit(project.parent / SUBSTATION, "ied_count: 40", "ied_count: lots")
+
+    found = _m133_problem(app, project, "network.ied_count")
+
+    assert (found["label"], found["where"], found["panel_name"]) == ("Field IEDs", "Parts", None)
+
+
+def test_n11_13_a_loose_item_is_named_by_its_number_and_part(app: api.Api, project: Path) -> None:
+    edit(project.parent / SUBSTATION, "fed_from: psa3", "fed_from: psa9")
+
+    found = _m133_problem(app, project, "loose_material.items[0].fed_from")
+
+    # the example's annunciator, by make and model (docs/ui/states.md section 7)
+    where = "Loose material, item 1 (Ultraview NAP-K55)"
+    assert (found["label"], found["where"]) == ("Fed from", where)
+
+
+def test_n11_13_a_problem_in_a_panel_file_names_the_panel(app: api.Api, project: Path) -> None:
+    psa1 = project.parent / "substations" / "gis01" / "panels" / "psa1.yaml"
+    edit(psa1, "main_mcb_override_a: 16", "main_mcb_override_a: 7")
+
+    found = _m133_problem(app, project, "options.main_mcb_override_a")
+
+    assert found["label"] == "Main MCB rating"
+    assert found["where"] == found["panel_name"] == "PSA Cabinet - 001"
+
+
+def test_n11_13_an_equipment_problem_names_the_parts_row(app: api.Api, project: Path) -> None:
+    edit(project.parent / SUBSTATION, "  - id: fopp\n", "  - id: fopp\n    qty: 0\n")
+
+    found = _m133_problem(app, project, "equipment[0].qty")
+
+    where = "Parts, Fibre patch panel (Hubbell FEUR96LCSM)"  # the row as Parts names it (M146)
+    assert (found["label"], found["where"]) == ("Qty", where)
+
+
+def _m133_line(file: Path, text: str) -> int:
+    lines = file.read_text(encoding="utf-8").splitlines()
+    return next(n for n, line in enumerate(lines, start=1) if line.startswith(text))
+
+
+def test_n11_13_a_problem_with_no_field_names_its_key_and_its_file_and_line(
+    app: api.Api, project: Path
+) -> None:
+    """A typo in a hand-edited file has no field in words: the key and the file are its
+    subject, so where it is reads as the file and its line (the key goes in the message)."""
+    file = project.parent / SUBSTATION
+    file.write_text(file.read_text(encoding="utf-8") + "not_a_field: 1\n", encoding="utf-8")
+
+    found = _m133_problem(app, project, "not_a_field")
+
+    line = _m133_line(file, "not_a_field: 1")
+    assert (found["label"], found["where"], found["panel_name"]) == (
+        None,
+        f"substation.yaml, line {line}",
+        None,
+    )
+
+
+def test_n11_13_an_unknown_key_in_a_panel_file_names_the_panel_and_its_file(
+    app: api.Api, project: Path
+) -> None:
+    psa1 = project.parent / "substations" / "gis01" / "panels" / "psa1.yaml"
+    edit(psa1, "  inter_panel_terminals: 40", "  inter_panel_terminals: 40\n  not_a_field: 1")
+
+    found = _m133_problem(app, project, "options.not_a_field")
+
+    line = _m133_line(psa1, "  not_a_field: 1")
+    assert (found["label"], found["where"], found["panel_name"]) == (
+        None,
+        f"PSA Cabinet - 001, panels/psa1.yaml, line {line}",
+        "PSA Cabinet - 001",
+    )
 
 
 def test_checks_of_an_unknown_substation_are_refused(app: api.Api, project: Path) -> None:
     assert refused(app.run_checks(str(project), "nope")) == "not_found"
+
+
+# -- Readiness (plan G9, docs/ui/states.md section 4): one meaning, decided here --
+
+WARNING = {"level": "warning", "file": "s.yaml", "location": "library", "message": "old"}
+ERROR = {"level": "error", "file": "s.yaml", "location": "equipment", "message": "no parts"}
+
+
+def _item(status: str, accepted: str | None = None) -> CheckItem:
+    """A check item; ``model_construct`` lets a test use ``skipped``, which G13 adds."""
+    known: dict[str, Any] = {s.value: s for s in CheckStatus}
+    return CheckItem.model_construct(
+        check="airflow",
+        status=known.get(status, status),
+        panel_id="psa1",
+        message="m",
+        values={},
+        accepted=accepted,
+    )
+
+
+def _report(*statuses: str) -> CheckReport:
+    return CheckReport.model_construct(items=tuple(_item(s) for s in statuses))
+
+
+def test_g9_readiness_is_blocked_by_an_error() -> None:
+    assert output.readiness([ERROR, WARNING], None) == {
+        "state": "blocked",
+        "counts": {"errors": 1, "failed": 0, "warnings": 1, "skipped": 0},
+    }
+
+
+def test_g9_readiness_is_blocked_when_the_engine_stopped_with_no_input_error() -> None:
+    """No report and no located error: the engine stopped, so the build cannot run, and its
+    stop is the one error the count names."""
+    assert output.readiness([WARNING], None)["state"] == "blocked"
+    assert output.readiness([WARNING], None)["counts"]["errors"] == 1
+
+
+def test_g9_readiness_is_do_not_issue_with_a_failed_check_and_no_error() -> None:
+    assert output.readiness([], _report("fail", "fail", "warn", "skipped", "pass")) == {
+        "state": "do_not_issue",
+        "counts": {"errors": 0, "failed": 2, "warnings": 1, "skipped": 1},
+    }
+
+
+def test_g9_readiness_is_partly_checked_with_a_skipped_check_and_no_failure() -> None:
+    assert output.readiness([], _report("skipped", "warn", "pass")) == {
+        "state": "partly_checked",
+        "counts": {"errors": 0, "failed": 0, "warnings": 1, "skipped": 1},
+    }
+
+
+def test_g13_readiness_counts_the_checks_a_skipped_item_stands_for() -> None:
+    """ADR 0044: the engine writes one Skipped item for a group and counts its checks in
+    ``values["skipped"]``, so the screens' "3 skipped" and the item's own "3 checks skipped"
+    agree. An item with no count is one check."""
+    group = CheckItem(
+        check="design_basis", status=CheckStatus.SKIPPED, message="m", values={"skipped": 3}
+    )
+    report = CheckReport(items=(group, _item("skipped"), _item("pass")))
+    assert output.readiness([], report) == {
+        "state": "partly_checked",
+        "counts": {"errors": 0, "failed": 0, "warnings": 0, "skipped": 4},
+    }
+
+
+def test_g9_readiness_is_ready_with_only_warnings_left() -> None:
+    """Warnings never change Ready; an accepted warning is not counted (ADR 0036)."""
+    report = CheckReport.model_construct(
+        items=(_item("pass"), _item("warn"), _item("warn", accepted="agreed"))
+    )
+    assert output.readiness([WARNING], report) == {
+        "state": "ready",
+        "counts": {"errors": 0, "failed": 0, "warnings": 2, "skipped": 0},
+    }
+
+
+def test_g9_run_checks_and_build_target_give_the_same_readiness(
+    app: api.Api, project: Path
+) -> None:
+    checks = ok(app.run_checks(str(project), "gis01"))
+    target = ok(app.build_target(str(project), "gis01"))
+
+    assert checks["readiness"]["state"] in {"ready", "do_not_issue", "partly_checked"}
+    assert target["readiness"] == checks["readiness"]
+    items = checks["engine"]["items"]
+    assert checks["readiness"]["counts"]["failed"] == sum(i["status"] == "fail" for i in items)
+
+
+def _m143_store(tmp_path: Path) -> LibraryStore:
+    return LibraryStore(tmp_path / "libraries")
+
+
+def _m143_same_readiness(project: Path, store: LibraryStore, substation_id: str) -> Any:
+    """Q149 (1) (a): the readiness from the project already loaded is checks_page's own."""
+    loaded, issues = load_with_issues(project, store)
+    given = output.loaded_readiness(project, substation_id, store, loaded, issues)
+    assert given == output.checks_page(project, substation_id, store)["readiness"]
+    return given["state"]
+
+
+def _g13_state_the_design_basis(project: Path) -> None:
+    """The example states no design basis; this states what its checks need (ADR 0044)."""
+    edit(
+        project,
+        "substations:",
+        "vendor_lists:\n  - { key: avl, name: Client AVL, makes: [Moxa] }\nsubstations:",
+    )
+    with (project.parent / SUBSTATION).open("a", encoding="utf-8") as f:
+        f.write(
+            "design_basis:\n  time_sync: gps_clock\n  purdue_scope: [L1, L2, EXT]\n"
+            "  vendor_list: avl\n"
+        )
+
+
+def test_q149_a_loaded_project_gives_checks_readiness_for_a_ready_substation(
+    project: Path, tmp_path: Path
+) -> None:
+    _g13_state_the_design_basis(project)
+    assert _m143_same_readiness(project, _m143_store(tmp_path), "gis01") == "ready"
+
+
+def test_g13_the_example_states_no_design_basis_so_it_is_partly_checked(
+    project: Path, tmp_path: Path
+) -> None:
+    """ADR 0044: three design basis checks did not run, and the app says so: never Ready."""
+    store = _m143_store(tmp_path)
+    assert _m143_same_readiness(project, store, "gis01") == "partly_checked"
+    page = output.checks_page(project, "gis01", store)
+    assert page["readiness"]["counts"]["skipped"] == 3
+    (item,) = [i for i in page["engine"]["items"] if i.status is CheckStatus.SKIPPED]
+    assert item.message.startswith("Design basis not stated: 3 checks skipped")
+
+
+def test_q149_a_loaded_project_gives_checks_readiness_for_a_blocked_substation(
+    project: Path, tmp_path: Path
+) -> None:
+    """Blocked twice: a substation with no parts (the project loads), and one whose file
+    has an error (the project does not load)."""
+    store = _m143_store(tmp_path)
+    lifecycle.create_substation(project, "b", "b")
+    assert _m143_same_readiness(project, store, "b") == "blocked"
+    edit(project.parent / SUBSTATION, "ied_count: 40", "ied_count: lots")
+    assert _m143_same_readiness(project, store, "gis01") == "blocked"
+    assert _m143_same_readiness(project, store, "b") == "blocked"
+
+
+def test_q149_a_loaded_project_gives_checks_readiness_for_a_do_not_issue_substation(
+    project: Path, tmp_path: Path
+) -> None:
+    edit(project, "t_int_c: 25", "t_int_c: 34")  # 1 degree of rise: the airflow fails
+
+    assert _m143_same_readiness(project, _m143_store(tmp_path), "gis01") == "do_not_issue"
+
+
+def test_q149_one_loaded_project_serves_every_substation_unchanged(
+    app: api.Api, project: Path, tmp_path: Path
+) -> None:
+    """The list asks once per substation from one load: each answer is checks_page's."""
+    store = _m143_store(tmp_path)
+    copy = ok(app.create_substation(str(project), "GIS 02", "gis01"))["id"]
+    lifecycle.create_substation(project, "b", "b")
+    loaded, issues = load_with_issues(project, store)
+    for substation_id in ("gis01", copy, "b", "gis01"):
+        given = output.loaded_readiness(project, substation_id, store, loaded, issues)
+        assert given == output.checks_page(project, substation_id, store)["readiness"]
+
+
+def test_g9_a_substation_without_parts_reads_blocked(app: api.Api, project: Path) -> None:
+    lifecycle.create_substation(project, "b", "b")
+
+    for page in (ok(app.run_checks(str(project), "b")), ok(app.build_target(str(project), "b"))):
+        assert page["readiness"]["state"] == "blocked"
+        assert page["readiness"]["counts"]["errors"] == 1
+
+
+def test_g9_the_build_gives_the_readiness_of_its_own_check_report(
+    app: api.Api, project: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report = CheckReport(
+        items=tuple(
+            CheckItem(check="dc_main", status=s, panel_id="psa1", message="x")
+            for s in (CheckStatus.FAIL, CheckStatus.PASS)
+        )
+    )
+    monkeypatch.setattr(build, "check_report", lambda loaded, result: report)
+
+    result = ok(app.build_workbook(str(project), "gis01", str(tmp_path)))
+
+    assert result["readiness"]["state"] == "do_not_issue"
+    assert result["readiness"]["counts"]["failed"] == 1
 
 
 # -- Build --
@@ -210,6 +522,46 @@ def test_build_is_blocked_by_input_errors(app: api.Api, project: Path, tmp_path:
     edit(project.parent / SUBSTATION, "ied_count: 40", "ied_count: lots")
 
     assert refused(app.build_workbook(str(project), "gis01", str(tmp_path))) == "has_errors"
+
+
+_M151_STOP = "psa1: busbar 'x' is not in the library catalogue"
+
+
+@pytest.mark.parametrize(
+    ("call", "what"),
+    [
+        ("build_workbook", "build"),
+        ("issue_changes", "build"),
+        ("export_summary_csv", "Summary BOM export"),
+    ],
+)
+def test_an_engine_stop_on_build_says_so_in_words_and_keeps_the_engines_text(
+    app: api.Api,
+    project: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    call: str,
+    what: str,
+) -> None:
+    """M151 (Q161): the refusal's first line is the sentence in words, as on Checks; the
+    engine's own text, which often names what to fix, is its second line."""
+
+    def stops(*args: object, **kwargs: object) -> object:
+        raise EngineError(_M151_STOP)
+
+    monkeypatch.setattr(output, "build_bom", stops)
+    monkeypatch.setattr(output, "build_substation", stops)
+    args = {
+        "build_workbook": (str(tmp_path / "out"),),
+        "issue_changes": (),
+        "export_summary_csv": (str(tmp_path / "summary.csv"),),
+    }[call]
+    envelope = getattr(app, call)(str(project), "gis01", *args)
+
+    assert refused(envelope) == "engine"
+    assert envelope["error"]["message"] == (
+        f"The {what} stopped inside the app. Nothing was changed.\n{_M151_STOP}"
+    )
 
 
 def test_a_workbook_open_in_excel_is_reported_as_open(
@@ -637,7 +989,14 @@ def test_an_acceptance_needs_a_reason(app: api.Api, project: Path) -> None:
 def test_an_unused_acceptance_is_listed_until_removed(app: api.Api, project: Path) -> None:
     page = ok(app.accept_warning(str(project), "gis01", "dc_main", "psa1", "gone", "Old"))
     assert page["unused"] == [
-        {"index": 0, "check": "dc_main", "panel_id": "psa1", "subject": "gone", "reason": "Old"}
+        {
+            "index": 0,
+            "check": "dc_main",
+            "panel_id": "psa1",
+            "subject": "gone",
+            "reason": "Old",
+            "panel_name": "PSA Cabinet - 001",  # polish-v07 C12
+        }
     ]
 
     page = ok(app.remove_acceptance(str(project), "gis01", 0))

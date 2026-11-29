@@ -13,7 +13,7 @@ import json
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 
-from bomgen.engine.network import port_plan
+from bomgen.engine.network import other_make_sfps, port_plan
 from bomgen.engine.overrides import override_checks
 from bomgen.engine.units import DeviceRow, expand_devices
 from bomgen.io.derived import derived_id
@@ -58,6 +58,7 @@ def check_report(loaded: LoadedSubstation, result: BuildResult) -> CheckReport:
     ]
     for panel, rows in expanded:
         items += sfp_slot_checks(panel, rows)
+        items += sfp_make_checks(panel, rows, loaded.library)  # plan M121
     items += duplicate_tag_checks(expanded)
     items += untagged_device_checks(expanded)
     names = {panel.id: panel.cabinet_name for panel in loaded.panels}
@@ -68,9 +69,16 @@ def check_report(loaded: LoadedSubstation, result: BuildResult) -> CheckReport:
     items += branch_mcb_checks(result.branch_mcbs)
     tables: list[BomTable] = [*result.panels, *([result.loose] if result.loose else [])]
     items += dc_float_checks(tables, result.mains, loaded.library, loaded.constants)
+    items += supply_checks(  # plan M119: with or without a design basis
+        tables,
+        picked_parts(loaded),
+        loaded.library,
+        loaded.constants,
+        loaded.substation.design_basis,
+    )
     if result.heat is not None:
         items += ventilation_checks(result.heat)
-    di = di_capacity_check(result.panels, loaded.library)
+    di = di_capacity_check(result.panels, loaded.library, loaded.panels)
     if di is not None:
         items.append(di)
     items += part_number_checks(loaded.substation.equipment, loaded.library)
@@ -93,6 +101,10 @@ def check_report(loaded: LoadedSubstation, result: BuildResult) -> CheckReport:
         )
         items += vendor_list_checks(on_bom, choice, loaded.library, avl)
     items += override_checks(loaded, result)
+    items = [  # polish-v07 N11.10: the screens name the panel
+        i.model_copy(update={"panel_name": names.get(i.panel_id)}) if i.panel_id else i
+        for i in items
+    ]
     report = CheckReport(items=tuple(items))
     checks = loaded.substation.checks
     return apply_acceptances(report, checks.accepted) if checks else report
@@ -189,6 +201,32 @@ def sfp_slot_checks(panel: Panel, rows: Sequence[DeviceRow]) -> list[CheckItem]:
                 values=values,
             )
         )
+    return items
+
+
+def sfp_make_checks(panel: Panel, rows: Sequence[DeviceRow], library: Library) -> list[CheckItem]:
+    """A warning per row and speed and media whose automatic SFP is of another make than
+    the row's part (plan M121): the library has no SFP of the row's make for them."""
+    items = []
+    for row in rows:
+        host = _part_name(row.device)
+        for speed, media, part in other_make_sfps(panel, row, library):
+            ports = f"{speed.value} {media.value}"
+            message = (
+                f"{host} takes {_part_name(part)} SFPs for its {ports} ports, as the library "
+                f"has no {row.device.make} SFP for {ports}. Choose an SFP for this row on "
+                "Parts, or add one of that make to the library"
+            )
+            items.append(
+                CheckItem(
+                    check="sfp_make",
+                    status=CheckStatus.WARN,
+                    panel_id=panel.id,
+                    subject=row.tag or host,
+                    message=f"{row.tag}: {message}" if row.tag else message,
+                    values={"speed": speed.value, "media": media.value, "sfp": part.part_id},
+                )
+            )
     return items
 
 
@@ -446,9 +484,21 @@ def branch_mcb_checks(branches: Iterable[BranchMcb]) -> list[CheckItem]:
                 subject=branch.tag,
                 message=message,
                 values=values,
+                label=_branch_label(branch),
             )
         )
     return items
+
+
+def _branch_label(branch: BranchMcb) -> str | None:
+    """The breaker's own tag, then its load by make and model, the supply and the unit's tag
+    (polish-v07 N11.2); None when the engine gave no make and model. The breaker's tag is in
+    it because a screen that prints a label does not print the subject as well."""
+    if branch.make_model is None:
+        return None
+    supply = f"power supply {branch.feed} of " if branch.feed else ""
+    unit = f" ({branch.unit_tag})" if branch.unit_tag else ""
+    return f"Branch MCB {branch.tag} for {supply}{branch.make_model}{unit}"
 
 
 def dc_float_checks(
@@ -506,6 +556,59 @@ def dc_float_checks(
     return items
 
 
+def supply_checks(
+    tables: Sequence[BomTable],
+    part_ids: Iterable[str],
+    library: Library,
+    constants: DesignConstants,
+    basis: DesignBasis | None,
+) -> list[CheckItem]:
+    """A warning per BOM row of a picked, station-fed part whose supply does not take the
+    station's (plan M119, D3 (a)): by its input range, else its ``voltage_v``, against the
+    effective DC or AC voltage, with or without a design basis. A voltage the design basis
+    states is left to :func:`design_basis_checks` where that check compares it (ADR 0031)."""
+    picked = set(part_ids)
+    items = []
+    for table in tables:
+        panel_id = table.panel_id if isinstance(table, PanelBom) else None
+        for line in table.lines:
+            part = library.get(line.part_id) if line.part_id in picked else None
+            if part is None or part.excluded_from_power or part.supply_type is None:
+                continue
+            dc = part.supply_type is SupplyType.VDC
+            kind, station = ("DC", constants.dc_voltage_v) if dc else ("AC", constants.ac_voltage_v)
+            low, high = part.input_v_min, part.input_v_max
+            ranged = low is not None or high is not None
+            stated = basis is not None and (basis.dc_voltage_v if dc else basis.ac_voltage_v)
+            if stated and (ranged if dc else part.voltage_v is not None):
+                continue
+            if ranged:
+                if (low is None or low <= station) and (high is None or station <= high):
+                    continue
+                rated = (
+                    f"is rated {low or 0:g} to {high:g}"
+                    if high is not None
+                    else f"is rated from {low:g}"
+                )
+            elif part.voltage_v is None or part.voltage_v == station:
+                continue
+            else:
+                rated = f"takes {part.voltage_v}"
+            name = " ".join(x for x in (part.make, part.model) if x) or part.part_id
+            message = f"{name} {rated} V {kind}; the station supply is {station:g} V {kind}"
+            items.append(
+                CheckItem(
+                    check="supply",
+                    status=CheckStatus.WARN,
+                    panel_id=panel_id,
+                    subject=line.tag or name,
+                    message=f"{line.tag}: {message}" if line.tag else message,
+                    values={"station_v": station},
+                )
+            )
+    return items
+
+
 def ventilation_checks(heat: HeatResult) -> list[CheckItem]:
     """Fans against the required airflow, or the natural rise against TMax - TInt, as
     the cabinet was built; then the line-up of the fan-ventilated cabinets."""
@@ -557,33 +660,82 @@ def ventilation_checks(heat: HeatResult) -> list[CheckItem]:
     return items
 
 
-def di_capacity_check(panels: Sequence[PanelBom], library: Library) -> CheckItem | None:
+def di_capacity_check(
+    panels: Sequence[PanelBom], library: Library, sources: Sequence[Panel]
+) -> CheckItem | None:
     """The hardwired DIs of every row and kit child against the substation's HWIO
-    total; None when there is neither."""
+    total; None when there is neither. A shortfall counts the modules of the first DI
+    module in BOM order and says where to add them (plan M128, D10 (a))."""
     hwio = sum(line.hwio for panel in panels for line in panel.lines)
     inputs = 0
+    first: tuple[str, str | None, DeviceType] | None = None  # panel, chassis tag, module
     for panel in panels:
         for line in panel.lines:
             device = library.get(line.part_id) if line.part_id else None
-            if device is not None and device.di_inputs:
-                qty = line.qty.value if isinstance(line.qty, QtySum) else line.qty
-                inputs += device.di_inputs * (qty if isinstance(qty, int) else 1)
+            qty = line.qty.value if isinstance(line.qty, QtySum) else line.qty
+            units = qty if isinstance(qty, int) else 1
+            if device is not None and device.di_inputs and units:
+                inputs += device.di_inputs * units
+                if first is None:
+                    chassis = panel.lines[line.parent].tag if line.parent is not None else None
+                    first = (panel.panel_id, chassis, device)
     if not hwio and not inputs:
         return None
+    by_id = {source.id: source for source in sources}
     message = f"{inputs} DIs for {hwio} HWIO points"
-    if not inputs:
+    values: dict[str, int | float | str] = {"di_inputs": inputs, "hwio": hwio}
+    if first is None:
         status = CheckStatus.WARN
-        message += "; the library lists no DI inputs, so the capacity cannot be checked"
+        message += _no_di_inputs(panels, library, by_id)
     elif inputs < hwio:
         status = CheckStatus.FAIL
-        message += "; too few DIs"
+        panel_id, tag, module = first
+        short = hwio - inputs
+        more = -(-short // module.di_inputs)
+        source = by_id[panel_id]
+        where = (
+            f"Add an I/O rack that carries them under {_app_path(*ADD_IO_RACK)}."
+            if source.generated
+            else f"Add them under {_app_path('Panels', source.cabinet_name, *ADD_TO_PANEL)}."
+        )
+        message += (
+            f"; too few DIs: {short} more point{'s' if short > 1 else ''}, {more} more"
+            f" {_part_name(module)} module{'s' if more > 1 else ''}"
+            f" ({module.di_inputs} DIs each){f' on {tag}' if tag else ''}"
+            f" in {source.cabinet_name}. {where}"
+        )
+        values |= {"shortfall": short, "modules_to_add": more}
     else:
         status = CheckStatus.PASS
-    return CheckItem(
-        check="di_capacity",
-        status=status,
-        message=message,
-        values={"di_inputs": inputs, "hwio": hwio},
+    return CheckItem(check="di_capacity", status=status, message=message, values=values)
+
+
+ADD_IO_RACK = ("Parts", "Add a device", "I/O rack")  # the Parts page's menu (plan M91)
+ADD_TO_PANEL = ("Devices", "Add device")  # a hand-written panel's tab and button
+
+
+def _app_path(*steps: str) -> str:
+    """Where a control is in the app, its screens' own names joined as the UI joins them."""
+    return " \u203a ".join(steps)
+
+
+def _no_di_inputs(panels: Sequence[PanelBom], library: Library, by_id: Mapping[str, Panel]) -> str:
+    """Why the DI capacity cannot be counted: an I/O rack whose modules list no
+    digital inputs, or no rack and no part with them at all (plan M128)."""
+    for table in panels:
+        for line in table.lines:
+            rack = library.get(line.part_id) if line.part_id else None
+            if rack is not None and rack.category is Category.IO_CHASSIS:
+                name = f"{line.tag} ({_part_name(rack)})" if line.tag else _part_name(rack)
+                return (
+                    f"; the library gives no digital inputs for the modules of {name}"
+                    f" in {by_id[table.panel_id].cabinet_name}, so the shortfall cannot be"
+                    " counted. Set Digital inputs on its DI module in the Library."
+                )
+    return (
+        "; no panel has an I/O rack or a part with digital inputs, so the capacity cannot"
+        f" be checked. Add an I/O rack under {_app_path(*ADD_IO_RACK)} or under a panel's"
+        f" {_app_path(*ADD_TO_PANEL)}, or set Digital inputs on the DI module in the Library."
     )
 
 
@@ -838,13 +990,14 @@ def _basis_item(status: CheckStatus, subject: str, message: str, field: str) -> 
 
 # The design basis checks a field not stated skips (plan G13): each check's name as
 # docs/ui/states.md 6.3 writes it, the fields it needs, and their label on Design basis.
+# The supply voltage is not one of them: without a stated voltage `supply_checks` compares
+# with the station's (plan M119).
 SKIPPABLE = (
     ("Purdue scope", ("purdue_scope",), "Purdue scope"),
     ("time sync", ("time_sync",), "time synchronisation"),
     ("vendor list", ("vendor_list",), "vendor list"),
-    ("supply voltage", ("dc_voltage_v", "ac_voltage_v"), "DC and AC supply voltage"),
 )
-BASIS_FIELD_ORDER = ("dc_voltage_v", "ac_voltage_v", "time_sync", "purdue_scope", "vendor_list")
+BASIS_FIELD_ORDER = ("time_sync", "purdue_scope", "vendor_list")
 
 
 def _and(words: Sequence[str]) -> str:
@@ -875,7 +1028,6 @@ def _skipped_item(basis: DesignBasis | None) -> CheckItem | None:
     return CheckItem(
         check="design_basis",
         status=CheckStatus.SKIPPED,
-        subject="Design basis",
         message=message,
         values={"field": f"design_basis.{first}", "skipped": n, "checks": names},
     )
@@ -925,7 +1077,12 @@ def design_basis_checks(
             if part.category is Category.GPS_CLOCK:
                 message = f"{part.part_id} is a GPS clock, but the design basis has no time sync"
                 items.append(_basis_item(CheckStatus.WARN, part.part_id, message, "time_sync"))
-    ran = skipped is None or skipped.values["skipped"] != len(SKIPPABLE)
+    ran = (
+        dc is not None
+        or ac is not None
+        or skipped is None
+        or skipped.values["skipped"] != len(SKIPPABLE)
+    )
     if not items and ran:
         message = "the parts match the design basis"
         items.append(_basis_item(CheckStatus.PASS, "Design basis", message, "dc_voltage_v"))
@@ -986,9 +1143,15 @@ def render_text(report: CheckReport) -> str:
 def render_json(report: CheckReport) -> str:
     data = {
         "failed": report.failed,
-        # an acceptance's reason only when there is one, so older reports read the same
+        # an acceptance's reason, a label and a panel name only when there is one, so older
+        # reports read the same
         "items": [
-            item.model_dump(mode="json", exclude=None if item.accepted else {"accepted"})
+            item.model_dump(
+                mode="json",
+                exclude={
+                    k for k in ("accepted", "label", "panel_name") if getattr(item, k) is None
+                },
+            )
             for item in report.items
         ],
     }
