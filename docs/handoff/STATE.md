@@ -457,7 +457,8 @@ Rules it applied:
 
 Polish fixes were screen-checked in the real app: #205 passed (and found a dialog race, fixed in
 #207), #206 passed, #207 failed once (Role select clipped, table hit the Result card, part ids broke
-mid-id, brand names clipped) and then passed at `e4b5294`. **#208 has not been screen-checked.** All 16
+mid-id, brand names clipped) and then passed at `e4b5294`. **#208 was never screen-checked; the rows
+and the editor it touched were rebuilt since (M165, M167), so the check no longer applies.** All 16
 `polish-v02.md` items are done.
 
 #230 recorded the v0.2 departures in `screens.md`, the hand-written-panels rule in `editing.md` and

@@ -1874,6 +1874,9 @@ After v0.8.0, the follow-ups its builds named (one agent each, none needing a de
   (Q178 (2) (a)). *Lead.* **Done (#571).**
 - A fix outside a milestone: `round_trip.set_comment` keeps the blank line after a block
   (#564, M170's report).
+- **M191** the third pass of `docs/ui` over M176 to M190. *`ui-design`.* **Done (#575,
+  Q200);** what is designed and not built is down to the picker's "No library is
+  installed" state and Home and End in tab lists.
 
 ### M101–M105 — Library expansion (audit of 2026-11-27)
 
@@ -3306,3 +3309,22 @@ panel's "This panel only" view of a shared override: (a) it opens the shared sco
 mirror (recommended); (b) left. Open ends: `di_capacity` can point at a mirror's Devices ›
 Add device, which a mirror does not have; a reason saved on a mirror replaces the reasons it
 took from the mirrored panel.
+
+**Q200 — What the third design pass found in the build** (M191, #575; `docs/ui/screens.md`
+"Open questions of M191"). *Open; (a) planned unless said.* (1) Where the as-ordered group
+sits in the picker: Q195. (2) The fibre-core Skipped row has no button, as it names no
+field: (a) an "Open in Library" button (recommended); (b) left. (3) A mirror's "Clear for
+this panel" writes at once, where the other *Clear* goes through the save bar: (a) drafted
+for the save bar (recommended); (b) at once, with Undo; (c) as built. (4) The drag line and
+the "Pinned …" toast name a panel by number ("to panels 1 and 2"), not by cabinet
+name: (a) the cabinet name, as `states.md` section 7 says (recommended); (b) the numbers.
+(5) The focus is left on the page after a save on Loose material, after Confirm on the
+register and after a refused *Add panel* press: (a) one written rule in `components.md`
+that the focus goes to a named place, then the three fixes (recommended); (b) the three
+fixes only. (6) The Documents register is 242 px wider than its box at 1280 px, so
+Approved, Used by and Remove are cut off: (a) Prepared, Checked and Approved fold into a
+per-row disclosure (recommended); (b) *Remove* is pinned to the right edge; (c) left. (7)
+The Words tab's "Mirror" line says nothing about options: (a) it gains "Its options follow
+too, until you set one for the mirror." (recommended); (b) left. (8) Off the Parts screen
+the Keys dialog lists "The part picker" before "Parts: the rows": (a) the registry sorts by
+a fixed order, a line in `keys.js` (recommended); (b) left.
