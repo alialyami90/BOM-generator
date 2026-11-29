@@ -15,11 +15,16 @@ import pytest
 
 from bomgen.app import api
 from bomgen.app.library_edit import Pending, PendingEdits, describe, merge
+from bomgen.engine.dc_dist import branch_sizing
 from bomgen.io.loader import load_library
 from bomgen.io.yaml_source import read_yaml
 from bomgen.library_store import device_db
+from bomgen.library_store.csv_export import export_installed_csv
+from bomgen.library_store.csv_import import preview_csv_import
 from bomgen.library_store.package import pack
 from bomgen.library_store.store import LibraryStore
+from bomgen.models.library import TAG_PLACEHOLDERS
+from bomgen.models.project import DesignConstants
 
 EXAMPLES = Path(__file__).parents[3] / "examples"
 # the shipped library's version, written once (plan N5)
@@ -802,3 +807,147 @@ def test_n4_an_edit_that_writes_a_local_version_is_seen_at_once(
     overview = ok(app_db.library_overview())
     assert overview["library"]["version"] == "1.0.0+local.1"
     assert overview["records"][PART]["datasheet"]["weight_kg"] == 10.5
+
+
+# -- plan N12 (M167): the seven fields the device editor gained ---------------------------------
+
+CABLE = "SEL-C961-050"
+
+
+def put(part: str, key: str, value: object) -> dict[str, object]:
+    return {"op": "set", "path": ["devices", part, key], "value": value}
+
+
+def test_n12_a_figure_of_0_is_refused_in_the_fields_own_words(app: api.Api) -> None:
+    """editing.md "the seven fields of plan N12": the model's "Enter a number above 0." is
+    never shown; each field says it with its own example."""
+    assert ok(app.check_library_field(PART, "input_v_min", 0)) == (
+        "Enter a number above 0, for example 88."
+    )
+    assert ok(app.check_library_field(PART, "input_v_max", 0)) == (
+        "Enter a number above 0, for example 300."
+    )
+    assert ok(app.check_library_field(PART, "inrush_ms", 0)) == (
+        "Enter a number above 0, for example 3.6."
+    )
+    assert ok(app.check_library_field(CABLE, "length_m", 0)) == (
+        "Enter a length in metres above 0, for example 2."
+    )
+
+
+def test_n12_a_lowest_input_voltage_above_the_highest_is_refused_in_words(app: api.Api) -> None:
+    source = {"input_v_max": {"kind": "datasheet", "ref": "p. 4"}}
+    edits = [put(PART, "input_v_min", 88), put(PART, "input_v_max", 300)]
+    ok(app.add_library_edits([*edits, put(PART, "sources", source)]))
+    pair = "The lowest input voltage must not be above the highest."
+
+    assert ok(app.check_library_field(PART, "input_v_max", 50)) == pair
+    assert ok(app.check_library_field(PART, "input_v_min", 400)) == pair
+    assert ok(app.check_library_field(PART, "input_v_min", 100)) is None
+
+
+def test_n12_an_unknown_word_in_a_tag_pattern_is_named(app: api.Api) -> None:
+    message = ok(app.check_library_field(PART, "tag_pattern", "{prefix}-{unit}"))
+
+    assert message == (
+        "Use only {prefix}, {level}, {type}, {lan}, {lan_index} and {nn}. "
+        "{unit} is not one of them."
+    )
+    assert all(f"{{{word}}}" in message for word in TAG_PLACEHOLDERS)
+
+
+def test_n12_two_unknown_words_in_a_tag_pattern_are_both_named(app: api.Api) -> None:
+    message = ok(app.check_library_field(PART, "tag_pattern", "{prefix}-{unit}-{foo}"))
+
+    assert message.endswith(" {foo} and {unit} are not among them.")
+
+
+def test_n12_a_brace_left_open_or_never_opened_in_a_tag_pattern_is_named(app: api.Api) -> None:
+    assert ok(app.check_library_field(PART, "tag_pattern", "{prefix}-{nn")) == (
+        "Close each brace. Write {nn}, not {nn."
+    )
+    assert ok(app.check_library_field(PART, "tag_pattern", "{prefix}-nn}")) == (
+        "Open each brace. Write {nn}, not nn}."
+    )
+    assert ok(app.check_library_field(PART, "tag_pattern", "{prefix}-{nn}")) is None
+    assert ok(app.check_library_field(PART, "tag_pattern", "{pre{fix}")) == (
+        "Write each word in braces, for example {nn}."
+    )
+
+
+def test_n12_a_highest_input_voltage_without_its_source_is_refused_on_apply(
+    app: api.Api,
+) -> None:
+    ok(app.add_library_edits([put(PART, "input_v_max", 280)]))
+
+    error = refused(app.apply_library_edits("no source"))
+
+    assert f"{PART}: input_v_max changed without its source" in error["message"]
+
+
+def test_n12_the_seven_fields_are_reviewed_applied_and_round_trip_through_the_csv(
+    app: api.Api, tmp_path: Path
+) -> None:
+    note = "Waiting for the datasheet of the 125 V version"
+    source = {"input_v_max": {"kind": "datasheet", "ref": "SEL-3555 datasheet p. 4"}}
+    seven = [
+        put(PART, "input_v_min", 88),
+        put(PART, "input_v_max", 300),
+        put(PART, "sources", source),
+        put(PART, "inrush_ms", 3.6),
+        put(PART, "tag_pattern", "{prefix}-RTAC{nn}"),
+        put(PART, "note", note),
+        put(CABLE, "media", "SM"),
+        put(CABLE, "length_m", 2),
+    ]
+    expected = {
+        (PART, "input_v_min", "88"),
+        (PART, "input_v_max", "300"),
+        (PART, "inrush_ms", "3.6"),
+        (PART, "tag_pattern", "{prefix}-RTAC{nn}"),
+        (CABLE, "media", "SM"),
+        (CABLE, "length_m", "2"),
+    }
+
+    page = ok(app.add_library_edits(seven))
+    reviewed = {(e["label"], e["field"], e["to"]) for e in page["entries"]}
+    assert expected | {(PART, "note", note)} <= reviewed
+
+    version = ok(app.apply_library_edits("Input ranges"))["version"]
+
+    device = ok(app.library_device(PART))["device"]
+    assert (device["input_v_min"], device["input_v_max"], device["inrush_ms"]) == (88, 300, 3.6)
+    assert device["note"] == note  # the part's own note is kept over the set's
+    store = LibraryStore(tmp_path / "libraries")
+    export_installed_csv(store, NAME, tmp_path / "csv", version=version)
+    assert preview_csv_import(tmp_path / "csv", store, NAME, base=version).changes == []
+    against_base = preview_csv_import(tmp_path / "csv", store, NAME, base="1.0.0")
+    assert {
+        (PART, "input_v_min", "88.0"),
+        (PART, "input_v_max", "300.0"),
+        (PART, "inrush_ms", "3.6"),
+        (PART, "tag_pattern", "{prefix}-RTAC{nn}"),
+        (PART, "note", note),
+        (CABLE, "media", "SM"),
+        (CABLE, "length_m", "2.0"),
+    } <= {(c.key, c.field, c.new) for c in against_base.changes}
+
+
+def test_n12_a_short_inrush_set_in_the_editor_does_not_size_the_branch_mcb(
+    app: api.Api, tmp_path: Path
+) -> None:
+    source = {"inrush_a": {"kind": "datasheet", "ref": "p. 4"}}
+    ok(app.add_library_edits([put(PART, "inrush_a", 20), put(PART, "sources", source)]))
+    ok(app.apply_library_edits("inrush"))
+    ok(app.add_library_edits([put(PART, "inrush_ms", 3.6)]))
+    ok(app.apply_library_edits("short inrush"))
+
+    store = LibraryStore(tmp_path / "libraries")
+    rating = {}
+    for version in ("1.0.0+local.1", "1.0.0+local.2"):
+        library = load_library(store.library_file(NAME, version))
+        device = library.get(PART)
+        assert device is not None
+        rating[version] = branch_sizing(device, library, DesignConstants()).rating_a
+
+    assert rating["1.0.0+local.2"] < rating["1.0.0+local.1"]
