@@ -2804,9 +2804,7 @@ def test_l1_6_a_drag_on_the_board_says_where_it_drops_in_words() -> None:
     """A caption in a live region above the board; a refused column is hatched, not only red."""
     js = (UI_DIR / "screens-panels.js").read_text(encoding="utf-8")
     assert '<div class="drag-say" id="pv-drag-say" role="status" aria-live="polite"></div>' in js
-    assert "`Drop in ${where}, position ${spot}`" in js
-    assert "`${cabinet(n)} cannot take it: a side ${u.side} unit goes in" in js
-    assert "App.dragSay('pv-drag-say', '', 'Checking…')" in js
+    assert "drag.why[n] = `A side ${u.side} unit goes in" in js  # M177: words in says.cannot
     assert "App.dragSay('pv-drag-say', '', cancelled ? 'Move cancelled' : '')" in js
     drag = (UI_DIR / "drag.js").read_text(encoding="utf-8")
     assert "App.dragSay = (id, kind, text) =>" in drag
@@ -2819,8 +2817,7 @@ def test_l1_6_a_drag_on_the_board_says_where_it_drops_in_words() -> None:
 def test_l1_7_a_refused_ghost_on_panel_layout_says_why() -> None:
     js = DEVICE_PREVIEW.read_text(encoding="utf-8")
     assert '<div class="drag-say" id="dp-drag-say" role="status" aria-live="polite"></div>' in js
-    assert "`Drop in ${p ? p.name : 'panel ' + drag.at.n}, U ${drag.at.top}`" in js
-    assert "Cannot go here: ${esc(why)}" in js
+    assert "Cannot go here: ${esc(why)}" in js  # the ghost; the line is M177's says.cannot
     assert "App.dragSay('dp-drag-say', '', cancelled ? 'Move cancelled' : '')" in js
 
 
@@ -3299,6 +3296,51 @@ def test_m177_the_keys_line_is_built_from_the_registered_block_so_a_key_is_writt
     line = line[: line.index("\n")]
     assert "KEYS.rows.map(" in line
     assert "kbd('" not in line  # no key of its own
+
+
+def test_m177_the_drag_line_reads_as_the_design_has_it(tmp_path: Path) -> None:
+    """Q179's open end: components.md "Rack", "Drag feedback in words"; the drop names the
+    unit, panels and U as the "Pinned …" toast that follows it does."""
+    steps = (
+        "const p = replies.substation_layout.panels[0];\n"
+        "const l1 = p.units.find((x) => x.device === 'l1' && x.n === 2 && x.side === 'A');\n"
+        "const hwio = p.units.find((x) => x.device === 'hwio');\n"
+        "const w = App.rack.says;\n"
+        "out([w.nothing(l1, false), w.nothing(l1, true), w.nothing(hwio, false),"
+        " w.checking(3), w.fits(App.rack.moveOf(l1, 1, { top_u: 26 }, false)),"
+        " w.fits(App.rack.moveOf(l1, 1, { top_u: 26 }, true)),"
+        " w.fits(App.rack.moveOf(l1, 1, { top_u: App.rack.landed([24, 26]) }, false)),"
+        " w.fits(App.rack.moveOf(hwio, 1, { position: 2 }, false)),"
+        " w.cannot('panel 1 needs 34 U, only 32 U may be used'),"
+        " [App.rack.landed([32, 32]), App.rack.landed([]), App.rack.landed([5, null])]]);"
+    )
+    assert _board_run(_m164_board(tmp_path), steps, tmp_path) == [
+        "Drag over a panel to place L1 switch (2 of 3, pair). Esc cancels.",
+        "Drag over a panel to place L1 switch (2 of 3, side A). Esc cancels.",
+        "Drag over a panel to place I/O rack. Esc cancels.",
+        "Checking panel 3…",
+        "Drop to pin L1 switch (2 of 3, pair) to panels 1 and 2, U 26.",
+        "Drop to pin L1 switch (2 of 3, side A) to panel 1, U 26.",
+        "Drop to pin L1 switch (2 of 3, pair) to panels 1 and 2, U 24 and 26.",  # each side
+        "Drop to pin I/O rack to panel 1, position 2.",  # no U from the engine
+        "Cannot drop here: Panel 1 needs 34 U, only 32 U may be used.",
+        ["32", None, None],
+    ]
+
+
+def test_m177_both_screens_write_the_drag_line_from_the_rack() -> None:
+    board = (UI_DIR / "screens-panels.js").read_text(encoding="utf-8")
+    layout = DEVICE_PREVIEW.read_text(encoding="utf-8")
+    for js, say in ((board, "pv-drag-say"), (layout, "dp-drag-say")):
+        assert f"App.dragSay('{say}', '', drag ? says.nothing(drag.u, drag.alone) : '')" in js
+        assert f"App.dragSay('{say}', 'ok', says.fits(" in js
+        assert f"App.dragSay('{say}', 'bad', says.cannot(" in js
+        assert f"App.dragSay('{say}', '', says.checking(" in js
+        assert "Drop in" not in js
+    # the board asks the engine for the U its drop would pin, as Panel layout knows it
+    assert "Bridge.call('rack_place', S.project.file, S.sub," in board
+    assert "App.rack.moveOf(d.u, n, { position: spot }, d.alone)" in board
+    assert "d.tops[k] = App.rack.landed(r.tops)" in board
 
 
 def test_n9_one_rack_on_both_screens_with_blocks_from_the_engine(tmp_path: Path) -> None:

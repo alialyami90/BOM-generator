@@ -1426,15 +1426,21 @@ def next_place(loaded: LoadedSubstation, ref: UnitRef, *, up: bool) -> Move | No
     return None if _errors(after) - _errors(result) else move
 
 
+def landing_tops(loaded: LoadedSubstation, others: Sequence[Move], move: Move) -> list[int | None]:
+    """The top U each unit of ``move`` lands at after ``others``, in panel order; None for a
+    unit the layout does not place."""
+    inputs = loaded.substation.layout.model_copy(update={"overrides": [*others, move]})
+    result = layout_preview(loaded, inputs)
+    ref = UnitRef(device=move.pair, unit=move.unit) if isinstance(move, PairMove) else move
+    return [f.placement(result.rules).tops.get(x) for f, x in _found(result, ref)]
+
+
 def pin_at(loaded: LoadedSubstation, others: Sequence[Move], move: Move) -> Move:
     """``move`` as a pin at a U (plan Q135 (6)): one without ``top_u`` gets the U the layout
     gives its units after ``others``; it stays as it is when they land at different U."""
     if move.top_u is not None:
         return move
-    inputs = loaded.substation.layout.model_copy(update={"overrides": [*others, move]})
-    result = layout_preview(loaded, inputs)
-    ref = UnitRef(device=move.pair, unit=move.unit) if isinstance(move, PairMove) else move
-    tops = {f.placement(result.rules).tops.get(x) for f, x in _found(result, ref)}
+    tops = set(landing_tops(loaded, others, move))
     if len(tops) != 1 or None in tops:
         return move
     return move.model_copy(update={"top_u": tops.pop(), "position": None})

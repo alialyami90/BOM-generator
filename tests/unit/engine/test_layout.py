@@ -21,6 +21,7 @@ from bomgen.engine.layout import (
     fill,
     fill_lines,
     l1_candidates,
+    landing_tops,
     layout_preview,
     layout_substation,
     next_place,
@@ -1604,6 +1605,16 @@ def test_r7_a_pin_is_written_at_the_u_the_layout_gives_it(example: LoadedSubstat
     by_position = render_panel_yaml(layout_preview(with_moves(example, at_top)).panels[0])
     by_u = render_panel_yaml(layout_preview(with_moves(example, pinned)).panels[0])
     assert by_u == by_position
+
+
+def test_r7_a_move_names_the_u_each_of_its_units_lands_at(example: LoadedSubstation) -> None:
+    # M177: the Move… dialog and the board's drag line show it before anything is written
+    pair = PairMove(pair="l1", unit=2, panel=(1, 2))
+    assert landing_tops(example, [], pair) == [24, 26]  # side A in panel 1, side B in panel 2
+    assert pin_at(example, [], pair) == pair  # no one U, so the pin keeps its place by panel
+    at_top = PairMove(pair="l1", unit=2, panel=(1, 2), position=1)
+    assert landing_tops(example, [], at_top) == [32, 32]
+    assert landing_tops(example, [], DeviceMove(device="hwio", unit=1, panel=1)) == [14]
 
 
 def test_r7_a_pin_that_already_names_its_u_is_written_as_it_is(

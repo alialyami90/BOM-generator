@@ -82,6 +82,15 @@
       : `${named(o.device, o.unit, o.side ? 'side ' + o.side.toUpperCase() : '')} to panel ${o.panel}${at}`;
   };
   const unitName = (r) => named(r.device, r.unit, r.side ? 'side ' + r.side.toUpperCase() : '');
+  /* The drag line's words, the same on both screens (components.md "Rack", "Drag feedback in words"); a drop names what the "Pinned …" toast will. */
+  const says = {
+    nothing: (u, alone) => `Drag over a panel to place ${named(u.device, u.n, u.side ? (alone ? `side ${upper(u.side)}` : 'pair') : '')}. Esc cancels.`,
+    checking: (n) => `Checking panel ${n}…`,
+    fits: (move) => `Drop to pin ${describe(move)}.`,
+    cannot: (why) => `Cannot drop here: ${sentence(why)}`,
+  };
+  /* The U a move's units land at (rack_place's tops) in words, "32" or "24 and 26" for a pair whose sides differ; null when one is not placed. */
+  const landed = (tops) => (tops && tops.length && tops.every((t) => t != null) ? [...new Set(tops)].join(' and ') : null);
   const span = (u) => { const b = u.top_u - u.height_u - u.cable_manager_u + 1; return b === u.top_u ? `U ${u.top_u}` : `U ${b} to ${u.top_u}`; };
 
   /* ---------- one rack (components.md "Rack"): header, meter, meta lines, ruler and frame, base, footer ---------- */
@@ -352,7 +361,7 @@
   if (App.registerKeys) App.registerKeys(KEYS);
 
   App.rack = {
-    PX, draw, bar, keysLine, refusal, partner, learn, describe, unitName, named, part, moveOf, others, places, pairPanels, sideFits, write, pin, undo, history,
+    PX, draw, bar, keysLine, says, landed, refusal, partner, learn, describe, unitName, named, part, moveOf, others, places, pairPanels, sideFits, write, pin, undo, history,
     screen: (sc) => { R.screens.push(sc); return sc; },
     busy: () => R.busy,
     forget: () => { history().length = 0; },

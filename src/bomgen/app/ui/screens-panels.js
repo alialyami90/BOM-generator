@@ -218,13 +218,13 @@
   }
 
   /* ---------- drag and drop: the bridge says which panels can take the move; the insertion line marks the place ---------- */
-  let drag = null;  // { id, u, from, alone, fits: {panel: true|false|undefined}, why, at: {panel, index}, el }
+  let drag = null;  // { id, u, from, alone, fits: {panel: true|false|undefined}, why, tops: {"panel:position": U|null}, at: {panel, index}, el }
   const panelOf = (n) => LAY.data.panels.find((p) => p.number === n);
   const cabinet = (n) => { const p = panelOf(n); return p ? p.cabinet_name : `Panel ${n}`; };
   const sentence = (t) => { const x = String(t).replace(/^./, (m) => m.toUpperCase()); return /[.!?]$/.test(x) ? x : x + '.'; };
   function probe(n) {
     const u = drag.u;
-    if (!App.rack.sideFits(u, n)) { drag.fits[n] = false; drag.why[n] = `${cabinet(n)} cannot take it: a side ${u.side} unit goes in ${u.side === 'A' ? 'an odd' : 'an even'} panel.`; return; }
+    if (!App.rack.sideFits(u, n)) { drag.fits[n] = false; drag.why[n] = `A side ${u.side} unit goes in ${u.side === 'A' ? 'an odd' : 'an even'} panel.`; return; }
     const d = drag, move = App.rack.moveOf(u, n, {}, d.alone);
     Bridge.call('check_layout', S.project.file, S.sub, [...App.rack.others(SC, u, d.alone), move], LAY.data.removed)
       .then((r) => { if (drag === d) { d.fits[n] = r.fits; d.why[n] = r.issues[0] ? r.issues[0].message : ''; paint(); } }).catch(() => {});
@@ -236,24 +236,35 @@
     const own = tiles(d.at.panel).findIndex((x) => x.dataset.uid === d.id);
     return d.at.index + (own >= 0 && own < d.at.index ? 0 : 1);
   }
+  /* Where the drop would land (rack_place) in words, "14" or "24 and 26", asked once per panel and position: undefined until the engine answers, null where it places no unit. The caption alone reads it; the drop writes the position. */
+  function placeAt(d, n, spot) {
+    const k = `${n}:${spot}`;
+    if (!(k in d.tops)) {
+      d.tops[k] = undefined;
+      Bridge.call('rack_place', S.project.file, S.sub, [...App.rack.others(SC, d.u, d.alone), App.rack.moveOf(d.u, n, { position: spot }, d.alone)])
+        .then((r) => { if (drag === d) { d.tops[k] = App.rack.landed(r.tops); paint(); } }).catch(() => { if (drag === d) { d.tops[k] = null; paint(); } });
+    }
+    return d.tops[k];
+  }
+  const says = App.rack.says;
   function paint() {
     clearMarks();
-    if (!drag || !drag.at) { App.dragSay('pv-drag-say', '', ''); return; }
+    if (!drag || !drag.at) { App.dragSay('pv-drag-say', '', drag ? says.nothing(drag.u, drag.alone) : ''); return; }
     const n = drag.at.panel, cols = drag.u.side && !drag.alone ? App.rack.pairPanels(n) : [n];
     const ok = drag.fits[n];
     document.body.classList.toggle('is-drop-bad', ok === false);  // the captured block sets the cursor, so say it on the body
     cols.forEach((k) => { const c = document.querySelector(`.board .elev[data-panel="${k}"]`); if (c && ok !== undefined) c.classList.add(ok ? 'drop-ok' : 'drop-bad'); });
     if (ok) { const devs = tiles(n), i = drag.at.index; if (devs[i]) devs[i].classList.add('ins-before'); else if (devs.length) devs[devs.length - 1].classList.add('ins-after'); }
     /* polish L1.6: the same in words, so the drop is not told by colour alone */
-    const where = cols.map(cabinet).join(' and '), spot = dropAt(drag);
-    if (ok === undefined) App.dragSay('pv-drag-say', '', 'Checking…');
-    else if (ok) App.dragSay('pv-drag-say', 'ok', `Drop in ${where}, position ${spot}`);
-    else App.dragSay('pv-drag-say', 'bad', drag.why[n] ? sentence(drag.why[n]) : `${cabinet(n)} cannot take it.`);
+    const spot = dropAt(drag), top = ok ? placeAt(drag, n, spot) : undefined;
+    if (ok === undefined || (ok && top === undefined)) App.dragSay('pv-drag-say', '', says.checking(n));
+    else if (ok) App.dragSay('pv-drag-say', 'ok', says.fits(App.rack.moveOf(drag.u, n, top == null ? { position: spot } : { top_u: top }, drag.alone)));
+    else App.dragSay('pv-drag-say', 'bad', says.cannot(drag.why[n] || `${cabinet(n)} cannot take it`));
   }
   /* The shared pointer drag (drag.js): a press becomes a drag after 4 px; Alt moves one unit of a pair. */
   function startDrag(el, e) {
     const sel = unitOf(el.dataset.uid); if (!sel) return false;
-    drag = { id: el.dataset.uid, u: sel.u, from: sel.p.number, alone: e.altKey && !!sel.u.side, fits: {}, why: {}, at: null, el };
+    drag = { id: el.dataset.uid, u: sel.u, from: sel.p.number, alone: e.altKey && !!sel.u.side, fits: {}, why: {}, tops: {}, at: null, el };
     el.classList.add('is-dragging'); document.body.classList.add('is-dragging-dev');
     LAY.data.panels.forEach((x) => probe(x.number));
     return true;
