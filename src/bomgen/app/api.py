@@ -60,7 +60,7 @@ from bomgen.app.output import (
     restore_revisions,
     start_next_revision,
 )
-from bomgen.app.panel_page import PanelNotFoundError, panel_page, part_list
+from bomgen.app.panel_page import PanelNotFoundError, panel_page
 from bomgen.app.parts import parts_page, picker_page, sfp_basis
 from bomgen.app.preview import preview_page
 from bomgen.app.projects import (
@@ -1880,15 +1880,6 @@ class Api:
             panel = new_panel(found.loaded, fields)
             result = panel_edit.create_panel(Path(project_file), substation_id, panel, store=store)
             return self._panel_reply(project_file, substation_id, panel["id"], result)
-
-    @endpoint
-    def panel_parts(self, project_file: str, substation_id: str) -> list[dict[str, str]]:
-        """The library's parts, for the first device of a new hand-written panel."""
-        with self._substation(substation_id), _edit_refusals():
-            found = resolve(Path(project_file), substation_id, self._library_store())
-            if found.loaded is None:
-                raise EditError("the substation's files have errors; fix them on Checks first")
-            return part_list(found.loaded)
 
     @endpoint
     def restore_panel(

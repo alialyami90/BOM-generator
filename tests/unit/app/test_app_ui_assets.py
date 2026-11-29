@@ -2681,7 +2681,7 @@ def test_g17_the_readmes_use_the_new_screen_names() -> None:
 
 
 def _example_layout_replies(tmp_path: Path) -> dict[str, Any]:
-    """The bridge's real replies for the example substation: the board and the parts list."""
+    """The bridge's real reply for the example substation's board."""
     root = tmp_path / "workspace" / "p"
     shutil.copytree(REPO / "examples", root)
     api = Api(
@@ -2694,7 +2694,6 @@ def _example_layout_replies(tmp_path: Path) -> dict[str, Any]:
     project = str(root / "project.yaml")
     return {
         "substation_layout": api.substation_layout(project, "gis01")["data"],
-        "panel_parts": api.panel_parts(project, "gis01")["data"],
     }
 
 
@@ -2710,6 +2709,7 @@ def _board_run(replies: dict[str, Any], steps: str, tmp_path: Path) -> Any:
     script = tmp_path / "board.js"
     script.write_text(
         "const keys = [], toasts = [], focused = [];\n"
+        "const fields = {}, opened = [], els = {}, calls = [];\n"
         "const document = { addEventListener: (t, f) => { if (t === 'keydown') keys.push(f); },\n"
         "  querySelector: () => null, getElementById: () => null,\n"
         "  querySelectorAll: () => [] }, SCREENS = {}, ACTIONS = {}, dialogs = [];\n"
@@ -2720,7 +2720,8 @@ def _board_run(replies: dict[str, Any], steps: str, tmp_path: Path) -> Any:
         "const S = { backend: 'yes', project: { file: 'p.yaml', real: true }, sub: 'gis01',\n"
         "  tab: {} };\n"
         "const App = { esc, S, ACTIONS, SCREENS, toast: (...a) => toasts.push(a), go: () => {},\n"
-        "  $: (q) => (q.startsWith('#overlay') ? null : { focus: () => focused.push(q) }),\n"
+        "  $: (q) => els[q]\n"
+        "    || (q.startsWith('#overlay') ? null : { focus: () => focused.push(q) }),\n"
         "  onDiskChange: () => {},\n"
         "  pointerDrag: () => {},\n"
         "  fixButtons: () => '', render: () => {}, route: () => ({ a: 'panels' }),\n"
@@ -2731,11 +2732,18 @@ def _board_run(replies: dict[str, Any], steps: str, tmp_path: Path) -> Any:
         "    `<label>${label}</label>${control}<p>${help || ''}</p>`,\n"
         '  input: (id) => `<input id="${id}">`, select: (id) => `<select id="${id}"></select>`,\n'
         "  dialog: (o) => dialogs.push(o),\n"
+        # plan N19, M188: the one part picker as picker.js gives it (picker.js has its own tests)
+        "  substationParts: () => Promise.resolve({ rule: 'x', parts: [], ordered: [] }),\n"
+        "  partField: (id, cfg) => { fields[id] = cfg;\n"
+        '    return `<button type="button" class="select partfield" id="${id}">picker</button>`;\n'
+        "  },\n"
+        "  openPartPicker: (id) => opened.push(id),\n"
         "  banner: (k, html, act) =>\n"
         "    `<div class=\"banner banner--${k}\">${html}${act || ''}</div>`,\n"
         "  pageHead: (t, lede, act) => `<h1>${t}</h1><p>${lede}</p>${act || ''}` };\n"
         f"const replies = {json.dumps(replies)};\n"
-        "const Bridge = { call: (m) => Promise.resolve(replies[m]) };\n"
+        "const Bridge = { call: (m, ...a) => { calls.push([m, ...a]);\n"
+        "  return Promise.resolve(replies[m]); } };\n"
         f"{(UI_DIR / 'drag.js').read_text(encoding='utf-8')}\n"  # the rack (plan N9)
         f"{(UI_DIR / 'screens-panels.js').read_text(encoding='utf-8')}\n"
         "const board = () => SCREENS.panels(), card = () => App.network.resultCard();\n"
@@ -2843,16 +2851,76 @@ def test_n11_37_l1_12_the_board_explains_hand_written_panels_once(tmp_path: Path
     assert "These panels are hand-written" not in html
 
 
-def test_n11_38_add_hand_written_panel_lists_parts_by_make_and_model(tmp_path: Path) -> None:
-    replies = _example_layout_replies(tmp_path)
-    html = _board_run(
-        replies, "ACTIONS['pv-add-panel'](); await 0; out(dialogs[0].body);", tmp_path
+def test_m188_add_hand_written_panel_picks_the_first_device_with_the_one_part_picker(
+    tmp_path: Path,
+) -> None:
+    """plan N19, M188: First device is the one part picker on the substation's parts (as
+    ordered on Parts first, then the library's, as the select listed them), empty; it waits
+    for its field, and the focus starts on the name, the dialog's first field."""
+    steps = (
+        "ACTIONS['pv-add-panel']();\n"
+        "const f = fields['ap-part'];\n"
+        "out([dialogs, f.label, f.load === App.substationParts, f.value, opened, focused,\n"
+        "  calls.map((c) => c[0])]);"
     )
-    assert '<option value="SEL-2488">SEL SEL-2488</option>' in html
-    # two parts with one make and model are told apart by their part id
-    assert '<option value="RST2228-L2">Siemens RST-2228 (RST2228-L2)</option>' in html
-    assert "SEL-2488 · " not in html
-    assert "Its tag prefix is made from it; you can change it later." in html
+    shown, label, ordered, value, opened, focused, calls = _board_run(
+        _example_layout_replies(tmp_path), steps, tmp_path
+    )
+
+    (dialog,) = shown
+    body = dialog["body"]
+    assert dialog["title"] == "Add a hand-written panel"
+    assert "<select" not in body.replace('<select id="ap-kind"></select>', "")
+    assert "optgroup" not in body
+    assert '<label>First device</label><button type="button" class="select partfield" ' in body
+    assert body.index('id="ap-name"') < body.index('id="ap-part"') < body.index('id="ap-err"')
+    assert "Add the others on the panel's Devices tab." in body
+    assert "Its tag prefix is made from it; you can change it later." in body
+    assert (label, ordered, value) == ("First device", True, "")
+    assert opened == []  # the picker waits for its field
+    assert focused == ["#ap-name"]
+    assert "panel_parts" not in calls  # the parts come with the picker
+
+
+def _m188_add(tmp_path: Path, part: str) -> Any:
+    """Add panel on a filled-in dialog whose First device holds ``part``."""
+    steps = (
+        "ACTIONS['pv-add-panel']();\n"
+        "const err = { innerHTML: '' }, at = (v) => ({ value: v, focus: () => {} });\n"
+        "Object.assign(els, { '#ap-name': at(' WS 2 '), '#ap-number': at('861-GIS01-WS-0002'),\n"
+        f"  '#ap-kind': at('console'), '#ap-err': err, '#ap-part': {{ value: {json.dumps(part)},\n"
+        "  focus: () => focused.push('#ap-part') } });\n"
+        "const go = { disabled: false };\n"
+        "ACTIONS['pv-add-panel-go'](go); await 0; await 0;\n"
+        "out([err.innerHTML, go.disabled, focused, calls.filter((c) => c[0] === 'add_panel'),\n"
+        "  toasts]);"
+    )
+    replies = _example_layout_replies(tmp_path) | {"add_panel": {"written": True, "id": "ws2"}}
+    return _board_run(replies, steps, tmp_path)
+
+
+def test_m188_add_panel_with_no_first_device_says_so_and_writes_nothing(
+    tmp_path: Path,
+) -> None:
+    said, disabled, focused, writes, _ = _m188_add(tmp_path, "")
+
+    assert said == '<svg data-icon="error"></svg><span>Pick a part from the library.</span>'
+    assert focused[-1] == "#ap-part"
+    assert (disabled, writes) == (False, [])
+
+
+def test_m188_add_panel_writes_the_picked_first_device_as_before(tmp_path: Path) -> None:
+    """What the dialog writes stays: ``add_panel`` with the name, number, kind and the
+    picked part's id, here a part as ordered on Parts (a row's derived part)."""
+    said, disabled, _, writes, toasts = _m188_add(tmp_path, "SEL-3555-GW+gw")
+
+    assert said == ""
+    assert writes == [
+        ["add_panel", "p.yaml", "gis01", {"name": "WS 2", "cabinet_number": "861-GIS01-WS-0002",
+            "kind": "console", "part_id": "SEL-3555-GW+gw"}]
+    ]  # fmt: skip
+    assert disabled is True
+    assert ["Added WS 2"] in toasts
 
 
 def test_n11_39_l1_9_a_selected_board_unit_shows_its_part_by_name_and_a_check(
@@ -4166,7 +4234,7 @@ def test_hand_written_panels_are_added_edited_and_deleted_in_the_editor() -> Non
     names the panel and offers Undo."""
     panels = (UI_DIR / "screens-panels.js").read_text(encoding="utf-8")
     assert 'data-action="pv-add-panel"' in panels
-    assert "Bridge.call('panel_parts'" in panels
+    assert "App.partField('ap-part'" in panels
     assert "Bridge.call('add_panel'" in panels
     editor = (UI_DIR / "screens-panel-editor.js").read_text(encoding="utf-8")
     assert "Bridge.call('set_panel_field', S.project.file, S.sub, hPanel" in editor
