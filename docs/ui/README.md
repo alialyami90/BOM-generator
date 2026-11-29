@@ -13,8 +13,11 @@ design (`docs/superpowers/specs/2026-10-31-part-picking-design.md`) to the specs
 the app builds them in M23 and M24.
 M154 (2026-11-29) brought the written pages in line with what was built after M140 (G9 to G11, M133 to M150): the buttons of a blocked
 build and Build's two groups of switches, the engine stop and a label that carries its subject (`states.md` 5.5, 7.1, 7.2), one name for a row, the shell (theme, rail,
-window title, no help button), a part added in the app starting as a draft, and the new departures. What is still **proposed, not approved** stays marked so: N8, N9, N10 (M125 to M127), N19 (M135)
-and N2, N12 and the keys and words dialog (M140). The prototype is not changed.
+window title, no help button), a part added in the app starting as a draft, and the new departures.
+M173 (2026-11-29) did the same after "Build all as designed" (Ali): the Keys and words dialog (M169), the Library list (M166), the Parts rows (M165), the one rack (M164) and Start the next revision (M170, which had no design) are
+built and recorded in `components.md`, `editing.md`, `states.md` and `screens.md` "Departures in the built app"; the check messages and the engine's stops follow ADR 0045 (M162, M172); one ruling is written down: no coloured side bar on a
+selected rack unit, a focused Parts row or a selected table row (`components.md` "General rules"; plan Q171 stays open for Ali). **Still proposed, not approved**, and marked so: the Library detail pane and Where used, and the part picker (N19, in work), and the
+device editor's seven fields (N12, #546, in CI). The new-substation setup (N8) is built as a draft (#544) and waits for ADR 0046. The prototype is not changed.
 
 ## Read in this order
 
@@ -43,18 +46,18 @@ started from a `.bomproj` file, errors, clean, import outcomes, build outcomes).
 part of the app. All data is illustrative. Try: Home → open the project → Substations →
 open GIS Substation 01 → Panels (select a device, drag it, "Move pair…", Undo, Reset to
 automatic); switch to Control Building 03 in the rail for a substation with no network.
-Plans N8, N9 and N10 (the gap-closure list) are in it: **Prototype states ▸ Parts page** has "Set up, one row
+Plans N8, N9 and N10 (the gap-closure list) are in it as designed (N9 and N10 are built; the departures are in `screens.md`): **Prototype states ▸ Parts page** has "Set up, one row
 focused" and "Unsaved draft on two rows" (try Move up, Remove and Add a device with the draft, Alt+↑ and Alt+↓ on a
 row's summary); **Project ▸ Substations ▸ New substation…** is the two-step dialog, and **Prototype states ▸ Design
 basis** shows the Assumed marks on Settings › Design basis and the Checks row; **Panels** and **Panel layout** share
-the rack, the selection bar, the Keys button and the key map (select a unit with Space, then P, U, O, Delete, Alt+arrows, `?`).
+the rack, the selection bar, the Keys button and the key map (select a unit with Space, then P, U, O, Delete, Alt+arrows, `?`); the built app has no Keys button, `?` opens the Keys and words dialog.
 Plan N19 (**proposed, not approved**) is in it too: **Prototype states ▸ Part picker and where used** opens the Library detail
 pane with the figures the engine uses and their sources, and its Where used section (a part used in several projects, one brought by
 another part, one used nowhere); the one part picker on a Parts row (try the keys: ↓ on the field, type, ↑ ↓, Enter, Esc, Tab to the
 chips, ← →), the parts a row does not offer with their reasons, a search by ordering code, a search that finds nothing, and the picker
 inside *Add a hand-written panel*. Panel layout shows the two marks of the M132 ruling: select the KVM (a check before the name, a dashed
 rule for waist height).
-M140 (**proposed, not approved**) is in it too, in three more entries of the Prototype states panel. **Library list (N2)**: the Devices list on every part of psa-devices 1.28.0 (`data-libn2.js`, generated from
+M140 is in it too, in three more entries of the Prototype states panel (**Library list (N2)** and **Keys and words (D7, N16)** are built, M166 and M169; **Device editor fields (N12)** is still proposed). **Library list (N2)**: the Devices list on every part of psa-devices 1.28.0 (`data-libn2.js`, generated from
 `data/library/psa-devices.yaml` and the device database; the real strings and counts), with the search by every word (try "moxa 24-port", or an ordering code), the Filters popover (the state "Filters open" is the
 specification "24 or more ports, multi-mode, 125 V DC, −40 °C", which two parts meet), the sortable headings (click Ports twice), the active filters, the empty state, and, in "A 960 px window", the detail pane as its own view
 (the prototype keeps its 1280 px floor, so that state narrows the list to the 680 px a 960 px window leaves). **Keys and words (D7, N16)**: the dialog behind the "?" button and
@@ -77,7 +80,7 @@ node docs/ui/tools/build-tokens.mjs --check  # fail if out of date
 
 Ctrl+S, Ctrl+O and F6 (Ctrl+Z works on the Panels board only), the unsaved-changes dialog, overwrite confirmation, the empty
 recent-projects state, Home/End in tab lists, the "Open a project first" nav
-tooltip, sortable table headers (except the Library list of plan N2, proposed), Undo after removing a device row, keyboard
+tooltip, sortable table headers (except the Library list of plan N2, built in M166), Undo after removing a device row, keyboard
 reorder.
 
 In the prototype: deep links (`#/panels/<id>/<tab>`, `#/project/<tab>`) and the

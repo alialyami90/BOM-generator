@@ -102,9 +102,9 @@
   });
   /* fresh: a new substation's rows before the first save; focus: the id of the focused row (plan N10), a state of the
      page that a save, a discard or a reload leaves as it is */
-  const UI = { tuning: null, editing: '', addOpen: false, fresh: null, focus: null, bomText: new Set(), iedMode: null };
+  const UI = { tuning: null, editing: '', addOpen: false, fresh: null, focus: null, bomText: new Set(), iedMode: null, acc: '' };  // acc: the accessory picked to add (plan N19)
   let busy = false, reshaped = false;  // a structural write in flight; rows moved, added or removed since the last save
-  sub().resets.push(() => { PF.reset(); reshaped = false; Object.assign(UI, { tuning: null, editing: '', addOpen: false, fresh: null, focus: null, bomText: new Set(), iedMode: null }); });
+  sub().resets.push(() => { PF.reset(); reshaped = false; Object.assign(UI, { tuning: null, editing: '', addOpen: false, fresh: null, focus: null, bomText: new Set(), iedMode: null, acc: '' }); });
   const shown = (key) => { const v = PF.shown(key); return v == null ? '' : String(v); };
   const mark = (key, html) => PF.mark(key, html);
   const err = (key) => (PF.errors[key] ? `<span class="err small" id="p-${key}-err">${icon('error')}<span>${PF.err(key)}</span></span>` : '');
@@ -154,23 +154,21 @@
   const altLine = (o) => (o.tier && o.replaces ? `${TIER[o.tier]}-tier alternative to ${nameOf(o.replaces)}` : '');
   const partText = (o) => [nameOf(o), altLine(o)].filter(Boolean).join(' · ');
   const rowPart = (p, r) => { const o = (p.parts.options[r.category] || []).find((x) => x.part_id === r.part_id); return o ? nameOf(o) : r.part_id; };
-  /* The row offers its own choices (the API's rule); the Device picker, with Search all parts, opens
-     whenever the category is long or holds parts the row does not offer. */
-  const usePicker = (opts, own) => opts.length > 12 || own.length < opts.length;
+  /* Every part field on Parts is the one part picker (plan N19, Q153 (4) (a)): the row's own choices (the API's rule),
+     then the parts it does not offer, each with the API's reason. */
   const emptyLine = (p, category, label) => `<div class="prow-empty muted small">The library has no ${esc(label)} parts yet.</div>`;
+  const SIZING = { text: 'The sizing picks the switch', help: 'The engine picks the L1 switch from the IED count.' };
+  const missingLine = (p, id) => `<span class="err small" id="${id}-missing">${icon('error')}<span>Not in ${esc(p.project.library.name)} ${esc(p.project.library.version)}. Pick another part.</span></span>`;
+  /* a field opened in a closed row opens that row, by pointer or by key (plan N10) */
+  const openRow = (i) => () => { const r = rowAt(i); if (r && UI.focus !== r.id) setFocus(r.id, document.getElementById(`prow-${i}`)); };
   function partSelect(p, r) {
-    const key = `e.${r.index}.part_id`, id = `p-${key}`, v = shown(key), opts = p.parts.options[r.category] || [], own = r.choices;
+    const key = `e.${r.index}.part_id`, id = `p-${key}`, v = shown(key), opts = p.parts.options[r.category] || [];
     if (!opts.length && !r.part_id) return emptyLine(p, r.category, r.label);
-    const missing = r.part_id && !r.known && v === r.part_id, picked = opts.find((o) => o.part_id === v);
-    const first = r.sized && r.role === 'l1_switch' ? `<option value="" ${!v ? 'selected' : ''}>The sizing picks the switch</option>` : '';
-    if (usePicker(opts, own)) {
-      const text = picked ? partText(picked) : v || (first ? 'The sizing picks the switch' : 'Pick a part');
-      return `<div class="prow-partwrap">${mark(key, pickButton(id, r.category, r.label, v, text, { first: !!first, missing, title: picked ? partText(picked) : '', unset: !v, row: r.index }))}
-        ${missing ? `<span class="err small" id="${id}-missing">${icon('error')}<span>Not in ${esc(p.project.library.name)} ${esc(p.project.library.version)}. Pick another part.</span></span>` : ''}${err(key)}</div>`;
-    }
-    return `<div class="prow-partwrap">${mark(key, `<select class="select prow-part${missing ? ' is-missing' : ''}" id="${id}" data-dirty="1" aria-label="Part for ${esc(r.label)}" ${picked ? `title="${esc(partText(picked))}"` : ''} ${missing ? `aria-invalid="true" aria-describedby="${id}-missing"` : ''}>
-        ${first}${missing ? `<option value="${esc(r.part_id)}" selected>${esc(r.part_id)}</option>` : ''}${own.map((o) => `<option value="${esc(o.part_id)}" ${o.part_id === v ? 'selected' : ''}>${esc(partText(o))}</option>`).join('')}</select>`)}
-      ${missing ? `<span class="err small" id="${id}-missing">${icon('error')}<span>Not in ${esc(p.project.library.name)} ${esc(p.project.library.version)}. Pick another part.</span></span>` : ''}${err(key)}</div>`;
+    const missing = !!(r.part_id && !r.known && v === r.part_id), picked = opts.find((o) => o.part_id === v);
+    const field = App.partField(id, { label: `Part for ${r.label}`, value: v, text: picked ? partText(picked) : v, none: r.sized && r.role === 'l1_switch' ? SIZING : null, missing,
+      list: () => rowList(opts, r.choices, r.picker, shown(key), libName()), onOpen: openRow(r.index),
+      attrs: `data-dirty="1"${missing ? ` aria-invalid="true" aria-describedby="${id}-missing"` : ''}` });
+    return `<div class="prow-partwrap">${mark(key, field)}${missing ? missingLine(p, id) : ''}${err(key)}</div>`;
   }
   /* M46: a link the library has no SFP for stops the build; say so on the row first. */
   const noSfp = (speed, media) => `<span class="err small">${icon('warn')}<span>No ${esc(speed)} ${esc(media)} SFP in the library: pick another speed or media, or add the SFP to the library.</span></span>`;
@@ -203,9 +201,12 @@
     if (r.sfp_hand) return sizedSfpRows(r);  /* M87: read-only, from the hand-written panel files */
     if (r.pin) return sizedSfpRows(r);
     return r.sfp.map((f) => {
-      const key = `f.${r.index}.${f.speed}.${f.media}`;
+      const key = `f.${r.index}.${f.speed}.${f.media}`, v = shown(key);
+      /* plan N19: the SFP's part field, its rule "SFPs for 1G multi-mode", first "Automatic: <the engine's pick>" */
+      const field = App.partField(`p-${key}`, { label: `SFP for ${f.speed} ${f.media}, ${r.label}`, value: v, text: v ? partText(sfpOpt(v)) : '', none: { text: autoText(f), help: 'The engine takes this SFP when none is picked.' },
+        list: () => rowList(f.candidates.map(sfpOpt), f.candidates.map(sfpOpt), f.picker, shown(key), libName()), attrs: 'data-dirty="1"' });
       return `<div class="prow-sub"><span class="prow-sub-what">${esc(f.speed)} · ${esc(f.media)} SFP</span>
-        ${mark(key, select(`p-${key}`, [['', autoText(f)], ...f.candidates.map((c) => [c, partText(sfpOpt(c))])], shown(key)).replace('<select ', `<select aria-label="SFP for ${esc(f.speed)} ${esc(f.media)}, ${esc(r.label)}" `))}</div>${sfpCounts(r, f, key)}${f.candidates.length ? '' : `<div class="prow-err">${noSfp(f.speed, f.media)}</div>`}`;
+        ${mark(key, field)}</div>${sfpCounts(r, f, key)}${f.candidates.length ? '' : `<div class="prow-err">${noSfp(f.speed, f.media)}</div>`}`;
     }).join('');
   }
   /* M49: the SFPs on each BOM row of the switch: links (the sizing's), the total and the extra (derived values).
@@ -247,6 +248,11 @@
   }
   /* polish-v07 N11.34: an accessory by the make and model the API names it with; the id is only the value */
   const accName = (a, id) => (a.names[id] ? nameOf(a.names[id]) : id);
+  /* plan N19: the accessory to add is a part field; it holds the first accessory until another is picked */
+  const accPart = (a) => (a.parts.includes(UI.acc) ? UI.acc : a.parts[0]);
+  const accOpt = (a, id) => a.names[id] || { part_id: id };
+  const accField = (a) => App.partField('pp-acc-part', { label: 'Accessory to add', value: accPart(a), text: partText(accOpt(a, accPart(a))),
+    list: () => rowList(a.parts.map((x) => accOpt(a, x)), a.parts.map((x) => accOpt(a, x)), a.picker, accPart(a), libName()), onPick: (id) => { UI.acc = id; } });
   function accessories(p, r) {
     const a = r.accessories; if (!a) return '';
     const own = a.library.length ? `<div class="prow-sub prow-sub--foot"><span class="muted small">Comes with ${esc(rowPart(p, r))}: ${a.library.map((x) => `${esc(accName(a, x.part_id))} × ${x.qty}`).join(', ')}. They go to loose material.</span></div>` : '';
@@ -255,7 +261,7 @@
         <button class="btn btn--ghost btn--icon btn--sm btn--del" data-action="pp-acc-remove" data-index="${x.index}" aria-label="Remove ${esc(accName(a, x.part_id))}">${icon('trash')}</button></div>`).join('');
     const foot = !a.parts.length ? '' : a.host_panel == null
       ? `<div class="prow-sub prow-sub--foot"><span class="muted small">To add accessories, set the loose material's host panel first.</span><a class="btn btn--ghost btn--sm" href="#/loose">Open Loose material</a></div>`
-      : `<div class="prow-sub prow-sub--foot"><label class="sr-only" for="pp-acc-part">Accessory to add</label><select class="select" id="pp-acc-part">${a.parts.map((x) => `<option value="${esc(x)}">${esc(a.names[x] ? partText(a.names[x]) : x)}</option>`).join('')}</select><button class="btn btn--ghost btn--sm" data-action="pp-acc-add">${icon('plus')}Add accessory</button><span class="muted small">Accessories go to loose material.</span></div>`;
+      : `<div class="prow-sub prow-sub--foot">${accField(a)}<button class="btn btn--ghost btn--sm" data-action="pp-acc-add">${icon('plus')}Add accessory</button><span class="muted small">Accessories go to loose material.</span></div>`;
     return own + added + foot;
   }
   /* M59: purpose, tag, type code, first number and HWIO points the layout copies onto the row; the
@@ -365,92 +371,266 @@
   }
   const details = (p, r, empty) => `<div class="prow-details" id="prow-d-${r.index}" role="group" aria-label="Details of ${esc(r.label)}">${group('Data', empty ? '' : strip(r))}${group('Options', options(r, empty))}${group('Placement', placeRow(p, r))}${group('Link to the L2 switch', linkRow(r))}${group('SFPs', sfpRows(r))}${group('BOM text', bomText(r))}${group('Accessories', accessories(p, r))}</div>`;
 
-  /* ---------- the Device picker (components.md "Device picker (combobox)") ----------
-     A button in the select's place; the pick is set as its value and sent as a change, so the draft form
-     and the part-change handlers below treat it as the select it replaces. */
-  function pickButton(id, category, label, value, text, o) {
-    return `<button type="button" class="select prow-part prow-pick${o.missing ? ' is-missing' : ''}${o.unset ? ' is-unset' : ''}" id="${id}" value="${esc(value || '')}" data-action="pp-pick" data-cat="${esc(category)}" data-label="${esc(label)}" ${o.first ? 'data-first="1"' : ''} ${o.row != null ? `data-row="${o.row}"` : ''} ${o.fresh != null ? `data-fresh="${o.fresh}"` : 'data-dirty="1"'}
-      aria-haspopup="listbox" aria-expanded="false" aria-label="Part for ${esc(label)}: ${esc(text)}" ${o.title ? `title="${esc(o.title)}"` : ''} ${o.missing ? `aria-invalid="true" aria-describedby="${id}-missing"` : ''}>${esc(text)}</button>`;
+  /* ---------- the part picker (plan N19, M168; components.md "Part picker", "Part search") ----------
+     One component for every place that picks a part: the part field, a button drawn as a select that holds the part,
+     and the popover it opens. The API says what a list offers, why it leaves a part out, and each part's facts, marks
+     and tags in groups; the picker shows them and decides nothing. The search is the Library's (`App.partFind`), so a
+     word that finds a part there finds it here. Other screens call `App.partField(id, cfg)` (see its comment). */
+  const PICK = {};  // each part field's config, by the field's id, as the screen last drew it
+  let pk = null;    // the open picker: { id, cfg, pop, list, q, on, others, more, active, rows, state }
+  const SEVERITY = { bad: 0, warn: 1, info: 2, plain: 3 };
+  const CHIP_GROUPS = ['Category', 'Level', 'Ports', 'Supply', 'Dual feed', 'Temperature', 'Rack-mount'];
+  const MAX_CHIPS = 5, PAGE = 8;
+  /* "SEL SEL-2488" reads as a stutter: when the model starts with the make, the model alone says both; a part without
+     a make or a model is known by its description first (both as the Library names them) */
+  const shortName = (o) => (o.make && o.model ? (o.model.toLowerCase().startsWith(o.make.toLowerCase()) ? o.model : nameOf(o))
+    : o.description ? [o.description, o.make || o.model].filter(Boolean).join(' ') : nameOf(o));
+  const fieldText = (cfg) => (cfg.value ? (cfg.text || cfg.value) : (cfg.none ? cfg.none.text : cfg.placeholder || 'Pick a part'));
+  /* App.partField(id, cfg): the part field's html. cfg:
+       label        the field's name, "Part for L2 switch"; the popover is "Pick a part: <label>"
+       value        the part id it holds, or '' ; text: the name it shows for that value (make and model)
+       list()       { rule, library, offered: [part], others: [part with reason], marks: { part_id: [mark] } },
+                    or load(): a Promise of { rule, library, parts } (the `part_picker` endpoint)
+       none         { text, help }: a first option that holds no part ("The sizing picks the switch", "Automatic: …")
+       placeholder  the text of an empty field without `none`; missing: the value is not in the library
+       attrs, cls   more attributes and classes for the button; onOpen(field), onPick(id, field): see openPicker and choose */
+  App.partField = (id, cfg) => {
+    PICK[id] = cfg;
+    const text = fieldText(cfg);
+    return `<button type="button" class="select partfield${cfg.missing ? ' is-missing' : ''}${cfg.value ? '' : ' is-empty'}${cfg.cls ? ` ${cfg.cls}` : ''}" id="${esc(id)}" value="${esc(cfg.value || '')}" data-action="pf-open" aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(cfg.label)}: ${esc(text)}" title="${esc(text)}"${cfg.attrs ? ` ${cfg.attrs}` : ''}><span>${esc(text)}</span></button>`;
+  };
+  App.openPartPicker = (id) => { const b = document.getElementById(id); if (b && PICK[id]) openPicker(b); };
+  /* every library part of the open substation's library, for a field that offers any part: `load: App.allParts` */
+  App.allParts = () => Bridge.call('part_picker', S.project.file, S.sub);
+  ACTIONS['pf-open'] = (el) => { const again = pk && pk.id === el.id; closePicker(false); if (!again) openPicker(el); };
+  document.addEventListener('keydown', (e) => {  // ↓ on the field opens it; Enter and Space press the button
+    const b = e.target.closest && e.target.closest('.partfield');
+    if (b && e.key === 'ArrowDown' && !e.altKey && !pk) { e.preventDefault(); openPicker(b); }
+  });
+
+  /* ---------- what is shown: the search, the chips, the lists ---------- */
+  const find = (q, o) => !q.trim() || App.partFind(q, o);
+  const chipsOf = (o) => o.chips || [];
+  const has = (o, label) => chipsOf(o).some((c) => c.label === label);
+  const chipPass = (o) => CHIP_GROUPS.every((g) => { const on = [...pk.on].filter((c) => c.group === g); return !on.length || on.some((c) => has(o, c.label)); });
+  function shownLists() {
+    const L = pk.list, o1 = L.offered.filter((o) => find(pk.q, o)), o2 = L.others.filter((o) => find(pk.q, o));
+    const base = pk.others ? [...o1, ...o2] : o1;
+    return { o1: o1.filter(chipPass), o2: o2.filter(chipPass), base };
   }
-  let pk = null;  // the open picker: { btn, pop }
-  function closePicker(focus) {
+  const marksOf = (o) => [...((pk.list.marks || {})[o.part_id] || []), ...(o.marks || [])].sort((a, b) => SEVERITY[a.kind] - SEVERITY[b.kind]);
+  const MARK_ICON = { bad: 'error', warn: 'warn', info: 'info', plain: 'info' };
+  const markHtml = (m) => `<span class="badge badge--${m.kind}" title="${esc(m.title || m.text)}">${icon(MARK_ICON[m.kind])}${esc(m.text)}</span>`;
+  function marksHtml(ms) {  // at most two, worst first; the rest in the tooltip of "+N"
+    return ms.slice(0, 2).map(markHtml).join('') + (ms.length > 2 ? `<span class="muted small" title="${esc(ms.slice(2).map((m) => m.text).join(', '))}">+${ms.length - 2}</span>` : '');
+  }
+  function optHtml(r, i, spans, dup) {
+    const o = r.o, cur = o.part_id === pk.cfg.value, ms = marksOf(o), name = shortName(o);
+    const facts = [...(spans && o.role ? [o.role] : []), ...(o.facts || [])];
+    const why = pk.q.trim() && App.partFoundBy ? App.partFoundBy(pk.q, o, [name, ...facts, ...(o.tags || [])]) : null;
+    const said = why ? { code: `Code ${why.text}`, id: `Part ID ${why.text}`, description: why.text }[why.kind] : '';
+    /* read as its name, facts, marks and reason, so nothing sits in colour or a tooltip only */
+    const label = [name, cur ? 'current' : '', facts.join(', '), ms.map((m) => m.text).join(', '), r.kind === 'other' ? o.reason : '', said].filter(Boolean).join('. ');
+    return `<div class="pkr-opt${i === pk.active ? ' is-active' : ''}${r.kind === 'other' ? ' is-other' : ''}" role="option" id="pkr-o${i}" data-i="${i}" aria-selected="${i === pk.active}" aria-label="${esc(label)}">
+      <span class="pkr-name"><span class="pkr-nm">${esc(name)}</span>${dup[name] > 1 ? ` <span class="mono muted small">${esc(o.part_id)}</span>` : ''}${cur ? ' <span class="muted small">current</span>' : ''}</span>
+      <span class="pkr-marks">${marksHtml(ms)}</span>
+      ${r.kind === 'other' ? `<span class="pkr-why">${icon('info')}<span>${esc(o.reason)}</span></span>` : ''}
+      <span class="pkr-facts">${esc(facts.join(' · '))}</span>${said ? `<span class="pkr-found${why.kind === 'description' ? '' : ' mono'}">${esc(said)}</span>` : ''}</div>`;
+  }
+  const plural2 = (n) => `${n} part${n === 1 ? '' : 's'}`;
+  function paint() {
+    const pop = pk.pop, listEl = pop.querySelector('.pkr-list'), input = pop.querySelector('input');
+    if (pk.state !== 'ready') {
+      listEl.setAttribute('aria-busy', String(pk.state === 'reading'));
+      listEl.innerHTML = pk.state === 'reading' ? '<div class="pkr-empty muted" role="status">Reading the parts…</div>'
+        : '<div class="pkr-empty" role="alert"><b>The parts could not be read.</b><span class="row"><button type="button" class="btn btn--secondary btn--sm" data-pk="retry">Try again</button></span></div>';
+      pop.querySelector('.pkr-rule').textContent = ''; pop.querySelector('.pkr-chips').innerHTML = '';
+      return;
+    }
+    listEl.removeAttribute('aria-busy'); pop.querySelector('.pkr-lib').textContent = pk.list.library || '';
+    const st = shownLists(), cfg = pk.cfg, L = pk.list;
+    const none = cfg.none && !pk.q.trim() && !pk.on.size ? [{ kind: 'none' }] : [];
+    const rows = [...none, ...st.o1.map((o) => ({ kind: 'part', o })), ...(pk.others ? st.o2.map((o) => ({ kind: 'other', o })) : [])];
+    const showMore = L.others.length > 0 && (pk.others || st.o2.length > 0);
+    if (showMore) rows.push({ kind: 'more' });
+    pk.rows = rows; pk.active = Math.max(0, Math.min(pk.active, rows.length - 1));
+    const listed = [...L.offered, ...(pk.others ? L.others : [])], dup = {};
+    listed.forEach((o) => { dup[shortName(o)] = (dup[shortName(o)] || 0) + 1; });
+    const spans = new Set(listed.map((o) => o.role)).size > 1;  // the role only when the list spans roles
+    let html = '', head = false;
+    rows.forEach((r, i) => {
+      const act = i === pk.active ? ' is-active' : '';
+      if (r.kind === 'none') html += `<div class="pkr-opt${act}" role="option" id="pkr-o${i}" data-i="${i}" aria-selected="${i === pk.active}"><span class="pkr-name"><span class="pkr-nm">${esc(cfg.none.text)}</span>${!cfg.value ? ' <span class="muted small">current</span>' : ''}</span><span class="pkr-facts">${esc(cfg.none.help || '')}</span></div>`;
+      else if (r.kind === 'part') html += optHtml(r, i, spans, dup);
+      else if (r.kind === 'other') {
+        if (!head) { head = true; html += `<div class="pkr-group" role="presentation">Not offered for this row <span class="muted">${st.o2.length}</span></div>`; }
+        html += optHtml(r, i, spans, dup);
+      } else {
+        const n = st.o2.length || L.others.length;
+        html += `<div class="pkr-opt pkr-more${act}" role="option" id="pkr-o${i}" data-i="${i}" aria-selected="${i === pk.active}" aria-expanded="${pk.others}"><span class="pkr-name"><span class="pkr-nm">${pk.others ? 'Hide the parts not offered' : `Show ${plural2(n)} not offered for this row`}</span></span><span class="pkr-facts">${pk.others ? 'Back to what this row offers.' : 'Another level, an alternative of another part, or obsolete. Each says why.'}</span></div>`;
+      }
+    });
+    if (!st.o1.length && !(pk.others && st.o2.length) && !none.length) {
+      const q = pk.q.trim(), hid = st.o2.length && !pk.others;
+      const what = q ? `No part matches “${esc(q)}”.` : 'No part matches these filters.';
+      const more = hid ? `${plural2(st.o2.length)} that this row does not offer ${st.o2.length === 1 ? 'matches' : 'match'}.`
+        : pk.on.size ? 'Clear a filter, or check the spelling.'
+          : 'Check the spelling, or search by make, model, ordering code or a figure such as 24-port or 125 V DC. If the library lacks the part, add it in the Library first.';
+      html = `<div class="pkr-empty" role="status"><b>${what}</b><span class="muted">${more}</span><span class="row">${hid ? '<button type="button" class="btn btn--secondary btn--sm" data-pk="more">Show them</button>' : ''}${pk.on.size ? '<button type="button" class="btn btn--secondary btn--sm" data-pk="clear">Clear the filters</button>' : ''}</span></div>${showMore && !hid ? html : ''}`;
+    }
+    listEl.innerHTML = html;
+    /* a chip shows when some, not all, of the listed parts carry its tag, or while it is pressed */
+    const total = st.base.length, chips = [];
+    CHIP_GROUPS.forEach((g) => {
+      const labels = [...new Set(st.base.flatMap((o) => chipsOf(o).filter((c) => c.group === g).map((c) => c.label))), ...[...pk.on].filter((c) => c.group === g).map((c) => c.label)];
+      [...new Set(labels)].forEach((label) => {
+        const n = st.base.filter((o) => has(o, label)).length, on = [...pk.on].some((c) => c.label === label);
+        if ((n > 0 && n < total) || on) chips.push({ group: g, label, n, on });
+      });
+    });
+    const drawn = pk.more ? chips : chips.slice(0, MAX_CHIPS);
+    const focusAt = Math.max(0, drawn.findIndex((c) => c.label === pk.chipFocus));
+    pop.querySelector('.pkr-chips').innerHTML = chips.length ? `<div class="pkr-chiprow" role="toolbar" aria-label="Filter by what the part has">${drawn.map((c, k) => `<button type="button" class="chip" data-chip="${esc(c.label)}" data-group="${esc(c.group)}" aria-pressed="${c.on}" tabindex="${k === focusAt ? 0 : -1}" title="${esc(c.group)}">${esc(c.label)}<span class="count">${c.n}</span></button>`).join('')}${chips.length > MAX_CHIPS ? `<button type="button" class="chip chip--more" data-pk="morechips" tabindex="-1" aria-expanded="${pk.more}">${pk.more ? 'Fewer filters' : `${chips.length - MAX_CHIPS} more filters`}</button>` : ''}</div>` : '';
+    const narrowed = pk.q.trim() || pk.on.size;
+    pop.querySelector('.pkr-rule').innerHTML = `${esc(L.rule)} <span class="muted">· ${narrowed ? `${st.o1.length} of ${plural2(L.offered.length)}` : plural2(L.offered.length)}</span>`;
+    const count = st.o1.length + (pk.others ? st.o2.length : 0);
+    pop.querySelector('.pkr-live').textContent = plural2(count);
+    input.setAttribute('aria-activedescendant', rows.length && listEl.querySelector('.is-active') ? `pkr-o${pk.active}` : '');
+    const a = listEl.querySelector('.is-active'); if (a && a.scrollIntoView) a.scrollIntoView({ block: 'nearest' });
+  }
+
+  /* ---------- open, place, move, pick, close ---------- */
+  function place() {
     if (!pk) return;
-    const { btn, pop } = pk; pk = null;
-    pop.remove(); btn.setAttribute('aria-expanded', 'false');
-    if (focus && btn.isConnected) btn.focus();
+    const b = document.getElementById(pk.id); if (!b) return;
+    const r = b.getBoundingClientRect(), w = 480, pop = pk.pop, below = innerHeight - r.bottom - 12, above = r.top - 12, up = below < 340 && above > below;
+    pop.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`;
+    pop.style.maxHeight = `${Math.min(560, up ? above : below)}px`;
+    pop.style.top = up ? '' : `${r.bottom + 4}px`; pop.style.bottom = up ? `${innerHeight - r.top + 4}px` : '';
+  }
+  function load() {
+    const cfg = pk.cfg;
+    if (cfg.list) { pk.list = cfg.list(); pk.state = 'ready'; return; }
+    pk.state = 'reading';
+    const at = pk;
+    cfg.load().then((d) => {
+      if (pk !== at) return;
+      const offered = d.parts.filter((o) => o.part_id === cfg.value).concat(d.parts.filter((o) => o.part_id !== cfg.value));
+      pk.list = { rule: d.rule, library: `${d.library.name} ${d.library.version}`, offered, others: [], marks: {} }; pk.state = 'ready'; paint();
+    }).catch(() => { if (pk === at) { pk.state = 'failed'; paint(); } });
   }
   function openPicker(btn) {
-    const p = sub().page(), lib = p.project.library, all = p.parts.options[btn.dataset.cat] || [], label = btn.dataset.label;
-    const own = btn.dataset.fresh != null ? p.parts.default_rows[+btn.dataset.fresh].choices : p.parts.rows[+btn.dataset.row].choices;
-    let wide = false;  // "Search all parts": the whole category instead of the row's own choices
+    const cfg = PICK[btn.id]; if (!cfg) return;
+    closePicker(false);
+    if (cfg.onOpen) cfg.onOpen(btn);
     const pop = document.createElement('div');
-    pop.className = 'popover pk';
-    pop.innerHTML = `<div class="input-wrap">${icon('search')}<input class="input" id="pk-q" role="combobox" aria-expanded="true" aria-controls="pk-list" aria-autocomplete="list" aria-label="Search the ${esc(label)} parts" placeholder="Search part, make, model or tag" autocomplete="off"></div>
-      <div class="listbox" id="pk-list" role="listbox" aria-label="${esc(label)} parts in ${esc(lib.name)} ${esc(lib.version)}"></div>
-      <div class="pk-hint small muted" id="pk-hint"></div>`;
-    btn.after(pop); btn.setAttribute('aria-expanded', 'true');
-    pk = { btn, pop };
-    const q = pop.querySelector('#pk-q'), list = pop.querySelector('#pk-list'), hint = pop.querySelector('#pk-hint');
-    let active = 0;
-    const draw = () => {
-      const t = q.value.trim().toLowerCase(), base = wide ? all : own;
-      const cur = all.find((o) => o.part_id === btn.value), opts = cur && !base.some((o) => o.part_id === cur.part_id) ? [cur, ...base] : base;  // a pick made in the whole list stays shown
-      const otherSupply = (o) => !!(cur && cur.supply && o.supply && o.supply !== cur.supply);  // plan M119: the chip only where it differs
-      const found = t ? opts.filter((o) => [o.part_id, o.make, o.model, altLine(o), ...(o.tags || [])].join(' ').toLowerCase().includes(t))
-        : [...opts.filter((o) => o.part_id === btn.value), ...opts.filter((o) => o.part_id !== btn.value)];  // the current part first
-      const shown = found.slice(0, 8), first = !t && btn.dataset.first ? [{ part_id: '', sizing: true }] : [];
-      const toggle = own.length < all.length ? [{ part_id: '', all: true }] : [];
-      const items = [...first, ...shown, ...toggle];
-      list.innerHTML = (shown.length || first.length ? '' : '<div class="pk-none muted small">No device matches. Check the spelling, or install a library that has it.</div>')
-        + items.map((o, i) => o.sizing
-          ? `<div role="option" id="pk-${i}" data-v="" aria-selected="false"><span>The sizing picks the switch</span><span class="sub">The engine picks the L1 switch from the IED count.</span></div>`
-          : o.all
-          ? `<div role="option" id="pk-${i}" data-all="1" aria-selected="false"><span>${wide ? 'Show the parts for this row' : 'Search all parts'}</span><span class="sub">${wide ? `${own.length} for this row.` : `All ${all.length}, not only the ${own.length} for this row.`}</span></div>`
-          : `<div role="option" id="pk-${i}" data-v="${esc(o.part_id)}" aria-selected="false"><span>${esc(nameOf(o))}${o.part_id === btn.value ? ` <span class="muted small">current</span>` : ''}</span>
-          <span class="sub">${esc([wide ? o.level : '', altLine(o), o.supply, o.unit_power_w != null ? `${o.unit_power_w} W` : ''].filter((x) => x && x !== '—').join(' · '))}</span><span class="right">${otherSupply(o) ? App.badge('warn', `Not ${cur.supply}`, 'warn') : ''}${o.on_list === false ? App.badge('warn', 'Not on the list', 'warn') : ''}${App.verified(o.data_quality) || ''}</span></div>`).join('');
-      hint.innerHTML = `${found.length > shown.length ? `Showing ${shown.length} of ${found.length}. Type to narrow the list. ` : ''}From ${esc(lib.name)} ${esc(lib.version)}. <kbd class="kbd">↑</kbd> <kbd class="kbd">↓</kbd> to move, <kbd class="kbd">Enter</kbd> to pick, <kbd class="kbd">Esc</kbd> to close.`;
-      active = 0; markActive();
-    };
-    const options = () => [...list.querySelectorAll('[role="option"]')];
-    const markActive = () => options().forEach((o, i) => {
-      o.setAttribute('aria-selected', String(i === active));
-      if (i === active) { q.setAttribute('aria-activedescendant', o.id); o.scrollIntoView({ block: 'nearest' }); }
+    pop.className = 'pkr'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', `Pick a part: ${cfg.label}`);
+    pop.innerHTML = `<div class="pkr-head"><div class="input-wrap">${icon('search')}<input class="input" type="search" role="combobox" aria-expanded="true" aria-controls="pkr-list" aria-autocomplete="list" aria-label="Search the parts" placeholder="Search make, model, code, or a figure such as 24-port" autocomplete="off"></div></div>
+      <div class="pkr-chips"></div><div class="pkr-rule"></div><div class="pkr-list" id="pkr-list" role="listbox" aria-label="${esc(cfg.label)}"></div>
+      <div class="pkr-foot"><span class="pkr-lib"></span><span>↑ ↓ move · Enter picks · Esc closes</span></div><div class="sr-only pkr-live" role="status" aria-live="polite"></div>`;
+    document.body.appendChild(pop);
+    pk = { id: btn.id, cfg, pop, list: null, q: '', on: new Set(), others: false, more: false, active: 0, rows: [], state: 'reading', chipFocus: '' };
+    btn.setAttribute('aria-expanded', 'true');
+    load();
+    place(); paint();
+    const input = pop.querySelector('input'); input.focus();
+    input.addEventListener('input', () => { pk.q = input.value; pk.active = 0; paint(); });
+    pop.addEventListener('keydown', onKey);
+    pop.addEventListener('mousedown', (e) => { if (e.target.closest('.pkr-opt')) e.preventDefault(); });  // the focus stays in the search
+    pop.addEventListener('click', onClick);
+    pop.addEventListener('mousemove', (e) => {
+      const x = e.target.closest('.pkr-opt'); if (!x || +x.dataset.i === pk.active) return;
+      pk.active = +x.dataset.i;
+      pop.querySelectorAll('.pkr-opt').forEach((n) => { n.classList.toggle('is-active', n === x); n.setAttribute('aria-selected', String(n === x)); });
+      input.setAttribute('aria-activedescendant', x.id);
     });
-    const pick = (v) => {
-      closePicker(false);
-      btn.value = v;
-      btn.dispatchEvent(new Event('change', { bubbles: true }));
-      queueMicrotask(() => { const b = document.getElementById(btn.id); if (b) b.focus(); });  // after the re-render
-    };
-    const choose = (o) => { if (o.dataset.all) { wide = !wide; draw(); q.focus(); } else pick(o.dataset.v); };  // Search all parts switches the list
-    q.addEventListener('input', draw);
-    q.addEventListener('keydown', (e) => {
-      const n = options().length;
-      if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(active + 1, n - 1); markActive(); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(active - 1, 0); markActive(); }
-      else if (e.key === 'Enter') { e.preventDefault(); if (n) choose(options()[active]); }
-      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePicker(true); }
-      else if (e.key === 'Tab') closePicker(false);
-    });
-    list.addEventListener('mousedown', (e) => e.preventDefault());  // keep the focus in the search
-    list.addEventListener('click', (e) => { const o = e.target.closest('[role="option"]'); if (o) choose(o); });
-    draw(); q.focus();
   }
-  ACTIONS['pp-pick'] = (el) => { const again = pk && pk.btn === el; closePicker(false); if (!again) openPicker(el); };
-  document.addEventListener('mousedown', (e) => { if (pk && !pk.pop.contains(e.target) && e.target !== pk.btn) closePicker(false); });
+  function closePicker(focus) {
+    if (!pk) return;
+    const { id, pop } = pk; pk = null; pop.remove();
+    const b = document.getElementById(id);
+    if (b) { b.setAttribute('aria-expanded', 'false'); if (focus) b.focus(); }
+  }
+  function choose(i) {
+    const r = pk.rows[i]; if (!r) return;
+    if (r.kind === 'more') { pk.others = !pk.others; paint(); return; }
+    const v = r.kind === 'none' ? '' : r.o.part_id, { id, cfg } = pk, text = v ? partText(r.o) : '';
+    closePicker(true);
+    const b = document.getElementById(id); if (!b) return;
+    /* the field holds the pick at once; a screen that draws again draws it from its own state */
+    cfg.value = v; cfg.text = text; b.value = v;
+    const shown = fieldText(cfg);
+    b.firstElementChild.textContent = shown; b.title = shown; b.setAttribute('aria-label', `${cfg.label}: ${shown}`); b.classList.toggle('is-empty', !v); b.classList.remove('is-missing');
+    if (cfg.onPick) cfg.onPick(v, b); else b.dispatchEvent(new Event('change', { bubbles: true }));  // as the select it replaces
+    queueMicrotask(() => { const n = document.getElementById(id); if (n && document.activeElement !== n) n.focus(); });  // after a redraw
+  }
+  function onKey(e) {
+    const inInput = e.target.tagName === 'INPUT';
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePicker(true); return; }  // the dialog it sits in stays open
+    if (e.key === 'Tab') {  // the search, the chips (one stop), the buttons of a message; past either end it closes
+      const stops = [...pk.pop.querySelectorAll('input, button:not([tabindex="-1"])')], at = stops.indexOf(document.activeElement);
+      if ((e.shiftKey && at <= 0) || (!e.shiftKey && at === stops.length - 1)) { e.preventDefault(); e.stopPropagation(); closePicker(true); }
+      return;
+    }
+    const chip = e.target.closest('.pkr-chiprow .chip');
+    if (chip && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      const all = [...pk.pop.querySelectorAll('.pkr-chiprow .chip')], i = all.indexOf(chip), j = Math.max(0, Math.min(all.length - 1, i + (e.key === 'ArrowRight' ? 1 : -1)));
+      all.forEach((x, k) => { x.tabIndex = k === j ? 0 : -1; }); all[j].focus(); pk.chipFocus = all[j].dataset.chip || ''; e.preventDefault(); return;
+    }
+    if (!inInput || pk.state !== 'ready') return;
+    const last = pk.rows.length - 1, step = { ArrowDown: 1, ArrowUp: -1, PageDown: PAGE, PageUp: -PAGE }[e.key];
+    if (step) { e.preventDefault(); pk.active = Math.max(0, Math.min(last, pk.active + step)); paint(); }
+    else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); choose(pk.active); }
+    else if ((e.key === 'Home' || e.key === 'End') && e.ctrlKey) { e.preventDefault(); pk.active = e.key === 'Home' ? 0 : last; paint(); }
+  }
+  function onClick(e) {
+    const o = e.target.closest('.pkr-opt'), c = e.target.closest('[data-chip]'), x = e.target.closest('[data-pk]');
+    if (o) { choose(+o.dataset.i); return; }
+    if (c) {
+      const label = c.dataset.chip, held = [...pk.on].find((h) => h.label === label);
+      if (held) pk.on.delete(held); else pk.on.add({ group: c.dataset.group, label });
+      pk.active = 0; pk.chipFocus = label; paint();
+      const n = pk.pop.querySelector(`[data-chip="${CSS.escape(label)}"]`); if (n) n.focus();
+      return;
+    }
+    if (!x) return;
+    if (x.dataset.pk === 'retry') { load(); paint(); return; }
+    if (x.dataset.pk === 'more') pk.others = true;
+    if (x.dataset.pk === 'clear') pk.on.clear();
+    if (x.dataset.pk === 'morechips') pk.more = !pk.more;
+    paint();
+    const n = x.dataset.pk === 'morechips' && pk.pop.querySelector('.chip--more');
+    if (n) n.focus(); else pk.pop.querySelector('input').focus();
+  }
+  document.addEventListener('mousedown', (e) => { if (pk && !pk.pop.contains(e.target) && !(e.target.closest && e.target.closest(`[id="${CSS.escape(pk.id)}"]`))) closePicker(false); });
+  document.addEventListener('scroll', (e) => { if (pk && !pk.pop.contains(e.target)) place(); }, true);
+  window.addEventListener('resize', () => place());
+  window.addEventListener('hashchange', () => closePicker(false));
+  /* A Parts list for a field: the row's choices first, the current part first of them, and a part picked from those
+     not offered stays in the row's list (as with Search all parts before). `all` names every part of the category. */
+  function rowList(all, choices, picker, value, library) {
+    const byId = Object.fromEntries(all.map((o) => [o.part_id, o]));
+    const picked = value && byId[value] && !choices.some((o) => o.part_id === value) ? [byId[value]] : [];
+    const own = [...picked, ...choices], cur = own.filter((o) => o.part_id === value);
+    const others = ((picker && picker.others) || []).filter((x) => x.part_id !== value && byId[x.part_id]).map((x) => ({ ...byId[x.part_id], reason: x.reason }));
+    return { rule: (picker && picker.rule) || '', library, offered: [...cur, ...own.filter((o) => o.part_id !== value)], others, marks: (picker && picker.marks) || {} };
+  }
+  const libName = () => { const l = sub().page().project.library; return `${l.name} ${l.version}`; };
 
   /* ---------- a new substation: the default rows, saved together with the sized L1 switch ---------- */
   function freshRows(p) {
     if (!UI.fresh) UI.fresh = p.parts.default_rows.map((d) => ({ ...d, part_id: '', redundant: ['l1_switch', 'l2_switch'].includes(d.role) }));
     return UI.fresh;
   }
+  const LEAVE_OUT = { text: 'No part', help: 'Leave this device out. Its row is not saved.' };  // as the select's empty choice was
   function freshRow(p, d, j) {
-    const opts = p.parts.options[d.category] || [], own = d.choices;
+    const opts = p.parts.options[d.category] || [];
     const l1 = d.role === 'l1_switch';
     const picked = opts.find((o) => o.part_id === d.part_id);
+    /* plan N19: the one picker here too; the pick goes to the set-up rows through the change handler below */
     const ctl = !opts.length ? emptyLine(p, d.category, d.label)
-      : usePicker(opts, own) ? `<div class="prow-partwrap">${pickButton(`pn-part-${j}`, d.category, d.label, d.part_id, picked ? partText(picked) : l1 ? 'The sizing picks the switch' : 'Pick a part', { first: l1, title: picked ? partText(picked) : '', unset: !d.part_id, fresh: j })}</div>`
-      : `<select class="select prow-part" id="pn-part-${j}" data-fresh="${j}" aria-label="Part for ${esc(d.label)}">${l1 ? `<option value="" ${!d.part_id ? 'selected' : ''}>The sizing picks the switch</option>` : `<option value="" ${!d.part_id ? 'selected' : ''}>Pick a part</option>`}${own.map((o) => `<option value="${esc(o.part_id)}" ${o.part_id === d.part_id ? 'selected' : ''}>${esc(partText(o))}</option>`).join('')}</select>`;
+      : `<div class="prow-partwrap">${App.partField(`pn-part-${j}`, { label: `Part for ${d.label}`, value: d.part_id, text: picked ? partText(picked) : d.part_id, none: l1 ? SIZING : d.part_id ? LEAVE_OUT : null,
+        list: () => rowList(opts, d.choices, d.picker, UI.fresh[j].part_id, libName()), attrs: `data-fresh="${j}"` })}</div>`;
     return `<div class="prow" role="group" aria-label="${esc(d.label)}"><div class="prow-top"><span class="prow-role">${esc(d.label)}</span><span class="sp"></span>
         ${opts.length && d.ab ? `<label class="check prow-ab"><input type="checkbox" data-fresh-ab="${j}" ${d.redundant ? 'checked' : ''}> A and B</label>` : ''}</div>
       <div class="prow-fields">${ctl}</div></div>`;
@@ -787,14 +967,19 @@
   ACTIONS['pp-add-cat'] = (el) => {
     const p = sub().page(), c = p.parts.add_categories[+el.dataset.i], opts = c.choices;
     UI.addOpen = false;
+    /* plan N19: the dialog's part field, open with the dialog: it is its first required field */
+    const part = App.partField('pa-part', { label: 'Part', value: '', list: () => rowList(p.parts.options[c.category] || opts, opts, c.picker, '', libName()),
+      onPick: () => { const e = document.getElementById('pa-err'); if (e) e.innerHTML = ''; } });
     App.dialog({ title: `Add ${esc(aName(c.label))}`, body: `<div class="form">
-      ${field('Part', `<select class="select" id="pa-part">${opts.map((o) => `<option value="${esc(o.part_id)}">${esc(partText(o))}</option>`).join('')}</select>`, 'From the active library.')}
+      ${field('Part', part, 'From the active library.')}
       ${c.ab ? '<label class="check"><input type="checkbox" id="pa-red">A and B units (redundant)</label>' : ''}
       <div id="pa-err" class="err small" role="alert"></div></div>`,
       actions: `<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="pp-add-do" data-i="${+el.dataset.i}">Add</button>` });
+    App.openPartPicker('pa-part');
   };
   ACTIONS['pp-add-do'] = (el) => {
     const p = sub().page(), c = p.parts.add_categories[+el.dataset.i], v = (id) => document.getElementById(id), part = v('pa-part').value;
+    if (!part) { v('pa-err').innerHTML = `${icon('error')}<span>Pick a part from the library.</span>`; v('pa-part').focus(); return; }  // editing.md "Part picker"
     const base = c.id || part.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[^a-z0-9]+|-+$/g, '') || 'device';
     const row = { id: freeId(base, p.equipment.map((e) => e.id)), part_id: part, role: c.role };
     if (c.ab && v('pa-red').checked) row.redundant = true;
@@ -927,11 +1112,16 @@
     { keys: ['Alt+↑', 'Alt+↓'], join: 'or', does: 'On a row’s summary: move the row up or down one place. Your unsaved changes are kept.' },
     { keys: ['Esc'], does: 'In a row’s details: go back to the row’s summary. In a value you are editing: cancel the edit.' },
     { keys: ['Enter'], does: 'In a value you are editing: keep it.' }] });
+  /* plan M168: the keys of the one part picker, each handled in its block above (openPicker, onKey) */
   if (App.registerKeys) App.registerKeys({ id: 'picker', title: 'The part picker', rows: [
+    { keys: ['↓', 'Enter', 'Space'], join: 'or', does: 'On a part field: open the picker, with the focus in its search.' },
     { keys: ['↑', '↓'], join: 'or', does: 'Move the active part by one.' },
-    { keys: ['Enter'], does: 'Pick the active part.' },
-    { keys: ['Esc'], does: 'Close without picking and go back to the part field.' },
-    { keys: ['Tab'], does: 'Leave the picker. It closes without picking.' }] });
+    { keys: ['PgUp', 'PgDn'], join: 'or', does: 'Move the active part by eight.' },
+    { keys: ['Ctrl+Home', 'Ctrl+End'], join: 'or', does: 'Go to the first or the last part.' },
+    { keys: ['Enter'], does: 'Pick the active part and go back to the part field. On “Show … not offered for this row”: show or hide those parts.' },
+    { keys: ['Tab'], does: 'From the search to the filters, then out of the picker, which closes without picking.' },
+    { keys: ['←', '→'], join: 'or', does: 'In the filters: move to the previous or next filter. Enter or Space turns it on or off.' },
+    { keys: ['Esc'], does: 'Close without picking and go back to the part field. A dialog the picker is in stays open.' }] });
   /* Use this instead (docs/ui/editing.md, Alternatives): the chosen rows get the other part as an unsaved edit. */
   App.holdParts = (indices, part) => {
     sub().page();  // the open substation's draft; a different substation's would be dropped on load

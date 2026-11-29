@@ -135,7 +135,7 @@ cabinet fields says so. This is open question N8-1.
 - **The previous substation** is the one made last in this project, named by the API with the values. The
   step's status line says where the values came from: "Filled in from GIS Substation 01." or "Filled in with
   the standard values." A value the previous substation had not confirmed is Assumed here too.
-- **Assumed on every prefilled value**, on the right of the label row. A value with no standard is
+- **Assumed on every prefilled value**, on the right of the label row (**as built in #544, M163, a draft that waits for ADR 0046: beside the label, not inside it, and the badge describes the field**; `components.md` "Assumed mark"). A value with no standard is
   "Not stated", carries no mark and its check will read Skipped (`states.md` 6.3).
 - **Confirm all** (secondary, small) beside the status line; editing a field removes that field's mark; the
   status line counts what is left ("4 of 5 values are assumed", "All 5 values are confirmed") and is
@@ -183,9 +183,34 @@ convention is the model for storing it, the engine owner decides) and a writer t
 | Board move, pin, delete | None | Undo (button, toast, Ctrl+Z) and "Reset to automatic" |
 | Remove a vendor list | Dialog naming the substations that use it, when any do; Cancel is the default | Toast with Undo: the list and its substations' choice come back |
 
-## Parts rows: focus and unsaved changes (plan N10, M125)
+## Start the next revision (plan N15, M170)
 
-UI critique 17 and 18, conflict C2. Parts is a form page (save bar), yet a row also holds structural actions
+**There was no design before the build** (Ali's decision D2 of 2026-11-29: *Build a draft* stays the main button, and this is added as a convenience). This section records what was built; the button, the dialog and their words
+are in [`components.md`](components.md) "Start the next revision".
+
+**The problem.** *Build as issued…* records a revision in the register and then refuses it ("Rev 02 is already issued"). The next issue meant editing the register by hand, one document at a time,
+because the BOM and each calculation sheet has its own revision and date.
+
+**What it does.** While the register's revision is already issued, Build shows a second action, **Start the next revision…**. Its dialog lists each document of the substation with its revision and date now and
+the new revision, and one new issue date. Confirming writes them all in **one checked edit** (`io/fields.set_fields`): there is no save bar, as with Build's own switches. *Build as issued…* can then record the next issue.
+
+| Rule | Behaviour |
+| --- | --- |
+| The next revision | Follows the form of the current one (`revision.next_rev`): 02 to 03, 09 to 10 (the width is kept), A to B, P1 to P2. Where the app cannot tell (Z, AB, 1.0, "Rev 3") the field is empty and the dialog asks. The screen works out nothing |
+| The date | Today's unless changed; every document gets it. The engineer states it, so an assumed issue date loses its **Assumed** mark |
+| Refused, with nothing written | A revision already issued ("Rev 03 of <document> is already issued. Give it a revision not issued yet."; only the substation's main document is checked); a blank revision ("Type the new revision of <document>."); a date that is not YYYY-MM-DD ("Type the issue date as YYYY-MM-DD, for example 2026-11-29."); a register that changed while the dialog was open ("The register changed since this dialog opened. Close it and open it again."); input files with errors ("2 errors in the input files block a new revision."). The sentence shows in the dialog, which stays open |
+| Undo | The toast "Next revision started: Rev 03" carries **Undo**, which puts the register back **byte for byte** ("Back to Rev 02"). Refused, with nothing written, when the register has changed since ("The register changed since. Set the revisions on Project › Documents.") |
+| Issues already recorded | Stay as they are |
+| The workbook's file name | Follows the new revision (`…Rev03.xlsx`) unless the engineer typed another name. Before M170 the next workbook kept the old name after a revision changed (a fault found and fixed with it) |
+
+**Keyboard.** The dialog opens with the focus in the first New rev field; Tab goes through the New rev fields, the date, Cancel and the primary button; Enter in a field presses the primary button; Esc and Cancel write nothing. After a
+start, the focus is on *Build as issued…*; after an Undo, on *Start the next revision…*.
+
+## Parts rows: focus and unsaved changes (plan N10, M125; built in M165)
+
+**Built as designed (Ali, 2026-11-29), with the answers of N10-1 (a) and N10-2 (a) below.** Departures: the Tab order is as the page is drawn, no side bar marks the open row, the row menu's Move items show no key hint,
+*Add a device* keeps its own menu, the "24 V DC supply" mark is not drawn and a "Duplicate tag" mark was added (`screens.md` "Departures in the built app"). The tables that say "Today" below describe the page before M165. The page calls the
+focused row the **open** row. UI critique 17 and 18, conflict C2. Parts is a form page (save bar), yet a row also holds structural actions
 that write at once (add, remove, move, pin a switch, add an accessory). Today those lock while any value is
 unsaved, and a row holds 12 to 20 controls. The design: **a row is a summary, one row at a time is open, and
 the structural actions never wait for a save.** What a row shows is in [`components.md`](components.md) "Part
@@ -202,7 +227,7 @@ the draft: a save, a discard, a reload of the Result card or a check running doe
 | Enter or Space on the summary button | Toggles that row, focus stays on the button |
 | ↑ or ↓ on a summary button | Focus moves to the previous or next row's summary button; nothing opens. Home and End go to the first and last row |
 | Alt+↑ or Alt+↓ on a summary button | Moves the row up or down one place (below) |
-| Tab and Shift+Tab | The page's order: summary, part, part number, quantity, menu, then the details when the row is open, then the next row. **Tab never opens or closes a row**, so tabbing down a column of parts does not shift the page |
+| Tab and Shift+Tab | The page's order: summary, part, part number, quantity, menu, then the details when the row is open, then the next row. **Tab never opens or closes a row**, so tabbing down a column of parts does not shift the page. **Built: the order is summary, menu, part, part number, quantity** (the menu comes right after the summary line it belongs to, as the row is drawn), then the details |
 | *Go to the row* (from Panel layout or Checks), the save bar's "needs fixing" jump, *Add a device* | Script moves focus to a field in that row, and the row opens |
 | Esc in the details | Focus returns to the row's summary button; the row stays open. Esc in a value being edited cancels the edit, as before |
 
@@ -248,7 +273,7 @@ current index.
   across a move and across the page being read again, which is what the keys need. If a row ever has no id
   the UI cannot hold a draft for it, and the screens report that as a bug.
 
-**Open questions (N10).**
+**Open questions (N10), answered by "Build all as designed" (Ali, 2026-11-29): (a) and (a), as recommended and built.**
 
 1. **N10-1: does Tab open a row?** (a) No: Tab, Shift+Tab and the arrows only move the focus; Enter or Space
    opens (as above). (b) Yes: the row that holds the focus is open, so tabbing down the part column opens and
@@ -270,7 +295,7 @@ decided and shows what the engine returns (`layout_preview`).
 
 ### Pins
 
-A **pin** holds a unit (or a pair) at a panel, and optionally at a position, so it stays there when the
+A **pin** holds a unit (or a pair) at a panel and a U (since M164; it was a position among the panel's rack devices), so it stays there when the
 network or equipment changes. It is the user-facing word for a layout override.
 
 - Dragging or moving a device **pins** it. The block shows a pin icon and the selection bar offers **Unpin**.
@@ -313,7 +338,7 @@ yet. To move one, add it to layout.overrides in substation.yaml." and the blocks
 | Dragging | The source block is dimmed (45%); cursor `grabbing`; the destination is evaluated live |
 | Over a panel that can take it | The panel (both panels of a pair, when moving a pair) gets a green border and tint, and a blue **insertion line** with a dot shows the position between two blocks |
 | Over a panel that cannot | Red border and tint, cursor `not-allowed`; no insertion line |
-| Drop that fits | The layout runs again, the block shows the pin, a toast says "Pinned L2 switch (pair) to panels 3 and 4, position 2" with Undo |
+| Drop that fits | The layout runs again, the block shows the pin, a toast says "Pinned L2 switch (pair) to panels 3 and 4, position 2" with Undo (**built since M164: "Pinned Time server clock to panel 1, U 29"**, a panel and a U) |
 | Drop that does not fit | Nothing changes; a red banner says why: "Panel 1 needs 34 U, only 32 U may be used. Nothing was changed." |
 | Drop where it already is | Nothing happens, no toast |
 | Esc while dragging | Cancels |
@@ -340,9 +365,9 @@ the bottom), and greys out panels that do not fit with the reason.
 Delete removes a device from the BOM (`layout.removed`). It is not a pin. The toast says so ("Deleted Gateway
 (both units) from the BOM") with Undo, and the list offers Restore.
 
-## Racks: one component and one key map (plan N9, M127)
+## Racks: one component and one key map (plan N9, M127; built in M164)
 
-UI critique 14, 21, 38, 41 and 46's neighbours; decided by Ali on 2026-11-27: the Panels board and Panel layout
+**Built as designed (Ali, 2026-11-29)** with the answers N9-1 (a), N9-2 (a) and N9-3 (a) below, and with the departures named in the text and listed under "Departures in the built app" in `screens.md`. UI critique 14, 21, 38, 41 and 46's neighbours; decided by Ali on 2026-11-27: the Panels board and Panel layout
 **stay two screens and are aligned**. They draw one rack component ([`components.md`](components.md) "Rack"),
 follow one selection, pin, delete and undo contract and one key map. The contract of "Panels board: drag, drop,
 pin, delete" above holds for both; this section is what changes in it.
@@ -368,11 +393,10 @@ arrows are left to the page, so nothing a person scrolls with moves a unit by ac
 
 Alt+drag moves one unit of a pair, as before. The keys do nothing on a read-only rack (hand-written panels).
 
-**Where the keys are shown.** (1) The **Keys** button at the right of the selection bar and of the hint, on both
-screens, opens the legend; `?` opens it from anywhere on the page. (2) Each bar button carries its key in its
-tooltip and in `aria-keyshortcuts`. (3) The hint says "Press ? for the keys." (4) The menus show them where a
-menu offers the action (the Parts row menu: Move up `Alt+↑`). Nothing is shown only in a tooltip. **Plan D7 (M140, proposed):** the Keys button and `?` open the app's Keys and words dialog on this screen's block, instead of a
-legend of their own, so the app keeps one list of keys (`screens.md` "Keys and words"; question M140-6).
+**Where the keys are shown.** (1) **`?`** opens the app's **Keys and words dialog** on this screen's block ("Panels and Panel layout: the racks") from anywhere on the page, so the app keeps
+one list of keys (`screens.md` "Keys and words"; question M140-6 (a)). **Built without the Keys button and without a legend of its own**: the design had a Keys button at the right of the selection bar and
+of the hint, and a popover legend. (2) Each bar button carries its key in its tooltip and in `aria-keyshortcuts`. (3) The hint says "Press ? for the keys." (4) A menu shows the key where it offers the action
+(**built: not on the Parts row menu's Move items**). Nothing is shown only in a tooltip. The muted "Keys:" sentence above the racks (M136) stays, as the units' description.
 
 **Delete on Panel layout.** The unit and its table row are the same thing the board shows, and a unit that
 should not be in the BOM is as likely to be noticed here as there, so Panel layout offers Delete with the same
@@ -393,12 +417,12 @@ rules (`layout.removed`, one undo step, Restore from the board's "N pinned · M 
 | Grip icon on a unit | A grip at the left | None | None on either: the `grab` cursor and the hint say a unit can be dragged, and the tag keeps its room |
 | Blank plates | Drawn as 1 U gaps with a rule | Not drawn (empty well) | Drawn, from the engine's block list |
 | Free space, reserve | Dashed and dotted boxes | Not drawn | Both |
-| Selected unit | Fill, border and a 2 px outline in the action colour: it looks like the focus ring | Fill and a 1 px ring | Fill, border and a 4 px left bar inside; the focus ring is outside, 2 px `focus` |
+| Selected unit | Fill, border and a 2 px outline in the action colour: it looks like the focus ring | Fill and a 1 px ring | Fill, border and the `check` before the name; **no side bar** (`components.md` "General rules", Q171); the focus ring is outside, 2 px `focus`, offset 2 px |
 | Partner of a selected pair unit | Dashed outline | None | Dashed outline on both |
 | Pin mark | Pin icon at the right of the block | Pin icon after the tag; "Pinned" in the table | The pin icon before the height; "pinned" in the accessible name; the table keeps "Pinned" |
 | Select and clear | Click, Enter, Space toggle | Click, Enter, Space toggle | Unchanged |
 | Selection bar | Above the racks | Below the front views | Above the racks, one bar |
-| Bar actions | Move pair…, Move this unit only…, Pin here, Unpin, Delete pair | Up 1 U, Down 1 U, Unpin | Up 1 U, Down 1 U, Move… (pair: Move pair…, Move this unit only…), Pin here or Unpin, Open on Parts, Delete, Keys, close |
+| Bar actions | Move pair…, Move this unit only…, Pin here, Unpin, Delete pair | Up 1 U, Down 1 U, Unpin | Up 1 U, Down 1 U, Move… (pair: Move pair…, Move this unit only…), Pin here or Unpin, Open on Parts, Delete, close (**built: no Keys button**) |
 | Move… dialog | Yes | No | Yes, on both; the destination list shows each panel and the resulting U, greyed with the reason when it does not fit |
 | Pin here | A button | None | A button and P |
 | Open the device's row | None | "Go to the row" only in the issue box | A button and O, on both |
@@ -408,9 +432,14 @@ rules (`layout.removed`, one undo step, Restore from the board's "N pinned · M 
 | Drag feedback | Green or red border, insertion line | Green or red border, ghost "U 9" | Both keep their position marker and add the drag line in words |
 | Refused drop | Banner "Not moved. … Nothing was changed." | The same | Unchanged |
 | What a pin writes | A position among the panel's rack devices | A top U | A panel and a U for both; positions already saved keep working and show at the U they give (needs, below) |
-| Where the keys are shown | `aria-keyshortcuts` on Move…, a help icon about blank plates | A hint "Or drag it on the front view" | The Keys button, `?`, tooltips, the hint |
+| Where the keys are shown | `aria-keyshortcuts` on Move…, a help icon about blank plates | A hint "Or drag it on the front view" | `?` (the shared Keys and words dialog; **no Keys button**), tooltips, the hint |
 | Hint with nothing selected | A long sentence | A different sentence | One sentence: "Select a unit to see its tag, drag it to a panel or a position, or pin it. Press ? for the keys." |
 | Read-only (hand-written panels) | No grips, no pins, one banner | The same, a different banner | The same rack, no grip or drop target, one banner each (their sentences stay) |
+
+**Built, where it differs from the table** (M164): the aligned column is what both screens do, except that the Keys button and its legend are not drawn (the shared dialog), the selected unit has no side bar (Q171),
+the focus ring is 2 px outside at an offset of 2 px, the selection bar names the part by make and model after the tag, the per-rack problem line uses the `info` icon, the drag captions and the Move… dialog
+keep their earlier words, racks are 24 px apart on both screens (by the stylesheet; the design said 20 px between pairs on the board), and the reserve is drawn below U1. On Panel layout the 1 U step moved from plain ↑ and ↓ to Alt+↑ and Alt+↓, and a click on a rack's name opens the panel editor;
+the board's grip icon is gone and its second line shows the BOM tag from 2 U up where it showed make and model (still in the tooltip, the bar and the spoken name).
 
 ### What the builders need from the engine and the API
 
@@ -423,7 +452,9 @@ The screens draw and send; they do not compute a place, a gap or a fit.
   no plates); the plates and the free runs come from the engine in both.
 - **A pin is a panel and a top U.** The board's drop and its Alt+↑ ↓ currently write `position`; both screens write
   the U (`top_u`), and a saved `position` pin is shown at the U it gives. If the engine cannot, this table keeps
-  one row: "What a pin writes".
+  one row: "What a pin writes". **Built (M164):** every new pin, drop, Alt+arrow and *Move…* writes `{ pair: l1, unit: 3, panel: [1, 2], top_u: 32 }` where it wrote
+  `{ …, position: 1 }`; a `position` pin already saved keeps working. The layout's rules did not change: the same arrangement gives the same panel file. The engine supplies the rack
+  (`rack_blocks`), the next place (`next_place`, one U into free space, else past the neighbouring unit) and the pin (`pin_at`); the screens decide none of it.
 - **`next_place(overrides, unit, direction)`** returns the nearest placement the engine accepts in that direction
   (a swap with the neighbouring unit, or one U into free space) or none; it drives Alt+↑ ↓ and the Up and Down
   buttons on both screens (Panel layout probes `check_layout` for 1 U today, which fails on a packed rack).
@@ -434,7 +465,7 @@ The screens draw and send; they do not compute a place, a gap or a fit.
 - **Delete on Panel layout** needs the writer the board already uses (`set_layout_removed`) from that screen.
 - **Icons:** `keys` (a keyboard) is new in the icon set; the prototype draws it.
 
-**Open questions (N9).**
+**Open questions (N9), answered by "Build all as designed" (Ali, 2026-11-29): (a), (a) and (a), as recommended and built.**
 
 1. **N9-1: Delete on Panel layout.** (a) Offer it, with the board's rules (as above). (b) Keep Delete on the board
    only; on Panel layout the key says "Delete is on the Panels board." and the bar has no Delete button.
