@@ -645,8 +645,6 @@ body.is-dragging-dev { user-select: none; }
 .dv-input { height: 24px; width: 84px; font-size: 12px; padding: 0 6px; }
 .btn--xs { width: 22px; height: 22px; padding: 0; }
 .btn--xs svg.i { width: 13px; height: 13px; }
-.prow-summary { font-size: 12px; font-family: var(--font-mono); text-decoration: none; color: var(--color-text-muted); }
-.prow-summary:hover { color: var(--color-action-text); text-decoration: underline; }
 .prow-sub { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 64px 28px; gap: var(--space-3); align-items: center; margin: var(--space-2) 0 0 var(--space-2); padding-left: var(--space-3); border-left: 1px solid var(--color-border); }
 .prow-sub > .select { width: 100%; }
 .prow-sub:not(:has(.prow-qty)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
@@ -685,6 +683,28 @@ body.is-dragging-dev { user-select: none; }
 .row.pp-held { margin-top: var(--space-2); gap: var(--space-2); }
 .pp-csv-problems { margin: 4px 0 0; padding-left: 18px; }
 .table-wrap.pp-csv-rows { margin-top: var(--space-3); max-height: 240px; }
+/* plan N10 (M165; components.md "Part row"): at rest a row is its summary and its three fields; the focused row
+   also shows its details. The focused row's 3 px bar waits on Q171 and the side-stripe rule. */
+.prow { min-width: 0; }
+.prow-sum { all: unset; box-sizing: border-box; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--space-2); min-height: 28px; cursor: pointer; border-radius: var(--radius-sm); }
+.prow-sum:hover .prow-role { color: var(--color-action-text); }
+.prow-sum:focus-visible { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 1px; }
+.prow-sum > svg { flex: none; color: var(--color-text-muted); }
+.prow-sum .prow-role { flex: none; width: 184px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prow-facts { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.prow-facts .ov-dot { margin-right: 4px; }
+.prow-marks { flex: none; display: flex; align-items: center; gap: var(--space-2); }
+.prow-unsaved { color: var(--color-warning); font-weight: var(--weight-medium); white-space: nowrap; }
+.prow.is-open { border-color: var(--color-action-text); }
+.prow.is-bad:not(.is-open) { border-color: var(--color-danger); }
+.prow-details { margin: var(--space-2) 0 0 var(--space-5); padding-top: var(--space-2); border-top: 1px solid var(--color-border); display: grid; gap: var(--space-3); }
+.pd-group { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: var(--space-3); align-items: start; }
+.pd-label { padding-top: 4px; font-size: 12px; font-weight: var(--weight-semibold); color: var(--color-text-muted); }
+.pd-body { min-width: 0; }
+.pd-body > .prow-strip:first-child { margin-top: 0; }
+.pd-body > .prow-sub { margin-left: 0; padding-left: 0; border-left: 0; }
+.pd-body > .prow-sub:first-child { margin-top: 0; }
+.pd-options { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); min-height: 26px; }
 
 /* ---------- Device preview (M22 design, M24) ---------- */
 .elev-strip { display: flex; gap: var(--space-5); overflow-x: auto; padding-bottom: var(--space-3); margin-bottom: var(--space-4); align-items: flex-start; }
