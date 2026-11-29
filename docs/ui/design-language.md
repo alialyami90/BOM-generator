@@ -135,7 +135,8 @@ help text or a tooltip.
 
 - No vendor logo, name, product imagery or trademarked wording.
 - No coloured side stripes on alerts or rows; alerts are tinted boxes with a
-  full hairline border and an icon.
+  full hairline border and an icon. A selected rack unit, a focused Parts row and a selected
+  table row are rows: they carry no bar either (`components.md` "General rules").
 - No cards of equal size as a page structure, and no card inside a card.
 - No gradient text, glass, decorative blur or hard offset shadows.
 - No custom scrollbars, selects or checkboxes that behave differently from the
