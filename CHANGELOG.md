@@ -9,6 +9,22 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- New substation is a two-step dialog. A blank substation's second step asks for the design
+  basis (DC and AC supply voltage, time synchronisation, Purdue scope, vendor list), filled in
+  from the substation made last or the project's voltages. A value left as filled in is marked
+  **Assumed** in the dialog and on Settings › Design basis, with *Confirm* and *Confirm all*, and
+  Checks warns once while any is assumed. The enclosure and the three documents left the dialog:
+  they are filled in and marked Assumed (N8, M163, ADR 0046).
+- The spares policy can give spare MCBs, auxiliary contacts and terminal blocks: a percentage
+  per family, applied to each MCB rating and each terminal block type, rounded up, never below
+  the policy's minimum. The Spare Parts sheet writes them as formulas, and the Spares page sets
+  them by hand or leaves them out like any line. A policy that names no family builds as before
+  (N20, M171, ADR 0047).
+- Library: the detail pane's Overview shows the figures the engine sizes with (rated power,
+  supply, input range, inrush, mounting, ports, fibre cores, temperature), each with where the
+  library says it comes from, "Not given" or "No source"; *Where used* lists the substations of
+  the projects on this PC that pick the part, with a link to each place. The Library opens about
+  twice as fast, and the list's Assumed mark names the assumed figures (N19, M168).
 - **Keys and words**: one window lists the keys the app answers to and the twenty words it uses
   with a fixed meaning (what a check says, whether you can issue, panels, parts and the library).
   It opens from the "?" button in the top bar and from the `?` key on any screen, with the
@@ -29,6 +45,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Parts: one part picker for every part field. Each part shows its facts and only the marks that
+  need a person; the parts a row does not offer are listed with the reason ("An L1 switch. This
+  row takes L2 switches."); tag chips and the Library's search narrow the list; it opens inside
+  the *Add a device* dialog, whose part now starts empty. The 12-part select and *Search all
+  parts* are gone (N19, M168).
 - Parts: a row at rest is its summary and its part, part number and quantity; one row at a time
   shows its details. Move, remove, add, pin and the accessory, IED and link rows work while
   values are unsaved: the changes stay on their row, and a removed row's changes come back with
