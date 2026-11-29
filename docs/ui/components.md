@@ -8,6 +8,14 @@ implementation. General rules for all components:
 - **Focus:** a 2 px ring in `color.focus`, offset 1 px, on every interactive
   element and always visible from the keyboard. On the navy bar the ring is
   `color.onBar`.
+- **Selection and focus carry no side bar (ruling, 2026-11-29; plan Q171).** `design-language.md` forbids a coloured
+  side stripe on alerts and rows, and a test enforces it, so a selected rack unit, a focused Parts row and a selected
+  table row have none. **Selection** is the `actionSoft` fill, the `action`-colour border and, on a rack unit, the
+  `check` before the name (never colour alone). The open Parts row has the `actionText` border and the chevron. **The
+  focus ring is the only ring**: 2 px `focus`; on a rack unit it sits **2 px outside** the tile, so a selected,
+  focused unit shows both. A bar was asked for by the polish list and by earlier lines of this file and of
+  `editing.md`; they are corrected, and in the dark theme the action colour on the selection fill is 2.43:1, under the 3:1 a
+  mark needs. Q171 itself stays open for Ali (a bar on rack tiles only, or the bar everywhere with the rule dropped).
 - **Targets:** at least 24 × 24 px (`size.targetMin`); default controls are 32 px
   high, compact in-table controls 26 px.
 - **Disabled** never hides an action. It is shown disabled and the reason is
@@ -30,7 +38,7 @@ implementation. General rules for all components:
 
 ### Top bar
 Navy (`color.bar`), 48 px. Left to right: app mark and name, divider, current
-project (name, with the open substation's name under it), spacer, library chip, theme button.
+project (name, with the open substation's name under it), spacer, library chip, theme button, Keys and words button.
 The library chip is a link to the Library screen: a status dot
 (green installed, red none) plus `name version`; it is the one place the library's version is
 shown in the shell (the rail's Library item has none). The theme button cycles light,
@@ -39,10 +47,10 @@ accessible name ("Theme: Follows Windows. Change theme"). **The theme follows Wi
 engineer chooses one, and the choice is remembered** across starts (M137, plan N16: kept in the
 app's own settings file, never in a project; a change of the Windows setting is followed at once
 while "Follows Windows" is the mode; with no engine behind the page it lasts the session).
-**There is no help button** (M145, plan L1.14): the "?" dialog that said "The user guide is not
-written yet." is gone, and nothing in the product claims a guide. **Plan D7 (M140, proposed):** the
-**Keys and words** button (below) takes its place on the right of the theme button, with the name
-"Keys and words" and `aria-keyshortcuts="?"`, when that dialog is built.
+**The help button is back as the Keys and words button** (M169, plans D7 and N16; M145 had removed
+the old one, whose dialog said "The user guide is not written yet."). It sits on the right of the theme
+button, with the name "Keys and words" and `aria-keyshortcuts="?"`, and opens the dialog below. Nothing
+in the product claims a user guide.
 
 | State | Behaviour |
 | --- | --- |
@@ -125,12 +133,12 @@ button that looks like a link (`link-btn`) is for actions inside a sentence.
 weight; `aria-pressed`. Shows an optional muted count. Used for the BOM group
 and problem-level filters.
 
-**Two variants (plan N2, M140, proposed).** A chip with a **count of 0** is dashed with muted text and `aria-disabled="true"`: it stays in its place and does nothing. A **removable chip** (`chip--x`) is a pressed
+**Two variants (plan N2, M166; built).** A chip with a **count of 0** is dashed with muted text and `aria-disabled="true"`: it stays in its place and does nothing. A **removable chip** (`chip--x`) is a pressed
 chip with an `x` icon after its words, one per filter that is on; it is a button, and its accessible name says what it does: "Remove the filter Supply: 125 V DC".
 
-### Library filters (plan N2, M140, proposed)
+### Library filters (plan N2, M166; built)
 
-The Filters button and its popover, on the Library's Devices list; the chips and the groups are in `screens.md` "Library list". **Proposed, not approved.**
+The Filters button and its popover, on the Library's Devices list; the chips and the groups are in `screens.md` "Library list". Built as designed (Ali, 2026-11-29); the departures are under "Departures in the built app" in `screens.md`.
 
 | Part | Spec |
 | --- | --- |
@@ -375,8 +383,7 @@ show for the first time; the sub-line's supply voltage stays; search and chips a
 
 ### Part search (plans N2 and N19, M140: one behaviour)
 
-**Proposed, not approved.** Workflow finding 13: a part cannot be found by what it does. The Library's search box and the part picker's search box are **one function, written once** (`App.partFind(query, part)`;
-the home of the file is the lead's to give), so a word that finds a part in one finds it in the other. The picker's own search paragraph above says what it matched on; this section is the rule.
+**The Library's side is built (M166, plan N2); the picker's side is still proposed (plan N19, not approved).** Workflow finding 13: a part cannot be found by what it does. The Library's search box and the part picker's search box are **one function, written once** (`App.partFind(query, part)`), so a word that finds a part in one finds it in the other. The function lives in `screens-library.js`, where the Library list calls it; the picker will call the same one when it is built. The picker's own search paragraph above says what it matched on; this section is the rule.
 
 | Rule | Behaviour |
 | --- | --- |
@@ -450,11 +457,11 @@ with `scope`. Tables never wrap ids; descriptions wrap only where marked.
 Horizontal overflow scrolls inside the table, the page never scrolls sideways.
 Sortable columns (library, projects) show a sort button in the header with
 `aria-sort`; not all prototype tables implement sorting. The Library list's headings are specified in full below
-("Sortable column heading", plan N2, proposed).
+("Sortable column heading", plan N2, built).
 
-### Sortable column heading (plan N2, M140, proposed)
+### Sortable column heading (plan N2, M166; built)
 
-**Proposed, not approved.** UI critique 31: no table can be sorted. The Library's Devices list is the first; the same heading serves Home's projects and any later table.
+Built as designed (Ali, 2026-11-29); the Device column sorts by the name as the row shows it (`screens.md` "Departures in the built app"). UI critique 31: no table can be sorted. The Library's Devices list is the first; the same heading serves Home's projects and any later table.
 
 | Aspect | Spec |
 | --- | --- |
@@ -631,7 +638,7 @@ dialog closes it only while nothing has been typed in it (plan G4). A dialog
 never holds a form longer than five fields; use a screen for more, or split
 the dialog into steps.
 
-**Reference dialog (plans D7 and N16, M140, proposed).** A dialog that is read, not filled in: the Keys and words window. It is **720 px wide** (the window less 32 px when that is less), at most the window's height less
+**Reference dialog (plans D7 and N16, M169; built).** A dialog that is read, not filled in: the Keys and words window. It is **720 px wide** (the window less 32 px when that is less), at most the window's height less
 64 px, the body scrolls and the title and footer stay. It holds no form, so the five-field rule does not apply; it keeps every other rule (focus trapped, the page inert, Esc closes, the focus returns). It opens on its
 first tab. The footer has one primary button, **Close**, and at the left a muted sentence. The tablist is the Tabs component with its arrow keys; the panel is `tabindex="0"` so a keyboard user can scroll it. Specified in
 "Keys and words dialog" below.
@@ -650,9 +657,30 @@ title as usual, then a muted 12 px "Step 1 of 2" after it in the same heading (s
 | Esc | Cancels the whole dialog, as for any dialog. An outside click closes a dialog only while nothing in it has changed (G4); from step 2 on it never closes |
 | Size | 520 px wide on both steps; the second step may be shorter, the dialog is not resized in width |
 
-### Keys and words dialog (plans D7 and N16, M140, proposed)
+### Start the next revision (plan N15, M170; built)
 
-**Proposed, not approved.** The window behind the Help button and the `?` key; the screens' side is in `screens.md` "Keys and words". Prototype: Prototype states ▸ Keys and words.
+**There was no design before the build** (decision D2 of 2026-11-29: *Build a draft* stays the main button, and this is a convenience added to it); this section records what was built, from the existing
+Button and Dialog. Behaviour and refusals are in [`editing.md`](editing.md) "Start the next revision".
+
+| Part | Spec |
+| --- | --- |
+| **Button** | **Start the next revision…** on Build, a secondary button in the row of the two Build buttons, after *Build as issued…*. **Drawn only while the register's revision is already issued** (the state in which *Build as issued…* is disabled); it is not disabled for any other reason except while a build runs. `aria-describedby` its note |
+| **Its note** | Muted 12 px, beside the button like the other two: "Sets a new revision and issue date on each document of this substation." |
+| **The note under *Build as issued…*** | While the revision is already issued: "Rev 02 is already issued. Start the next revision to issue again." (it read "… Change the revision in the register to issue again."; `states.md` section 5.5) |
+| **Dialog** | The Dialog component, 520 px, title **Start the next revision**, no step count. Opens with the focus in the first "New rev" field |
+| **Lede** | "Gives each document of this substation a new revision and issue date, so Build as issued… can record the next issue. The issues already recorded stay as they are." |
+| **Table** | One row per document of the substation (the BOM and each calculation sheet), caption "Documents of this substation" (hidden), columns **Document**, **Rev now**, **Date now**, **New rev**. Document: its title, with its number in muted mono under it when they differ, else the number in mono. Rev now and Date now are mono and read-only; **New rev** is a mono text field named "New revision, <document>" (hidden label), filled with the revision that follows, empty with the placeholder "Type it" where the app cannot tell |
+| **The ask line** | Only when a field is empty, `small`: "Type the new revision where it is empty: the app cannot tell what comes after Rev Z." (one "Rev …" per document that needs it, joined) |
+| **Date field** | A Field, label **New issue date**, mono, filled with today's date, help "Written as YYYY-MM-DD. Today unless you change it; every document above gets this date." |
+| **Refusals** | A `bad` banner above the footer in a live region (`aria-live="polite"`): the sentence of the refusal, with the dialog still open and the button free again (`editing.md`) |
+| **Footer** | **Cancel** (secondary), **Start the next revision** (primary, busy while it writes). Cancel and Esc write nothing |
+| **After** | The dialog closes; the focus goes to *Build as issued…*, which the write has just enabled; the toast **"Next revision started: Rev 03"** with **Undo**. Undo gives "Back to Rev 02" and puts the focus on *Start the next revision…* |
+
+The wording is the built one; the screen decides nothing: the revision that follows, the refusals and the date check come from the backend (`revision.next_rev`, `app/output.py`).
+
+### Keys and words dialog (plans D7 and N16, M169; built)
+
+**Built as designed (Ali, 2026-11-29)** in `keys.js` (loaded after `ui.js`; `dialog()` takes a variant class, `dialog--ref`). The window behind the Keys and words button and the `?` key; the screens' side is in `screens.md` "Keys and words". Prototype: Prototype states ▸ Keys and words.
 
 | Part | Spec |
 | --- | --- |
@@ -664,8 +692,9 @@ title as usual, then a muted 12 px "Step 1 of 2" after it in the same heading (s
 | **A word** | A two-column definition list on the Words tab: the word (170 px; for a check word, the **state badge** of `states.md`, so the icon and colour match the screens) and one or two sentences. Group headings are `h3` |
 | **Footer** | Left, muted 12 px: "Press `?` to open or close this window." Right, **Close** (primary) |
 | **Focus** | Opens on the active tab. Closing returns the focus to the Help button, or to the element that had it when `?` opened the dialog |
+| **Tab row** | **Built: the tab row has 4 px of padding** (`space.1`, with `overflow: visible`) so the tab's focus ring is not cut by the scrolling body; seen cut in the first build, now whole on all four sides |
 | **Scroll** | The body scrolls; at 960 × 540 the dialog is about 476 px high and the body 300 px. The scroll position is not kept between openings; the block of the current screen is first, so it is on screen |
-| **Source of the rows** | The registry `App.registerKeys`, one entry per screen, written by the screen that handles the key. The dialog formats; it owns no key. The words are one list in one file |
+| **Source of the rows** | The registry `App.registerKeys`, one entry per screen, written by the screen that handles the key. The dialog formats; it owns no key. The words are one list in one file. Who registers what is in `screens.md` "Keys and words" |
 
 Measured in the prototype at 1280 × 720: the dialog is 720 × 656 px, its body 542 px and scrolls (the Keys tab is 1,637 px of content with the library's block first, the Words tab 1,237 px). Nothing is clipped.
 
@@ -694,7 +723,9 @@ keeps its normal fill and border, so an error state still reads.
 Marks a value the app filled in and the engineer has not confirmed. A `warn` badge (20 px, 12 px medium
 text, 12 px `warn` icon) reading **Assumed**; it is the same badge as "Assumed date", "Assumed power" and
 "Assumed inrush". It sits at the right end of the field's label row, so the control keeps its normal
-fill and border and an error state still reads. It never changes the control.
+fill and border and an error state still reads. It never changes the control. **Proposed until #544 (M163, a draft that waits for ADR 0046) merges. As built there: the badge and the *Confirm* button sit
+beside the field's `<label>`, not inside it** (inside, a screen reader read them as part of the field's name), and the badge **describes the field** (`aria-describedby`: "DC supply voltage, V", described by "Assumed"). Still to build elsewhere (#544 records them): the
+"Confirm the design basis" step of the Parts setup card and the clause on Build's issue line.
 
 | Place | Behaviour |
 | --- | --- |
@@ -706,7 +737,7 @@ fill and border and an error state still reads. It never changes the control.
 It is never yellow (the revised-cell yellow is for the workbook) and never a seventh check state
 (`states.md` section 2).
 
-**On a library part (plan N19, proposed).** The same badge names the sized figure that rests on an `assumed` source (ADR 0037):
+**On a library part (plan N19, proposed; the Library list's Data column is built, M166).** The same badge names the sized figure that rests on an `assumed` source (ADR 0037):
 "Assumed power", "Assumed inrush", "Assumed ports", "Assumed mounting", and "Assumed figures" when several (the tooltip lists them). It shows
 in the part picker, and as "Assumed" on the figure's own row in the detail pane. In the Library list's Data column, beside the data-quality badge, it is the short word
 "Assumed" with the figures in its tooltip: the column is narrow, and at 1280 px the longer words squeezed the Supply column onto two lines (measured in the prototype).
@@ -823,8 +854,9 @@ four tabs measured 338 px in the 330 px inside it (`getBoundingClientRect`, prot
 - **The foot** says what was counted: "Counts the 3 projects Home lists, 5 substations; 1 could not be read. A project in a folder the app has not listed is not counted. Nothing here changes a project."
 - Health's "Obsolete and still used" reads the same scan, so it stops missing a part on a hand-written panel, in loose material or as a child.
 
-### Rack (plan N9, M127: one component for the Panels board and Panel layout)
-Ali decided the two rack screens stay two screens and are aligned (2026-11-27). They draw one component, the
+### Rack (plan N9, M127; built in M164: one component for the Panels board and Panel layout)
+**Built as designed (Ali, 2026-11-29; `App.rack` in `drag.js`).** The departures are listed under "Departures in the built app" in
+`screens.md` and are marked in the text below. Ali decided the two rack screens stay two screens and are aligned (2026-11-27). They draw one component, the
 **rack**, take one set of selection, pin, drag and key rules, and differ only in what surrounds it: the board
 groups racks in pairs and writes the unit's place as a position among the panel's rack devices; Panel layout
 lays them side by side with a device table under them and writes a U number. Where the sections "Panel column
@@ -834,7 +866,7 @@ this section, **this section wins**. What each screen did before is in the table
 
 **Anatomy**, top to bottom, in a bordered box (`surface`, 4 px radius, 12 px padding, **232 px wide** on both
 screens, 8 px between the two racks of a pair and 20 px between pairs on the board, 24 px between racks on Panel
-layout; 1 U is 18 px on both, so 32 U are 576 px):
+layout (**built: 24 px, `space.5`, between pairs on the board as well**); 1 U is 18 px on both, so 32 U are 576 px):
 
 1. **Header:** the panel name as a **link to the panel editor** (13.5 px, heading colour, underline on hover;
    one click opens the panel on both screens) and the side badge ("Side A", `plain`).
@@ -843,7 +875,7 @@ layout; 1 U is 18 px on both, so 32 U are 576 px):
 3. **Meta lines**, 12 px, so the frames align: "**23** of 32 U used · 9 U free" (an overflowing panel reads
    "35 of 32 U used" in `dangerText`: the count includes what could not be drawn); then the waist key, a short
    dashed rule and "waist 1000 mm"; then, when any panel has a problem, one line on every rack: "1 problem,
-   see above" with the `error` icon in `dangerText`, or a muted "No problems".
+   see above" with the `error` icon in `dangerText`, or a muted "No problems" (**built: the `info` icon**, not `error`).
 4. **Ruler and frame:** at the left a 22 px ruler with U numbers from the bottom of the usable rack, every 5 U,
    12 px mono `textMuted`, the waist U in `actionText` semibold; then the frame, a sunken well (`surfaceSunken`,
    control border, 2 px inner padding) holding the **blocks**. A 1 px dashed `action` line crosses the frame at
@@ -860,7 +892,7 @@ in U; the screens draw them and never infer a gap (see "needs" in `editing.md`).
 | Cable manager | Part of its unit's tile, not a block of its own: a 17 px band under the device row, separated by a 1 px dashed control-border rule, no fill, 12 px muted text, "Cable manager" at the left and "1 U" at the right. The tile selects, drags and moves as one and its height is the sum. The device row reads its own height ("1 U"), never "1 U + CM". A unit whose switch is off on Parts has no band |
 | Blank plate | A 1 U gap with a centred 2 px rule, 60% wide, in `border` colour. Not focusable, `aria-hidden`, `title` "Blank plate (not in the BOM)". It is not a BOM row |
 | Free space | A dashed control-border box labelled "11 U free", for each run of free U of 2 U or more |
-| Reserve | A dotted box labelled "10 U kept free for expansion" at the bottom, never available for devices |
+| Reserve | A dotted box labelled "10 U kept free for expansion" at the bottom, never available for devices. **Built: drawn below U1**, outside the 32 U the units may use, so the frame is taller than the rack (with a 10 U reserve, 42 U or 756 px) and the ruler's numbers do not change |
 
 **Two marks, two meanings (design ruling for M132, M135, 2026-11-28).** Panel layout drew a `check` for a selected unit (polish L1.8) and a `check` for a
 KVM or console at waist height, so a selected KVM at waist height carried two. **The `check` means selected, and only that**, on both screens.
@@ -876,8 +908,8 @@ reads "✓ KVM ┄ 1 U". Prototype: **Panel layout**, select the KVM. Built by `
 | --- | --- |
 | Default | `surface` fill, control border |
 | Hover | `actionText` border |
-| **Focus** (keyboard) | A 2 px `focus` ring **outside** the tile, offset 1 px. Nothing inside the tile changes. A mouse press gives no ring |
-| **Selected** | `actionSoft` fill, `action` border, a **4 px solid `action` bar inside the left edge** and the **`check` icon before the name** (12 px, `actionText`; the mark of polish L1.8 and L1.9, so selection is not told by colour alone); `aria-pressed="true"`, "selected" at the end of the accessible name. Never an outline, so it cannot be mistaken for the focus ring. A selected, focused tile shows both |
+| **Focus** (keyboard) | A 2 px `focus` ring **outside** the tile, **offset 2 px** (built; the first design said 1 px: a selected, focused unit then shows the ring and the selection apart). A focused tile is lifted above its neighbours, because units touch and the ring would lie under them. Nothing inside the tile changes. A mouse press gives no ring |
+| **Selected** | `actionSoft` fill, `action` border and the **`check` icon before the name** (12 px, `actionText`; the mark of polish L1.8 and L1.9, so selection is not told by colour alone); `aria-pressed="true"`, "selected" at the end of the accessible name. **No side bar** (ruling in "General rules", Q171). Never an outline, so it cannot be mistaken for the focus ring. A selected, focused tile shows both |
 | Partner of the selection | Dashed `actionText` border and `actionFaint` fill; named in the selection bar ("with L1 switch 1, side B") |
 | Pinned | The pin mark and an `actionText` border; "pinned" in the accessible name. A selected pinned tile keeps both |
 | Dragging | 45% opacity at the source; cursor `grabbing` |
@@ -896,18 +928,24 @@ racks while a drag lasts, with the `check`, `error` or `info` icon (colour is ne
 | Waiting for the engine's check | "Checking panel 3…" (the panel keeps its previous colour until the answer comes) |
 | After a drop | The line goes. A drop that fits: the toast "Pinned …" with Undo. A drop that does not: the banner "**Not moved.** <reason> Nothing was changed." with a close button, as today |
 
+**Built: the drag captions keep their earlier words** (`App.dragSay`, polish L1.6), as does the **Move…** dialog (its destination list is unchanged). Over a panel that
+fits the line reads "Drop in PSA Cabinet - 003, U 14" on Panel layout and "Drop in PSA Cabinet - 003 and PSA Cabinet - 004, position 2" on the board, not "Drop to pin …"; "Checking…" shows while the engine answers, and Panel layout says "Move cancelled" after an Esc. The table above is the design and these are the built words; the line has the icon the table asks for.
+
 **Selection bar.** One bar on both screens, **above the racks**, in `role="status"` `aria-live="polite"`: the
-name (bold), the tag (mono, muted), then side, panel, U and height ("Side A · PSA Cabinet - 001 · U 28 to 29 ·
+name (bold), the tag (mono, muted), the part by make and model (**built; the first design stopped at the tag**), then side, panel, U and height ("Side A · PSA Cabinet - 001 · U 28 to 29 ·
 1 U + 1 U cable manager · pinned"), and at the right the actions in this order, each with its key in the
 tooltip and in `aria-keyshortcuts`: **Up 1 U** and **Down 1 U** (only when the engine says the step fits),
 **Move…** (or **Move pair…** and **Move this unit only…** for a redundant unit), **Pin here** or **Unpin**,
-**Open on Parts**, **Delete** (**Delete pair**), **Keys**, and a close button. With nothing selected the bar
+**Open on Parts**, **Delete** (**Delete pair**), and a close button. With nothing selected the bar
 is the hint, "Select a unit to see its tag, drag it to a panel or a position, or pin it. Press ? for the
-keys." and the **Keys** button at the right, with "N pinned · M deleted" (board) beside it.
+keys.", a `help` icon whose tooltip explains blank plates and the cable manager, and, on the board, "N pinned · M deleted" at the right.
 
-**The Keys button** opens a non-modal popover (`role="dialog"`, 420 px, `aria-label` "Keys for the racks") listing
-the key map of `editing.md` in two columns, keys as `kbd` caps; Esc or a click outside closes it and focus
-returns to the button. The `?` key opens it from anywhere on either screen except in a field.
+**Keys: built without the Keys button and without a legend of its own.** The first design had a **Keys** button in the bar that opened
+a popover of the key map, and `?` opened the same popover. Built, the button and the popover are gone: `?` opens the app's **Keys and
+words dialog** on the block "Panels and Panel layout: the racks" ("Keys and words dialog" below), which the racks register with
+`App.registerKeys`, so the app has one list of keys (question M140-6 (a)). The dialog is the legend. What stays above the racks is the
+one muted sentence that starts "Keys:" (M136), the units' `aria-describedby`; it is written in `drag.js` (`keysLine`), not read from
+the registry, so it is a second copy of the key map: a key that changes must change in both.
 
 **Read-only racks.** With hand-written panels both screens draw the same rack with no grip, no drop target and
 no Pin, Unpin, Move or Delete, under the existing one-line banner.
@@ -937,7 +975,7 @@ selects. Draggable.
 | State | Appearance |
 | --- | --- |
 | Default | `surface` fill, control border. |
-| Selected | `actionSoft` fill, `action` border and a 4 px `action` bar inside the left edge; never an outline (N9: the board's old 2 px outline looked like the focus ring). |
+| Selected | `actionSoft` fill, `action` border and the `check` before the name; no side bar ("General rules"); never an outline (N9: the board's old 2 px outline looked like the focus ring). |
 | Partner of the selection | Dashed cobalt border, `actionFaint` fill. |
 | Pinned | `actionText` border and the pin mark before the height; "pinned" in the accessible name. |
 | Dragging | 45% opacity; cursor `grabbing` (`grab` when idle). |
@@ -967,8 +1005,9 @@ side.
 
 ## Parts and Panel layout (M22; Panel layout was Device preview)
 
-### Part row (plan N10, M125: the focused row)
-One device type on the Parts page. A bordered row on `surface`, 4 px radius, 8 px between rows. **At rest a
+### Part row (plan N10, M125; built in M165: the focused row)
+**Built as designed (Ali, 2026-11-29), with the departures listed under "Departures in the built app" in `screens.md` and marked below.** The page's own word for the
+focused row is the **open** row (`is-open`, `aria-expanded`). One device type on the Parts page. A bordered row on `surface`, 4 px radius, 8 px between rows. **At rest a
 row is two lines; only the focused row shows its details.** A row used to hold 12 to 20 controls (UI critique
 18); at rest it holds five (summary button, part, part number, quantity, menu), and the details hold the rest.
 How a row becomes focused, and what writes at once, are in [`editing.md`](editing.md) "Parts rows: focus and
@@ -1004,7 +1043,8 @@ nothing about a rule. The drafted value shows, so a closed row never shows a fig
 | "Not in psa-devices 1.18.0" | error | the saved part is not in the library |
 | "Power: enter a number" | error | an unsaved value is invalid (the sentence and fix are in the details, by the field) |
 | "No 1G MM SFP in the library" | error | a link has no SFP to take (M46) |
-| "24 V DC supply" | warning | the engine says the part's supply differs from the station's (plan G14); shown only then |
+| "24 V DC supply" | warning | the engine says the part's supply differs from the station's (plan G14); shown only then. **Not built**: the page's data has no row-level sentence for it |
+| "Duplicate tag" | error | **added in the build:** the row's tag is used twice (the page's `duplicate` flag; the BOM text group already carries the sentence) |
 | "Assumed power", "Assumed inrush" | warning | ADR 0037 |
 | "Not on the vendor list" | warning | the part is outside the design basis's list (M53) |
 
@@ -1014,10 +1054,11 @@ that is not focused has a `danger` border, so the error is found by scrolling, n
 **Not at rest:** the Cable manager switch, the alarm switch, the A and B check, the detail values, *Reset
 all*, *Propose for the library…*, the placement selects, the L2 link, the SFP rows, BOM text and the
 accessories. No new control is drawn on a row at rest (plan rule 4); the row menu holds Move up, Move down, a
-rule, and Remove in danger colour (absent on the L1 and L2 rows), each Move with its key (`Alt+↑`, `Alt+↓`).
+rule, and Remove in danger colour (absent on the L1 and L2 rows), each Move with its key (`Alt+↑`, `Alt+↓`; **built: the Move items show no key hint**, the keys are on the summary
+button's `aria-keyshortcuts` and in the Keys and words dialog). **Built: *Add a device* keeps its own menu** (a category list, then the part dialog) and is not a row menu.
 
-**Focused row.** Border `actionText` and a 3 px `action` bar inside its left edge (the same pair as a selected
-rack unit, so "this is the one I am working on" reads the same on both screens), the chevron pointing down.
+**Focused row.** Border `actionText` and the chevron pointing down. **No side bar** (the first design had a 3 px `action` bar inside the left edge, as on a selected rack
+unit; ruling in "General rules", Q171).
 Under the fields line, indented 24 px under a hairline, the **details**: groups in this order, each with a
 112 px muted 12 px semibold label at the left and its controls at the right. A group is drawn only when it
 applies. The details are one `role="group"` named "Details of L2 switch".
