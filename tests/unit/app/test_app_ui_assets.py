@@ -466,6 +466,41 @@ def test_project_creation_is_live_and_deleting_a_project_asks_for_its_name() -> 
     assert "field(`Type ${esc(p.name)} to confirm`" in js  # polish-v07 N17.3
 
 
+def test_n8_new_substation_is_two_steps_and_asks_for_the_design_basis() -> None:
+    """Plan N8 (M163), docs/ui/editing.md "New substation: two steps" and components.md
+    "Two-step dialog": the name first; a copy or a template is created from step 1; a blank
+    one goes on to its design basis, each value filled in and marked Assumed."""
+    js = (UI_DIR / "screens-projects.js").read_text(encoding="utf-8")
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    assert "Bridge.call('new_substation_basis', p.file)" in js
+    assert "Bridge.call('check_new_substation_basis', NS.values)" in js
+    assert js.index("field('Name', input('ns-name'") < js.index("field('Start from'")
+    assert 'const stepTag = (n) => ` <span class="step">Step ${n} of 2</span>`;' in js
+    assert "data-action=\"${blank ? 'ns-next' : 'ns-create-copy'}\">${blank ? 'Next'" in js
+    assert '<button class="btn btn--ghost foot-left" data-action="ns-back">' in js
+    assert "Enter a name, for example GIS Substation 04." in js
+    assert "${esc(NS.name)}: design basis${stepTag(2)}" in js
+    assert "badge('warn', 'Assumed', 'warn')" in js
+    assert 'id="ns-say" aria-live="polite"' in js
+    assert 'data-action="ns-confirm-all"' in js
+    assert "and ${one ? 'stays' : 'stay'} marked until you confirm" in js
+    assert "$('#overlay').dataset.typed = '1';" in js  # step 2 never closes on a click beside it
+    assert "design ${left === 1 ? 'value is' : 'values are'} assumed: confirm" in js
+    # plan Q135 (1) (a): the enclosure and the documents left the dialog
+    assert "ns-enc-" not in js
+    assert "ns-doc-" not in js
+    assert "Both are marked Assumed: change them on a panel's Enclosure tab" in js
+    for rule in (".dialog h2 .step {", ".dialog .foot .foot-left {", ".field > .label-row {"):
+        assert rule in css
+    assert ".field > label .ns-mark" not in css  # the mark is beside the label, not in it
+    # the old step's grids went with it
+    assert ".pr-enc-grid" not in css
+    assert ".pr-doc-grid" not in css
+    # the mark is the label's sibling, and its badge describes the field
+    assert "App.assumedRow(field(NS_BASIS.find(([x]) => x === k)[1], ctl," in js
+    assert "nsAssumed(k) ? `ns-m-${k}` : ''" in js
+
+
 def test_project_overview_edits_client_logo_defaults_and_brands_in_the_app() -> None:
     js = (UI_DIR / "screens-projects.js").read_text(encoding="utf-8")
     assert "cannot be edited in the app yet" not in js
@@ -1070,6 +1105,57 @@ def test_l1_18_the_design_basis_tab_reads_notes_first_and_the_tags_last(tmp_path
     ]
     at = [html.index(m) for m in marks]
     assert at == sorted(at)
+
+
+def test_n8_settings_marks_each_assumed_value_and_confirm_is_a_change_to_save(
+    tmp_path: Path,
+) -> None:
+    """Plan N8 (M163), components.md "Assumed mark": the banner with Confirm all, the badge
+    and a Confirm button per value; Confirm turns the mark into Confirmed with the Changed
+    marker, and Save writes the confirmation, after which the marks are gone."""
+    page = _m141_parts_page(tmp_path)
+    page["design_basis"] |= {
+        "assumed": ["dc_voltage_v", "time_sync"],
+        "filled_in": "filled in from GIS 01",
+    }
+    done = json.loads(json.dumps(page))
+    done["design_basis"] |= {"assumed": [], "filled_in": "filled in from GIS 01"}
+    steps = (
+        "const first = await visit('#/settings/basis');\n"
+        "await act('st-db-confirm', { k: 'dc_voltage_v' }); const second = main();\n"
+        "App.network = { reload() {} }; T.calls.length = 0;\n"
+        "await act('st-save'); out([first, second, T.calls.slice(), main()]);"
+    )
+    replies = {"parts_page": page, "confirm_design_basis": done}
+    scripts = ("screens-projects.js", "screens-substation.js")  # App.assumedRow is in the first
+    first, second, calls, saved = _m141_run(tmp_path, scripts, replies, steps)
+
+    # the mark is the label's sibling on its row: the label names the field alone, and the
+    # badge describes the field (M163 review)
+    assert (
+        '<div class="label-row"><label for="st-db_dc_voltage_v">DC supply voltage, V</label>'
+        '<span class="ns-mark"><span id="st-db_dc_voltage_v-assumed">' in first
+    )
+    assert 'aria-describedby="st-db_dc_voltage_v-assumed st-db_dc_voltage_v-help"' in first
+    assert '<select aria-describedby="st-db_time_sync-assumed" class="select' in first
+    assert not re.search(r"<label[^>]*>(?:(?!</label>).)*<button", first, re.S)
+
+    assert (
+        "<b>2 values are assumed.</b> They were filled in from GIS 01 when this substation was "
+        "created. Confirm each one, or change it. Checks warns until none is left." in first
+    )
+    assert 'data-action="st-db-confirm-all">Confirm all</button>' in first
+    assert first.count("Assumed</span>") == 2
+    assert 'aria-label="Confirm DC supply voltage">Confirm</button>' in first
+    assert 'aria-label="Confirm Time synchronisation">Confirm</button>' in first
+    assert first.index("<b>2 values are assumed.</b>") < first.index('<p class="lede muted')
+    assert "<b>1 value is assumed.</b> It was filled in from GIS 01" in second
+    row = '<div class="label-row"><label for="st-db_dc_voltage_v">'
+    assert f'<div class="field is-changed">{row}' in second
+    assert '<span class="muted small">Confirmed</span>' in second
+    assert "confirm_design_basis" in calls
+    assert "assumed.</b>" not in saved
+    assert "Assumed</span>" not in saved
 
 
 def test_n17_2_settings_placeholders_say_default_before_the_value(tmp_path: Path) -> None:
@@ -5422,6 +5508,35 @@ def test_g13_a_skipped_check_is_a_row_of_its_own_that_leads_to_design_basis(
     chips = re.findall(r'data-action="checks-level" data-v="(\w+)">([^<]*)<', html)
     assert chips == [("all", "All 1"), ("skipped", "Skipped 1"), ("passed", "Passed 1")]
     assert "Accept…" not in html  # a skipped check cannot be accepted
+
+
+def test_n8_the_assumed_values_row_leads_to_design_basis_and_cannot_be_accepted(
+    tmp_path: Path,
+) -> None:
+    """docs/ui/states.md 6.5 (M163): the one Warning for assumed design values has the action
+    "Go to Design basis"; Accept… is not offered, as confirming the value is the fix and an
+    acceptance would hide a guess. Another warning keeps its Accept…."""
+    assumed = _m133_item(
+        "warn",
+        check="design_basis",
+        message="Design basis not confirmed: 2 values are assumed.",
+        values={"field": "design_basis.dc_voltage_v", "assumed": 2},
+    )
+    other = _m133_item("warn", check="airflow", panel_id="psa1", panel_name="PSA Cabinet - 001")
+    reply = _m133_checks(
+        [],
+        {"run": True, "failed": False, "items": [assumed, other]},
+        readiness={
+            "state": "ready",
+            "counts": {"errors": 0, "failed": 0, "warnings": 2, "skipped": 0},
+        },
+    )
+    snaps = _failed_load(tmp_path, ("screens-verify.js",), "#/checks", {"run_checks": [reply]})
+    rows = _m133_rows(snaps["open"]["html"])
+
+    assert rows[0].endswith("| Go to Design basis")
+    assert rows[1].endswith("| Accept…")
+    assert snaps["open"]["html"].count("Accept…") == 2  # the button's text and its name, once
 
 
 def test_g13_builds_check_report_draws_a_skipped_check_with_the_info_icon(tmp_path: Path) -> None:

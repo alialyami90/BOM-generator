@@ -324,6 +324,17 @@ table.table { width: 100%; border-collapse: separate; border-spacing: 0; font-si
 .dialog .body { padding: 0 var(--space-5) var(--space-4); color: var(--color-text); flex: 1 1 auto; min-height: 0; overflow: auto; }
 .dialog h2, .dialog .foot { flex: none; }
 .dialog .foot { display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-5); border-top: 1px solid var(--color-border); background: var(--color-surface-sunken); border-radius: 0 0 var(--radius-md) var(--radius-md); }
+/* plan N8 (M163): the two-step dialog and the Assumed mark (components.md) */
+.dialog h2 .step { margin-left: var(--space-2); font-size: 12px; font-weight: var(--weight-regular); color: var(--color-text-muted); }
+.dialog .foot .foot-left { margin-right: auto; }
+.form.ns-form { max-width: none; }
+.basis-marks > .field > label, .basis-marks > .span-2 > .field > label { min-height: 26px; }
+.field > .label-row { display: flex; align-items: center; gap: 6px; min-height: 26px; }
+.field > .label-row > label { font-size: 13px; font-weight: var(--weight-medium); color: var(--color-text); display: flex; align-items: center; gap: 6px; }
+.field.is-changed > .label-row > label .chg { margin-right: 6px; position: relative; top: -1px; }
+.field > .label-row .ns-mark { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-2); }
+.ns-say { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.ns-say p { margin: 0; }
 @keyframes fade { from { opacity: 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 .popover { position: absolute; z-index: 40; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-popover); animation: rise var(--duration-base) var(--ease-out); }
@@ -964,8 +975,6 @@ h3 .pe-head-sub { font-weight: 400; font-size: 13px; }
 .table th.pr-w-150 { width: 150px; } .table th.pr-w-170 { width: 170px; } .table th.pr-w-220 { width: 220px; } .table th.pr-w-240 { width: 240px; }
 .sp.pr-sp { flex: 1; }
 h3.pr-vl-head { margin: var(--space-3) 0 var(--space-2); }
-.pr-enc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-3); }
-.pr-doc-grid { display: grid; grid-template-columns: 2fr 1fr 1.2fr; gap: var(--space-3); }
 .stack.pr-share { max-width: 860px; gap: var(--space-6); }
 .pr-share-lede { max-width: 68ch; margin: var(--space-2) 0 var(--space-3); }
 .row.pr-share-head { justify-content: space-between; margin-bottom: var(--space-2); }

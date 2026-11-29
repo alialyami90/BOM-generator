@@ -439,3 +439,158 @@ def test_undo_keeps_a_vendor_list_a_substation_picked_since_the_removal(project:
 def test_removing_a_vendor_list_is_refused_for_a_list_it_lacks(project: Path) -> None:
     with pytest.raises(EditError, match="There is no vendor list 1"):
         lifecycle.remove_vendor_list(project, 0)
+
+
+# --- N8: a new substation asks for its design basis (plan M163, ADR 0046) ---
+
+BASIS = {
+    "dc_voltage_v": 110,
+    "ac_voltage_v": 220,
+    "time_sync": "ptp_from_clock",
+    "purdue_scope": ["L1", "L2"],
+    "vendor_list": "avl",
+}
+
+
+def with_a_design_basis(project: Path) -> None:
+    """gis01, the example's only substation, states every value of the dialog's step 2."""
+    assert fields.insert_item(project, ("vendor_lists",), None, AVL).written
+    assert fields.set_field(project, ("design_basis",), BASIS, substation="gis01").written
+
+
+def test_n8_the_prefill_is_the_previous_substations_design_basis(project: Path) -> None:
+    with_a_design_basis(project)
+    prefill = lifecycle.new_substation_prefill(project)
+    assert prefill.previous == "GIS Substation"
+    assert prefill.values == BASIS
+    assert prefill.sources == dict.fromkeys(BASIS, "previous")
+    assert prefill.enclosure_from == "GIS Substation"
+
+
+def test_n8_without_one_the_prefill_is_the_standard_voltages_and_nothing_else(
+    project: Path,
+) -> None:
+    """The example states no design basis: the voltages are the project's constants and the
+    engine has no standard for the rest, so they stay not stated (docs/ui/states.md 6.5)."""
+    prefill = lifecycle.new_substation_prefill(project)
+    assert prefill.previous == "GIS Substation"
+    assert prefill.values == {"dc_voltage_v": 125, "ac_voltage_v": 230}
+    assert prefill.sources == {"dc_voltage_v": "standard", "ac_voltage_v": "standard"}
+
+
+def test_n8_a_project_with_no_substation_prefills_the_standard_voltages(tmp_path: Path) -> None:
+    prefill = lifecycle.new_substation_prefill(new_project(tmp_path))
+    assert (prefill.previous, prefill.enclosure_from) == (None, None)
+    assert prefill.values == {"dc_voltage_v": 125, "ac_voltage_v": 230}
+
+
+def test_n8_a_value_left_as_filled_in_is_stored_assumed_with_where_it_came_from(
+    project: Path,
+) -> None:
+    with_a_design_basis(project)
+    setup = {"design_basis": dict(BASIS, dc_voltage_v="110"), "confirmed": ["ac_voltage_v"]}
+    assert create_substation(project, "gis02", "GIS 2", today=TODAY, setup=setup).written
+    file = project.parent / "substations" / "gis02" / "substation.yaml"
+    made = next(s for s in load_project(project).substations if s.file == file)
+    basis = made.substation.design_basis
+    assert basis is not None
+    assert (basis.dc_voltage_v, basis.ac_voltage_v) == (110, 220)
+    assert (basis.time_sync, basis.purdue_scope, basis.vendor_list) == (
+        "ptp_from_clock",
+        {"L1", "L2"},
+        "avl",
+    )
+    assumed = lifecycle.assumed_design_basis(file)
+    assert assumed.fields == ("dc_voltage_v", "time_sync", "purdue_scope", "vendor_list")
+    assert assumed.filled_in == "filled in from GIS Substation"
+    text = file.read_text("utf-8")
+    assert "design_basis:  # filled in from GIS Substation\n" in text
+    assert "  dc_voltage_v: 110  # ASSUMED\n" in text
+    assert "  ac_voltage_v: 220\n" in text
+
+
+def test_n8_standard_values_say_so(project: Path) -> None:
+    setup = {"design_basis": {"dc_voltage_v": "125", "ac_voltage_v": "230", "time_sync": ""}}
+    assert create_substation(project, "gis02", "GIS 2", today=TODAY, setup=setup).written
+    file = project.parent / "substations" / "gis02" / "substation.yaml"
+    assumed = lifecycle.assumed_design_basis(file)
+    assert assumed.fields == ("dc_voltage_v", "ac_voltage_v")
+    assert assumed.filled_in == "filled in with the standard values"
+    assert "time_sync" not in file.read_text("utf-8")  # empty: not stated
+
+
+def test_n8_a_design_basis_confirmed_in_the_dialog_carries_no_mark(project: Path) -> None:
+    setup = {
+        "design_basis": {"dc_voltage_v": 125, "ac_voltage_v": 230},
+        "confirmed": ["dc_voltage_v", "ac_voltage_v"],
+    }
+    assert create_substation(project, "gis02", "GIS 2", today=TODAY, setup=setup).written
+    file = project.parent / "substations" / "gis02" / "substation.yaml"
+    assert lifecycle.assumed_design_basis(file) == lifecycle.AssumedBasis((), None)
+    assert "# filled in" not in file.read_text("utf-8")
+
+
+def test_n8_a_substation_without_a_design_basis_has_nothing_assumed(project: Path) -> None:
+    file = project.parent / "substations" / "gis01" / "substation.yaml"
+    assert lifecycle.assumed_design_basis(file) == lifecycle.AssumedBasis((), None)
+
+
+def test_n8_confirming_drops_the_marks_and_keeps_the_values(project: Path) -> None:
+    setup = {"design_basis": {"dc_voltage_v": 125, "ac_voltage_v": 230}}
+    assert create_substation(project, "gis02", "GIS 2", today=TODAY, setup=setup).written
+    file = project.parent / "substations" / "gis02" / "substation.yaml"
+    # a value no longer there (emptied on Settings) is already confirmed
+    result = lifecycle.confirm_design_basis(project, "gis02", ["dc_voltage_v", "vendor_list"])
+    assert result.written, result.issues
+    assumed = lifecycle.assumed_design_basis(file)
+    assert assumed.fields == ("ac_voltage_v",)
+    assert assumed.filled_in == "filled in with the standard values"  # how it began stays
+    assert "  dc_voltage_v: 125\n" in file.read_text("utf-8")
+    assert lifecycle.confirm_design_basis(project, "gis02", ["ac_voltage_v"]).written
+    assert lifecycle.assumed_design_basis(file).fields == ()
+
+
+def test_n8_a_refused_design_value_is_named_in_words_and_nothing_is_written(
+    project: Path,
+) -> None:
+    values = {"dc_voltage_v": "-5", "ac_voltage_v": "two hundred", "time_sync": "gps_clock"}
+    assert lifecycle.check_design_basis(values) == {
+        "dc_voltage_v": "Enter a voltage above 0, for example 125.",
+        "ac_voltage_v": "Enter a voltage above 0, for example 230.",
+    }
+    assert lifecycle.check_design_basis({"dc_voltage_v": "110.5", "purdue_scope": ""}) == {}
+    with pytest.raises(EditError, match="Enter a voltage above 0"):
+        create_substation(project, "gis02", "GIS 2", today=TODAY, setup={"design_basis": values})
+    assert not (project.parent / "substations" / "gis02").exists()
+
+
+def test_n8_the_enclosure_is_the_previous_substations_marked_assumed(project: Path) -> None:
+    """Plan Q135 (1) (a): the enclosure left the dialog; it is filled in from the previous
+    substation and marked Assumed, to be edited on the panels' Enclosure tab."""
+    source = project.parent / "substations" / "gis01" / "substation.yaml"
+    text = source.read_text("utf-8")
+    source.write_text(text.replace("make: Rawabi", "make: Rittal"), "utf-8")
+    assert create_substation(project, "gis02", "GIS 2", today=TODAY).written
+    made = project.parent / "substations" / "gis02" / "substation.yaml"
+    loaded = next(s for s in load_project(project).substations if s.file == made)
+    assert loaded.substation.generated_panels is not None
+    assert loaded.substation.generated_panels.enclosure.make == "Rittal"
+    assert ("generated_panels", "enclosure") in fields.assumed_fields(made)
+
+
+def test_n8_a_copy_keeps_its_sources_marks(project: Path) -> None:
+    setup = {"design_basis": {"dc_voltage_v": 125}}
+    assert create_substation(project, "gis02", "GIS 2", today=TODAY, setup=setup).written
+    assert create_substation(project, "gis03", "GIS 3", copy_from="gis02").written
+    copy = project.parent / "substations" / "gis03" / "substation.yaml"
+    assert lifecycle.assumed_design_basis(copy).fields == ("dc_voltage_v",)
+
+
+def test_n8_a_template_carries_the_values_without_their_marks(project: Path) -> None:
+    setup = {"design_basis": {"dc_voltage_v": 125}}
+    assert create_substation(project, "gis02", "GIS 2", today=TODAY, setup=setup).written
+    lifecycle.save_template(project, "gis02", "From two")
+    assert create_substation(project, "gis03", "GIS 3", from_template="from-two").written
+    made = project.parent / "substations" / "gis03" / "substation.yaml"
+    assert lifecycle.assumed_design_basis(made).fields == ()
+    assert "dc_voltage_v: 125\n" in made.read_text("utf-8")

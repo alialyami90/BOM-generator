@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -21,10 +21,18 @@ from pydantic import ValidationError
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 
-from bomgen.io.edit import EditError, EditResult, commit, project_problems, substation_file
+from bomgen.io.edit import (
+    EditError,
+    EditResult,
+    commit,
+    edit_substation,
+    project_problems,
+    substation_file,
+)
 from bomgen.io.errors import InputError, Issue
 from bomgen.io.loader import LoadedProject, load_project
 from bomgen.io.round_trip import (
+    comment_of,
     dump_text,
     edit_document,
     insert_entry,
@@ -35,7 +43,8 @@ from bomgen.io.round_trip import (
     write_atomic,
 )
 from bomgen.io.yaml_source import read_yaml
-from bomgen.models.substation import Substation
+from bomgen.models.project import DesignConstants
+from bomgen.models.substation import DesignBasis, Substation
 from bomgen.models.template import SubstationTemplate
 from bomgen.project_store.backup import backup_project
 from bomgen.project_store.export import export_project, project_files
@@ -50,6 +59,18 @@ SUBSTATIONS = "substations"
 TEMPLATES = "templates"  # substation templates, in the project folder (plan M55, Q63)
 _ROW_ONLY = ("qty", "tag", "first_nn")  # an equipment row's own values, not a template's
 _ID = re.compile(r"^[a-z0-9][a-z0-9_-]*$")  # PanelId: a folder and register-key prefix
+ASSUMED = "ASSUMED"  # the mark of a value nobody has confirmed (ADR 0046)
+# The design basis values the New substation dialog fills in (plan N8), in the screens'
+# order, each named as a sentence names it (docs/ui/states.md 6.5).
+BASIS_FIELDS = {
+    "dc_voltage_v": "DC voltage",
+    "ac_voltage_v": "AC voltage",
+    "time_sync": "time sync",
+    "purdue_scope": "Purdue scope",
+    "vendor_list": "vendor list",
+}
+_VOLTAGES = {"dc_voltage_v": 125, "ac_voltage_v": 230}  # each with the example in its message
+FILLED_IN = "filled in"  # begins the design basis comment saying where its values came from
 
 
 @dataclass(frozen=True)
@@ -86,6 +107,25 @@ class RemovedVendorList:
     index: int
     entry: dict[str, Any]  # the list as the project file wrote it
     users: dict[str, int]  # substation id -> where ``vendor_list`` sat in its design basis
+
+
+@dataclass(frozen=True)
+class Prefill:
+    """What the New substation dialog fills in (plan N8): the design basis of the substation
+    made last, else the project's voltages; ``sources`` says which, for each value given."""
+
+    previous: str | None  # the name of the substation made last
+    values: dict[str, Any]
+    sources: dict[str, str]  # "previous" or "standard"
+    enclosure_from: str | None  # whose enclosure a blank one takes; None: the example's
+
+
+@dataclass(frozen=True)
+class AssumedBasis:
+    """The design basis values marked ``ASSUMED`` and where they came from (ADR 0046)."""
+
+    fields: tuple[str, ...]  # in ``BASIS_FIELDS`` order
+    filled_in: str | None  # "filled in from <name>", "filled in with the standard values"
 
 
 def project_id_for(name: str) -> str:
@@ -139,7 +179,10 @@ def create_substation(
     its panels, settings and register documents. A blank substation gets three register
     documents (BOM, power, heat); ``setup`` gives the values of
     ``new_substation_seeds`` the engineer typed, and those not given keep the seed marked
-    ``ASSUMED``. ``from_template`` names a template of the project (plan M55) whose design
+    ``ASSUMED`` (the enclosure is the previous substation's, when it has one). ``setup``'s
+    ``design_basis`` holds the values of the dialog's step 2 (plan N8) and ``confirmed``
+    those the engineer stated; the others are marked ``ASSUMED`` (ADR 0046).
+    ``from_template`` names a template of the project (plan M55) whose design
     basis, brands, spares, panel look, equipment and loose items the blank one starts with."""
     if not _ID.fullmatch(substation_id):
         raise EditError(
@@ -158,6 +201,7 @@ def create_substation(
             today or date.today(),
             setup or {},
             _template_data(project_file, from_template) if from_template else {},
+            project_file,
         )
     else:
         texts, entries = _copy(project_file, project, copy_from, folder, substation_id, name)
@@ -205,6 +249,131 @@ def new_substation_seeds(substation_id: str, *, today: date) -> dict[str, Any]:
     }
 
 
+def new_substation_prefill(project_file: Path) -> Prefill:
+    """The design basis the New substation dialog fills in (plan N8): each value the
+    substation made last states, else the project's supply voltages; the engine has no
+    standard for the other values, so they stay not stated."""
+    previous = _previous(project_file)
+    name, data = previous if previous else (None, {})
+    basis = data.get("design_basis") or {}
+    defaults = (read_yaml(project_file).data.get("defaults") or {}).get("constants") or {}
+    values: dict[str, Any] = {}
+    sources: dict[str, str] = {}
+    for key in BASIS_FIELDS:
+        if basis.get(key) is not None:
+            values[key], sources[key] = basis[key], "previous"
+        elif key in _VOLTAGES:
+            standard = defaults.get(key, getattr(DesignConstants(), key))
+            values[key], sources[key] = _number(standard), "standard"
+    panels = data.get("generated_panels")
+    enclosure = isinstance(panels, Mapping) and bool(panels.get("enclosure"))
+    return Prefill(name, values, sources, name if enclosure else None)
+
+
+def check_design_basis(values: Mapping[str, Any]) -> dict[str, str]:
+    """The message for each value of the dialog's design basis (plan N8) the model refuses,
+    in words; an empty value is not stated and is fine."""
+    try:
+        DesignBasis.model_validate(_stated(values))
+    except ValidationError as error:
+        refused: dict[str, str] = {}
+        for problem in error.errors():
+            key = str(problem["loc"][0])
+            example = _VOLTAGES.get(key)
+            words = f"Enter a voltage above 0, for example {example}." if example else None
+            refused.setdefault(key, words or problem["msg"])
+        return refused
+    return {}
+
+
+def assumed_design_basis(file: Path) -> AssumedBasis:
+    """The design basis values ``file`` marks ``ASSUMED``, and the comment saying where a new
+    substation's values came from (ADR 0046)."""
+    text = file.read_text(encoding="utf-8-sig")
+    if "design_basis" not in text:
+        return AssumedBasis((), None)
+    root = load_text(text)
+    basis = root.get("design_basis")
+    if not isinstance(basis, CommentedMap):
+        return AssumedBasis((), None)
+    marked = tuple(
+        k for k in BASIS_FIELDS if k in basis and ASSUMED in comment_of(basis, k).split()
+    )
+    note = comment_of(root, "design_basis")
+    return AssumedBasis(marked, note if note.startswith(FILLED_IN) else None)
+
+
+def confirm_design_basis(
+    project_file: Path,
+    substation_id: str,
+    names: Sequence[str],
+    *,
+    store: LibraryStore | None = None,
+) -> EditResult:
+    """Drop the ``ASSUMED`` mark from the design basis values ``names`` (plan N8); a value no
+    longer marked or no longer there is confirmed already. The comment saying where the
+    values came from stays: it records how the substation began."""
+
+    def change(root: CommentedMap) -> None:
+        basis = root.get("design_basis")
+        for key in names if isinstance(basis, CommentedMap) else ():
+            words = comment_of(basis, key).split() if key in basis else []
+            if ASSUMED in words:
+                set_comment(basis, key, " ".join(w for w in words if w != ASSUMED))
+
+    return edit_substation(project_file, substation_id, change, store=store)
+
+
+def _stated(values: Mapping[str, Any]) -> dict[str, Any]:
+    """The dialog's values that state something, a scope typed as text made a list."""
+    stated = {k: v for k, v in values.items() if k in BASIS_FIELDS and v not in (None, "", [])}
+    if isinstance(stated.get("purdue_scope"), str):
+        stated["purdue_scope"] = [v for v in re.split(r"[\s,]+", stated["purdue_scope"]) if v]
+    return stated
+
+
+def _basis_values(values: Mapping[str, Any]) -> dict[str, Any]:
+    """The dialog's design basis as the file writes it; refused in words when the model
+    refuses a value."""
+    refused = check_design_basis(values)
+    if refused:
+        raise EditError(" ".join(refused.values()))
+    stated = _stated(values)
+    for key in _VOLTAGES:
+        if key in stated:
+            stated[key] = _number(stated[key])
+    return {key: stated[key] for key in BASIS_FIELDS if key in stated}
+
+
+def _number(value: Any) -> int | float:
+    number = float(value)
+    return int(number) if number.is_integer() else number
+
+
+def _previous(project_file: Path) -> tuple[str, Mapping[str, Any]] | None:
+    """The name and data of the substation made last in the project: the last one listed
+    whose file reads."""
+    for path in reversed(read_yaml(project_file).data.get(SUBSTATIONS) or []):
+        file = project_file.parent / str(path)
+        try:
+            data: Mapping[str, Any] = read_yaml(file).data
+        except (InputError, OSError):
+            continue
+        info = data.get("substation") or {}
+        return str(info.get("name") or info.get("id") or file.parent.name), data
+    return None
+
+
+def _filled_in(project_file: Path, keys: Sequence[str]) -> str | None:
+    """Where the assumed values ``keys`` came from, as the design basis comment says it."""
+    prefill = new_substation_prefill(project_file)
+    sources = {prefill.sources.get(key) for key in keys}
+    if "previous" in sources:
+        also = " and the standard values" if "standard" in sources else ""
+        return f"{FILLED_IN} from {prefill.previous}{also}"
+    return f"{FILLED_IN} with the standard values" if "standard" in sources else None
+
+
 def _blank(
     folder: Path,
     substation_id: str,
@@ -212,8 +381,14 @@ def _blank(
     today: date,
     setup: Mapping[str, Any],
     template: Mapping[str, Any],
+    project_file: Path,
 ) -> tuple[dict[Path, str | None], list[dict[str, Any]], set[tuple[int, str]]]:
     seeds = new_substation_seeds(substation_id, today=today)
+    given_basis = _basis_values(setup.get("design_basis") or {})
+    previous = _previous(project_file)
+    before = previous[1].get("generated_panels") if previous else None
+    if not setup.get("enclosure") and isinstance(before, Mapping) and before.get("enclosure"):
+        seeds["enclosure"] = seeds["enclosure"] | dict(before["enclosure"])  # still ASSUMED
     keys = {kind: f"{substation_id}-{kind}" for kind in ("bom", "power", "heat")}
     sheet = {"scope": name}
     given_docs: Mapping[str, Mapping[str, Any]] = setup.get("documents") or {}
@@ -244,6 +419,8 @@ def _blank(
     for key in ("design_basis", "catalogue_choice", "spares"):
         if template.get(key):
             data[key] = template[key]
+    if given_basis:
+        data["design_basis"] = {**(template.get("design_basis") or {}), **given_basis}
     if template.get("equipment"):
         data["equipment"] = list(template["equipment"])
     if template.get("loose_items"):
@@ -261,6 +438,13 @@ def _blank(
     for field in ("cabinet_number", "enclosure"):  # no source names them for a new substation
         if not setup.get(field) and field not in look:
             set_comment(root["generated_panels"], field, "ASSUMED")
+    stated = set(setup.get("confirmed") or ())
+    unconfirmed = [key for key in given_basis if key not in stated]
+    for key in unconfirmed:
+        set_comment(root["design_basis"], key, ASSUMED)
+    filled_in = _filled_in(project_file, unconfirmed)
+    if filled_in:
+        set_comment(root, "design_basis", filled_in)
     texts: dict[Path, str | None] = {folder / "substation.yaml": dump_text(root)}
     return texts, entries, assumed
 

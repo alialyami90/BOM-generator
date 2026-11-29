@@ -251,3 +251,49 @@ def test_a_taken_template_name_is_refused(app: api.Api, project: Path) -> None:
     ok(app.save_template(str(project), "gis01", "GIS standard", None))
     error = refused(app.save_template(str(project), "gis01", "GIS standard", None))
     assert error["kind"] == "edit_refused"
+
+
+# --- N8: the dialog's design basis step (plan M163, ADR 0046) ---
+
+
+def test_n8_the_basis_step_gets_each_value_with_its_source_and_the_lists(
+    app: api.Api, project: Path
+) -> None:
+    form = ok(app.new_substation_basis(str(project)))
+    assert form["previous"] == "GIS Substation"
+    assert form["enclosure_from"] == "GIS Substation"
+    assert form["design_basis"] == {
+        "dc_voltage_v": {"value": 125, "source": "standard"},
+        "ac_voltage_v": {"value": 230, "source": "standard"},
+        "time_sync": {"value": None, "source": None},
+        "purdue_scope": {"value": None, "source": None},
+        "vendor_list": {"value": None, "source": None},
+    }
+    assert form["vendor_lists"] == []
+
+
+def test_n8_a_refused_basis_value_is_named_at_its_field(app: api.Api, project: Path) -> None:
+    values = {"dc_voltage_v": "0", "ac_voltage_v": "230"}
+    assert ok(app.check_new_substation_basis(values)) == {
+        "dc_voltage_v": "Enter a voltage above 0, for example 125."
+    }
+    assert ok(app.check_new_substation_basis({"dc_voltage_v": "110"})) == {}
+
+
+def test_n8_the_page_says_which_values_are_assumed_and_confirm_drops_them(
+    app: api.Api, project: Path
+) -> None:
+    setup = {
+        "cabinet_name": "SCADA Cabinet {n}",
+        "design_basis": {"dc_voltage_v": "125", "ac_voltage_v": "230", "time_sync": ""},
+        "confirmed": ["ac_voltage_v"],
+    }
+    made = ok(app.create_substation(str(project), "GIS 02", None, setup))
+    page = ok(app.parts_page(str(project), made["id"]))
+    assert page["design_basis"]["assumed"] == ["dc_voltage_v"]
+    assert page["design_basis"]["filled_in"] == "filled in with the standard values"
+    page = ok(app.confirm_design_basis(str(project), made["id"], ["dc_voltage_v"]))
+    assert page["design_basis"]["assumed"] == []
+    assert page["design_basis"]["written"]["dc_voltage_v"] == 125
+    gis01 = ok(app.parts_page(str(project), "gis01"))["design_basis"]
+    assert (gis01["assumed"], gis01["filled_in"]) == ([], None)

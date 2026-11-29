@@ -415,74 +415,168 @@
       return openProject(made.project_file).then(() => { if (made.substation) openSub(made.substation); });
     }).catch((e) => { el.disabled = false; err('np-err', e); });
   };
+  /* ---------- New substation: two steps (plan N8, M163; docs/ui/editing.md "New substation: two steps") ----------
+     Step 1: the name, where it starts from and, for a blank one, its cabinets; a copy or a template is created from it.
+     Step 2, blank only: the design basis, filled in by the engine and marked Assumed until it is confirmed or changed. */
+  const NS = { from: '', title: '', name: '', templates: [], form: null, basis: null, cab: {}, typed: {}, values: {}, errors: {}, confirmed: new Set() };
+  const NS_CAB = ['cabinet_number', 'cabinet_name', 'tag_prefix'];
+  const NS_BASIS = [['dc_voltage_v', 'DC supply voltage, V'], ['ac_voltage_v', 'AC supply voltage, V'], ['time_sync', 'Time synchronisation'], ['purdue_scope', 'Purdue scope'], ['vendor_list', 'Vendor list']];
+  const NS_SYNC = [['', 'Not stated'], ['gps_clock', 'GPS clock'], ['ptp_from_clock', 'PTP from the clock'], ['none', 'None']];
+  const NS_SCOPES = [['', 'Not stated'], ['L1,L2', 'L1 and L2'], ['L1,L2,EXT', 'L1, L2 and EXT'], ['L2', 'L2 only'], ['L2,EXT', 'L2 and EXT']];
+  const stepTag = (n) => ` <span class="step">Step ${n} of 2</span>`;
+  /* Both steps are one dialog: a step replaces its title, body and footer, so closing still gives the focus back to the
+     trigger; the step's first field takes the caret (components.md "Two-step dialog"). */
+  function nsShow(title, body, actions) {
+    const d = $('#overlay .dialog');
+    if (!d) { dialog({ title, body, actions }); return; }
+    $('#dlg-title').innerHTML = title; $('.body', d).innerHTML = body; $('.foot', d).innerHTML = actions;
+    const first = $('.body input:not([disabled])', d); if (first) first.focus();
+  }
   ACTIONS['new-substation'] = (el) => {
     const p = curProject(), from = el.dataset.from || '';
-    Bridge.call('list_templates', p.file).catch(() => []).then((templates) => {
-      dialog({ title: from ? 'Create a substation from this one' : 'New substation', body: `<div class="stack">
-      ${field('Start from', select('ns-from', [['', 'A blank substation'], ...templates.map((t) => [`template:${t.key}`, `Template: ${t.name}`]), ...p.substations.map((s) => [s.id, `A copy of ${s.name}`])], from), 'A template brings its design basis, brands, parts and loose items, but no panels or quantities. A copy keeps the network, equipment, panels and settings. Either gets its own documents in the register.')}
-      ${field('Name', input('ns-name', '', { placeholder: 'e.g. GIS Substation 02' }), 'The folder is made from the name and stays the same if you rename it later.')}
+    Object.assign(NS, { from, title: from ? 'Create a substation from this one' : 'New substation', name: '', typed: {}, errors: {}, confirmed: new Set() });
+    Promise.all([Bridge.call('list_templates', p.file).catch(() => []), Bridge.call('new_substation_form', p.file, ''), Bridge.call('new_substation_basis', p.file)]).then(([templates, form, basis]) => {
+      Object.assign(NS, { templates, form, basis, cab: Object.fromEntries(NS_CAB.map((k) => [k, form.defaults[k]])), values: nsPrefilled(basis) });
+      nsStep1();
+    }).catch(fail);
+  };
+  const nsTitle = () => `${esc(NS.title)}${NS.from ? '' : stepTag(1)}`;
+  const nsNote = () => (NS.from.startsWith('template:') ? 'A template brings its design basis, brands, parts and loose items, but no panels or quantities. The substation gets its own documents in the register.'
+    : 'A copy keeps the network, equipment, panels and settings, its design basis among them. The substation gets its own documents in the register.');
+  function nsStep1() {
+    const p = curProject(), blank = !NS.from, c = NS.cab, enc = NS.basis.enclosure_from;
+    nsShow(nsTitle(), `<div class="stack">
+      ${field('Name', input('ns-name', NS.name, { placeholder: 'e.g. GIS Substation 04' }), 'The folder is made from the name and stays the same if you rename it later.')}
+      ${field('Start from', select('ns-from', [['', 'A blank substation'], ...NS.templates.map((t) => [`template:${t.key}`, `Template: ${t.name}`]), ...p.substations.map((s) => [s.id, `A copy of ${s.name}`])], NS.from))}
+      <p class="muted small" id="ns-note" ${blank ? 'hidden' : ''}>${nsNote()}</p>
+      <div class="stack" id="ns-cab" ${blank ? '' : 'hidden'}>
+        ${field('Cabinet number', input('ns-cabinet_number', c.cabinet_number, { mono: true }), '{n} is the panel number, for example {n:04d} for 0001.')}
+        <div class="form form--2 ns-form">${field('Cabinet name', input('ns-cabinet_name', c.cabinet_name, { mono: true }))}${field('Tag prefix', input('ns-tag_prefix', c.tag_prefix, { mono: true }))}</div>
+        <p class="muted small">${enc ? `The enclosure is filled in from ${esc(enc)}` : 'The enclosure takes the example project\'s values'} and the three calculation documents are numbered TBD. Both are marked Assumed: change them on a panel's Enclosure tab and on the project's Documents.</p></div>
       <div id="ns-err"></div></div>`,
-        actions: '<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="new-substation-do">Create substation</button>' });
-      nsButton();
-    });
-  };
-  /* A blank substation goes on to "Cabinets and documents" (plan M51); a copy is created at once. */
-  const nsButton = () => { const b = $('.dialog [data-action^="new-substation-"]'), f = $('#ns-from'); if (b && f) { b.dataset.action = f.value ? 'new-substation-do' : 'new-substation-setup'; b.textContent = f.value ? 'Create substation' : 'Next'; } };
-  document.addEventListener('change', (e) => { if (e.target.id === 'ns-from') nsButton(); });
-  const NS = { name: '', form: null };
-  const NS_DOCS = [['bom', 'BOM'], ['power', 'Power sheet'], ['heat', 'Heat sheets']];
-  const nsBody = (d, f) => `<div class="stack">
-      <p class="muted small">${f.previous ? `Filled in from the previous substation (${esc(f.previous)}).` : 'Filled in with the example project\'s values.'} A value you leave as it was is marked assumed until you confirm it.</p>
-      <h3>Cabinets</h3>
-      ${field('Cabinet number', input('ns-cabinet_number', d.cabinet_number, { mono: true }), '{n} is the panel number, e.g. {n:04d} for 0001.')}
-      <div class="row">${field('Cabinet name', input('ns-cabinet_name', d.cabinet_name, { mono: true }))}${field('Tag prefix', input('ns-tag_prefix', d.tag_prefix, { mono: true }))}</div>
-      <h3>Enclosure</h3>
-      <div class="row">${field('Make', input('ns-enc-make', d.enclosure.make))}${field('Model', input('ns-enc-model', d.enclosure.model))}</div>
-      <div class="pr-enc-grid">${field('Height, mm', input('ns-enc-h_mm', d.enclosure.h_mm, { num: true }))}${field('Depth, mm', input('ns-enc-d_mm', d.enclosure.d_mm, { num: true }))}${field('Width, mm', input('ns-enc-w_mm', d.enclosure.w_mm, { num: true }))}</div>
-      <div class="row">${field('Base frame height, mm', input('ns-enc-base_h_mm', (d.enclosure.base_frame || {}).h_mm || '', { num: true }))}${field('Cable entry', select('ns-enc-cable_entry', [['top', 'Top'], ['side', 'Side'], ['bottom', 'Bottom']], d.enclosure.cable_entry))}</div>
-      <h3>Documents</h3>
-      ${NS_DOCS.map(([k, label]) => `<div class="pr-doc-grid">${field(`${label} number`, input(`ns-doc-${k}-doc_no`, d.documents[k].doc_no, { mono: true }))}${field('Rev', input(`ns-doc-${k}-rev`, d.documents[k].rev, { mono: true }))}${field('Issue date', input(`ns-doc-${k}-issue_date`, d.documents[k].issue_date))}</div>`).join('')}
-      <div id="ns-err"></div></div>`;
-  ACTIONS['new-substation-setup'] = () => {
-    const p = curProject(), name = $('#ns-name').value.trim();
-    if (!name) { $('#ns-name').setAttribute('aria-invalid', 'true'); $('#ns-name').focus(); return; }
-    Bridge.call('new_substation_form', p.file, name).then((f) => {
-      NS.name = name; NS.form = f;
-      dialog({ title: `${esc(name)}: cabinets and documents`, body: nsBody(f.defaults, f),
-        actions: '<button class="btn btn--secondary" data-action="new-substation">Back</button><button class="btn btn--primary" data-action="new-substation-blank-do">Create substation</button>' });
-    }).catch((e) => err('ns-err', e));
-  };
-  /* Only the values that differ from the seeds go to the file; the rest keep their ASSUMED mark. */
-  function nsSetup() {
-    const seeds = NS.form.seeds, v = (id) => $('#' + id).value.trim(), setup = {};
-    ['cabinet_number', 'cabinet_name', 'tag_prefix'].forEach((k) => { if (v(`ns-${k}`) !== String(seeds[k])) setup[k] = v(`ns-${k}`); });
-    const se = seeds.enclosure, enc = {};
-    ['make', 'model'].forEach((k) => { if (v(`ns-enc-${k}`) !== String(se[k])) enc[k] = v(`ns-enc-${k}`); });
-    ['h_mm', 'd_mm', 'w_mm'].forEach((k) => { if (v(`ns-enc-${k}`) !== String(se[k])) enc[k] = Number(v(`ns-enc-${k}`)); });
-    if (v('ns-enc-base_h_mm') !== String(se.base_frame.h_mm)) enc.base_frame = { ...se.base_frame, h_mm: Number(v('ns-enc-base_h_mm')) };
-    if (v('ns-enc-cable_entry') !== se.cable_entry) enc.cable_entry = v('ns-enc-cable_entry');
-    if (Object.keys(enc).length) setup.enclosure = enc;
-    const docs = {};
-    NS_DOCS.forEach(([k]) => { const given = {}; ['doc_no', 'rev', 'issue_date'].forEach((f) => { const x = v(`ns-doc-${k}-${f}`); if (x && x !== String(seeds.documents[k][f])) given[f] = x; }); if (Object.keys(given).length) docs[k] = given; });
-    if (Object.keys(docs).length) setup.documents = docs;
-    return setup;
+    `<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" id="ns-primary" data-action="${blank ? 'ns-next' : 'ns-create-copy'}">${blank ? 'Next' : 'Create substation'}</button>`);
   }
-  ACTIONS['new-substation-blank-do'] = (el) => {
-    const p = curProject(), name = NS.name;
+  document.addEventListener('change', (e) => {
+    if (e.target.id !== 'ns-from') return;
+    NS.from = e.target.value; const blank = !NS.from, go = $('#ns-primary');
+    $('#ns-cab').hidden = !blank; $('#ns-note').hidden = blank; $('#ns-note').textContent = nsNote();
+    go.textContent = blank ? 'Next' : 'Create substation'; go.dataset.action = blank ? 'ns-next' : 'ns-create-copy';
+    $('#dlg-title').innerHTML = nsTitle();
+  });
+  /* The cabinet number names the substation: it follows the name until the engineer types one of the cabinet fields. */
+  document.addEventListener('input', (e) => {
+    const id = e.target.id || '';
+    if (NS_CAB.some((k) => id === 'ns-' + k)) NS.typed[id.slice(3)] = true;
+    if (id !== 'ns-name') return;
+    const name = e.target.value.trim(), bad = $('#ns-name-err');
+    if (bad) { bad.remove(); e.target.removeAttribute('aria-invalid'); e.target.setAttribute('aria-describedby', 'ns-name-help'); }
+    Bridge.call('new_substation_form', curProject().file, name).then((f) => {
+      const n = $('#ns-name'); if (!n || n.value.trim() !== name) return;
+      NS.form = f; NS_CAB.forEach((k) => { const c = $('#ns-' + k); if (c && !NS.typed[k]) c.value = f.defaults[k]; });
+    }).catch(() => {});
+  });
+  /* An empty name refuses Next and Create: the field is marked and keeps the focus. */
+  function nsName() {
+    const n = $('#ns-name'); NS.name = n.value.trim();
+    if (NS.name) return true;
+    n.setAttribute('aria-invalid', 'true'); n.setAttribute('aria-describedby', 'ns-name-help ns-name-err');
+    if (!$('#ns-name-err')) $('#ns-name-help').insertAdjacentHTML('afterend', `<span class="err" id="ns-name-err">${icon('error')}<span>Enter a name, for example GIS Substation 04.</span></span>`);
+    n.focus(); return false;
+  }
+  ACTIONS['ns-next'] = (el) => {
+    if (!nsName()) return;
+    NS_CAB.forEach((k) => { NS.cab[k] = $('#ns-' + k).value; });
     el.disabled = true;
-    Bridge.call('create_substation', p.file, name, null, nsSetup()).then((made) => {
-      closeDialog(); settle(); toast(`${name} created`, 'check');
+    Bridge.call('new_substation_form', curProject().file, NS.name).then((f) => {  // the seeds of the name as it stands
+      NS.form = f; NS_CAB.forEach((k) => { if (!NS.typed[k]) NS.cab[k] = f.defaults[k]; });
+      nsStep2();
+    }).catch((e) => { el.disabled = false; err('ns-err', e); });
+  };
+  ACTIONS['ns-create-copy'] = (el) => {
+    if (!nsName()) return;
+    const p = curProject(), f = NS.from, template = f.startsWith('template:') ? f.slice(9) : null;  // plan M55
+    el.disabled = true;
+    Bridge.call('create_substation', p.file, NS.name, template ? null : f, null, template).then((made) => {
+      closeDialog(); settle(); toast(`${NS.name} created`, 'check');
       return openProject(p.file).then(() => openSub(made.id));
     }).catch((e) => { el.disabled = false; err('ns-err', e); });
   };
-  ACTIONS['new-substation-do'] = (el) => {
-    const p = curProject(), name = $('#ns-name').value.trim();
-    if (!name) { $('#ns-name').setAttribute('aria-invalid', 'true'); $('#ns-name').focus(); return; }
+  /* Step 2: each value as the engine filled it in; a value with no source is Not stated and carries no mark. */
+  const SCOPE_LEVELS = ['L1', 'L2', 'EXT'];
+  const nsPrefilled = (basis) => Object.fromEntries(NS_BASIS.map(([k]) => {
+    const v = basis.design_basis[k].value;
+    return [k, v == null ? '' : Array.isArray(v) ? SCOPE_LEVELS.filter((l) => v.includes(l)).join(',') : String(v)];
+  }));
+  const nsAssumed = (k) => !!NS.basis.design_basis[k].source && !NS.confirmed.has(k);
+  const nsLeft = () => NS_BASIS.filter(([k]) => nsAssumed(k)).length;
+  function nsSay() {
+    const left = nsLeft(), one = left === 1, from = new Set(NS_BASIS.map(([k]) => NS.basis.design_basis[k].source));
+    if (!left) return `<b>${NS_BASIS.every(([k]) => NS.values[k] !== '') ? 'All 5 values are confirmed.' : 'No value is assumed.'}</b>`;
+    const source = from.has('previous') ? `Filled in from ${esc(NS.basis.previous)}${from.has('standard') ? ' and the standard values' : ''}.` : 'Filled in with the standard values.';
+    return `${source} <b>${left} of 5 values ${one ? 'is' : 'are'} assumed</b> and ${one ? 'stays' : 'stay'} marked until you confirm ${one ? 'it' : 'them'} here or on Settings.`;
+  }
+  /* The Assumed mark sits on the label's row beside the <label>, never inside it, so the field's name stays its label;
+     `said` (the badge's id) describes the field, so a screen reader still hears "Assumed" there. Settings uses it too. */
+  App.assumedRow = (html, mark, said) => {
+    if (!mark) return html;
+    const out = html.replace(/(<label\b[\s\S]*?<\/label>)/, `<div class="label-row">$1${mark}</div>`);
+    if (!said) return out;
+    return /<(?:input|select)\b[^>]*aria-describedby="/.test(out) ? out.replace(/(<(?:input|select)\b[^>]*?aria-describedby=")/, `$1${said} `)
+      : out.replace(/<(input|select)\b/, `<$1 aria-describedby="${said}"`);
+  };
+  const nsOpts = (opts, v) => (opts.some(([x]) => x === v) ? opts : [...opts, [v, v.split(',').join(', ')]]);
+  function nsStep2() {
+    const v = NS.values, mark = (k) => `<span class="ns-mark" id="ns-m-${k}">${nsAssumed(k) ? badge('warn', 'Assumed', 'warn') : ''}</span>`;
+    const f = (k, ctl) => App.assumedRow(field(NS_BASIS.find(([x]) => x === k)[1], ctl, '', NS.errors[k] ? esc(NS.errors[k]) : ''), mark(k), nsAssumed(k) ? `ns-m-${k}` : '');
+    const num = (k) => input('ns-b-' + k, v[k], { num: true, mono: true, invalid: !!NS.errors[k], placeholder: 'Not stated' });
+    const sel = (k, opts) => select('ns-b-' + k, nsOpts(opts, v[k]), v[k]);
+    const lists = [['', 'None'], ...NS.basis.vendor_lists.map((x) => [x.key, x.name])];
+    nsShow(`${esc(NS.name)}: design basis${stepTag(2)}`, `<div class="stack">
+      <div class="ns-say"><p class="small" id="ns-say" aria-live="polite">${nsSay()}</p><button class="btn btn--secondary btn--sm" id="ns-all" data-action="ns-confirm-all" ${nsLeft() ? '' : 'disabled'}>Confirm all</button></div>
+      <div class="form form--2 ns-form basis-marks">
+        ${f('dc_voltage_v', num('dc_voltage_v'))}${f('ac_voltage_v', num('ac_voltage_v'))}
+        ${f('time_sync', sel('time_sync', NS_SYNC))}${f('purdue_scope', sel('purdue_scope', NS_SCOPES))}
+        <div class="span-2">${f('vendor_list', sel('vendor_list', lists))}</div></div>
+      <div id="ns-err"></div></div>`,
+    `<button class="btn btn--ghost foot-left" data-action="ns-back">${icon('back')}Back</button><button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="ns-create">Create substation</button>`);
+    $('#overlay').dataset.typed = '1';  // from step 2 on, a click beside the dialog never closes it
+  }
+  const nsRead = () => { if ($('#ns-b-dc_voltage_v')) NS_BASIS.forEach(([k]) => { NS.values[k] = $('#ns-b-' + k).value.trim(); }); };
+  /* Changing a value states it, so its mark goes; so do all of them with Confirm all. */
+  const nsMarks = () => {
+    NS_BASIS.forEach(([k]) => { const m = $('#ns-m-' + k); if (m && !nsAssumed(k)) m.innerHTML = ''; });
+    $('#ns-say').innerHTML = nsSay(); $('#ns-all').disabled = !nsLeft();
+  };
+  const nsTouch = (e) => {
+    const m = /^ns-b-(\w+)$/.exec(e.target.id || '');
+    if (!m || NS.confirmed.has(m[1])) return;
+    NS.confirmed.add(m[1]); NS.values[m[1]] = e.target.value.trim(); nsMarks();
+  };
+  document.addEventListener('input', nsTouch);
+  document.addEventListener('change', nsTouch);
+  ACTIONS['ns-confirm-all'] = () => { NS_BASIS.forEach(([k]) => NS.confirmed.add(k)); nsMarks(); $('#ns-b-dc_voltage_v').focus(); };
+  ACTIONS['ns-back'] = () => { nsRead(); nsStep1(); };  // both steps keep what was typed
+  /* Only the cabinet values that differ from the seeds go to the file; the rest keep their ASSUMED mark. */
+  function nsSetup() {
+    const seeds = NS.form.seeds, setup = {};
+    NS_CAB.forEach((k) => { const x = String(NS.cab[k]).trim(); if (x !== String(seeds[k])) setup[k] = x; });
+    setup.design_basis = { ...NS.values };
+    setup.confirmed = NS_BASIS.map(([k]) => k).filter((k) => NS.confirmed.has(k));
+    return setup;
+  }
+  ACTIONS['ns-create'] = (el) => {
+    nsRead();
+    const p = curProject(), left = nsLeft();
     el.disabled = true;
-    const f = $('#ns-from').value, template = f.startsWith('template:') ? f.slice(9) : null;  // plan M55
-    Bridge.call('create_substation', p.file, name, template ? null : f || null, null, template).then((made) => {
-      closeDialog(); settle(); toast(`${name} created`, 'check');
-      return openProject(p.file).then(() => openSub(made.id));
+    Bridge.call('check_new_substation_basis', NS.values).then((refused) => {
+      NS.errors = refused || {};
+      const first = NS_BASIS.find(([k]) => NS.errors[k]);
+      if (first) { nsStep2(); $('#ns-b-' + first[0]).focus(); return null; }  // marked at the field; nothing is written
+      return Bridge.call('create_substation', p.file, NS.name, null, nsSetup()).then((made) => {
+        closeDialog(); settle();
+        toast(`${NS.name} created.${left ? ` ${left} design ${left === 1 ? 'value is' : 'values are'} assumed: confirm ${left === 1 ? 'it' : 'them'} under Settings, Design basis.` : ''}`, 'check');
+        return openProject(p.file).then(() => openSub(made.id));
+      });
     }).catch((e) => { el.disabled = false; err('ns-err', e); });
   };
   function renameDialog(title, value, action, id) {
