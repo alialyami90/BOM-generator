@@ -5290,10 +5290,10 @@ def _m180_page(page: dict[str, Any], issued: str | None) -> dict[str, Any]:
 def test_m180_a_band_offers_start_the_next_revision_while_its_revision_is_issued(
     tmp_path: Path,
 ) -> None:
-    """As on Build: only while the substation's revision is already issued, before Add; the
-    band names the issued revision, which describes the button. Otherwise it reads as before.
-    The button stands beside the note, left of the spacer: at 1280 px the register is wider than
-    the page, and the band's right end, with Add, is seen only after scrolling the table."""
+    """As on Build: only while the substation's revision is already issued; the band names the
+    issued revision, which describes the button. Otherwise it reads as before. The button
+    stands beside the note: at 1280 px the register is wider than the page, and the band's
+    right end is seen only after scrolling the table (where Add stands: M185's test)."""
     page = _m141_project_page(tmp_path)
     visit = "out(await visit('#/project/documents'));"
 
@@ -5301,17 +5301,12 @@ def test_m180_a_band_offers_start_the_next_revision_while_its_revision_is_issued
     other = _m180_band(_m141_project(tmp_path, _m180_page(page, None), _M180_DIALOG + visit))
     no_dialog = _m180_band(_m141_project(tmp_path, _m180_page(page, "02"), visit))
 
-    assert (
-        '<span class="muted">· 3 documents</span> '
-        '<span class="muted" id="rg-issued-gis01">· Rev 02 issued</span>'
-    ) in issued
+    assert '<span class="muted">· 3 documents</span>' in issued
     button = (
         '<button class="btn btn--ghost btn--sm" data-action="rg-next-rev" data-sub="gis01" '
         'id="rg-next-gis01" aria-describedby="rg-issued-gis01" >Start the next revision…</button>'
     )
     assert f'<span class="muted" id="rg-issued-gis01">· Rev 02 issued</span>{button}' in issued
-    assert issued.index(button) < issued.index('<span class="sp pr-sp"></span>')
-    assert issued.index(button) < issued.index('data-action="rg-add"')
     assert 'data-action="rg-add" data-sub="gis01" id="rg-add-gis01"' in issued
     for band in (other, no_dialog):  # the button waits for Build's dialog to take a substation
         assert "rg-next-rev" not in band
@@ -5344,8 +5339,7 @@ def test_m180_the_band_opens_builds_dialog_and_reads_the_register_again_after_it
 ) -> None:
     """The band's substation goes to Build's dialog. Once it has written, and once its Undo has,
     the register is read again: the table shows the new revisions and dates, and the focus goes
-    to the Rev of the band's first document (Add, off to the right at 1280 px, would scroll the
-    table sideways), then back to the button."""
+    to the Rev of the band's first document, then back to the button."""
     page = _m180_page(_m141_project_page(tmp_path), "02")
     steps = (
         _M180_DIALOG
@@ -5379,6 +5373,27 @@ def test_m180_the_band_opens_builds_dialog_and_reads_the_register_again_after_it
     assert 'id="rg-d0_rev" value="02"' in html
     assert 'id="rg-next-gis01"' in html
     assert focus[-1] == "rg-next-gis01"
+
+
+def test_m185_add_stands_beside_the_band_name_before_the_issued_note(tmp_path: Path) -> None:
+    """Plan M185, Q192 (3) (a): at 1280 px the register is wider than the page, so Add sits
+    after the band's document count, not at its right end. Each button follows the words it
+    acts on: Add the count, Start the next revision its note; Add is first by keyboard and
+    stays put when the note goes. It keeps its label, id and wait."""
+    page = _m141_project_page(tmp_path)
+    visit = "out(await visit('#/project/documents'));"
+
+    issued = _m180_band(_m141_project(tmp_path, _m180_page(page, "02"), _M180_DIALOG + visit))
+    other = _m180_band(_m141_project(tmp_path, _m180_page(page, None), _M180_DIALOG + visit))
+
+    add = 'data-action="rg-add" data-sub="gis01" id="rg-add-gis01" >'
+    count = '<span class="muted">· 3 documents</span><button class="btn btn--ghost btn--sm" '
+    for band in (issued, other):
+        assert count + add in band
+        assert band.index(add) < band.index("Add</button>")
+        assert "pr-sp" not in band  # nothing pushes Add to the band's right end
+    order = ["<b>GIS Substation</b>", "· 3 documents", add, "· Rev 02 issued", "rg-next-rev"]
+    assert [issued.index(x) for x in order] == sorted(issued.index(x) for x in order)
 
 
 def test_n11_25_l1_4_a_vendor_list_reads_its_name_and_deletes_like_every_row(

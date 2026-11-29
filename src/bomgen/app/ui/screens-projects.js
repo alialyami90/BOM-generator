@@ -301,13 +301,14 @@
   }
   /* M180, plan Q177 (3): while a substation's revision is issued its band offers Build's Start the next revision…
      (App.nextRevision in screens-verify.js), as Build does; with unsaved register edits it waits, as Add does.
-     It stands beside its note: at 1280 px the register is wider than the page and the band's right end is out of view. */
+     At 1280 px the register is wider than the page and the band's right end is out of view, so each button follows the
+     words it acts on, beside the name (M185): Add the document count, Start the next revision… its note. */
   function rgBand(g) {
     const id = esc(g.s.id), rev = typeof App.nextRevision === 'function' && g.s.issued, wait = RG.dirty() ? 'disabled title="Save or discard the changes first"' : '';
-    return `<tr class="band"><td colspan="9"><div class="row"><b>${esc(g.s.name)}</b> <span class="muted">· ${count(g.rows.length, 'document')}</span>${rev ? ` <span class="muted" id="rg-issued-${id}">· Rev ${esc(rev)} issued</span><button class="btn btn--ghost btn--sm" data-action="rg-next-rev" data-sub="${id}" id="rg-next-${id}" aria-describedby="rg-issued-${id}" ${wait}>Start the next revision…</button>` : ''}<span class="sp pr-sp"></span><button class="btn btn--ghost btn--sm" data-action="rg-add" data-sub="${id}" id="rg-add-${id}" ${wait}>${icon('plus')}Add</button></div></td></tr>`;
+    return `<tr class="band"><td colspan="9"><div class="row"><b>${esc(g.s.name)}</b> <span class="muted">· ${count(g.rows.length, 'document')}</span><button class="btn btn--ghost btn--sm" data-action="rg-add" data-sub="${id}" id="rg-add-${id}" ${wait}>${icon('plus')}Add</button>${rev ? ` <span class="muted" id="rg-issued-${id}">· Rev ${esc(rev)} issued</span><button class="btn btn--ghost btn--sm" data-action="rg-next-rev" data-sub="${id}" id="rg-next-${id}" aria-describedby="rg-issued-${id}" ${wait}>Start the next revision…</button>` : ''}</div></td></tr>`;
   }
-  /* After the dialog has written the register is read again and the focus goes to the band's first new revision
-     (Add, at the band's right end, would scroll the table sideways); after its Undo, back to the button. */
+  /* After the dialog has written the register is read again and the focus goes to the band's first new revision;
+     after its Undo, back to the button. */
   ACTIONS['rg-next-rev'] = (el) => {
     const file = curProject().file, sub = el.dataset.sub;
     App.nextRevision(sub, (reply, undone) => Bridge.call('open_project', file).then((page) => {
