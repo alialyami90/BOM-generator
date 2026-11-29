@@ -5859,11 +5859,6 @@ _M143_SPARES: dict[str, Any] = {
         "excluded": ["FGR-60F.MOXA-LOW"],
         "left_out": [{"key": "FGR-60F.MOXA-LOW", "name": "Moxa FGR-60F"}],
         "extra": [{"description": "Fuse kit", "qty": 2}],
-        "parts": [{"part_id": "FGR-60F.MOXA-LOW", "make": "Moxa", "model": "FGR-60F",
-                   "description": "Industrial firewall, 4 ports"},
-                  {"part_id": "NO-MAKE", "make": None, "model": None, "description": "Cord"},
-                  {"part_id": "SPOOL-1", "make": "Hubbell", "model": None,
-                   "description": "Fiber Management Spool"}],
     },
 }  # fmt: skip
 
@@ -5878,20 +5873,93 @@ def test_n11_30_spares_left_out_list_names_the_part(tmp_path: Path) -> None:
     assert 'aria-label="Put back Moxa FGR-60F" data-action="sp-include" data-i="0"' in left
 
 
-def test_n11_31_spares_add_item_lists_a_part_by_make_and_model(tmp_path: Path) -> None:
-    snaps = _m143_load(
-        tmp_path,
-        ("screens-spares.js",),
-        "#/spares",
-        {"spares": [_M143_SPARES]},
-        ("open", "call:act=sp-add"),
-    )
-    (dialog,) = [t for t in snaps["call"]["toasts"] if t.startswith("dialog:")]
+# Plan N19, M182: Add a spare item draws the one part picker (screens-parts.js, its own tests
+# in test_app_part_picker_ui.py). This stand-in records what the dialog asks of it, gives the
+# dialog's fields the values a person left in them, and records each write.
+_M182_PICKER = r"""
+App.allParts = () => Promise.resolve({ rule: 'Any library part', parts: [] });
+App.partField = (id, cfg) => {
+  T.toasts.push('field:' + JSON.stringify({ id, label: cfg.label, value: cfg.value,
+    none: cfg.none, all: cfg.load === App.allParts, open: !!T.els.overlay.innerHTML }));
+  return `<button type="button" class="select partfield" id="${id}">picker</button>`;
+};
+App.openPartPicker = (id) => T.toasts.push('picker:' + id + ':' + !!T.els.overlay.innerHTML);
+const m182Find = document.querySelector;
+document.querySelector = (s) => {
+  if (s === '#sa-err') return { set innerHTML(h) { if (h) T.toasts.push('err:' + h); } };
+  return s in M182_VALUES ? { value: M182_VALUES[s] } : m182Find(s);
+};
+const m182Call = Bridge.call;
+Bridge.call = (name, ...a) => {
+  if (name === 'set_substation_field') T.toasts.push('write:' + JSON.stringify(a.slice(2)));
+  return m182Call(name, ...a);
+};
+"""
 
-    assert ">Moxa FGR-60F: Industrial firewall, 4 ports</option>" in dialog
-    assert ">NO-MAKE: Cord</option>" in dialog  # no make or model: the part id names it
-    assert ">Hubbell SPOOL-1: Fiber Management Spool</option>" in dialog  # no model
-    assert "FGR-60F.MOXA-LOW: " not in dialog
+
+def _m182_add(tmp_path: Path, values: dict[str, str]) -> dict[str, dict[str, Any]]:
+    """Add item…, then Add item with the dialog's fields holding `values`."""
+    shim = tmp_path / "m182-picker.js"
+    shim.write_text(f"const M182_VALUES = {json.dumps(values)};\n{_M182_PICKER}", "utf-8")
+    return _m143_load(
+        tmp_path,
+        ("screens-spares.js", str(shim)),
+        "#/spares",
+        {"spares": [_M143_SPARES], "set_substation_field": [{"ok": True, "data": {}}]},
+        ("open", "call:act=sp-add", "call:act=sp-add-do"),
+    )
+
+
+def _m182_writes(snaps: dict[str, dict[str, Any]]) -> list[Any]:
+    return [json.loads(t[6:]) for t in snaps["call-last"]["toasts"] if t.startswith("write:")]
+
+
+def test_m182_add_a_spare_item_picks_its_part_with_the_one_part_picker(tmp_path: Path) -> None:
+    """Plan N19: the field is the part picker over every library part, with free text as its
+    first option, and it opens with the dialog; no select is left."""
+    toasts = _m182_add(tmp_path, {})["call"]["toasts"]
+    fields = [json.loads(t[6:]) for t in toasts if t.startswith("field:")]
+    assert fields == [
+        {"id": "sa-part", "label": "Library part", "value": "", "all": True, "open": False,
+         "none": {"text": "Free text (no library part)"}},
+    ]  # fmt: skip
+    (dialog,) = [t for t in toasts if t.startswith("dialog:")]
+    assert 'id="sa-part">picker</button>' in dialog
+    assert "<select" not in dialog
+    assert dialog.index("sa-part") < dialog.index('id="sa-desc"') < dialog.index('id="sa-qty"')
+    assert "picker:sa-part:true" in toasts  # right after the dialog, in it
+
+
+def test_m182_a_picked_library_part_or_a_free_text_item_is_added(tmp_path: Path) -> None:
+    """What the dialog writes is as before: the part and its quantity, or the text."""
+    extra = _M143_SPARES["data"]["extra"]
+    part = _m182_add(tmp_path, {"#sa-part": "SK3243-FAN", "#sa-desc": "", "#sa-qty": "2"})
+    assert _m182_writes(part) == [
+        [["spares_list", "extra"], [*extra, {"part_id": "SK3243-FAN", "qty": 2}]]
+    ]
+    text = _m182_add(tmp_path, {"#sa-part": "", "#sa-desc": " Relay kit ", "#sa-qty": "1"})
+    assert _m182_writes(text) == [
+        [["spares_list", "extra"], [*extra, {"description": "Relay kit", "qty": 1}]]
+    ]
+
+
+@pytest.mark.parametrize(
+    ("values", "said"),
+    [
+        ({"#sa-part": "SK3243-FAN", "#sa-desc": "", "#sa-qty": "0"},
+         "Enter a whole number of spares, 1 or more."),
+        ({"#sa-part": "", "#sa-desc": "", "#sa-qty": "1"},
+         "Pick a library part or describe the item."),
+    ],
+)  # fmt: skip
+def test_m182_add_a_spare_item_keeps_its_refusals(
+    tmp_path: Path, values: dict[str, str], said: str
+) -> None:
+    snaps = _m182_add(tmp_path, values)
+    (err,) = [t for t in snaps["call-last"]["toasts"] if t.startswith("err:")]
+    assert err.startswith('err:<div class="banner banner--bad" role="alert">')
+    assert f'<div class="grow">{said}</div>' in err
+    assert _m182_writes(snaps) == []
 
 
 def test_l1_5_spares_remove_is_the_one_row_delete_style(tmp_path: Path) -> None:

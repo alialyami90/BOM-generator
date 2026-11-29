@@ -2,7 +2,7 @@
    line its spare quantity; this page overrides one, leaves a line out or adds an item. Each edit is one
    substation field written at once (spares_list.items, excluded, extra), so there is no save bar. */
 (function () {
-  const { esc, S, ACTIONS, SCREENS, badge, banner, field, input, select, pageHead, dialog, closeDialog, toast, $ } = App;
+  const { esc, S, ACTIONS, SCREENS, badge, banner, field, input, pageHead, dialog, closeDialog, toast, $ } = App;
   const real = () => S.backend === 'yes' && S.project && S.project.real && S.sub;
   const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
   const editable = (html) => html.replace('data-dirty="1"', 'data-dirty="0"');
@@ -87,14 +87,16 @@
     const rest = SP.data.extra.filter((_, i) => i !== +el.dataset.i);
     write(['spares_list', 'extra'], rest.length ? rest : null, 'Item removed');
   };
+  /* Plan N19: the one part picker (screens-parts.js) over every library part; its first option is a free-text item. */
   ACTIONS['sp-add'] = () => {
-    const named = (p) => [p.make, p.model || p.part_id].filter(Boolean).join(' ');  // polish-v07 N11.31, as Checks names a part
-    const parts = [['', 'Free text (no library part)'], ...SP.data.parts.map((p) => [p.part_id, `${named(p)}: ${p.description}`])];
+    const part = App.partField('sa-part', { label: 'Library part', value: '', load: App.allParts, none: { text: 'Free text (no library part)' },
+      onPick: () => { const e = $('#sa-err'); if (e) e.innerHTML = ''; } });
     dialog({ title: 'Add a spare item', body: `<div class="form">
-      ${field('Library part', editable(select('sa-part', parts, '')))}
+      ${field('Library part', part)}
       ${field('Description', editable(input('sa-desc', '', { placeholder: 'For a free-text item, e.g. Fuse kit' })))}
       ${field('Spare quantity', editable(input('sa-qty', '1', { num: true, mono: true })))}<div id="sa-err"></div></div>`,
       actions: '<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="sp-add-do">Add item</button>' });
+    App.openPartPicker('sa-part');
   };
   ACTIONS['sp-add-do'] = () => {
     const part = $('#sa-part').value, desc = $('#sa-desc').value.trim(), qty = Number($('#sa-qty').value);
