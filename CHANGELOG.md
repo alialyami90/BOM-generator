@@ -9,6 +9,24 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A file that names something that is not there, or names it twice, reads in the engineer's
+  words on every page and in the command line: the value as typed, what exists instead, where the
+  first of a pair is by name, and one thing to do ('"psa9" is not one of this substation's
+  panels. Pick a panel from the list.'). A rating the breaker set lacks and a housekeeping part
+  the library lacks no longer say their panel and field twice (N11.11, M158).
+- Toasts keep to a lane: at most three at once, the oldest that is not an error going first, and
+  the end of a page scrolls clear of them. Before, an error toast, which stays until dismissed,
+  could sit over a table's buttons for good (L1.13, M161).
+- On the Panels board and Panel layout a selected unit is no longer drawn with the focus ring,
+  so a keyboard user can tell the focused unit from the selected one; the ring sits 2 px outside
+  a unit and is no longer hidden by the unit below (L1.8, M159).
+- The panel editor's engine-stop banner reads as every other page's does, with the engine's own
+  sentence under it and *Copy details*; each *Show on Panel layout* button names its unit for a
+  screen reader (M160).
+- Spares and Settings have icons of their own in the rail, and the logo is six parts on a board
+  where it was a menu button's three bars (L1.15 to L1.17, M161).
+- A PDF export of a sheet with no print area lays it out over its used cells; it stopped before
+  (no build could reach it) (L11).
 - A mistake in a file reads in the engineer's words on every page and in the command line:
   "Enter a whole number, for example 2.", "This setting is not known. Check the spelling.", "A
   value is needed here.", "Enter 2 or more.", "Use one of: A or B.", "Use letters, digits, dots
@@ -245,6 +263,10 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The "⋯" menus on Parts and Project › Substations are one component with one set of keys:
+  opening puts the focus on the first item, ↑ ↓, Home and End move, Esc closes and gives the
+  focus back, and a click elsewhere, a scroll or leaving the screen closes it. Parts' menu gains
+  the keys and the focus handling it lacked (N17.12, M157).
 - Library psa-devices 1.30.0: the KVM role offers a part, the Austin Hughes F1417-801K drawer
   with an 8-port HDMI KVM switch, and the Console role a third, the F1417 drawer, both as their
   230 V AC standard models (45 W and 14 W); the FGR-60F's Cisco IR8340 alternative orders the

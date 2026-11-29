@@ -364,13 +364,13 @@ cheap. In rough order of value.
 | N8 | New substation: the setup asks for the design basis; prefilled values are marked "Assumed"; a two-step dialog | W2, UI 34 (C1) | `ui-design`, `setup-design-basis` | D8 |
 | N9 | One rack component and one key map for Panels board and Panel layout | UI 14 (decided) | `ui-design`, `panel-layout` | after G17 |
 | N10 | Parts: the details strip opens only for the focused row; structural actions work with an unsaved draft | UI 17, UI 18 (C2) | `ui-design`, `parts-network` | before or with M88 |
-| N11 | **In work:** the rows of `parts-network`, `panel-detailing` and `panel-layout` are done (#485, #486, #488), with M133 (#498), the lead's Loose material rows (#501) and the panel editor's follow-ups (#503), M141 (#505), M143 (#507), the lead's shell rows (#508) and the library's (#511); left: the toast lane, selection against focus, three icons, one row menu and the loader's reference messages, N11.11 (lead; N11.12 is done, #515); the engine's own check messages wait for Ali (golden). Sweep the internal names off the screens and bring the Checks table to G8's words | UI 11, UI 12 | each screen's owner | after G8 |
+| N11 | **In work:** the rows of `parts-network`, `panel-detailing` and `panel-layout` are done (#485, #486, #488), with M133 (#498), the lead's Loose material rows (#501) and the panel editor's follow-ups (#503), M141 (#505), M143 (#507), the lead's shell rows (#508) and the library's (#511); and the last rows (#515, #523, #526 to #528): every row is done; only the engine's own check messages wait for Ali (golden). Sweep the internal names off the screens and bring the Checks table to G8's words | UI 11, UI 12 | each screen's owner | after G8 |
 | N12 | **Designed (#502, M140), waits for Ali (Q157).** Device editor: `input_v_min`, `input_v_max`, `inrush_ms`, `tag_pattern`, `media`, `length_m`, `note` | W16, A4.5 | `library-parts` | G14 and the cable suggestions read these |
 | N13 | **Done (#511, M149).** A part added in the app or from a CSV starts as `draft` | W18, A4.5 | `library-parts` | D11 |
 | N14 | **Draft #495 (M134), waits for Ali (Q151).** The cable manager and serial cable come from a catalogue role, not from the library's file order | A2.8 (C2) | `parts-network` | a line in ADR 0017 |
 | N15 | *Start the next revision*: sets the rev and date of every document of the substation | W8 (C9) | `issue-outputs`, `setup-design-basis` | must-do if D2 is (b) |
 | N16 | **Done but for the keys dialog:** the board (#493, M136) and the shell (#496, M137); the dialog is designed (#502, M140) and waits for Ali (Q157). Keyboard and accessibility: the board's shortcuts shown and deletes announced; the unsaved marker at 3:1; dark hover contrast; theme follows Windows and is remembered; greyed rail items say why; window title and focus on a screen change | UI 21 to 25, UI 28 | lead, `panel-layout` | D7 for the shortcuts dialog |
-| N17 | **In work:** rows done in #485, #486, #488, #501, #505, #507 and #508. Layout and wording: placeholders look unlike values; switch counts look clickable; a row menu on substations; the unsaved tab mark on Project; a note on how Build switches save; preview tabs named after panels | UI 19, 20, 26, 27, 30, 32 | each screen's owner | |
+| N17 | **Done** (#485, #486, #488, #501, #505, #507, #508, #526). Layout and wording: placeholders look unlike values; switch counts look clickable; a row menu on substations; the unsaved tab mark on Project; a note on how Build switches save; preview tabs named after panels | UI 19, 20, 26, 27, 30, 32 | each screen's owner | |
 | N18 | **Done (#504, M105):** 14 of the 22 records are parts, 8 wait (Q159). M104, then M105: new device classes (KVM and console, serial servers, clocks, servers, RedBoxes, routers) | A4.2, A4.4 item 3 | `device-research`, `library-parts` | D9 (Q113); after M103 |
 | N19 | **Designed (#494, M135), waits for Ali (Q153).** Library detail pane shows the sized fields and the model's sources; *where used* across projects; one part picker for every screen | W15, W17, W19, W20 | `ui-design`, `library-parts`, `parts-network` | |
 | N20 | The spares policy reaches breakers and terminals; a fibre-core check against the patch panel | W7, W11 | `issue-outputs`, lead | D12 for the first |
@@ -379,7 +379,7 @@ cheap. In rough order of value.
 
 | # | Work | From | Needs |
 | --- | --- | --- | --- |
-| L1 | **In work:** rows done in #485, #486, #488, #500, #501, #505, #507, #508, #511, #519 and #520; left: L1.8, L1.13, L1.15 to L1.17 (lead). UI polish: text under 12 px, three delete-button styles, inline styles, drag feedback in words, repeated banners, the Help stub, selection against focus on the board, the logo and Spares icons, Settings order, truncated and doubled labels, the Preview "Mark" link, toasts over content | UI 35 to 46, less UI 39 | D7 for Help |
+| L1 | **In work:** rows done in #485, #486, #488, #500, #501, #505, #507, #508, #511, #519 and #520, #523 and #527: every row is done; the side bar of L1.8 waits for Ali (Q171). UI polish: text under 12 px, three delete-button styles, inline styles, drag feedback in words, repeated banners, the Help stub, selection against focus on the board, the logo and Spares icons, Settings order, truncated and doubled labels, the Preview "Mark" link, toasts over content | UI 35 to 46, less UI 39 | D7 for Help |
 | L2 | Remove or keep the three unused endpoints and three test-only helpers | A3.4 | after steps 1 and 2: a fix may want `panel_options` |
 | L3 | Time sync, serial ports and protocols on library parts, with checks on the clock, RTAC and gateway; protocol tags | W5, W6, W14 | D13, an ADR, research |
 | L4 | A project-wide Summary BOM and CSV | W9 | D14 |
@@ -389,7 +389,7 @@ cheap. In rough order of value.
 | L8 | A place in the model for the DC/DC converter or inverter a 24 V or 230 V part needs; the branch and the power line then agree for such a part | A2.3, A4.3 item 6, M104 class 10 | an ADR |
 | L9 | One way to say how sure a figure is: the device database's `verified` and the model's `sources` | A4.3 item 4, W20 | |
 | L10 | The 20 agent worktrees under `.claude/worktrees/` | A3.5 | Ali clears them, or says to |
-| L11 | "Low-tier" against "Low tier"; `pdf.py` on a sheet with no print area | `NEXT.md` section 3 | |
+| L11 | **Done (#525):** the PDF fix; "Low tier" is the label and "Low-tier …" the same words before a noun, so both stay. "Low-tier" against "Low tier"; `pdf.py` on a sheet with no print area | `NEXT.md` section 3 | |
 | L12 | The earlier open questions: Q11, Q23, Q51, Q55 and the rest of `NEXT.md` section 3 | `NEXT.md` | Ali |
 
 ## 7. Where every source item went

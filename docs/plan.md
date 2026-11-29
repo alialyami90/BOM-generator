@@ -1770,7 +1770,14 @@ named by its row, the waist mark on the board, a breaker named on Panel layout, 
 (#519, Q168). **M153** a KVM part, a third console and the Cisco supply code, done (#521,
 psa-devices 1.30.0, Q169). **M154** the design pages follow the build, done (#517, Q165).
 **M155** no inline styles on Home, Project and Settings (L1.25), done (#520). **M156** a
-model error in the engineer's words (N11.12), done (#515).
+model error in the engineer's words (N11.12), done (#515). **M157** one row menu
+(N17.12), done (#526, Q170). **M158** the loader's reference messages (N11.11), done
+(#528, Q173). **M159** selection against focus on the rack screens (L1.8), done but for
+the side bar, which waits for Ali (#527, Q171). **M160** the panel editor's engine-stop
+banner and its button's name, done (#524, Q172). **M161** the toasts' lane and the icons
+(L1.13, L1.15 to L1.17), done (#523). L11's PDF fix, done (#525). **With these the polish
+list (`docs/ui/polish-v07.md`) is done but for the engine's own check messages, which the
+golden check report pins.**
 
 ### M101–M105 — Library expansion (audit of 2026-11-27)
 
@@ -2950,3 +2957,37 @@ description. (2) Its KVM cables are sold separately: (a) left out until a cable 
 (recommended); (b) research one and add it as an accessory. (3) The description says "keyboard
 and touchpad", the data sheet's first option: (a) keep it (recommended); (b) "touchpad or
 trackball".
+
+**Q170 — The row menu** (M157, #526). *Open; (a) built or planned.* (1) Esc after Tab has moved
+the focus out of an open menu: (a) does nothing; Esc acts from the menu or its button, and a
+click closes it (recommended); (b) closes the menu wherever the focus is, as Parts did; (c) the
+menu closes when Tab leaves it. (2) *Add a device* on Parts, still a menu of its own: (a) moves
+onto the same helper in a follow-up (recommended); (b) stays. (3) A scroll of the page closes
+the menu: (a) keep it (recommended); (b) drop it, as the menu scrolls with its row.
+
+**Q171 — The mark of a selected unit** (M159, #527). *Open; waits for Ali.* The polish list asked
+for a 3 px bar on the left edge of a selected unit and of the device table's selected row.
+`design-language.md` says "no coloured side stripes on alerts or rows" and a test enforces it;
+`components.md` asks for a bar in two places; and in the dark theme the action colour on the
+selection fill is 2.43:1, under the 3:1 a mark needs. (1) (a) No bar: selection is the fill, the
+action-colour border and the check, and `components.md` follows (recommended, built); (b) a bar
+on rack tiles only, in the action-text colour (5.62:1 in the dark theme), with the rule narrowed
+to alerts and rows; (c) the bar everywhere, and the rule dropped. (2) The focus ring sits (a) 2
+px outside a unit, as the polish list has it (recommended, built); (b) 1 px, as `components.md`
+has it.
+
+**Q172 — The panel editor's banner** (M160, #524). *Open; (a) built or planned.* (1) Its first
+sentence reads (a) "The automatic values for this substation stopped inside the app. Nothing was
+changed." (recommended); (b) "The panel's figures …"; (c) "The build of this substation …". (2)
+The Terminals tab's empty text still says "once the engine runs on this substation": (a) reword
+it in a follow-up (recommended); (b) leave it.
+
+**Q173 — The loader's messages** (M158, #528). *Open; (a) built or planned.* (1) The two messages
+about a rating and a housekeeping part: (a) lose the panel and field they repeated, the screen
+printing both in front (built); the lead added the labels "Heater", "Hygrostat" and "Smoke
+detector" so the field is still named. (2) What is left in the old style: "mirror_of … is itself
+a mirror" in the loader and the CSV import's own duplicate text: (a) a follow-up (recommended);
+(b) leave them. (3) A document of another substation names that substation by its id: (a) leave
+it (recommended); (b) by its name, with a change in the loader. (4) The failure block shows a
+problem's message without its place and label: (a) add them, one line in the shell, in a
+follow-up (recommended); (b) leave it.
