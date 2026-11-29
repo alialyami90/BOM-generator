@@ -79,7 +79,7 @@
     const n = portsAtLeast(f.ports);
     return !n || d.port_total >= n;
   };
-  const recordPass = (d) => (!F.ver || F.ver === d.verified) && (!F.alt || d.alt) && (!F.assumed || d.assumed);
+  const recordPass = (d) => (!F.ver || F.ver === d.verified) && (!F.alt || d.alt) && (!F.assumed || d.assumed.length);
   const present = (all, order, has) => order.filter((v) => all.some((d) => has(d, v)));
   const dcFirst = (a, b) => (a.endsWith('DC') === b.endsWith('DC') ? parseFloat(a) - parseFloat(b) : a.endsWith('DC') ? -1 : 1);
   const GROUPS = [
@@ -127,7 +127,7 @@
   /* ---------- data from Python ---------- */
   const LIB = { state: 'idle', overview: null, list: null, versions: null, projects: [], errors: {} };
   function loadLibrary() {
-    LIB.state = 'loading';
+    LIB.state = 'loading'; PART.id = '';  // an applied set or an import changes the pane's part
     // Loaded independently: a damaged active version must not hide the versions that can repair it.
     const load = (call, key) => call.then((data) => { LIB[key] = data; LIB.errors[key] = null; })
       .catch((err) => { LIB[key] = null; LIB.errors[key] = err; });
@@ -143,12 +143,11 @@
   };
   const reloadLibrary = () => { LIB.state = 'idle'; return Bridge.call('app_info').then(App.setAppInfo).catch(() => {}).then(loadLibrary); };
   App.reloadLibrary = reloadLibrary;  // after a library edit is applied (screens-libedit.js)
-  App.libraryDevices = () => devices();  // the Add device dialog's Start from list
+  App.libraryDevices = () => listParts();  // the Add device dialog's Start from list
   const day = (iso) => (iso ? String(iso).slice(0, 10) : '—');
   /* A +local.N version was made here from the version before the "+" (ADR 0018), so it was applied, not released. */
   const localOf = (v) => (/\+local\.\d+$/.test(v || '') ? v.split('+')[0] : null);
   const released = (L) => (localOf(L.version) ? ` ${badge('info', 'Local')}, local edits of ${esc(localOf(L.version))}${L.date !== '—' ? `, applied ${esc(L.date)}` : ''}` : L.date !== '—' ? `, released ${esc(L.date)}` : '');
-  const feeds = { 1: 'Single feed', 2: 'Dual feed (2 supplies)' };
   const num = (v, unit) => (v == null ? '' : `${v} ${unit}`);
   const datasheet = (r) => {
     const ds = r.datasheet, p = ds.power || {}, dim = ds.dimensions_mm, t = ds.operating_temp_c;
@@ -165,23 +164,17 @@
     brand: a.make,
     rows: TIERS.map(([k, label]) => ({ tier: label, model: a.tiers[k].model, sub: a.tiers[k].description, verified: a.tiers[k].verified ? 'confirmed' : 'unverified', same_as: a.tiers[k].same_as ? TIERS.find(([x]) => x === a.tiers[k].same_as)[1] : '' }))
   }));
-  const row = (d, records, originalOf) => {
-    const r = records[d.part_id];
+  /* The pane's part: the list's fields with what the pane reads for it alone (`library_part_figures`, plan N19). */
+  const paneOf = (d, p) => {
+    const r = p.record;
     return {
-      id: d.part_id, make: d.make || (r && r.make) || '', model: d.model || '', cat: d.category, tags: d.tags || [],
-      desc: d.description_template, tier: d.tier, of: (originalOf || {})[d.part_id] || null,  /* plan M84 */
-      supply: d.supply_type ? `${d.voltage_v ? d.voltage_v + ' ' : ''}${d.supply_type}` : '—', w: d.unit_power_w,
-      code: d.ordering_code, tagType: d.tag_type, level: d.purdue_level, power: feeds[d.power_supplies] || '',
-      mcb: d.min_branch_mcb_a ? `${d.min_branch_mcb_a} A branch` : '',
-      state: d.state || 'released', assumed: Object.values(d.sources || {}).some((x) => x.kind === 'assumed'),  /* ADR 0037 */
-      verified: r ? r.verified : null, ds: r ? datasheet(r) : null, alt: r && r.alternatives.length ? alternatives(r) : null, src: r ? r.sources : null
+      ...d, tagType: p.tag_type, mcb: p.min_branch_mcb_a ? `${p.min_branch_mcb_a} A branch` : '', figures: p.figures, brought: p.brought_by,
+      ds: r ? datasheet(r) : null, alt: r && r.alternatives.length ? alternatives(r) : null, src: r ? r.sources : null
     };
   };
   const lib = () => (LIB.overview && LIB.overview.library ? { name: LIB.overview.library.name, version: LIB.overview.library.version, date: day(LIB.overview.library.created), notes: LIB.overview.library.notes } : null);
   /* Built once per reply, not on every redraw (plan N2: the list stays fast on about 430 parts). */
   const once = (make) => { let from, made; return (reply) => (reply === from ? made : (from = reply, made = make(reply))); };
-  const devicesOf = once((o) => (o ? o.devices.map((d) => row(d, o.records, o.alternative_of)) : []));
-  const devices = () => devicesOf(LIB.overview);
   /* The Devices list's parts (`library_list`, the 22 fields of screens.md "The list's field set") under the names the rows use. */
   const listOf = once((l) => (l ? l.parts.map((p) => {
     const d = { ...p, id: p.part_id, make: p.make || '', model: p.model || '', desc: p.description, cat: p.category, level: p.purdue_level, of: p.original, code: p.ordering_code, alt: p.has_alternatives };
@@ -192,7 +185,7 @@
   const versions = () => (LIB.versions ? LIB.versions.versions.map((v) => ({ ...v, projects: builtWith(LIB.versions.name, v.version) })) : []);
   const builtWith = (name, version) => LIB.projects.filter((p) => p.library && !p.library.local_file && p.library.name === name && p.library.version === version).length;
   /* Data quality, datasheets and alternatives come from the device database a package may carry. */
-  const hasDeviceDb = () => devices().some((d) => d.verified);
+  const hasDeviceDb = () => listParts().some((d) => d.verified);
 
   SCREENS.library = () => {
     const { b } = App.route();
@@ -219,7 +212,7 @@
     if (!(LIB.overview && LIB.overview.catalogues)) return devicesView();
     const t = ['catalogues', 'review', 'health'].includes(S.tab.libview) ? S.tab.libview : 'devices';
     const view = { devices: devicesView, catalogues: cataloguesView, review: reviewView, health: healthView }[t];
-    return `${tabs('libview', [['devices', 'Devices', badge('plain', devices().filter((d) => !d.of).length)], ['catalogues', 'Catalogues'], ['review', 'Review'], ['health', 'Health']], t, 'Library contents')}
+    return `${tabs('libview', [['devices', 'Devices', badge('plain', listParts().filter((d) => !d.of).length)], ['catalogues', 'Catalogues'], ['review', 'Review'], ['health', 'Health']], t, 'Library contents')}
       <div role="tabpanel" aria-labelledby="tab-libview-${t}">${view()}</div>`;
   }
 
@@ -310,7 +303,7 @@
     const sub = [d.unit_power_w ? `${d.unit_power_w} W` : '', d.power_supplies === 2 ? 'dual feed' : ''].filter(Boolean).join(' · ');
     return `<td class="lib-supply">${supplyOf(d) ? esc(supplyOf(d)) : '<span class="muted">—</span>'}${sub ? `<span class="cell-sub">${esc(sub)}</span>` : ''}</td>`;
   };
-  const partDataCell = (d) => `<td class="lib-data">${d.verified ? verified(d.verified) : ''}${d.assumed ? `<span class="cell-sub" title="A sized figure of this part rests on an assumed source">${badge('warn', 'Assumed', 'warn')}</span>` : ''}</td>`;
+  const partDataCell = (d) => `<td class="lib-data">${d.verified ? verified(d.verified) : ''}${d.assumed.length ? `<span class="cell-sub" title="${esc(cap(`assumed: ${d.assumed.join(', ')}`))}">${badge('warn', 'Assumed', 'warn')}</span>` : ''}</td>`;
   const sortHead = (key) => {
     const s = SORTS[key], on = F.sort.key === key, dir = on ? (F.sort.dir === 'desc' ? 'descending' : 'ascending') : 'none';
     const hint = !on ? ', not sorted. Press to sort' : dir === 'ascending' ? ', sorted ascending. Press to reverse' : ', sorted descending. Press to return to the library’s order';
@@ -352,7 +345,7 @@
     const hits = new Set(base.filter((d) => figuresPass(d, F.f)));
     const rows = libraryRows(all, (d) => hits.has(d), { flat: F.flat, toggled: F.open, cmp: sorter() });
     const top = rows.filter((r) => !r.depth).length, a = activeFilters(), cols = quality ? 4 : 3;
-    const sel = all.find((d) => d.id === S.selectedDevice) || (rows[0] && rows[0].d), full = sel && devices().find((d) => d.id === sel.id);
+    const sel = all.find((d) => d.id === S.selectedDevice) || (rows[0] && rows[0].d);
     const count = F.flat ? `${rows.length} of ${all.length} parts` : `${top} of ${all.filter((d) => !d.of).length} devices`;
     const listed = `${top} ${F.flat ? (top === 1 ? 'part' : 'parts') : top === 1 ? 'device' : 'devices'} listed`;
     const say = F.say; F.say = '';  // said once: a later redraw does not repeat it
@@ -367,7 +360,7 @@
         <thead><tr>${sortHead('device')}${sortHead('ports')}${sortHead('supply')}${quality ? sortHead('data') : ''}</tr></thead><tbody>
           ${rows.map((r) => { const d = r.d; return `<tr class="clickable" tabindex="0" id="lib-row-${esc(d.id)}" data-action="lib-select" data-id="${esc(d.id)}" aria-selected="${!!sel && sel.id === d.id}">${nameCell(r, ws)}${portsCell(d)}${supplyCell(d)}${quality ? partDataCell(d) : ''}</tr>`; }).join('') || noMatch(ws, a, cols)}
         </tbody></table><div class="table-foot"><span>${F.sort.key ? `${esc(sortSay())} <button type="button" class="link-btn" data-action="lib-unsort">Back to the library’s order</button>` : 'In the library’s order. Select a column heading to sort.'}</span></div></div></div>
-        ${full ? detail(full, devices()) : ''}</div><div class="sr-only" id="lib-live" role="status" aria-live="polite">${esc(say)}</div></div>`;
+        ${sel ? detail(sel, all) : ''}</div><div class="sr-only" id="lib-live" role="status" aria-live="polite">${esc(say)}</div></div>`;
   }
   /* The library's own alternatives (same alt_group), compact: part, power and inrush against this device. */
   const ALT = { id: '', reply: null };
@@ -385,11 +378,97 @@
       <div class="table-foot"><span>${a.rows.length - 1} in group <span class="mono">${esc(a.group)}</span></span><a href="#/library/device/${encodeURIComponent(id)}" data-action="compare-full">Compare in full</a></div></div>`;
   }
   ACTIONS['compare-full'] = () => { S.tab.devEdit = 'alternatives'; return true; };
-  function detail(d, all) {
-    const t = S.tab.libdetail, original = d.of && all.find((x) => x.id === d.of);
+  /* ---------- the detail pane's part (plan N19): read per selected part, from the active version ---------- */
+  const PART = { id: '', reply: null, failed: '' };
+  function partReply(id) {
+    if (PART.id !== id) {
+      PART.id = id; PART.reply = null; PART.failed = '';
+      Bridge.call('library_part_figures', id).then((p) => { if (PART.id === id) { PART.reply = p; App.render(); } })
+        .catch((e) => { if (PART.id === id) { PART.failed = e.message; App.render(); } });
+    }
+    return PART;
+  }
+  /* ---------- Figures the engine uses (components.md): the model's sources, formatted; nothing computed ---------- */
+  const KIND = { datasheet: 'Datasheet', contractor: 'Contractor', measured: 'Measured' };
+  const when = (iso) => (iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '');
+  const hostOf = (ref) => { try { return /^https?:\/\//i.test(ref) ? new URL(ref).host : ''; } catch (e) { return ''; } };
+  /* a web address shows as its host, the whole address in its tooltip, with a copy button; a sentence as written; then the date */
+  const refText = (x, label) => {
+    const host = hostOf(x.ref), date = when(x.date);
+    return `${host ? `<span title="${esc(x.ref)}">${esc(host)}</span><button type="button" class="btn btn--ghost btn--icon btn--sm" data-action="copy" data-v="${esc(x.ref)}" aria-label="Copy the source of ${esc(label)}">${icon('copy')}</button>` : `<span>${esc(x.ref)}</span>`}${date ? `<span>· ${esc(date)}</span>` : ''}`;
+  };
+  function figuresBlock(figures) {
+    const seen = new Map();  // a source already written: "Same source as rated power"
+    const rows = figures.map((f) => {
+      const x = f.source, label = f.label.toLowerCase(), note = f.note ? `<span>· ${esc(f.note)}</span>` : '';
+      let b = '', line = '';
+      if (x) {
+        const k = `${x.kind}|${x.ref}|${x.date || ''}`;
+        b = x.kind === 'assumed' ? badge('warn', 'Assumed', 'warn') : badge('plain', KIND[x.kind] || x.kind);
+        line = `${seen.has(k) ? `<span>Same source as ${esc(seen.get(k))}</span>` : refText(x, label)}${note}`;
+        if (!seen.has(k)) seen.set(k, label);
+      } else if (f.sized) b = badge('plain', 'No source');
+      return `<div class="lib-fig-row${f.missing ? ' is-missing' : ''}" role="listitem"><span class="lib-fig-label">${esc(f.label)}</span><span class="lib-fig-val">${f.value.map((v) => `<span>${esc(v)}</span>`).join('')}</span><span class="lib-fig-badge">${b}</span>${line ? `<span class="lib-fig-src">${line}</span>` : ''}</div>`;
+    }).join('');
+    return `<h3 class="lib-fig-head">Figures the engine uses</h3><div class="lib-fig" role="list" aria-label="Figures the engine uses, with their sources">${rows}</div>
+      <p class="muted small lib-fig-foot">The library records where power, inrush, the highest input voltage, mounting and ports come from. The other figures have no source. These are the active version’s figures; pending edits show in Edit device.</p>`;
+  }
+  /* ---------- Where used (components.md): one scan of the projects Home lists per visit, for every part ---------- */
+  const USE = { state: 'idle', data: null, failed: '', open: {} };
+  window.addEventListener('hashchange', () => { if (App.route().a !== 'library') USE.state = 'idle'; });  // a project may have saved meanwhile
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  function usage() {
+    if (USE.state === 'idle') {
+      USE.state = 'loading';
+      Bridge.call('library_part_usage').then((u) => { USE.data = u; USE.state = 'loaded'; App.render(); })
+        .catch((e) => { USE.state = 'failed'; USE.failed = e.message; App.render(); });
+    }
+    return USE;
+  }
+  function usedSection(d, all) {
+    const U = usage(), head = '<h3 class="lib-fig-head">Where used</h3>';
+    if (U.state === 'failed') return `${head}<p class="muted">The projects could not be read. ${esc(U.failed)}</p>`;
+    if (U.state !== 'loaded') {
+      const subs = LIB.projects.reduce((n, p) => n + p.substations.length, 0);
+      return `${head}<p class="muted" role="status" aria-busy="true">${LIB.projects.length ? `Reading ${plural(subs, 'substation')} in ${plural(LIB.projects.length, 'project')}…` : 'Reading the projects Home lists…'}</p>`;
+    }
+    const u = U.data, uses = (s) => s.uses && s.uses[d.id];
+    const using = u.projects.filter((p) => p.substations.some(uses)), n = using.reduce((k, p) => k + p.substations.filter(uses).length, 0);
+    const brought = d.brought || [], unread = u.projects.some((p) => p.problem || p.substations.some((s) => s.problem));
+    const say = n ? `Used in <b>${plural(n, 'substation')}</b> of ${plural(using.length, 'project')}.` : brought.length ? 'No project uses this part directly.' : 'No project on this PC uses this part.';
+    const c = u.counted, can = n || brought.length || unread, open = can && USE.open[d.id], id = `lib-used-${d.id}`;
+    const foot = `Counts the ${plural(c.projects, 'project')} Home lists, ${plural(c.substations, 'substation')}${c.unreadable ? `; ${c.unreadable} could not be read` : ''}. A project in a folder the app has not listed is not counted. Nothing here changes a project.`;
+    const toggle = can ? `<button type="button" class="link-btn" id="lib-used-toggle" data-action="lib-used" data-id="${esc(d.id)}" aria-expanded="${!!open}" aria-controls="${esc(id)}">${open ? 'Hide' : 'Show where'}</button>` : '';
+    const unreadLine = (text) => `<span class="muted small lib-used-unread">${icon('warn')}<span>${esc(text)}</span></span>`;
+    const use = (p, s, x) => `data-action="lib-use" data-file="${esc(p.file)}" data-sub="${esc(s.id)}" data-go="${esc(x.go)}"`;
+    const sub = (p, s) => (s.problem ? `<li class="lib-used-sub"><b>${esc(s.name)}</b>${unreadLine(s.problem)}</li>`
+      : uses(s) ? `<li class="lib-used-sub"><div class="lib-used-subhead"><b>${esc(s.name)}</b><button type="button" class="btn btn--ghost btn--sm" ${use(p, s, uses(s)[0])} aria-label="Open ${esc(s.name)}, ${esc(uses(s)[0].text)}">Open</button></div>
+          <ul class="lib-used-uses">${uses(s).map((x) => `<li><button type="button" class="link-btn" ${use(p, s, x)}>${esc(x.text)}</button></li>`).join('')}</ul></li>` : '');
+    const shown = u.projects.filter((p) => p.problem || p.substations.some((s) => uses(s) || s.problem));
+    const projects = shown.map((p) => `<section class="lib-used-proj" aria-label="${esc(p.name)}"><h4>${esc(p.name)}</h4><p class="muted small lib-used-path">${esc(p.folder)}${p.library ? ` · built with ${esc(p.library)}` : ''}</p>
+      ${p.problem ? unreadLine(p.problem) : `<ul class="lib-used-subs">${p.substations.map((s) => sub(p, s)).join('')}</ul>`}</section>`).join('');
+    const named = (pid) => all.find((x) => x.id === pid);
+    const bring = brought.length ? `<section class="lib-used-proj"><h4>Brought by other parts</h4><ul class="lib-used-uses">${brought.map((pid) => `<li><button type="button" class="link-btn" data-action="lib-select" data-id="${esc(pid)}">${named(pid) ? partName(named(pid)) : esc(pid)}</button> <span class="muted">comes with it</span></li>`).join('')}</ul></section>` : '';
+    return `${head}<div class="lib-used-sum"><span role="status">${say}</span>${toggle}</div>${open ? `<div id="${esc(id)}">${projects}${bring}</div>` : ''}${!can || open ? `<p class="muted small lib-used-foot">${foot}</p>` : ''}`;
+  }
+  ACTIONS['lib-used'] = (el) => { USE.open[el.dataset.id] = !USE.open[el.dataset.id]; App.render(); const b = $('#lib-used-toggle'); if (b) b.focus(); };
+  /* A use opens its project and substation at that place, as Home and the project page do; the Library keeps its part. */
+  ACTIONS['lib-use'] = (el) => {
+    const t = { file: el.dataset.file, sub: el.dataset.sub, go: el.dataset.go };
+    const there = () => { S.sub = t.sub; S.dirty = false; go(t.go); };
+    if (S.project && S.project.file === t.file) { there(); return; }
+    const opened = () => { window.removeEventListener('hashchange', opened); if (S.project && S.project.file === t.file) there(); };
+    window.addEventListener('hashchange', opened);  // Home's open-proj lands on the project's page, then this goes on
+    ACTIONS['open-proj']({ dataset: { file: t.file } });
+  };
+  function detail(part, all) {
+    const t = S.tab.libdetail, original = part.of && all.find((x) => x.id === part.of), P = partReply(part.id);
     const tabsList = [['overview', 'Overview'], ['datasheet', 'Datasheet'], ['alternatives', 'Alternatives']];
+    const d = P.reply ? paneOf(part, P.reply) : part;
     let body = '';
-    if (t === 'overview') body = `<dl class="kv"><dt>Part ID</dt><dd class="mono">${esc(d.id)}</dd><dt>Make</dt><dd>${esc(d.make)}</dd><dt>Model</dt><dd>${esc(d.model)}</dd><dt>Ordering code</dt><dd class="mono">${esc(d.code || '—')}</dd><dt>Category</dt><dd>${esc(catName(d.cat))}</dd>${tagRow(d)}<dt>Tag</dt><dd class="mono">${d.tagType ? esc(d.tagType) + (d.level ? ' · ' + esc(d.level) : '') : '—'}</dd><dt>Supply</dt><dd>${esc(d.supply)}</dd><dt>Power</dt><dd>${esc(d.power || '—')}</dd><dt>Rated power</dt><dd class="num lib-left">${d.w != null ? d.w + ' W' : '—'}</dd><dt>Branch MCB</dt><dd>Sized by the engine${d.mcb ? ` <span class="muted">(the library's ${esc(d.mcb)} is deprecated)</span>` : ''}</dd></dl>`;
+    if (P.failed) body = banner('bad', `<b>This part could not be read.</b> ${esc(P.failed)}`);
+    else if (!P.reply && t !== 'alternatives') body = '<p class="muted">Reading the part…</p>';
+    else if (t === 'overview') body = `${figuresBlock(d.figures)}${usedSection(d, all)}<h3 class="lib-fig-head">Identity</h3><dl class="kv"><dt>Part ID</dt><dd class="mono">${esc(d.id)}</dd><dt>Make</dt><dd>${esc(d.make)}</dd><dt>Model</dt><dd>${esc(d.model)}</dd><dt>Ordering code</dt><dd class="mono">${esc(d.code || '—')}</dd><dt>Category</dt><dd>${esc(catName(d.cat))}</dd>${tagRow(d)}<dt>Tag</dt><dd class="mono">${d.tagType ? esc(d.tagType) + (d.level ? ' · ' + esc(d.level) : '') : '—'}</dd><dt>Branch MCB</dt><dd>Sized by the engine${d.mcb ? ` <span class="muted">(the library's ${esc(d.mcb)} is deprecated)</span>` : ''}</dd></dl>`;
     else if (t === 'datasheet') body = d.ds ? `${d.ds.summary ? `<p class="lib-mb-3">${esc(d.ds.summary)}</p>` : ''}<dl class="kv"><dt>Supply range</dt><dd>${esc(d.ds.supply)}</dd><dt>Typical power</dt><dd>${esc(d.ds.typical)}</dd><dt>Maximum power</dt><dd>${esc(d.ds.max)}</dd><dt>Ports</dt><dd>${esc(d.ds.ports)}</dd><dt>Dimensions</dt><dd>${esc(d.ds.dims)}</dd><dt>Weight</dt><dd>${esc(d.ds.weight)}</dd><dt>Operating temperature</dt><dd>${esc(d.ds.temp)}</dd><dt>Certifications</dt><dd>${esc(d.ds.certs)}</dd>${d.ds.url ? `<dt>Datasheet</dt><dd class="row lib-copy-row"><span class="mono small lib-wrap">${esc(d.ds.url)}</span><button class="btn btn--ghost btn--icon btn--sm" data-action="copy" data-v="${esc(d.ds.url)}" aria-label="Copy the datasheet link">${icon('copy')}</button></dd>` : ''}</dl>
       ${(d.src || []).length ? `<div class="section lib-sources-section"><h3>Sources</h3><ul class="lib-sources">${d.src.map((x) => `<li class="lib-wrap">${esc(x)}</li>`).join('')}</ul></div>` : ''}` : `<p class="muted">No datasheet recorded for this device.</p>`;
     else body = `${altCompact(d.id)}${d.alt ? `<details class="section lib-mt-4"><summary>Researched brands <span class="muted small">(device database)</span></summary>
@@ -424,14 +503,14 @@
   const catBrand = (kind) => brandsOf(kind).find((b) => b.id === S.tab[`cb_${kind}`]) || brandsOf(kind)[0];
   const draftKey = (kind, b) => `${kind}/${b.id}`;
   const valueOf = (kind, b) => CAT.draft[draftKey(kind, b)] || b.value;
-  /* The datasheet record of a default-brand row, from the overview (backlog v0.2 point 1). */
-  function recordOf(kind, row) {
+  /* The grade of a default-brand row's datasheet record, from the overview (backlog v0.2 point 1). */
+  function gradeOf(kind, row) {
     const c = LIB.overview && LIB.overview.catalogues; if (!c) return null;
     const id = kind === 'mcb' ? (c.mcb.ratings.find((m) => m.rating_a === row.rating_a) || {}).record
       : kind === 'aux_contact' ? c.aux_contact.record
       : kind === 'terminal_blocks' ? (c.terminal_blocks.find((t) => t.type === row.key) || {}).record
       : kind === 'busbars' ? (c.busbars.find((t) => t.key === row.key) || {}).record : row.part_id;
-    return (id && LIB.overview.records[id]) || null;
+    return (id && LIB.overview.verified[id]) || null;
   }
   function cataloguesView() {
     if (CAT.state === 'idle') {
@@ -456,7 +535,7 @@
     return o.wide ? `<textarea class="input cat-cell" id="${id}" rows="${String(val).split('\n').length}" data-cat="${i}.${f}" aria-label="${esc(label)}">${esc(val)}</textarea>`
       : `<input class="input cat-cell${o.mono ? ' input--mono' : ''}${o.num ? ' input--num' : ''}" id="${id}" value="${esc(val)}" data-cat="${i}.${f}" aria-label="${esc(label)}">`;
   };
-  const dataCell = (quality, kind, row) => (quality ? `<td class="nowrap">${(() => { const r = recordOf(kind, row); return r ? verified(r.verified) : '<span class="muted">No record</span>'; })()}</td>` : '');
+  const dataCell = (quality, kind, row) => (quality ? `<td class="nowrap">${(() => { const g = gradeOf(kind, row); return g ? verified(g) : '<span class="muted">No record</span>'; })()}</td>` : '');
   function catTable(kind, b, v, quality) {
     const head = (cols, del) => `<thead><tr>${cols.map((h) => `<th>${h}</th>`).join('')}${quality ? '<th>Data</th>' : ''}${del ? '<th><span class="sr-only">Remove</span></th>' : ''}</tr></thead>`;
     if (kind === 'aux_contact') {

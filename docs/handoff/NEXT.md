@@ -123,55 +123,62 @@ path exists before relying on it.
    being an IP KVM (Q78, partly answered). Each open question has a recommended answer that its
    milestone assumes until Ali answers.
 
-**Start here (2026-11-29, sixth entry): five of the seven designed screens are built and
-merged; two drafts wait for Ali's acceptance of an ADR each.**
+**Start here (2026-11-29, seventh entry): all seven designed screens are built and merged; two
+small pieces are in work, then v0.8.0.**
 [`2026-11-28-gap-closure`](../superpowers/plans/2026-11-28-gap-closure.md) is the one list to
 follow; its boxes and rows carry their PRs. `plan.md` "Gap closure" has the milestone numbers
-(M106 to M173) and section 6 the questions (Q114 to Q183).
+(M106 to M175) and section 6 the questions (Q114 to Q186).
 
-- **Released:** v0.7.0 on 2026-11-29, psa-devices 1.31.0. **On main since, not released:** the
-  check messages in words (#534, ADR 0045), the Keys and words dialog (#537), the engine's stops
-  in words (#538, #543), the Library list's search and filters (#539), *Start the next revision*
-  (#540), the Parts rows (#541), one rack on both rack screens (#542), the device editor's seven
-  fields (#546). `CHANGELOG.md` `[Unreleased]` has each.
-- **Drafts waiting for Ali:** **#544** (M163, the new-substation setup; ADR 0046: an assumed
-  value is marked by a comment in the file; Q181) and **#545** (M171, spares for MCBs, auxiliary
-  contacts and terminal blocks; ADR 0047 with six choices; Q182). Both add a row to
-  `docs/decisions/README.md` after 0045: when the second merges, keep both rows. Bring each onto
-  main and read it again before merging (the rule from #475).
-- **In work:** M168, the one part picker, by `parts-network` on `feat/m168-one-part-picker`;
-  M173, `docs/ui` following the build, by `ui-design` on
-  `docs/m173-design-docs-follow-the-build`.
-- **Next, in this order:**
-  1. `library-parts`: the other half of M168, the Library detail pane's figures and sources and
-     *where used*; with it the overview reply is trimmed (Q176 (1)).
-  2. `parts-network`, after the picker: the fibre-core check against the patch panel (N20's
-     other half, the workflow review's finding 11), the three stops in `engine/network.py`, and
-     the "Confirm the design basis" step of the Parts setup card once #544 is merged.
-  3. `setup-design-basis`, once ADR 0047 is accepted: the three rows for spare families on
-     Settings › Design basis (#545's description has the labels); *Start the next revision* on
-     Project › Documents (Q177 (3)).
-  4. The lead, small: the other screens adopt the picker (its report gives the call per
-     screen); the stop in `engine/layout.py`; a key hint in `App.rowMenu` (Q178 (2)); the
-     editor's focus after a change (Q183 (2)); `round_trip.set_comment`, which drops the line
-     end on a key with no comment (M170's report).
-- **Waiting for Ali:** ADR 0046 and ADR 0047; an amendment to ADR 0037 so a note alone can be
-  applied (Q183 (1)); Q171 (the mark of a selected unit, built without a side bar); the PC
-  checks each merged PR lists, first of all the installed v0.7.0 (nothing was seen in the
-  WebView2 window; every screen of this round was driven in Edge); the next release when this
-  round is in.
+- **Released:** v0.7.0 on 2026-11-29, psa-devices 1.31.0. **On main since, not released:** #534
+  (check messages, ADR 0045), #537 (Keys and words), #538 and #543 (the engine's stops), #539
+  (Library list), #540 (*Start the next revision*), #541 (Parts rows), #542 (one rack), #546
+  (device editor fields), #544 (new-substation setup, ADR 0046), #545 (spares for catalogue
+  lines, ADR 0047), #548 (the part picker), #550 (Library detail pane and where used), #549
+  (`docs/ui` follows the build). `CHANGELOG.md` `[Unreleased]` has each.
+- **Ali's third round of answers, 2026-11-29:** ADR 0046 and ADR 0047 accepted; a change set
+  whose only edit is a note is applied (an amendment to ADR 0037, accepted with the answer);
+  **v0.8.0 after this round**.
+- **In work:** M174 (`library-parts`, `fix/m174-a-note-alone-is-a-change`: the note rule with
+  the ADR 0037 amendment, and the device editor's focus on Tab) and M175 (`setup-design-basis`,
+  `feat/m175-spare-families-on-settings`: the three rows for spare families).
+- **Then the release, v0.8.0** (section 5; STATE section 2): when M174 and M175 are merged, run
+  the whole gate on main and walk every screen in Edge; a docs PR turns `[Unreleased]` into
+  `[0.8.0]`; the bump PR changes the three version lines and merging it publishes; then the
+  README status and these notes. The README must not name the library's version
+  (`tests/unit/test_packaging.py`, LESSONS).
+- **After the release, none blocking:**
+  1. `parts-network`: the fibre-core check against the patch panel (N20's other half), the three
+     stops in `engine/network.py`, the "Confirm the design basis" step of the Parts setup card,
+     the focus on a Parts row reached from the Library, the "24 V DC supply" mark at rest (Q178
+     (3); the picker's `supply_marks` already has the sentence).
+  2. The other screens adopt the picker, one call each (PR #548's agent report has the table):
+     the panel editor's *Add device*, *Add hand-written panel*, Loose material, Spares, three
+     places in the Library; then the picker moves to a file of its own (Q184).
+  3. `panel-layout`: the stop in `engine/layout.py`; the "Keys:" line built from the registry
+     (Q186 (1)); the drag captions and the Move… dialog's resulting U (Q179).
+  4. `setup-design-basis`: *Start the next revision* on Project › Documents (Q177 (3)).
+     `issue-outputs`: the clause about assumed values on Build's issue line; Library health's
+     scan (Q185 (2)).
+  5. `ui-design`: a second pass for M163, M167 and M168, which merged after its first.
+  6. The lead, small: a key hint in `App.rowMenu` (Q178 (2)); `round_trip.set_comment`, which
+     drops the line end on a key with no comment (M170's report).
+- **Waiting for Ali:** Q171 (the mark of a selected unit, built without a side bar); whether
+  `app/library_detail.py` goes into `library-parts`' agent file (Q186 (3)); the PC checks each
+  merged PR lists, first of all the installed v0.7.0 (nothing was seen in the WebView2 window;
+  every screen of this round was driven in Edge); D-items of the "Later" list.
 - **"Later" list:** L1 and L11 are done. L2 to L10 and L12 each need Ali, an ADR or research.
 
 How the work is run, to keep doing: a feature PR carries no `CHANGELOG.md`, `plan.md` or
 gap-closure edit; the lead records merged PRs in docs batches. To integrate an agent's branch:
 merge main, run ruff, the format check, mypy and the tests of its area, and push only when all
-pass, in one script; where two branches both added lines at the end of `styles.css` or of the UI
-test module, keep both. A report's before-and-after texts are read as a list of facts, and an
-interactive change is driven in Edge with real keys before its PR, by the agent through the
-harness (each on its own copies and port) and once more by the lead on the merged branch. A
-sentence must not send the user to a field that is not there. A draft that waited while main
-moved is merged with main first and read again. Before a docs PR that touches `README.md`, run
-`tests/unit/test_packaging.py`.
+pass, in one script; where two branches both added lines at the end of `styles.css`, of the UI
+test module or of the ADR index, keep both. A report's before-and-after texts are read as a
+list of facts, and an interactive change is driven in Edge with real keys before its PR, by the
+agent through the harness (each on its own copies and port) and once more by the lead on the
+merged branch. A sentence must not send the user to a field that is not there. A draft that
+waited while main moved is merged with main first and read again. Before a docs PR that touches
+`README.md`, run `tests/unit/test_packaging.py`. Do not start a server in a worktree while a
+checkout is still running there.
 
 **Audit of 2026-11-27.** Ali asked for a deep audit and a task for the library builder. Read
 [`2026-11-27-repo-audit`](../superpowers/specs/2026-11-27-repo-audit.md) (section 5 ranks the

@@ -213,6 +213,16 @@
       "title": "CatalogueChoice",
       "type": "object"
     },
+    "CatalogueFamily": {
+      "description": "The catalogue lines a spares policy can name (ADR 0047): each MCB code, the\nauxiliary contact and each terminal block type is a Summary BOM line of its own.",
+      "enum": [
+        "mcb",
+        "aux_contact",
+        "terminal_blocks"
+      ],
+      "title": "CatalogueFamily",
+      "type": "string"
+    },
     "Category": {
       "enum": [
         "network_switch",
@@ -1145,6 +1155,24 @@
           },
           "title": "Categories",
           "type": "array"
+        },
+        "families": {
+          "items": {
+            "$ref": "#/$defs/CatalogueFamily"
+          },
+          "title": "Families",
+          "type": "array"
+        },
+        "family_percent": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/CatalogueFamily"
+          },
+          "title": "Family Percent",
+          "type": "object"
         },
         "minimum_per_part": {
           "default": 1,

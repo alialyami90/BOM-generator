@@ -1034,6 +1034,33 @@ h3.pr-vl-head { margin: var(--space-3) 0 var(--space-2); }
 .lib-back { display: none; margin-bottom: var(--space-3); }
 .lib-listcol { min-width: 0; }
 .lib-detail { min-width: 0; }
+/* the detail pane's figures and where used (plan N19; components.md "Figures the engine uses", "Where used") */
+.lib-fig { display: grid; }
+.lib-fig-head { font-size: 14px; font-weight: var(--weight-semibold); color: var(--color-heading); margin: 0 0 var(--space-2); }
+.lib-fig-head:not(:first-child) { margin-top: var(--space-5); }
+.lib-fig-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; column-gap: var(--space-3); row-gap: 2px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid var(--color-border); }
+.lib-fig-label { color: var(--color-text-muted); font-size: 13px; }
+.lib-fig-val { display: grid; gap: 1px; font-variant-numeric: tabular-nums; font-size: 13.5px; min-width: 0; }
+.lib-fig-row.is-missing .lib-fig-val { color: var(--color-text-muted); }
+.lib-fig-badge { justify-self: end; align-self: center; }
+.lib-fig-badge:empty { display: none; }
+.lib-fig-src { grid-column: 2 / -1; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: var(--type-small-size); color: var(--color-text-muted); overflow-wrap: anywhere; min-width: 0; }
+.lib-fig-src .btn { margin: -3px 0; }
+.lib-fig-foot { margin-top: var(--space-2); max-width: 52ch; }
+.lib-used-sum { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
+.lib-used-proj { padding: var(--space-3) 0; border-top: 1px solid var(--color-border); }
+.lib-used-sum + div > .lib-used-proj:first-child { margin-top: var(--space-3); }
+.lib-used-proj h4 { font-size: 13.5px; font-weight: var(--weight-semibold); color: var(--color-heading); }
+.lib-used-path { margin: 0 0 var(--space-2); overflow-wrap: anywhere; }
+.lib-used-subs, .lib-used-uses { list-style: none; margin: 0; padding: 0; display: grid; }
+.lib-used-uses { gap: 2px; }
+.lib-used-sub { padding: var(--space-2) 0; border-top: 1px solid var(--color-border); }
+.lib-used-sub:first-child { border-top: 0; }
+.lib-used-sub > b, .lib-used-subhead > b { font-weight: var(--weight-medium); }
+.lib-used-subhead { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
+.lib-used-unread { display: flex; gap: 6px; align-items: flex-start; margin-top: 2px; }
+.lib-used-unread svg.i { color: var(--color-warning); flex: none; margin-top: 2px; }
+.lib-used-foot { margin-top: var(--space-3); border-top: 1px solid var(--color-border); padding-top: var(--space-3); }
 @container liblist (max-width: 943px) {
   .lib-list .lib-split { grid-template-columns: minmax(0, 1fr); }
   .lib-list:not(.is-detail) .lib-detail { display: none; }
