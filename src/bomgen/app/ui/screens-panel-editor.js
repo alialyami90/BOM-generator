@@ -346,7 +346,7 @@
   /* the toasts name a device by make and model, as its row does (polish-v07 N11.43) */
   /* Add device… (plan N19): the one part picker, open with the dialog, on every part of the substation's library */
   ACTIONS['ph-dev-add'] = () => {
-    const part = App.partField('ph-add-part', { label: 'Device to add', value: '', load: App.allParts,
+    const part = App.partField('ph-add-part', { label: 'Device to add', value: '', load: App.substationParts,
       onPick: () => { const e = document.getElementById('ph-add-err'); if (e) e.innerHTML = ''; } });
     App.dialog({ title: `Add a device to ${esc(PE.page.panel.cabinet_name)}`, body: `<div class="form">${field('Part', part, 'It is added at the end of the list.')}<div id="ph-add-err" class="err small" role="alert"></div></div>`,
       actions: '<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="ph-dev-add-do">Add</button>' });

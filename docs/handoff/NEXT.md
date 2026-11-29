@@ -123,45 +123,41 @@ path exists before relying on it.
    being an IP KVM (Q78, partly answered). Each open question has a recommended answer that its
    milestone assumes until Ali answers.
 
-**Start here (2026-11-29, eighth entry): v0.8.0 is released. What is left is follow-up work
-and Ali's checks on his PC.**
+**Start here (2026-11-29, ninth entry): v0.8.0 is released and its follow-ups are merged; what
+is left is M183, a few small items and Ali's checks on his PC.**
 [`2026-11-28-gap-closure`](../superpowers/plans/2026-11-28-gap-closure.md) is the one list to
 follow; its boxes and rows carry their PRs. `plan.md` "Gap closure" has the milestone numbers
-(M106 to M175) and section 6 the questions (Q114 to Q186), each on its recommended answer until
+(M106 to M185) and section 6 the questions (Q114 to Q194), each on its recommended answer until
 Ali answers.
 
-- **Released:** v0.8.0 on 2026-11-29 (https://github.com/alialyami90/BOM-generator/releases/tag/v0.8.0), the same shipped library as v0.7.0. Ali's answers
-  of that day, in three rounds by the question dialog, the recommended option each time, are in
-  CHECKPOINT.md.
-- **The gap-closure list now:** must-do 20 of 20; "Next" all done but N20's fibre-core check;
-  "Later": L1 and L11 done, L2 to L10 and L12 each need Ali, an ADR or research.
-- **Follow-ups the builds named, none blocking, in this order:**
-  1. `parts-network`: the fibre-core check against the patch panel (N20's other half, the
-     workflow review's finding 11); the three stops in `engine/network.py` under ADR 0045's
-     rule; the "Confirm the design basis" step of the Parts setup card (M163's departure); the
-     focus on a Parts row reached from the Library (Q185); the "24 V DC supply" mark at rest
-     (Q178 (3); the picker's `supply_marks` already has the sentence).
-  2. The other screens adopt the picker, one call each (PR #548's description and its agent's
-     table): the panel editor's *Add device*, *Add hand-written panel*, Loose material, Spares,
-     three places in the Library; then the picker moves to a file of its own (Q184).
-  3. `panel-layout`: the stop in `engine/layout.py`; the "Keys:" line built from the registry
-     (Q186 (1)); the drag captions and the Move… dialog's resulting U (Q179).
-  4. `setup-design-basis`: *Start the next revision* on Project › Documents (Q177 (3)).
-     `issue-outputs`: the clause about assumed values on Build's issue line (M163's
-     departure); Library health's scan (Q185 (2)); the CSV preview and who-and-when-only edits
-     (M174's report).
-  5. `panel-detailing`: the heater rating field while the values are stopped, a mirror panel's
-     own options, an override on a strip the panel lost (Q180).
-  6. `ui-design`: a second pass for M163, M167, M168, M174 and M175, which merged after its
-     first (M173).
-  7. The lead, small: a key hint in `App.rowMenu` (Q178 (2)); `round_trip.set_comment`, which
-     drops the line end on a key with no comment (M170's report); Loose material and Settings
-     onto `App.renderSoon`, as the device editor is (M174's report).
+- **Released:** v0.8.0 on 2026-11-29
+  (https://github.com/alialyami90/BOM-generator/releases/tag/v0.8.0). Main is ahead of it by
+  M176 to M182 (`CHANGELOG.md` "Unreleased"); a release is Ali's to ask for.
+- **The gap-closure list now:** must-do 20 of 20; "Next" 20 of 20 (the fibre-core check was the
+  last, #561); "Later": L1 and L11 done, L2 to L10 and L12 each need Ali, an ADR or research.
+- **Must be in before the next release:** M183 (`parts-network`, in work). Spares › *Add a
+  spare item* (#558) and the panel editor's *Add device…* (#560) lost the as-ordered (derived)
+  parts when they took the picker; M183 gives the picker a loader with them, and its report
+  gives the one-line change for each of the two callers, which the lead applies on review.
+- **In work, none blocking:** M184 (`library-parts`: the device editor's "In use" banner and
+  delete warning on the *Where used* scan, Q194 (2); Successor as a picker field) and M185
+  (`setup-design-basis`: the register band's *Add* beside the band's name, Q192 (3)); the
+  lead's fix of `round_trip.set_comment` (#564, the blank line lost after a new comment).
+- **Left after that, none blocking:**
+  1. The picker's last two places, after M183: *Add hand-written panel* (`panel-layout`) and
+     Loose material (the lead).
+  2. `panel-detailing`: a mirror panel's own options (Q180 (2)).
+  3. `ui-design`: a third pass for M176 to M185 (the rack text of `components.md` and
+     `screens.md` describes the build before M177; the register band of M180 has no line yet).
+  4. The lead, small: a key hint in `App.rowMenu` (Q178 (2), after M183, which rewrites the
+     Parts screen's file); Loose material's change handler onto `App.renderSoon` (it redraws in
+     a microtask, the pattern that lost a click on Save in the device editor before M174).
+     Settings is `setup-design-basis`' screen: the same look there is theirs.
 - **Waiting for Ali:** the PC checks each merged PR lists, first of all the installed v0.8.0:
-  nothing has been seen in the WebView2 window, every screen of this release was driven in
-  Edge; Q171 (the mark of a selected unit, built without a side bar); whether
-  `app/library_detail.py` goes into `library-parts`' agent file (Q186 (3)); Q114 to Q186 if he
-  wants another answer than the recommended one.
+  nothing has been seen in the WebView2 window, every screen was driven in Edge; Q171 (the mark
+  of a selected unit, built without a side bar); whether `app/library_detail.py` goes into
+  `library-parts`' agent file (Q186 (3)); Q114 to Q194 if he wants another answer than the
+  recommended one, Q188 (1) first, where the lead recommends otherwise than the two agents.
 
 How the work is run, to keep doing: a feature PR carries no `CHANGELOG.md`, `plan.md` or
 gap-closure edit; the lead records merged PRs in docs batches. To integrate an agent's branch:
@@ -170,10 +166,13 @@ pass, in one script; where two branches both added lines at the end of `styles.c
 test module or of the ADR index, keep both. A report's before-and-after texts are read as a
 list of facts, and an interactive change is driven in Edge with real keys before its PR, by the
 agent through the harness (each on its own copies and port) and once more by the lead on the
-merged branch. A sentence must not send the user to a field that is not there. A draft that
-waited while main moved is merged with main first and read again. Before a docs PR that touches
-`README.md`, run `tests/unit/test_packaging.py`. Do not start a server in a worktree while a
-checkout is still running there. A test that passes before its fix proves nothing: see it fail.
+merged branch; the agent's own steps file and prepared copy can be run again for that. When a
+screen takes a shared control, compare what the old control listed with what the new one
+lists: two screens lost the derived parts that way. A sentence must not send the user to a
+field that is not there. Before the last of several PRs merges, update its branch so its checks
+run on the combined main. Before a docs PR that touches `README.md`, run
+`tests/unit/test_packaging.py`. Do not start a server in a worktree while a checkout is still
+running there. A test that passes before its fix proves nothing: see it fail.
 
 **Audit of 2026-11-27.** Ali asked for a deep audit and a task for the library builder. Read
 [`2026-11-27-repo-audit`](../superpowers/specs/2026-11-27-repo-audit.md) (section 5 ranks the

@@ -1830,8 +1830,36 @@ added; decision D12 (a), a spares rule per catalogue family, with an ADR for his
   shell's delayed redraw.
 - **M175** the spare families on Settings › Design basis. *`setup-design-basis`.* **Done
   (#553);** the Spares page reads its list again after a save.
-- **Release v0.8.0** when M174 and M175 are in and the whole gate passes (Ali, 2026-11-29):
-  the changelog section is on main; the bump follows.
+- **Release v0.8.0** when M174 and M175 are in and the whole gate passes (Ali, 2026-11-29).
+  **Done (#554, #555):** released on 2026-11-29.
+
+After v0.8.0, the follow-ups its builds named (one agent each, none needing a decision):
+
+- **M176** the fibre links against the patch panels' cores (N20's other half; the workflow
+  review's finding 11), the network step's three stops (ADR 0045), the Parts setup card's
+  "Confirm the design basis" step, the focus on a Parts row reached by its id, the "24 V DC
+  supply" mark at rest. *`parts-network`.* **Done (#561, Q187);** the check's name on Checks is
+  the lead's line.
+- **M177** the racks' "Keys:" line from the key registry, the layout's stop, the drag captions
+  in the design's words, the U in the Move… dialog. *`panel-layout`.* **Done (#562, Q191);**
+  the line was sent back once (four lines) and is three.
+- **M178** the Library's own part fields on the picker, Health on the *Where used* scan, the CSV
+  preview and the save agreeing. *`library-parts`.* **Done (#563, Q188, Q189).**
+- **M179** the second pass of `docs/ui` over v0.8.0. *`ui-design`.* **Done (#557, Q194).**
+- **M180** *Start the next revision* from Project › Documents. *`setup-design-basis`, with the
+  Build-screen change by the lead.* **Done (#559, Q192).**
+- **M181** the panel editor's *Add device…* on the picker, a typed heater rating clearing its
+  stop, stray strip overrides listed with *Clear*. *`panel-detailing`.* **Done (#560, Q188,
+  Q190);** `HousekeepingBranch.rule_rating_a` may be 0 (no rule gives a rating).
+- **M182** Build's clause about assumed design values, Spares on the picker, a test that every
+  check the engine can write has a name on Checks. *`issue-outputs`.* **Done (#558, Q193).**
+- **M183** the picker offers a substation's own as-ordered (derived) parts to the panel editor
+  and Spares again (Q188 (1)), moves to a file of its own (Q184) and shows the supply reason in
+  the open row. *`parts-network`; in work.*
+- **M184** the device editor's "In use" banner and delete warning on the *Where used* scan
+  (Q194 (2) (a)); Successor on the picker. *`library-parts`; in work.*
+- **M185** the register band's *Add* in view at 1280 px (Q192 (3) (a)). *`setup-design-basis`;
+  in work.*
 
 ### M101–M105 — Library expansion (audit of 2026-11-27)
 
@@ -3158,3 +3186,71 @@ description said 20 px on Panel layout: (a) 24 px stays and the design text foll
 (recommended, recorded); (b) the board goes to the design's 20 px. (3) `app/library_detail.py`
 is a new module of the Library area that no agent file lists yet: (a) Ali adds it to
 `library-parts`' file (recommended; only Ali changes an agent file); (b) it stays the lead's.
+
+Built since these questions were written, each on its recommended answer: Q177 (3) (#559), Q178
+(3) (#561), Q179 (#562), Q180 (1) and (3) (#560), Q185 (2) (#563) and its open end about the
+focus (#561), Q186 (1) (#562).
+
+**Q187 — The fibre-core check's rule** (M176, #561). *Open; (a) built.* (1) A link takes (a) 2
+cores, a duplex link (recommended); (b) 1. (2) The links that land on the patch panel are (a)
+only those that leave the line-up, the L2 switches' L3 uplinks and the external links
+(recommended); (b) the links between cabinets too, which adds about 60 cores to the example.
+(3) Single-mode against multi-mode: (a) one total against all cores, the split shown in the
+message (recommended; a patch panel part has no media field); (b) per media, which needs a
+`media` field on patch panel parts. (4) (a) The substation's total (recommended); (b) each
+side's links against that side's patch panels. (5) (a) No item when the links fit, so the
+example's pinned check report does not move (recommended); (b) a pass item, which moves the
+golden report by one item. (6) Fibre links and no patch panel at all: (a) no item
+(recommended); (b) a warning. (7) A patch panel whose part states no cores: (a) Skipped, naming
+the part (recommended; the first Skipped item outside the design basis, under ADR 0044's first
+rule); (b) a warning.
+
+**Q188 — What the picker's new screens lost or changed** (M178 #563, M181 #560, M182 #558).
+*Open; (a) built or in work.* (1) The panel editor's *Add device…* and Spares › *Add a spare
+item* no longer offer a Parts row's as-ordered part (a derived part, ADR 0024), which their old
+lists did: (a) the picker offers them again to these two, in a group of their own, M183 (the
+lead's recommendation: a hand-written panel's row then carries the row's part number and SFPs);
+(b) they stay out, as the two agents recommended ("a derived part is this design's, never a
+choice"). (2) *Add device…* in the panel editor needs a part picked before *Add*, where the old
+select always held one: (a) as built (recommended); (b) the picker opens on the first part. (3)
+The Library's Start from lists the library with the pending changes, where it listed the active
+version: (a) as built, so a pending-new device can be copied (recommended); (b) the active
+version's list.
+
+**Q189 — Library health and a substation that does not load** (M178, #563). *Open; (a) built.*
+"Obsolete and still used" now reads the *Where used* scan, which leaves out a substation whose
+files do not load: (a) left out (recommended); (b) its raw equipment rows are read as well, as
+the older scan did.
+
+**Q190 — A heater breaker rating typed where no rule gives one** (M181, #560). *Open; (a)
+built.* (a) It is used and not listed under Checks › Overrides, as there is no automatic value
+it replaces (recommended); (b) listed as "6 A instead of the automatic none". Q180 (2), a
+mirror panel's own options, stays open.
+
+**Q191 — The rack follow-ups** (M177, #562). *Open; (a) built.* (1) The board's drag line
+names (a) a U, as Panel layout and the toast do (recommended); (b) a position, as the design's
+example for the board has it. (2) The "Keys:" line: (a) a short form per registered row, three
+lines (built on the lead's review); (b) the dialog's full sentences, four lines; (c) no line,
+as "?" opens the dialog. (3) A pair dragged over its B column on the board is refused: (a) left
+as it was before M177 (recommended); (b) the B column counts as the pair's place, as Move… has
+it.
+
+**Q192 — Start the next revision on Project › Documents** (M180, #559). *Open; (a) built or
+planned.* (1) A band whose revision is not issued yet shows (a) nothing new (recommended); (b)
+a note such as "Rev 03, not issued yet". (2) After a start the focus goes to (a) the Rev field
+of the band's first document (recommended); (b) the band's *Add*. (3) At 1280 px the register
+is wider than the page, so each band's *Add* is out of view: (a) *Add* moves beside the band's
+name, a follow-up (recommended); (b) left.
+
+**Q193 — Build's clause about assumed values with no revision** (M182, #558). *Open; (a)
+built.* With no register revision the issue line is empty: (a) the clause shows alone
+(recommended); (b) no clause.
+
+**Q194 — What the second design pass found in the build** (M179, #557). *Open; (a) kept or
+planned.* (1) "Not given" shows on the inrush of 18 switches and 14 firewalls and on the input
+range of fans, lamps, relays and annunciators: (a) kept, an empty row says what to fill in
+(recommended); (b) only where the engine reads that figure for the category; (c) nothing for a
+fan, lamp, relay or annunciator. (2) The device editor's "In use" banner and delete warning
+count the open substation only, where the design reads the *Where used* scan: (a) built as
+designed, a follow-up for `library-parts` (recommended); (b) the sentence leaves the design.
+Q114 to Q118 (`states.md` section 9) stay open: "build all as designed" did not cover them.

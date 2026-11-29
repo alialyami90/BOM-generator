@@ -293,3 +293,104 @@ def test_the_part_picker_endpoint_lists_every_own_part(project: Path, tmp_path: 
     assert set(data["library"]) == {"name", "version"}
     first = data["parts"][0]
     assert {"facts", "marks", "chips", "role", "description", "ordering_code"} <= set(first)
+
+
+# ---------- the substation's own parts as ordered (plan M183; ADR 0024) ----------
+
+GW = "SEL-3555-GW+gw"  # the gateway row's part as ordered: io/derived.py's id
+ORDERED = ("    l2_ports: 1  # ASSUMED\n", "    l2_ports: 1\n    ordering_code: 3555-GW-X1\n")
+
+
+def _api(tmp_path: Path) -> Api:
+    return Api(
+        env={
+            "BOMGEN_LIBRARY_HOME": str(tmp_path / "libraries"),
+            "BOMGEN_WORKSPACE": str(tmp_path / "workspace"),
+            "BOMGEN_APP_HOME": str(tmp_path / "app"),
+        }
+    )
+
+
+def _ok(envelope: dict[str, Any]) -> Any:
+    assert envelope["ok"] is True, envelope
+    json.dumps(envelope)
+    return envelope["data"]
+
+
+def _ordered(project: Path, *more: tuple[str, str]) -> None:
+    substation = project.parent / "substations" / "gis01" / "substation.yaml"
+    for old, new in (ORDERED, *more):
+        edit(substation, old, new)
+
+
+def test_m183_the_substations_parts_list_adds_each_rows_part_as_ordered(
+    project: Path, tmp_path: Path
+) -> None:
+    """The panel editor's Add device and Spares' Add item pick a row's part as ordered: the
+    list of every library part, and the derived parts in a list of their own, each with the
+    row's name as Parts gives it and what the row changed first among its facts."""
+    _ordered(project)
+    api = _api(tmp_path)
+
+    found = _ok(api.substation_part_picker(str(project), "gis01"))
+    every = _ok(api.part_picker(str(project), "gis01"))
+
+    assert found["parts"] == every["parts"]  # the library's own parts, as App.allParts has them
+    assert [o["part_id"] for o in found["ordered"]] == [GW]
+    gw = found["ordered"][0]
+    assert gw["row"] == "Gateway"
+    assert (gw["make"], gw["model"]) == ("SEL", "SEL-3555")
+    assert gw["ordering_code"] == "3555-GW-X1"  # the search finds the row's part number
+    base = next(p for p in every["parts"] if p["part_id"] == "SEL-3555-GW")
+    assert gw["facts"] == ["Part number 3555-GW-X1", *base["facts"]]
+    assert found["rule"] == "The parts as ordered on Parts, and any library part"
+
+
+def test_m183_a_rows_overrides_and_sfp_choices_are_counted_as_parts_counts_them(
+    project: Path, tmp_path: Path
+) -> None:
+    """components.md "Part row": "N overrides", value overrides and SFP choices together, a
+    count and never a list; the figures are the part's as ordered."""
+    code = "    ordering_code: 3555-GW-X1\n"
+    _ordered(project, (code, code + "    overrides: { voltage_v: 24, unit_power_w: 40 }\n"))
+
+    (gw,) = _ok(_api(tmp_path).substation_part_picker(str(project), "gis01"))["ordered"]
+
+    assert gw["facts"][:4] == ["Part number 3555-GW-X1", "2 overrides", "24 V DC", "40 W"]
+
+
+def test_m183_with_no_part_as_ordered_the_list_is_every_library_part(
+    project: Path, tmp_path: Path
+) -> None:
+    api = _api(tmp_path)
+
+    found = _ok(api.substation_part_picker(str(project), "gis01"))
+
+    assert found == _ok(api.part_picker(str(project), "gis01")) | {"ordered": []}
+    assert "ordered" not in _ok(api.part_picker(str(project), "gis01"))  # unchanged
+
+
+def test_m183_a_hand_written_panel_takes_a_rows_part_as_ordered(
+    project: Path, tmp_path: Path
+) -> None:
+    """Add device writes the whole device list; a derived id is one of the substation's
+    library, so the panel's row prints the row's part number and figures."""
+    _ordered(project)
+    devices = [{"part_id": "NAP-F23"}, {"part_id": GW}]
+
+    page = _ok(_api(tmp_path).set_panel_field(str(project), "gis01", "ws", ["devices"], devices))
+
+    assert [d["part_id"] for d in page["devices"]] == ["NAP-F23", GW]
+
+
+def test_m183_a_spare_item_takes_a_rows_part_as_ordered(project: Path, tmp_path: Path) -> None:
+    _ordered(project)
+    api = _api(tmp_path)
+    extra = [{"part_id": GW, "qty": 1}]
+
+    _ok(api.set_substation_field(str(project), "gis01", ["spares_list", "extra"], extra))
+    page = _ok(api.spares(str(project), "gis01"))
+
+    assert page["reason"] is None, page["detail"]
+    assert page["extra"] == extra
+    assert page["lines"][-1]["ordering_code"] == "3555-GW-X1"

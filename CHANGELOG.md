@@ -7,6 +7,48 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Checks warns when the fibre links that leave the cabinets need more cores than the patch
+  panels have, two cores a link, and names the patch panels by make, model and cabinet. A patch
+  panel whose part states no cores leaves the check skipped, naming the part (M176, plan N20).
+- Project › Documents: while a substation's revision is already issued, its band says "Rev 02
+  issued" and offers *Start the next revision…*, Build's own dialog, with Undo (M180).
+- A new substation's Parts setup card has a "Confirm the design basis" step that leads to
+  Settings › Design basis (M176, ADR 0046).
+- A Parts row whose part does not take the station's supply shows "24 V DC supply" at rest
+  (M176).
+- Build's issue line and the *Build as issued…* dialog say how many design values are still
+  assumed (M182, ADR 0046).
+- The Move… dialog on the rack screens shows the U the unit will take in each panel (M177).
+- The panel editor's Terminals tab lists an override on a strip the panel no longer has, with
+  *Clear*, so its stop can be acted on (M181).
+
+### Changed
+
+- One part picker on more screens: Spares › *Add a spare item* (M182), the panel editor's
+  *Add device…* on a hand-written panel (M181), and the Library's *Add device* › Start from,
+  *Parts it brings* and Catalogues › Housekeeping (M178). On Spares and in the panel editor the
+  picker does not yet offer a Parts row's as-ordered part (its part number, overrides or SFP
+  choice), which the older lists did; M183 puts that back.
+- The rack screens: the "Keys:" line is built from the list the Keys and words dialog shows, and
+  the drag line reads "Drag over a panel to place …", "Drop to pin … to panels 1 and 2, U 30."
+  and "Cannot drop here: …" on both screens (M177).
+- Library › Health's "Obsolete and still used" also sees hand-written panels, loose material
+  and children (M178).
+- The network step's stops and the layout's stop for a blank substation name the cabinet, the
+  part and one fix (M176, M177, ADR 0045).
+- `docs/ui` follows v0.8.0; no section of it is a proposal (M179).
+
+### Fixed
+
+- A heater whose part gives no rated power: the Options tab shows the breaker ratings while the
+  values are stopped, and a typed Heater breaker rating clears the stop (M181).
+- A link from the Library's *Where used* to a Parts row opens the row and puts the focus on its
+  part (M176).
+- A CSV import whose only edit is who or when previews as no change, as the save treats it
+  (M178, ADR 0037).
+
 ## [0.8.0] - 2026-11-29
 
 ### Fixed

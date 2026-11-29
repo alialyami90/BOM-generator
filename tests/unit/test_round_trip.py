@@ -13,6 +13,7 @@ from bomgen.io.round_trip import (
     load_text,
     merge_value,
     remove_entry,
+    set_comment,
     set_entry,
     write_atomic,
 )
@@ -130,3 +131,11 @@ def test_a_commented_flow_item_first_in_a_commented_list_keeps_the_next_items_li
     text = "k:  # head\n  - { id: b, x: 2 }  # bee\n  - id: a\n    x: 1\n"
 
     assert dump_text(load_text(text)) == text
+
+
+def test_a_comment_set_on_the_last_key_of_a_block_keeps_the_blank_line_after_it() -> None:
+    # a new end-of-line comment ends its line as one read from a file does, so the block's tail
+    # (the blank line before the next top-level key) stays after it (found in M170)
+    assert edited(lambda d: set_comment(d["b"], "m", "ASSUMED")) == TEXT.replace(
+        "  m: 2\n", "  m: 2  # ASSUMED\n"
+    )
