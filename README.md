@@ -13,11 +13,11 @@ setup, and page headers/footers.
 
 ## Status
 
-v0.7.0 is released ([`CHANGELOG.md`](CHANGELOG.md)): M96 to M105 and the gap
-closure of 2026-11-28, M106 to M161 in `docs/plan.md`
+v0.8.0 is released ([`CHANGELOG.md`](CHANGELOG.md)): the seven screens that
+were designs in v0.7.0 are built, M162 to M175 in `docs/plan.md`
 ([`the list`](docs/superpowers/plans/2026-11-28-gap-closure.md)). Next are the
-screen designs that wait for Ali's look at the prototype and the "Later" items of
-that list ([`docs/handoff/NEXT.md`](docs/handoff/NEXT.md)).
+follow-ups those builds named and the "Later" items of that list
+([`docs/handoff/NEXT.md`](docs/handoff/NEXT.md)).
 
 Done in v0.1:
 
@@ -147,6 +147,26 @@ Done in v0.3.4 (the v0.3 roadmap, M35 to M47):
 - M46: an L2 link with no matching library SFP is a located problem on
   Parts, Checks and Build instead of stopping the engine.
 - M47: an edited panel-numbering pattern is no longer marked ASSUMED.
+
+Done in v0.8.0 (the designed screens and what Ali decided on 2026-11-29, M162 to M175):
+
+- Words: the engine's check messages and its stops name a part by make and
+  model, a cabinet by its name and a field by its label (ADR 0045).
+- Keys and words: one window for the keys the app answers to and the words
+  it uses, behind "?" on every screen.
+- Library: the list finds a part by any word and filters by what a part is;
+  the detail pane shows the figures the engine uses with their sources, and
+  where a part is used; the device editor sets seven more fields; a note
+  alone can be applied.
+- Parts: a row shows its details only while it is the focused row, moves and
+  removals work with unsaved values, and one part picker serves every part
+  field.
+- Panels board and Panel layout: one rack, one selection bar and one set of
+  keys; a pin is a panel and a U.
+- Setup and issue: New substation asks for the design basis and marks what
+  nobody confirmed as Assumed (ADR 0046); *Start the next revision* sets the
+  revision and date of every document; the spares policy reaches MCBs,
+  auxiliary contacts and terminal blocks (ADR 0047).
 
 Done in v0.7.0 (M96 to M105; the gap closure, M106 to M161):
 

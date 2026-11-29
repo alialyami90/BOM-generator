@@ -9,6 +9,18 @@ rather than copy it.
 
 ## 1. Overview (2026-11-04)
 
+- **v0.8.0 is released** (#555, 2026-11-29, `fbd76b8`) with `bomgen-setup-0.8.0.exe` and the
+  same shipped library as v0.7.0: https://github.com/alialyami90/BOM-generator/releases/tag/v0.8.0. It ships M162 to M175 (#534 to #553; changelog
+  section #554): the check and stop messages in words (ADR 0045), the Keys and words dialog
+  (`keys.js`, `App.registerKeys`), the Library list's search and filters (`library_list`),
+  the detail pane and where used (`library_detail.py`, `library_part_figures`,
+  `library_part_usage`; `library_overview` is 6 KB), the device editor's seven fields, the
+  Parts rows and the one part picker (`part_picker`, `App.partField`), one rack (`App.rack`
+  in `drag.js`; `next_place`, `rack_blocks`; a pin is a panel and a `top_u`), the
+  new-substation setup (ADR 0046: `# ASSUMED` marks), *Start the next revision*
+  (`revision.next_rev`, `io/fields.set_fields`), spares for catalogue lines (ADR 0047:
+  `spares_policy.families`, `family_percent`), a note alone as a change (ADR 0037
+  amended), `App.renderSoon`.
 - **v0.7.0 is released** (#531, 2026-11-29, `f8af61b`) with `bomgen-setup-0.7.0.exe` and
   psa-devices 1.31.0: https://github.com/alialyami90/BOM-generator/releases/tag/v0.7.0. It ships M96 to M105 and the gap closure's work (#445 to #531,
   CHECKPOINT.md has the list; changelog section #530). The must-do list is 20 of 20.
