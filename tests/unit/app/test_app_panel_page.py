@@ -474,7 +474,8 @@ def _editor_run(pages: dict[str, Any], steps: str, tmp_path: Path) -> Any:
         "  querySelector: () => null, querySelectorAll: () => [] };\n"
         'const icon = (n) => `<svg data-icon="${n}"></svg>`;\n'
         f"{parts}\n"
-        "const said = [], forms = [], replies = {}, route = { a: 'panels', c: '' };\n"
+        "const said = [], forms = [], replies = {}, calls = [], fields = {};\n"
+        "const route = { a: 'panels', c: '' };\n"
         "const S = { project: { file: 'p.yaml' }, sub: 'gis01', tab: {}, dirty: false };\n"
         "const draftForm = (o) => { const D = { draft: {}, errors: {},\n"
         "  err: (k) => D.errors[k] || '', mark: (k, h) => h,\n"
@@ -488,15 +489,18 @@ def _editor_run(pages: dict[str, Any], steps: str, tmp_path: Path) -> Any:
         "  onDiskChange: () => {}, sub: { resets: [], reload: () => {} },\n"
         "  network: { reload: () => {} }, devicePreview: { reload: () => {}, select: () => {} },\n"
         "  route: () => route, render: () => {}, fixButtons: () => '', fix: () => {},\n"
-        "  go: () => {}, curSub: () => null };\n"
+        "  go: () => {}, curSub: () => null, allParts: () => Promise.resolve([]),\n"
+        "  partField: (id, cfg) => { fields[id] = cfg;\n"
+        '    return `<button class="select partfield" id="${id}">${cfg.label}</button>`; },\n'
+        "  openPartPicker: (id) => said.push(['picker', id]) };\n"
         f"const pages = {json.dumps(pages)};\n"
-        "const Bridge = { call: (name, ...a) => Promise.resolve(name === 'panel_page'\n"
-        "  ? pages[a[2]] : replies[name]) };\n"
+        "const Bridge = { call: (name, ...a) => { calls.push([name, ...a]);\n"
+        "  return Promise.resolve(name === 'panel_page' ? pages[a[2]] : replies[name]); } };\n"
         f"{(UI / 'screens-panel-editor.js').read_text(encoding='utf-8')}\n"
         "const tick = () => new Promise((r) => setTimeout(r, 0));\n"
         "const view = async (id, tab = '') => { route.c = tab; App.panelEditor(id);\n"
         "  await tick(); return App.panelEditor(id); };\n"
-        "const out = (v) => console.log(JSON.stringify(v));\n"
+        "const out = (v) => process.stdout.write(JSON.stringify(v), () => process.exit(0));\n"
         f"(async () => {{\n{steps}\n}})();\n",
         encoding="utf-8",
     )
@@ -587,7 +591,7 @@ def test_m131_hand_written_devices_lead_with_make_and_model(
         "ACTIONS['ph-dev-remove']({ dataset: { i: '1' } });\n"
         "ACTIONS['ph-dev-move']({ dataset: { i: '3', by: '-1' } });\n"
         "document.getElementById = () => ({ value: 'SEL-2488' });\n"
-        "ACTIONS['ph-dev-add']();\n"
+        "ACTIONS['ph-dev-add-do']();\n"
         "await tick();\n"
         "out([html, said.map((x) => x[1])]);"
     )
@@ -600,7 +604,6 @@ def test_m131_hand_written_devices_lead_with_make_and_model(
     assert 'for="ph-d.1.qty">Quantity of Siemens RST-2228</label>' in html
     assert 'class="btn btn--ghost btn--icon btn--sm btn--del" data-action="ph-dev-remove"' in html
     assert re.search(r'aria-label="Remove Siemens RST-2228" (disabled|>)', html)
-    assert '<option value="SEL-2488">SEL SEL-2488 · SEL-2488</option>' in html
     assert sorted(toasts) == sorted(
         ["Removed Siemens RST-2228", "Moved SEL SEL-2730M up", "Added SEL SEL-2488"]
     )
@@ -970,3 +973,59 @@ def test_m172_the_terminals_tab_of_a_stopped_panel_says_why_without_the_engine(
     ) in html
     js = (UI / "screens-panel-editor.js").read_text(encoding="utf-8")
     assert "once the engine runs" not in js
+
+
+# -- M181: the panel editor's follow-ups after v0.8.0 (plan N19, Q180) --
+
+
+def test_m181_add_device_opens_the_one_part_picker_on_every_library_part(
+    hand_pages: dict[str, Any], tmp_path: Path
+) -> None:
+    """plan N19: Add device is a dialog whose part field is the one part picker, open with
+    the dialog and loaded with every part of the substation's library; no select."""
+    steps = (
+        "const html = await view('psa1', 'devices');\n"
+        "ACTIONS['ph-dev-add']();\n"
+        "const f = fields['ph-add-part'];\n"
+        "out([html, said, f.label, f.load === App.allParts, f.value]);"
+    )
+    html, said, label, every, value = _editor_run(hand_pages, steps, tmp_path)
+
+    assert "<select" not in html[: html.index('data-action="ph-dev-add"')]
+    assert "optgroup" not in html
+    assert [x[0] for x in said] == ["dialog", "picker"]  # the picker opens with the dialog
+    assert said[0][1] == "Add a device to PSA Cabinet - 001"
+    assert 'id="ph-add-part"' in said[0][2]
+    assert said[1] == ["picker", "ph-add-part"]
+    assert (label, every, value) == ("Device to add", True, "")
+
+
+def test_m181_add_device_writes_the_picked_part_last_and_refuses_no_pick(
+    hand_pages: dict[str, Any], tmp_path: Path
+) -> None:
+    """What a pick writes is unchanged: the whole list with ``{part_id}`` last, then the
+    toast by make and model; Add with no part picked says so and writes nothing."""
+    replies = json.dumps({"set_panel_field": hand_pages["psa1"]})
+    steps = (
+        f"Object.assign(replies, {replies});\n"
+        "await view('psa1', 'devices');\n"
+        "ACTIONS['ph-dev-add']();\n"
+        "const err = { innerHTML: '' }, part = { value: '', focus: () => said.push(['focus']) };\n"
+        "document.getElementById = (id) => (id === 'ph-add-err' ? err : part);\n"
+        "ACTIONS['ph-dev-add-do'](); await tick();\n"
+        "const writes = () => calls.filter((c) => c[0] === 'set_panel_field');\n"
+        "const refused = [err.innerHTML, writes().length];\n"
+        "part.value = 'SEL-2488';\n"
+        "ACTIONS['ph-dev-add-do'](); await tick();\n"
+        "out([refused, writes(), said]);"
+    )
+    refused, writes, said = _editor_run(hand_pages, steps, tmp_path)
+
+    assert "Pick a part from the library." in refused[0]
+    assert refused[1] == 0
+    assert ["focus"] in said
+    (write,) = writes
+    assert write[4] == ["devices"]
+    assert write[5][-1] == {"part_id": "SEL-2488"}
+    assert len(write[5]) == len(hand_pages["psa1"]["devices"]) + 1
+    assert ["toast", "Added SEL SEL-2488"] in said

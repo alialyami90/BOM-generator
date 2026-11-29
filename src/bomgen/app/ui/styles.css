@@ -815,7 +815,6 @@ body.is-dragging-dev { user-select: none; }
 .pe-measure { max-width: 68ch; }
 .pe-list { padding-left: 18px; }
 .input.pe-area { height: auto; padding: 8px 10px; }
-.select.pe-add-part { width: auto; max-width: 420px; }
 .select.pe-w-auto { width: auto; }
 .pe-tag-row { display: flex; gap: var(--space-4); align-items: center; flex-wrap: wrap; }
 .pe-cell-field { display: flex; gap: var(--space-2); align-items: center; }
