@@ -9,6 +9,15 @@ rather than copy it.
 
 ## 1. Overview (2026-11-04)
 
+- **On main after v0.8.0, not released** (M176 to M182, #557 to #563): the check
+  `fibre_cores` (`checks.fibre_core_checks`; a Skipped item outside the design basis);
+  `App.nextRevision(sub, after)` and `issued_rev` on the project page's substation rows;
+  the endpoints `rack_place` (`engine.layout.landing_tops`) and `library_part_picker`;
+  `library_edit.in_use(part_usage(...))` for Health (`health.parts_in_use` is gone);
+  `HousekeepingBranch.rule_rating_a` 0 for no rule, `ac_dist.kit_loads`,
+  `terminals.StrayStripOverridesError`, `stray_strips` on the panel page; `supply_note` on
+  a Parts row; a `line` beside `does` on the racks' registered key rows; the `spares`
+  reply without `parts`.
 - **v0.8.0 is released** (#555, 2026-11-29, `fbd76b8`) with `bomgen-setup-0.8.0.exe` and the
   same shipped library as v0.7.0: https://github.com/alialyami90/BOM-generator/releases/tag/v0.8.0. It ships M162 to M175 (#534 to #553; changelog
   section #554): the check and stop messages in words (ADR 0045), the Keys and words dialog
