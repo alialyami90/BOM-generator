@@ -609,7 +609,7 @@ def test_a_type_error_in_a_list_is_given_in_words(app: api.Api) -> None:
 
 def test_an_engine_message_already_in_words_is_kept(app: api.Api) -> None:
     message = ok(app.check_library_field(PART, "children", [{"part_id": "NOPE", "qty": 1}]))
-    assert message == "unknown part_id 'NOPE' (not in library.yaml)"
+    assert message == '"NOPE" is not in this library. Pick another part.'
 
 
 # ADR 0037 in the device editor (M67c)

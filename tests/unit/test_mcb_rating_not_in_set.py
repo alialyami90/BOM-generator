@@ -99,33 +99,24 @@ def assert_refused(app: api.Api, project: Path, path: tuple[str, ...], message: 
 
 
 def test_a_main_mcb_rating_the_dc_set_lacks_is_refused(app: api.Api, project: Path) -> None:
-    message = (
-        f"PSA Cabinet - 003, Main MCB rating: 7 A is not in the DC MCB set (Acti9 2P); {RATINGS}"
-    )
+    message = f"7 A is not in the DC MCB set (Acti9 2P); {RATINGS}."
     assert_refused(app, project, ("options", "main_mcb_override_a"), message)
 
 
 def test_a_dc_spare_rating_the_dc_set_lacks_is_refused(app: api.Api, project: Path) -> None:
-    message = (
-        f"PSA Cabinet - 003, DC spare rating: 7 A is not in the DC MCB set (Acti9 2P); {RATINGS}"
-    )
+    message = f"7 A is not in the DC MCB set (Acti9 2P); {RATINGS}."
     assert_refused(app, project, ("options", "dc_spare_rating_a"), message)
 
 
 def test_an_ac_spare_rating_the_ac_set_lacks_is_refused(app: api.Api, project: Path) -> None:
-    message = (
-        f"PSA Cabinet - 003, AC spare rating: 7 A is not in the AC MCB set (Acti9 2P); {RATINGS}"
-    )
+    message = f"7 A is not in the AC MCB set (Acti9 2P); {RATINGS}."
     assert_refused(app, project, ("options", "ac_spare_rating_a"), message)
 
 
 def test_a_housekeeping_branch_rating_the_ac_set_lacks_is_refused(
     app: api.Api, project: Path
 ) -> None:
-    message = (
-        "PSA Cabinet - 003, Fan and thermostat breaker rating: 7 A is not in the AC MCB set "
-        f"(Acti9 2P); {RATINGS}"
-    )
+    message = f"7 A is not in the AC MCB set (Acti9 2P); {RATINGS}."
     assert_refused(app, project, ("options", "housekeeping", "branch_ratings", "fan"), message)
 
 
@@ -194,9 +185,7 @@ def assert_generated_refused(
 def test_a_shared_generated_panel_rating_the_set_lacks_is_refused(
     app: api.Api, generated: Path, field: tuple[str, ...], label: str, side: str
 ) -> None:
-    message = (
-        f"All generated panels, {label}: 7 A is not in the {side} MCB set (Acti9 2P); {RATINGS}"
-    )
+    message = f"7 A is not in the {side} MCB set (Acti9 2P); {RATINGS}."
     assert_generated_refused(app, generated, ("generated_panels", "options", *field), message)
 
 
@@ -204,6 +193,6 @@ def test_a_shared_generated_panel_rating_the_set_lacks_is_refused(
 def test_a_generated_panel_own_rating_the_set_lacks_is_refused(
     app: api.Api, generated: Path, field: tuple[str, ...], label: str, side: str
 ) -> None:
-    message = f"PSA Cabinet - 001, {label}: 7 A is not in the {side} MCB set (Acti9 2P); {RATINGS}"
+    message = f"7 A is not in the {side} MCB set (Acti9 2P); {RATINGS}."
     path: tuple[str | int, ...] = ("generated_panels", "options_by_panel", 1, *field)
     assert_generated_refused(app, generated, path, message)

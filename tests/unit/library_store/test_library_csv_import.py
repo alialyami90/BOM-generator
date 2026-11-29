@@ -456,7 +456,7 @@ def test_removing_a_device_another_part_uses_fails_the_library_check(
 
     check = _by_id(preview)["library"]
     assert check.status is CheckStatus.FAILED
-    assert f"unknown part_id '{used}'" in check.detail
+    assert f'"{used}" is not in this library' in check.detail
     assert not preview.can_import
 
 

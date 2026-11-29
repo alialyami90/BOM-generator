@@ -25,7 +25,7 @@ from bomgen.io.edit import substation_file
 from bomgen.io.errors import InputError, Issue
 from bomgen.io.fields import check_yaml
 from bomgen.io.loader import LoadedSubstation, load_library, with_design_basis
-from bomgen.io.references import ALL_GENERATED, BRANCH_LABELS, RATING_FIELDS
+from bomgen.io.references import ALL_GENERATED, BRANCH_LABELS, RATING_FIELDS, ROLE_FIELDS
 from bomgen.io.yaml_source import read_yaml
 from bomgen.library_store.errors import LibraryPackageError
 from bomgen.library_store.store import LibraryStore
@@ -450,6 +450,12 @@ def _field_label(tokens: Sequence[str | int]) -> str | None:
         return "Sheet name"
     if keys[0] == "calculations":
         return "Calculation sheet document"
+    for path, _asks, label in ROLE_FIELDS.values():  # a housekeeping part, by its own label
+        if tuple(keys[-len(path) :]) == path and keys[-len(path) - 1 : -len(path)] in (
+            ["options"],
+            ["options_by_panel"],
+        ):
+            return label
     return _FIELD_LABELS.get(".".join(keys)) or _KEY_LABELS.get(keys[-1])
 
 

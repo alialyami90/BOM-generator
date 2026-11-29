@@ -212,7 +212,9 @@ def test_an_unknown_part_names_the_installed_library_not_its_file(
 
     problems = ok(app.panel_page(str(project), "gis01", "psa1"))["problems"]
     [message] = [p["message"] for p in problems if "NOPE" in p["message"]]
-    assert message == f"unknown part_id 'NOPE' (not in {library['name']} {library['version']})"
+    assert message == (
+        f'"NOPE" is not in {library["name"]} {library["version"]}. Pick another part.'
+    )
 
 
 def test_a_generated_panel_page_gives_the_shared_numbering_patterns(
