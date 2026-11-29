@@ -161,20 +161,15 @@ def strip_table(
         )
 
     codes = {strip.code for strip in strips}
-    for label, given in (  # each field's label on the Terminals tab
-        ("Quantity", options.terminal_overrides),
-        ("Block type", options.terminal_block_overrides),
-    ):
-        unknown = sorted(set(given) - codes)
-        if unknown:
-            one = len(unknown) == 1
-            raise EngineError(
-                f"{panel.cabinet_name}: the Terminals tab sets a {label} for "
-                f"{'strip' if one else 'strips'} {', '.join(unknown)}, which this panel does "
-                f"not have. Give the panel {'that strip' if one else 'those strips'} again, "
-                f"then clear {'its' if one else 'their'} {label} under "
-                f"Panels \u203a {panel.cabinet_name} \u203a Terminals."
-            )
+    stray = [
+        (field, label, sorted(set(given) - codes))
+        for field, label, given in (  # each field's label on the Terminals tab
+            ("terminal_overrides", "Quantity", options.terminal_overrides),
+            ("terminal_block_overrides", "Block type", options.terminal_block_overrides),
+        )
+    ]
+    if any(unknown for _, _, unknown in stray):
+        raise StrayStripOverridesError(panel, [(f, label, u) for f, label, u in stray if u])
     return [
         _row(
             strip,
@@ -184,6 +179,28 @@ def strip_table(
         )
         for strip in strips
     ]
+
+
+class StrayStripOverridesError(EngineError):
+    """The panel's Terminals tab sets a Quantity or a Block type for strips the panel does
+    not have (ADR 0033). ``strays`` holds each (field, strip code), so the panel editor can
+    list them to clear while the values are stopped (M181, Q180 (3) (a))."""
+
+    def __init__(self, panel: Panel, stray: Sequence[tuple[str, str, Sequence[str]]]) -> None:
+        self.panel_id = panel.id
+        self.strays = tuple((field, code) for field, _, unknown in stray for code in unknown)
+        named = " and ".join(
+            f"a {label} for {'strip' if len(unknown) == 1 else 'strips'} {', '.join(unknown)}"
+            for _, label, unknown in stray
+        )
+        them = "it" if len(self.strays) == 1 else "them"
+        one = len({code for _, code in self.strays}) == 1
+        super().__init__(
+            f"{panel.cabinet_name}: the Terminals tab sets {named}, which this panel does not "
+            f"have. Clear {them} under Panels \u203a {panel.cabinet_name} \u203a Terminals, "
+            f"which lists {them}, or give the panel {'that strip' if one else 'those strips'} "
+            "again."
+        )
 
 
 def _thf(panel: Panel, inputs: StripInputs) -> tuple[int, str]:

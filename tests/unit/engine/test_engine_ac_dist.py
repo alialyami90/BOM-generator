@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 from engine_factories import device, library, panel, powered
 
-from bomgen.engine.ac_dist import AcCircuits, ac_distribution
+from bomgen.engine.ac_dist import AcCircuits, ac_distribution, kit_loads
 from bomgen.engine.errors import EngineError
 from bomgen.engine.items import flatten
 from bomgen.engine.units import expand_devices
@@ -295,16 +295,59 @@ def test_branch_ratings_option_wins_and_keeps_the_rule() -> None:
 # -- M172: the engine's stops in the engineer's words (ADR 0045 rule 1) --
 
 
-def test_m172_a_heater_with_no_ac_watts_names_its_cabinet_part_and_the_fix() -> None:
-    """Only the fix the user can follow: the editor hides the Heater breaker rating while
-    the values are stopped (lead's review of M172)."""
+def test_m181_a_heater_with_no_ac_watts_names_its_cabinet_part_and_both_fixes() -> None:
+    """Q180 (1) (a): the editor shows the Heater breaker rating while the values are
+    stopped (M181), so the stop offers it again."""
     lib = library(SWITCH, device("HEATER"), heater={"part_id": "HEATER"})
     with pytest.raises(EngineError) as caught:
         kit_branches(lib, housekeeping={"heater": True})
     assert str(caught.value) == (
         "PSA Cabinet - 001: the heater part, Acme HEATER, gives no rated power on an AC "
-        "supply, so its breaker cannot be sized. Set its Rated power in the Library."
+        "supply, so its breaker cannot be sized. Set its Rated power in the Library, or type "
+        "the Heater breaker rating under Panels \u203a PSA Cabinet - 001 \u203a Options."
     )
+
+
+def test_m181_a_typed_heater_rating_clears_the_stop_and_has_no_automatic_value() -> None:
+    """The panel's own rating is the breaker's; with no rated power there is no automatic
+    rating to stand beside it (rule_rating_a 0), and the rule says why."""
+    lib = library(SWITCH, device("HEATER"), heater={"part_id": "HEATER"})
+    own = {"heater": True, "branch_ratings": {"heater": 6}}
+    circuits = ac(
+        panel([{"part_id": "SW"}], options={"housekeeping": own}), lib, Ventilation.FORCED
+    )
+    heater = circuits.housekeeping[-1]
+    assert (heater.tag, heater.load, heater.rating_a, heater.rule_rating_a) == (
+        "PSA1-C5",
+        "Heater",
+        6,
+        0,
+    )
+    assert heater.rule == (
+        "No automatic rating: the heater part, Acme HEATER, gives no rated power on an AC supply"
+    )
+
+
+@pytest.mark.parametrize(
+    ("ventilation", "housekeeping", "loads"),
+    [
+        ("auto", {}, ["lamp", "fan", "thermostat"]),
+        ("forced", {}, ["lamp", "fan", "thermostat"]),
+        ("natural", {}, ["lamp", "thermostat"]),
+        ("natural", {"heater": True}, ["lamp", "thermostat", "heater"]),
+        ("forced", {"thermostats_forced": 2, "lamps": 0}, ["fan"]),
+        ("forced", {"thermostats_forced": 2, "hygrostat": True}, ["lamp", "fan", "thermostat"]),
+    ],
+)
+def test_m181_the_kit_loads_a_panel_can_have_without_the_heat_calculation(
+    ventilation: str, housekeeping: dict[str, Any], loads: list[str]
+) -> None:
+    """For the editor while the values are stopped: automatic ventilation may give either
+    kit, so it counts both."""
+    p = panel(
+        [{"part_id": "SW"}], options={"ventilation": ventilation, "housekeeping": housekeeping}
+    )
+    assert kit_loads(p) == loads
 
 
 def test_m172_no_mcb_above_the_socket_names_the_cabinet_cinc_and_where_to_add_one() -> None:
