@@ -7306,3 +7306,171 @@ def test_q156_a_board_unit_that_is_no_kvm_has_no_waist_mark(tmp_path: Path) -> N
 def test_q156_the_boards_warning_flag_is_in_the_warning_colour() -> None:
     css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
     assert re.search(r"^\.dev-flag--warn \{ color: var\(--color-warning\); \}", css, re.M)
+
+
+# M169: the Keys and words dialog (docs/ui/screens.md "Keys and words"; D7, the rest of N16).
+
+_M169_KEY = r"""
+const key = (k, target) => (T.docL.keydown || []).forEach((f) => f({ key: k, target,
+  ctrlKey: false, altKey: false, metaKey: false, shiftKey: false, preventDefault() {} }));
+const page_ = { closest: () => null };
+const field_ = { tagName: 'INPUT', type: 'text',
+  closest: (sel) => (/(^|, )input/.test(sel) ? {} : null) };
+const heads = () => [...T.els.overlay.innerHTML.matchAll(/<h3[^>]*>([^<]*)<\/h3>/g)]
+  .map((m) => m[1]);
+"""
+
+
+def _m169_shell(steps: str, tmp_path: Path) -> Any:
+    """Runs the shell with keys.js on the stand-in page; ``steps`` fills ``out``."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    names = ("bridge.js", "icons.js", "ui.js", "keys.js")
+    sources = [(UI_DIR / n).read_text(encoding="utf-8") for n in names]
+    script = tmp_path / "m169.js"
+    script.write_text(
+        _FAKE_DOM
+        + _M137_PRELUDE
+        + "\n".join(sources)
+        + _M137_DRIVER
+        + _M169_KEY
+        + f"(async () => {{ {steps}\n"
+        + "process.stdout.write(JSON.stringify(out) + '\\n', () => process.exit(0)); })();\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    return json.loads(run.stdout)
+
+
+def test_m169_keys_js_loads_after_the_shell_and_before_the_screens() -> None:
+    """A screen registers its keys as it loads, so the registry is there first."""
+    index = (UI_DIR / "index.html").read_text(encoding="utf-8")
+    scripts = re.findall(r'<script src="([^"]+)"></script>', index)
+    assert scripts.index("keys.js") == scripts.index("ui.js") + 1
+    assert all(
+        scripts.index(s) > scripts.index("keys.js") for s in scripts if s.startswith("screens-")
+    )
+
+
+def test_m169_the_top_bar_has_a_button_named_keys_and_words(tmp_path: Path) -> None:
+    out = _m169_shell(
+        "open('gis01'); visit('#/parts'); await tick(); out.bar = T.els.bar.innerHTML;", tmp_path
+    )
+    assert (
+        '<button class="bar-btn bar-btn--icon" data-action="help" aria-label="Keys and words"'
+        ' title="Keys and words" aria-keyshortcuts="?">'
+    ) in out["bar"]
+
+
+def test_m169_the_question_mark_opens_and_closes_the_dialog(tmp_path: Path) -> None:
+    """`?` opens it from any screen and `?` again closes it; it does nothing while the focus is
+    in a field (a "?" must be typeable) nor while another dialog is open."""
+    steps = """
+      open('gis01'); visit('#/home'); await tick();
+      key('?', field_); out.inField = T.els.overlay.innerHTML;
+      key('?', page_); out.opened = T.els.overlay.innerHTML;
+      key('?', page_); out.closed = T.els.overlay.innerHTML;
+      App.dialog({ title: 'Delete the substation?', body: '', actions: '' });
+      key('?', page_); out.other = T.els.overlay.innerHTML;
+    """
+    out = _m169_shell(steps, tmp_path)
+    assert out["inField"] == ""
+    assert '<h2 id="dlg-title">Keys and words</h2>' in out["opened"]
+    assert 'class="dialog dialog--ref"' in out["opened"]
+    assert out["closed"] == ""
+    assert "Delete the substation?" in out["other"]
+    assert "Keys and words" not in out["other"]
+
+
+def test_m169_the_keys_tab_lists_every_registered_row_with_this_screens_block_first(
+    tmp_path: Path,
+) -> None:
+    steps = """
+      App.registerKeys({ id: 'parts-rows', title: 'Parts: the rows', route: 'parts',
+        note: 'A note.', rows: [{ keys: ['\u2191', '\u2193'], join: 'or', does: 'Move a row.' },
+          { keys: ['Tab', 'Shift+Tab'], does: 'Leave the table.' }] });
+      open('gis01'); visit('#/parts'); await tick();
+      App.ACTIONS.help(); out.onParts = heads(); out.html = T.els.overlay.innerHTML;
+      App.closeDialog(); visit('#/home'); await tick();
+      App.ACTIONS.help(); out.onHome = heads(); out.home = T.els.overlay.innerHTML;
+    """
+    out = _m169_shell(steps, tmp_path)
+    assert out["onParts"] == [
+        "On this screen: Parts: the rows",
+        "Everywhere",
+        "Dialogs",
+        "Tabs and tables",
+    ]
+    assert out["onHome"] == ["Everywhere", "Dialogs", "Tabs and tables", "Parts: the rows"]
+    html = out["html"]
+    assert "The keys of this screen come first." in html
+    assert "The keys that work everywhere come first." in out["home"]
+    assert (
+        '<tr><td><kbd class="kbd">\u2191</kbd><span class="or">or</span><kbd class="kbd">\u2193'
+        "</kbd></td><td>Move a row.</td></tr>"
+    ) in html
+    assert (
+        '<tr><td><kbd class="kbd">Tab</kbd><kbd class="kbd">Shift+Tab</kbd></td>'
+        "<td>Leave the table.</td></tr>"
+    ) in html
+    assert '<p class="kw-note">A note.</p>' in html
+    # the shell's own rows: each key it lists has its handler in ui.js or index.html
+    for shown in ("F6", "Ctrl+O", "Ctrl+S", "Esc", "?", "Enter", "\u2190", "\u2192"):
+        assert f'<kbd class="kbd">{shown}</kbd>' in html, shown
+    assert 'id="kw-tab-keys" aria-selected="true"' in html
+    assert 'role="tabpanel" aria-labelledby="kw-tab-keys"' in html
+    assert 'Press <kbd class="kbd">?</kbd> to open or close this window.' in html
+    assert '<button class="btn btn--primary" data-action="close">Close</button>' in html
+    assert "style=" not in html
+
+
+def test_m169_a_block_registered_again_replaces_the_earlier_one(tmp_path: Path) -> None:
+    """Plan N9 turns the boards' two blocks into one: a block is known by its id."""
+    steps = """
+      const row = (does) => ({ keys: ['Enter'], does });
+      App.registerKeys({ id: 'racks', title: 'Panels', route: 'panels', rows: [row('Old.')] });
+      App.registerKeys({ id: 'racks', title: 'Panels and Panel layout',
+        route: ['panels', 'device-preview'], rows: [row('New.')] });
+      App.SCREENS['device-preview'] = page('Panel layout');
+      open('gis01'); visit('#/device-preview'); await tick();
+      App.ACTIONS.help(); out.heads = heads(); out.html = T.els.overlay.innerHTML;
+    """
+    out = _m169_shell(steps, tmp_path)
+    assert out["heads"][0] == "On this screen: Panels and Panel layout"
+    assert out["heads"].count("Panels") == 0
+    assert "New." in out["html"]
+    assert "Old." not in out["html"]
+
+
+def test_m169_the_words_tab_holds_the_twenty_words_with_the_state_badges(tmp_path: Path) -> None:
+    steps = """
+      open('gis01'); visit('#/home'); await tick();
+      App.ACTIONS.help(); App.ACTIONS['kw-tab']({ dataset: { v: 'words' } });
+      out.html = T.els.overlay.innerHTML; out.heads = heads();
+    """
+    out = _m169_shell(steps, tmp_path)
+    html = out["html"]
+    assert out["heads"] == [
+        "What a check says",
+        "Whether you can issue",
+        "Panels",
+        "Parts and the library",
+    ]
+    words = re.findall(r"<dt>(.*?)</dt>", html)
+    assert len(words) == 20
+    assert [re.sub(r"<[^>]+>", "", w) for w in words[:8]] == [
+        "Error",
+        "Failed",
+        "Warning",
+        "Passed",
+        "Skipped",
+        "Not checked",
+        "Accepted",
+        "Assumed",
+    ]
+    assert words[0].startswith('<span class="badge badge--bad">')  # the badge the screens use
+    assert words[4].startswith('<span class="badge badge--plain">')
+    assert re.sub(r"<[^>]+>", "", words[-1]) == "Local library version"
+    assert 'id="kw-tab-words" aria-selected="true"' in html
+    assert "style=" not in html
