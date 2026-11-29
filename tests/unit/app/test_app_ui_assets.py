@@ -1,5 +1,6 @@
 """The desktop app's UI files: complete, offline and in step with the M9 design (ADR 0011, 0015)."""
 
+import ast
 import json
 import re
 import shutil
@@ -3748,6 +3749,54 @@ def test_every_engine_check_has_a_name_on_checks_and_build() -> None:
     assert "i.label || CHECKS[i.check] || i.check, i.label ? '' : i.subject" in js
 
 
+def _engine_check_ids() -> set[str]:
+    """Every check id the engine can write, in any module: the `check=` of a `CheckItem(...)`
+    as a string, or as a parameter of a helper whose callers pass the string
+    (`_not_above("ac_main", ...)`). A form this cannot read fails here, so a new check
+    never slips past by being written another way."""
+    ids: set[str] = set()
+    for path in sorted((REPO / "src" / "bomgen").rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        parent = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+        helpers: dict[str, int] = {}  # a helper's name: the position of its `check` parameter
+        for call in ast.walk(tree):
+            if not (isinstance(call, ast.Call) and getattr(call.func, "id", "") == "CheckItem"):
+                continue
+            (value,) = [k.value for k in call.keywords if k.arg == "check"]
+            if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                ids.add(value.value)
+                continue
+            fn: ast.AST = call
+            while not isinstance(fn, ast.FunctionDef):
+                fn = parent[fn]
+            names = [a.arg for a in fn.args.args]
+            assert isinstance(value, ast.Name), f"{path.name}: {fn.name}"
+            assert value.id in names, f"{path.name}: {fn.name}"
+            helpers[fn.name] = names.index(value.id)
+        for call in ast.walk(tree):
+            if isinstance(call, ast.Call) and isinstance(call.func, ast.Name):
+                if call.func.id not in helpers:
+                    continue
+                arg = call.args[helpers[call.func.id]]
+                where = f"{path.name}: {ast.unparse(call)[:60]}"
+                assert isinstance(arg, ast.Constant), where
+                assert isinstance(arg.value, str), where
+                ids.add(arg.value)
+    return ids
+
+
+def test_m182_every_check_the_engine_can_write_has_a_name_on_checks() -> None:
+    """Checks and Build show a check by its name in words (docs/ui/states.md section 7),
+    never by its id. The older test above sees only `check="..."` in checks.py; this one
+    also sees engine/overrides.py and the ids a helper is given (dc_main, ac_main)."""
+    ids = _engine_check_ids()
+    assert {"override", "dc_main", "ac_main", "design_basis"} <= ids
+    js = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
+    block = js[js.index("const CHECKS = {") : js.index("};", js.index("const CHECKS = {"))]
+    named = set(re.findall(r"(\w+): '", block))
+    assert sorted(ids - named) == []
+
+
 def test_device_preview_with_no_panel_files_offers_to_lay_them_out() -> None:
     """APP-15: not called hand-written when there are none."""
     js = (UI_DIR / "screens-device-preview.js").read_text(encoding="utf-8")
@@ -5859,11 +5908,6 @@ _M143_SPARES: dict[str, Any] = {
         "excluded": ["FGR-60F.MOXA-LOW"],
         "left_out": [{"key": "FGR-60F.MOXA-LOW", "name": "Moxa FGR-60F"}],
         "extra": [{"description": "Fuse kit", "qty": 2}],
-        "parts": [{"part_id": "FGR-60F.MOXA-LOW", "make": "Moxa", "model": "FGR-60F",
-                   "description": "Industrial firewall, 4 ports"},
-                  {"part_id": "NO-MAKE", "make": None, "model": None, "description": "Cord"},
-                  {"part_id": "SPOOL-1", "make": "Hubbell", "model": None,
-                   "description": "Fiber Management Spool"}],
     },
 }  # fmt: skip
 
@@ -5878,20 +5922,93 @@ def test_n11_30_spares_left_out_list_names_the_part(tmp_path: Path) -> None:
     assert 'aria-label="Put back Moxa FGR-60F" data-action="sp-include" data-i="0"' in left
 
 
-def test_n11_31_spares_add_item_lists_a_part_by_make_and_model(tmp_path: Path) -> None:
-    snaps = _m143_load(
-        tmp_path,
-        ("screens-spares.js",),
-        "#/spares",
-        {"spares": [_M143_SPARES]},
-        ("open", "call:act=sp-add"),
-    )
-    (dialog,) = [t for t in snaps["call"]["toasts"] if t.startswith("dialog:")]
+# Plan N19, M182: Add a spare item draws the one part picker (screens-parts.js, its own tests
+# in test_app_part_picker_ui.py). This stand-in records what the dialog asks of it, gives the
+# dialog's fields the values a person left in them, and records each write.
+_M182_PICKER = r"""
+App.allParts = () => Promise.resolve({ rule: 'Any library part', parts: [] });
+App.partField = (id, cfg) => {
+  T.toasts.push('field:' + JSON.stringify({ id, label: cfg.label, value: cfg.value,
+    none: cfg.none, all: cfg.load === App.allParts, open: !!T.els.overlay.innerHTML }));
+  return `<button type="button" class="select partfield" id="${id}">picker</button>`;
+};
+App.openPartPicker = (id) => T.toasts.push('picker:' + id + ':' + !!T.els.overlay.innerHTML);
+const m182Find = document.querySelector;
+document.querySelector = (s) => {
+  if (s === '#sa-err') return { set innerHTML(h) { if (h) T.toasts.push('err:' + h); } };
+  return s in M182_VALUES ? { value: M182_VALUES[s] } : m182Find(s);
+};
+const m182Call = Bridge.call;
+Bridge.call = (name, ...a) => {
+  if (name === 'set_substation_field') T.toasts.push('write:' + JSON.stringify(a.slice(2)));
+  return m182Call(name, ...a);
+};
+"""
 
-    assert ">Moxa FGR-60F: Industrial firewall, 4 ports</option>" in dialog
-    assert ">NO-MAKE: Cord</option>" in dialog  # no make or model: the part id names it
-    assert ">Hubbell SPOOL-1: Fiber Management Spool</option>" in dialog  # no model
-    assert "FGR-60F.MOXA-LOW: " not in dialog
+
+def _m182_add(tmp_path: Path, values: dict[str, str]) -> dict[str, dict[str, Any]]:
+    """Add item…, then Add item with the dialog's fields holding `values`."""
+    shim = tmp_path / "m182-picker.js"
+    shim.write_text(f"const M182_VALUES = {json.dumps(values)};\n{_M182_PICKER}", "utf-8")
+    return _m143_load(
+        tmp_path,
+        ("screens-spares.js", str(shim)),
+        "#/spares",
+        {"spares": [_M143_SPARES], "set_substation_field": [{"ok": True, "data": {}}]},
+        ("open", "call:act=sp-add", "call:act=sp-add-do"),
+    )
+
+
+def _m182_writes(snaps: dict[str, dict[str, Any]]) -> list[Any]:
+    return [json.loads(t[6:]) for t in snaps["call-last"]["toasts"] if t.startswith("write:")]
+
+
+def test_m182_add_a_spare_item_picks_its_part_with_the_one_part_picker(tmp_path: Path) -> None:
+    """Plan N19: the field is the part picker over every library part, with free text as its
+    first option, and it opens with the dialog; no select is left."""
+    toasts = _m182_add(tmp_path, {})["call"]["toasts"]
+    fields = [json.loads(t[6:]) for t in toasts if t.startswith("field:")]
+    assert fields == [
+        {"id": "sa-part", "label": "Library part", "value": "", "all": True, "open": False,
+         "none": {"text": "Free text (no library part)"}},
+    ]  # fmt: skip
+    (dialog,) = [t for t in toasts if t.startswith("dialog:")]
+    assert 'id="sa-part">picker</button>' in dialog
+    assert "<select" not in dialog
+    assert dialog.index("sa-part") < dialog.index('id="sa-desc"') < dialog.index('id="sa-qty"')
+    assert "picker:sa-part:true" in toasts  # right after the dialog, in it
+
+
+def test_m182_a_picked_library_part_or_a_free_text_item_is_added(tmp_path: Path) -> None:
+    """What the dialog writes is as before: the part and its quantity, or the text."""
+    extra = _M143_SPARES["data"]["extra"]
+    part = _m182_add(tmp_path, {"#sa-part": "SK3243-FAN", "#sa-desc": "", "#sa-qty": "2"})
+    assert _m182_writes(part) == [
+        [["spares_list", "extra"], [*extra, {"part_id": "SK3243-FAN", "qty": 2}]]
+    ]
+    text = _m182_add(tmp_path, {"#sa-part": "", "#sa-desc": " Relay kit ", "#sa-qty": "1"})
+    assert _m182_writes(text) == [
+        [["spares_list", "extra"], [*extra, {"description": "Relay kit", "qty": 1}]]
+    ]
+
+
+@pytest.mark.parametrize(
+    ("values", "said"),
+    [
+        ({"#sa-part": "SK3243-FAN", "#sa-desc": "", "#sa-qty": "0"},
+         "Enter a whole number of spares, 1 or more."),
+        ({"#sa-part": "", "#sa-desc": "", "#sa-qty": "1"},
+         "Pick a library part or describe the item."),
+    ],
+)  # fmt: skip
+def test_m182_add_a_spare_item_keeps_its_refusals(
+    tmp_path: Path, values: dict[str, str], said: str
+) -> None:
+    snaps = _m182_add(tmp_path, values)
+    (err,) = [t for t in snaps["call-last"]["toasts"] if t.startswith("err:")]
+    assert err.startswith('err:<div class="banner banner--bad" role="alert">')
+    assert f'<div class="grow">{said}</div>' in err
+    assert _m182_writes(snaps) == []
 
 
 def test_l1_5_spares_remove_is_the_one_row_delete_style(tmp_path: Path) -> None:
@@ -6406,6 +6523,74 @@ def test_g11_the_issue_line_sits_under_the_title_before_the_buttons() -> None:
     assert verify.index(line) < verify.index("${buttons(t, errors, busy)}")
     css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
     assert re.search(r"\.build-issue-line \{[^}]*font-size: 13px;", css)
+
+
+def _m182_assumed(n: int) -> dict[str, Any]:
+    """A run_checks reply, Ready, whose one warning is the design basis with `n` values
+    assumed (checks.assumed_basis_checks, ADR 0046)."""
+    item = {"check": "design_basis", "status": "warn", "panel_id": None, "subject": None,
+            "message": f"Design basis not confirmed: {n} values are assumed.",
+            "values": {"field": "design_basis.dc_voltage_v", "assumed": n}}  # fmt: skip
+    reply = _g9_checks("ready", warnings=1)
+    return {**reply, "data": {**reply["data"], "engine": {"run": True, "failed": False,
+                                                          "items": [item]}}}  # fmt: skip
+
+
+def _m182_build(tmp_path: Path, checks: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Build on `checks`, then Build as issued…; the dialog is the last step's toast."""
+    return _m143_load(
+        tmp_path,
+        ("screens-verify.js",),
+        "#/build",
+        {"build_target": [BUILD_TARGET], "run_checks": [checks],
+         "issue_changes": [{"ok": True, "data": {"previous": None, "rows": []}}]},
+        # the second action changes nothing; it records the dialog the first one opened
+        ("open", "call:act=build-issue", "call:act=build-open-toggle"),
+        {"build-open-toggle": {"checked": True}},
+    )  # fmt: skip
+
+
+def test_m182_builds_issue_line_says_how_many_design_values_are_still_assumed(
+    tmp_path: Path,
+) -> None:
+    """States.md 5.5 and 6.5: the clause follows the issue line's sentence; the count is
+    the design basis warning's. It informs: the buttons stay as they are."""
+    html = _m182_build(tmp_path, _m182_assumed(4))["open"]["html"]
+    assert (
+        '<p class="build-issue-line" aria-live="polite">Rev 02. Not issued yet. '
+        "4 design values are still assumed.</p>" in html
+    )
+    actions = html[html.index('<div class="build-actions">') :]
+    assert " disabled" not in actions
+    one = _m182_build(tmp_path, _m182_assumed(1))["open"]["html"]
+    assert "Rev 02. Not issued yet. 1 design value is still assumed.</p>" in one
+
+
+def test_m182_with_no_assumed_value_the_issue_line_is_as_before(tmp_path: Path) -> None:
+    """A confirmed design basis (its pass) and no design basis item add nothing."""
+    confirmed = _m182_assumed(0)
+    confirmed["data"]["engine"]["items"][0].update(status="pass", values={})
+    for reply in (confirmed, CHECKS_PAGE):
+        snaps = _m182_build(tmp_path, reply)
+        line = '<p class="build-issue-line" aria-live="polite">Rev 02. Not issued yet.</p>'
+        assert line in snaps["open"]["html"]
+        (dialog,) = [t for t in snaps["call-last"]["toasts"] if t.startswith("dialog:")]
+        assert "Description" in dialog
+        assert "assumed" not in dialog
+
+
+def test_m182_build_as_issued_repeats_the_assumed_values_above_its_description(
+    tmp_path: Path,
+) -> None:
+    """States.md 5.5: the dialog repeats the clause above its description field; it does
+    not refuse (open question 6)."""
+    (dialog,) = [
+        t for t in _m182_build(tmp_path, _m182_assumed(2))["call-last"]["toasts"]
+        if t.startswith("dialog:")
+    ]  # fmt: skip
+    said = dialog.index('<p class="small">2 design values are still assumed.</p>')
+    assert said < dialog.index("Description")
+    assert 'data-action="build-issue-do">Build as issued</button>' in dialog
 
 
 def _buttons(tmp_path: Path, refusal: str | None, errors: int) -> str:
