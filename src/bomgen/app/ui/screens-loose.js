@@ -136,7 +136,7 @@
       r.item.cable = { ...r.item.cable, [k]: k === 'length_m' ? (v === '' ? null : Number(v)) : v };
     } else if (r) r.item[{ tag: 'tag', qty: 'qty', fed: 'fed_from', desc: 'description', note: 'note' }[m[1]]] = m[1] === 'qty' ? qtyOf(t.value) : t.value.trim() || null;
     if (t.id === 'lm-host') draft.host = t.value;
-    if (r || t.id === 'lm-host') queueMicrotask(App.render);  /* change can fire on a blur inside a render */
+    if (r || t.id === 'lm-host') App.renderSoon();  /* after the key or the press that made the change: Tab and a click on Save are kept */
   });
   ACTIONS['lm-remove'] = (el) => {
     const i = +el.dataset.i, [r] = draft.rows.splice(i, 1);
