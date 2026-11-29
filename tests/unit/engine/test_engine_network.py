@@ -106,9 +106,14 @@ def test_copper_ports_need_no_sfp() -> None:
 
 
 def test_missing_sfp_is_an_error() -> None:
+    """ADR 0045: the cabinet by its name, the host by its tag and make and model, one fix."""
     plans = {"L2": {"downlinks": [{"count": 1, "speed": "10G", "media": "SM"}]}}
-    with pytest.raises(EngineError, match=r"PSA1-L2-ESW-A01.*10G SM"):
+    with pytest.raises(EngineError) as stop:
         build([{"part_id": "L2"}], plans)
+    assert str(stop.value) == (
+        "PSA Cabinet - 001: PSA1-L2-ESW-A01 (Ruggedcom L2) has 10G SM ports, but the library "
+        "has no 10G SM SFP. Add one to the Library."
+    )
 
 
 def test_cable_managers_one_per_switch_patch_panel_and_firewall() -> None:
@@ -225,8 +230,22 @@ def test_sfp_choice_for_another_media_keeps_the_automatic_pick() -> None:
 
 def test_an_sfp_choice_that_does_not_fit_the_ports_is_an_engine_error() -> None:
     choice = [{"speed": "1G", "media": "MM", "part_id": "SFP-FX"}]
-    with pytest.raises(EngineError, match=r"^PSA1-L2-ESW-A01: SFP SFP-FX is not 1G MM$"):
+    with pytest.raises(EngineError) as stop:
         build_with_choice(choice, MM_DOWNLINKS)
+    assert str(stop.value) == (
+        "PSA Cabinet - 001: the SFP chosen for the 1G MM ports of PSA1-L2-ESW-A01 (Ruggedcom "
+        "L2), Ruggedcom SFP-FX, is not a 1G MM SFP. Choose another SFP for them on Parts."
+    )
+
+
+def test_an_sfp_choice_the_library_lacks_is_an_engine_error() -> None:
+    choice = [{"speed": "1G", "media": "MM", "part_id": "SFP-GONE"}]
+    with pytest.raises(EngineError) as stop:
+        build_with_choice(choice, MM_DOWNLINKS)
+    assert str(stop.value) == (
+        "PSA Cabinet - 001: the SFP chosen for the 1G MM ports of PSA1-L2-ESW-A01 (Ruggedcom "
+        "L2), SFP-GONE, is not in the library. Choose another SFP for them on Parts."
+    )
 
 
 def test_a_switch_without_a_cable_manager_adds_no_manager_row() -> None:
@@ -482,8 +501,22 @@ def test_n14_a_library_that_names_no_role_takes_its_first_part_as_before() -> No
 
 def test_n14_with_no_role_and_no_part_the_error_names_the_role() -> None:
     parts = [p for p in _N14_PARTS if p["category"] != "cable_manager"]
-    with pytest.raises(EngineError, match=r"^psa1: the library has no cable manager part"):
+    with pytest.raises(EngineError) as stop:
         _n14_rows(parts)
+    assert str(stop.value) == (
+        "PSA Cabinet - 001: the panel takes 1 cable manager, but the library has no cable "
+        "manager part. Add one to the Library."
+    )
+
+
+def test_n14_with_no_serial_cable_part_the_error_counts_the_cables() -> None:
+    parts = [p for p in _N14_PARTS if p["category"] != "serial_cable"]
+    with pytest.raises(EngineError) as stop:
+        _n14_rows(parts)
+    assert str(stop.value) == (
+        "PSA Cabinet - 001: the panel takes 2 serial cables, but the library has no serial "
+        "cable part. Add one to the Library."
+    )
 
 
 _N14_EXAMPLES = Path(__file__).resolve().parents[3] / "examples"

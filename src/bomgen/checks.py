@@ -12,7 +12,9 @@ renders the report as text or JSON and exits non-zero when a check fails.
 import json
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import replace
 
+from bomgen.engine.cables import suggest_cables
 from bomgen.engine.names import row_names
 from bomgen.engine.network import (
     COMMODITY_ROLES,
@@ -98,6 +100,7 @@ def check_report(loaded: LoadedSubstation, result: BuildResult) -> CheckReport:
     )
     items += external_ac_checks(result.loose, loaded.library)
     items += sfp_choice_checks(loaded.substation.equipment, expanded)  # ADR 0041
+    items += fibre_core_checks(loaded, expanded)  # plan N20
     items += document_number_checks(loaded.documents)
     on_bom = bom_parts(tables)
     items += part_state_checks(on_bom, loaded.library)
@@ -970,6 +973,87 @@ def sfp_choice_checks(
                 )
             )
     return items
+
+
+CORES_PER_LINK = 2  # a duplex fibre link: one core each way (plan N20)
+FIBRE = (Media.SM, Media.MM)
+
+
+def fibre_core_checks(
+    loaded: LoadedSubstation, panels: Iterable[tuple[Panel, Sequence[DeviceRow]]]
+) -> list[CheckItem]:
+    """A warning when the fibre links that leave the cabinets need more cores than the
+    substation's patch panels have (plan N20; the cable suggestions' links of the external
+    class, M65); one Skipped item when a patch panel's part states no cores (ADR 0044). A
+    substation with no patch panel or no such link gets no item, nor does one that fits."""
+    found: dict[str, tuple[DeviceType, int, dict[str, None]]] = {}
+    hand = False
+    for panel, rows in panels:
+        for row in rows:
+            if row.device.category is Category.PATCH_PANEL:
+                part, qty, cabinets = found.get(row.device.part_id, (row.device, 0, {}))
+                found[part.part_id] = (part, qty + row.instance.qty, cabinets)
+                cabinets[panel.cabinet_name] = None
+                hand = hand or not panel.generated
+    # every link, also those already accepted into loose material, which the suggestions skip
+    every = replace(
+        loaded, substation=loaded.substation.model_copy(update={"loose_material": None})
+    )
+    by_media = Counter[Media]()
+    for cord in suggest_cables(every).rows:
+        if cord.length_class == "external" and cord.media in FIBRE:
+            by_media[cord.media] += cord.qty
+    links = sum(by_media.values())
+    if not found or not links:
+        return []
+
+    def where(part: DeviceType, cabinets: dict[str, None]) -> str:
+        return f"{_part_name(part)} ({_and(list(cabinets))})"
+
+    unstated = [(p, c) for p, _, c in found.values() if p.cores is None]
+    if unstated:
+        names = _and([where(p, c) for p, c in unstated])
+        them = "the parts" if len(unstated) > 1 else "the part"
+        return [
+            CheckItem(
+                check="fibre_cores",
+                status=CheckStatus.SKIPPED,
+                message=f"Fibre cores of {names} not stated: 1 check skipped. Set Fibre cores "
+                f"on {them} in the Library to run it",
+                values={"skipped": 1, "checks": "fibre cores"},
+            )
+        ]
+    cores = sum((p.cores or 0) * qty for p, qty, _ in found.values())
+    needed = links * CORES_PER_LINK
+    if needed <= cores:
+        return []
+    split = ", ".join(
+        f"{n} {words}"
+        for media, words in ((Media.SM, "single-mode"), (Media.MM, "multi-mode"))
+        if (n := by_media[media])
+    )
+    have = "; ".join(
+        f"{_part_name(p)}, {p.cores} cores, in {_and(list(c))}" for p, _, c in found.values()
+    )
+    lead = f"{links} fibre link leaves" if links == 1 else f"{links} fibre links leave"
+    need = "needs" if links == 1 else "need"
+    fix = f", or under a hand-written panel's {_app_path(*ADD_TO_PANEL)}" if hand else ""
+    return [
+        CheckItem(
+            check="fibre_cores",
+            status=CheckStatus.WARN,
+            message=f"{lead} the cabinets ({split}) and {need} {needed} cores, "
+            f"{CORES_PER_LINK} a link, but the patch panels have {cores}: {have}. Add a patch "
+            f"panel or pick one with more fibre cores on Parts{fix}.",
+            values={
+                "links": links,
+                "single_mode": by_media[Media.SM],
+                "multi_mode": by_media[Media.MM],
+                "cores_needed": needed,
+                "cores": cores,
+            },
+        )
+    ]
 
 
 def external_ac_checks(loose: LooseTable | None, library: Library) -> list[CheckItem]:

@@ -547,6 +547,57 @@ def test_a_row_names_the_figures_its_part_assumes(project: Path, store: LibraryS
     assert row(found, "gps")["assumed"] == []
 
 
+def test_q178_a_row_whose_part_does_not_take_the_station_supply_carries_its_mark(
+    project: Path, substation: Path, store: LibraryStore
+) -> None:
+    """Plan Q178 (3) (a), components.md "Part row": the "24 V DC supply" mark at rest, when
+    the engine's supply check warns on the row's part; its sentence is the check's."""
+    edit(
+        substation,
+        "    l2_ports: 1  # ASSUMED\n",
+        "    l2_ports: 1\n    overrides: { voltage_v: 24 }\n",
+    )
+
+    found = parts(project, store)
+
+    assert row(found, "gw")["supply_note"] == {
+        "kind": "warn",
+        "text": "24 V DC supply",
+        "title": "SEL SEL-3555 takes 24 V DC; the station supply is 125 V DC",
+    }
+    assert [r["id"] for r in found["rows"] if r["supply_note"]] == ["gw"]
+
+
+def test_q178_a_part_outside_the_stated_dc_voltage_is_marked_as_the_check_fails(
+    project: Path, substation: Path, store: LibraryStore
+) -> None:
+    """With the DC voltage stated, the design basis check compares a rated range and fails."""
+    library = project.parent / "library.yaml"
+    edit(
+        library,
+        "    voltage_v: 125\n    unit_power_w: 73",
+        "    voltage_v: 24\n    input_v_min: 9.6\n    input_v_max: 60\n    unit_power_w: 73",
+    )
+    with substation.open("a", encoding="utf-8") as f:
+        f.write("design_basis:\n  dc_voltage_v: 125\n")
+
+    note = row(parts(project, store), "gw")["supply_note"]
+
+    assert note == {
+        "kind": "bad",
+        "text": "24 V DC supply",
+        "title": "SEL SEL-3555 is rated 9.6-60 V DC, outside the 125 V design basis",
+    }
+
+
+def test_q178_the_example_rows_all_take_the_station_supply(
+    project: Path, store: LibraryStore
+) -> None:
+    assert {r["id"]: r["supply_note"] for r in parts(project, store)["rows"]} == dict.fromkeys(
+        ["fopp", "l2", "l1", "ext-esw", "gw", "ext-fw", "gps", "rtac", "hwio"]
+    )
+
+
 def test_picker_groups_vendor_list_parts_first(
     project: Path, substation: Path, store: LibraryStore
 ) -> None:

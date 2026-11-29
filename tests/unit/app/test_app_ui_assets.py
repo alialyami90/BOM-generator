@@ -519,6 +519,63 @@ def test_parts_edits_the_network_inputs_with_a_setup_card_for_a_new_substation()
     assert ".setup li.done svg" in css
 
 
+def _m176_setup_steps(tmp_path: Path, confirm: list[str] | None) -> list[str]:
+    """The Parts setup card's steps of a new blank substation whose DC voltage is assumed
+    (plan N8): each step's title, text and action as one line; ``confirm`` confirms values
+    first, None draws the example's gis01, which never had an assumed value."""
+    api, project = _m141_example(tmp_path)
+    setup = {
+        "cabinet_name": "SCADA Cabinet {n}",
+        "design_basis": {"dc_voltage_v": "125", "ac_voltage_v": "230"},
+        "confirmed": ["ac_voltage_v"],
+    }
+    made: Any = api.create_substation(project, "GIS 02", None, setup)["data"]
+    if confirm:
+        api.confirm_design_basis(project, made["id"], confirm)
+    page: Any = api.parts_page(project, made["id"])["data"]
+    if confirm is None:  # the example's own basis, with its equipment taken away
+        example: Any = api.parts_page(project, "gis01")["data"]
+        page = example | {"equipment": []}
+    scripts = ("screens-substation.js", "screens-parts.js", "drag.js", "screens-panels.js")
+    html = _m141_run(tmp_path, scripts, {"parts_page": page}, "out(await visit('#/parts'));")
+    card = html[html.index('class="setup pp-setup"') : html.index("</ol>")]
+    steps = []
+    for li in card.split("<li")[1:]:
+        state, body = re.match(r' class="([^"]*)">(.*)', li, re.S).groups()  # type: ignore[union-attr]
+        words = [w.strip() for w in re.split(r"<[^>]+>", body) if w.strip()]
+        steps.append(f"{state or 'todo'}: {' | '.join(words)}")
+    return steps
+
+
+def test_n8_the_parts_setup_card_asks_to_confirm_the_assumed_design_basis(tmp_path: Path) -> None:
+    """editing.md "New substation: two steps" and states.md 6.5: the card's third step says what
+    is assumed and where it came from, and leads to Settings, Design basis."""
+    steps = _m176_setup_steps(tmp_path, [])
+
+    assert len(steps) == 4
+    assert steps[2] == (
+        "todo: Confirm the design basis | 1 value is assumed. It was filled in with the "
+        "standard values. Confirm it or change it. | Open Design basis"
+    )
+    assert steps[3].endswith("Look at the panels | Check the layout, then run Checks and build.")
+
+
+def test_n8_the_design_basis_step_is_done_once_nothing_is_assumed(tmp_path: Path) -> None:
+    steps = _m176_setup_steps(tmp_path, ["dc_voltage_v"])
+
+    assert steps[2] == (
+        "done: Confirm the design basis | Every value was confirmed. Checks compares "
+        "the parts with them."
+    )
+
+
+def test_n8_a_substation_that_assumed_nothing_has_no_design_basis_step(tmp_path: Path) -> None:
+    steps = _m176_setup_steps(tmp_path, None)
+
+    assert [s for s in steps if "design basis" in s] == []
+    assert len(steps) == 3
+
+
 def test_equipment_rows_are_edited_on_parts_and_removing_one_offers_undo() -> None:
     js = (UI_DIR / "screens-parts.js").read_text(encoding="utf-8")
     for name in ("add_equipment", "remove_equipment", "move_equipment"):
@@ -4820,6 +4877,59 @@ def test_n10_the_summary_keys_move_the_focus_and_alt_moves_the_row(tmp_path: Pat
     assert "move_equipment" in calls
     assert back == ["pp-sum-4"]  # Esc in the details goes back to the summary
     assert still_open is True  # and the row stays open
+
+
+def test_n10_a_row_reached_by_its_id_from_another_screen_opens_and_takes_the_focus(
+    tmp_path: Path,
+) -> None:
+    """M176: the Library's Where used (M168) and Panel layout open #/parts/<row id>. The shell
+    puts the focus on the heading of a screen just opened, and the page loads after it; the
+    row still opens and its part field takes the focus (editing.md: "Script moves focus to a
+    field in that row, and the row opens"). The hash loses the id at once, as the browser's
+    history.replaceState does."""
+    steps = """
+    history.replaceState = (_s, _t, hash) => { location.hash = hash; };
+    const own = document.getElementById;  // the stand-in finds no id with a dot in it
+    document.getElementById = (id) => own(id)
+      || (main().includes(`id="${id}"`) ? focusable(id) : null);
+    await visit('#/parts/gw');
+    const landed = [T.focused.splice(0), main().includes('id="prow-d-4"'), location.hash];
+    await act('pp-toggle', { i: '4' });
+    App.render(); await tick();
+    out([...landed, main().includes('id="prow-d-4"')]);
+    """
+    focused, opened, hash, reopened = _m165_parts(tmp_path, steps)
+
+    assert reopened is False  # it opens once: the row can be closed again
+    # the heading first, then the row's part, which each redraw while the page loads keeps
+    assert focused[0] == "h1"
+    assert set(focused[1:]) == {"p-e.4.part_id"}
+    assert opened is True
+    assert hash == "#/parts"
+
+
+def test_q178_a_row_off_the_station_supply_shows_the_mark_at_rest(tmp_path: Path) -> None:
+    """Plan Q178 (3) (a), components.md "Part row": the API's supply_note as an attention mark
+    on the summary line, its sentence the badge's title; no other row of the example has one."""
+    overridden = (
+        "    l2_ports: 1  # ASSUMED\n",
+        "    l2_ports: 1\n    overrides: { voltage_v: 24 }\n",
+    )
+    page = _m141_parts_page(tmp_path, overridden)
+    scripts = ("screens-substation.js", "screens-parts.js", "drag.js", "screens-panels.js")
+    html: str = _m141_run(tmp_path, scripts, {"parts_page": page}, "out(await visit('#/parts'));")
+
+    def marks(i: int) -> str:
+        start = html.index(f'id="prow-m-{i}"')
+        return html[start : html.index(f'id="pp-more-{i}"', start)]
+
+    assert [i for i in range(9) if "supply" in marks(i)] == [4]
+    assert re.match(
+        r'id="prow-m-4"><span title="SEL SEL-3555 takes 24 V DC; the station supply is 125 V DC">'
+        r'<span class="badge badge--warn"><svg[^>]*>.*?</svg>24 V DC supply</span></span>',
+        marks(4),
+        re.S,
+    )
 
 
 def test_n10_structural_actions_are_on_while_a_value_is_unsaved(tmp_path: Path) -> None:

@@ -17,7 +17,7 @@ from pydantic import ValidationError
 
 from bomgen.app.loose import _records
 from bomgen.app.substations import _library, resolve, substation_page
-from bomgen.checks import duplicate_tag_checks
+from bomgen.checks import design_basis_checks, duplicate_tag_checks, supply_checks
 from bomgen.engine.errors import EngineError
 from bomgen.engine.layout import (
     CABLE_MANAGED,
@@ -51,6 +51,7 @@ from bomgen.io.references import NETWORK_DEVICES
 from bomgen.io.yaml_source import read_yaml
 from bomgen.library_store.device_db import DeviceRecord
 from bomgen.library_store.store import LibraryStore
+from bomgen.models.bom import BomLine, BomTable, Group
 from bomgen.models.library import (
     Category,
     DeviceType,
@@ -64,6 +65,7 @@ from bomgen.models.library import (
 from bomgen.models.output import Derived
 from bomgen.models.panel import Panel
 from bomgen.models.project import Project, VendorList
+from bomgen.models.report import CheckStatus
 from bomgen.models.substation import Equipment, EquipmentRole, Side, Substation
 
 # the design §3 rows a new substation starts with, in order
@@ -415,6 +417,38 @@ def supply_text(part: DeviceType) -> str | None:
         return None
     kind = "DC" if part.supply_type is SupplyType.VDC else "AC"
     return f"{part.voltage_v} V {kind}" if part.voltage_v is not None else kind
+
+
+_VOLTAGE_FIELDS = ("design_basis.dc_voltage_v", "design_basis.ac_voltage_v")
+
+
+def supply_note(loaded: LoadedSubstation, entry: Equipment) -> dict[str, str] | None:
+    """The row's "24 V DC supply" mark (plan Q178 (3) (a), M119): when Checks' supply
+    check, or the design basis check of a stated voltage, finds the row's part (its derived
+    part, with the row's overrides) off the station's supply; the sentence is the check's.
+    The checks run on the part alone, as one BOM line of it, so the rule stays theirs."""
+    part_id = effective_part_id(entry)
+    part = loaded.library.get(part_id) if part_id else None
+    if part is None or part_id is None:
+        return None
+    basis = loaded.substation.design_basis
+    alone = BomTable(
+        title=("", ""), lines=(BomLine(group=Group.B, description="", qty=1, part_id=part_id),)
+    )
+    found = supply_checks([alone], {part_id}, loaded.library, loaded.constants, basis)
+    found += [
+        i
+        for i in design_basis_checks([part_id], loaded.library, basis)
+        if i.status is not CheckStatus.PASS and i.values.get("field") in _VOLTAGE_FIELDS
+    ]
+    if not found:
+        return None
+    item = min(found, key=lambda i: i.status is not CheckStatus.FAIL)  # a failure first
+    return {
+        "kind": "bad" if item.status is CheckStatus.FAIL else "warn",
+        "text": f"{supply_text(part)} supply",
+        "title": item.message,
+    }
 
 
 def time_accessory_parts(library: Library, part_id: str) -> frozenset[str]:
@@ -966,6 +1000,7 @@ def parts_page(project_file: Path, substation_id: str, store: LibraryStore) -> d
                 )
                 | {"tags": tags.get(e.id, []), "duplicate": duplicates.get(e.id)}
                 | {"on_list": on_list(e.part_id)}
+                | {"supply_note": supply_note(loaded, e) if loaded is not None else None}
                 | offer(e.role, row_category(e), e.part_id)  # M83, N19
                 for i, e in enumerate(substation.equipment)
             ],
