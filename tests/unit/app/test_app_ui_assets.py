@@ -4324,6 +4324,12 @@ def test_issue_actions_on_build_checks_register_and_preview() -> None:
     assert "revision_history: 'Revision history'" in sub
 
 
+def test_n14_checks_has_a_name_for_the_library_role_check() -> None:
+    """Q151 (a): the warning for a cable manager or serial cable the library does not name."""
+    verify = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
+    assert "commodity_role: 'Cable manager and serial cable named in the library'" in verify
+
+
 def test_checks_leads_a_design_basis_item_to_its_field() -> None:
     """Plan M54: the Design basis group and its Go to the field button."""
     verify = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")

@@ -78,6 +78,16 @@ def test_lists_housekeeping_roles_the_default_fills_and_a_brand_leaves_empty(
     assert library_health(library).housekeeping_gaps == [("bare", ["nameplate"])]
 
 
+def test_n14_a_brand_that_leaves_out_the_cable_manager_the_default_names_is_a_gap(
+    base: Library,
+) -> None:
+    roles = base.catalogues.housekeeping.model_dump(mode="json", exclude_none=True)
+    assert roles.pop("cable_manager") == {"part_id": "PL1U12NEBK"}  # the default names it
+    library = _edited(base, (["catalogue_brands", "housekeeping"], [{"id": "bare", **roles}]))
+
+    assert library_health(library).housekeeping_gaps == [("bare", ["cable_manager"])]
+
+
 def test_missing_sources_are_the_sized_figures_set_without_one(base: Library) -> None:
     library = _edited(base, (["devices", L1, "sources"], {"unit_power_w": ASSUMED}))
     device = library.get(L1)

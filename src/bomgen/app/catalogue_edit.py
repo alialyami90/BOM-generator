@@ -31,6 +31,8 @@ ROLES = (
     ("heater", ("heater", "part_id")),  # ADR 0032
     ("hygrostat", ("hygrostat", "part_id")),
     ("smoke_detector", ("smoke_detector", "part_id")),
+    ("cable_manager", ("cable_manager", "part_id")),  # N14
+    ("serial_cable", ("serial_cable", "part_id")),
 )
 
 

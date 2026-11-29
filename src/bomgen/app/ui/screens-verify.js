@@ -22,6 +22,7 @@
     sfp_choice: 'SFP choices in use',
     ac_main: 'Incoming AC MCB above its branches',
     sfp_make: 'SFPs of the host make',  // plan M121
+    commodity_role: 'Cable manager and serial cable named in the library',  // plan N14
   };
   const open = (i) => i.status === 'warn' && !i.accepted;  // ADR 0036: an accepted warning is not open
   /* ADR 0040: a risky override warns until it has a reason; the reason is edited where the override is listed. */

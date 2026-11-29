@@ -156,6 +156,30 @@ def test_a_housekeeping_role_points_to_another_part(app: api.Api) -> None:
     assert {"role": "fan", "part_id": "SK3243-FAN"} in rows  # its airflow is kept
 
 
+def test_n14_the_cable_manager_and_serial_cable_are_housekeeping_roles_to_set(
+    app: api.Api,
+) -> None:
+    value = brand(ok(app.library_catalogues()), "housekeeping", "default")["value"]
+    assert {"role": "cable_manager", "part_id": "PL1U12NEBK"} in value["rows"]  # the example's
+    assert {"role": "serial_cable", "part_id": "SEL-C607"} in value["rows"]
+    for row in value["rows"]:
+        if row["role"] == "cable_manager":
+            row["part_id"] = None  # optional: a library may name none
+
+    reply = ok(app.set_library_catalogue("housekeeping", "default", value))
+    rows = brand(reply["catalogues"], "housekeeping", "default")["value"]["rows"]
+    assert {"role": "cable_manager", "part_id": None} in rows
+    assert {"role": "serial_cable", "part_id": "SEL-C607"} in rows
+
+    for row in rows:
+        if row["role"] == "cable_manager":
+            row["part_id"] = "PL1U12NEBK"
+    value["rows"] = rows
+    reply = ok(app.set_library_catalogue("housekeeping", "default", value))
+    rows = brand(reply["catalogues"], "housekeeping", "default")["value"]["rows"]
+    assert {"role": "cable_manager", "part_id": "PL1U12NEBK"} in rows
+
+
 def test_an_mcb_code_set_back_leaves_no_pending_change(app: api.Api) -> None:
     saved = brand(ok(app.library_catalogues()), "mcb", "default")["value"]
     changed = json.loads(json.dumps(saved))

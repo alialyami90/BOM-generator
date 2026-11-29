@@ -246,9 +246,10 @@
   const ROLES = {
     lamp: 'Cabinet lamp', door_switch: 'Door switch', fan: 'Fan', vent_filter: 'Vent filter', thermostat: 'Thermostat', ipr_kit: 'IPR kit',
     change_over_diode_negative: 'Change-over diode, negative', change_over_diode_positive: 'Change-over diode, positive', socket: 'Socket', nameplate: 'Device nameplate',
-    heater: 'Heater', hygrostat: 'Hygrostat', smoke_detector: 'Smoke detector'  // ADR 0032
+    heater: 'Heater', hygrostat: 'Hygrostat', smoke_detector: 'Smoke detector',  // ADR 0032
+    cable_manager: 'Cable manager', serial_cable: 'Serial cable'  // N14
   };
-  const OPTIONAL = ['door_switch', 'nameplate', 'heater', 'hygrostat', 'smoke_detector'];
+  const OPTIONAL = ['door_switch', 'nameplate', 'heater', 'hygrostat', 'smoke_detector', 'cable_manager', 'serial_cable'];
   const KINDS = [['mcb', 'MCBs'], ['aux_contact', 'Aux contacts'], ['terminal_blocks', 'Terminal blocks'], ['busbars', 'Busbars'], ['housekeeping', 'Housekeeping']];
   const COLS = {  // [field, heading, mono, wide]
     mcb: [['rating_a', 'Rating (A)', true], ['code', 'Ordering code', true]],

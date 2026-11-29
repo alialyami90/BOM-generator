@@ -442,3 +442,91 @@ def test_m99_with_no_part_of_the_make_rated_the_m97_rule_picks() -> None:
         )
         == "LOW"
     )
+
+
+# N14: the cable manager and the serial cable are roles of the library's housekeeping catalogue
+_N14_PARTS = (
+    switch("L2", "L2"),
+    powered("RTAC", "rtac", tag_type="RTAC", tag_pattern="{prefix}-RTAC"),
+    device("CM-A", "cable_manager", tag_pattern="Cable Manager"),
+    device("CM-B", "cable_manager", tag_pattern="Cable Manager"),
+    device("C607-A", "serial_cable", tag_pattern="COM-CABLE"),
+    device("C607-B", "serial_cable", tag_pattern="COM-CABLE"),
+)
+_N14_ROLES = {"cable_manager": {"part_id": "CM-B"}, "serial_cable": {"part_id": "C607-B"}}
+
+
+def _n14_rows(parts: Any, **roles: Any) -> list[tuple[str | None, Any, str | None]]:
+    """The group C rows of a panel with the L2 switch and an RTAC using 2 serial ports."""
+    lib = library(*parts, **roles)
+    p = panel([{"part_id": "L2"}, {"part_id": "RTAC"}], port_plans={"RTAC": {"serial_ports": 2}})
+    return summary(accessories(p, expand_devices(p, lib), lib))
+
+
+def test_n14_the_cable_manager_is_the_catalogue_role_whatever_the_file_order() -> None:
+    rows = _n14_rows(_N14_PARTS, **_N14_ROLES)
+    assert rows[0] == ("Cable Manager", 1, "CM-B")
+    assert _n14_rows(reversed(_N14_PARTS), **_N14_ROLES) == rows
+
+
+def test_n14_the_serial_cable_is_the_catalogue_role_whatever_the_file_order() -> None:
+    rows = _n14_rows(_N14_PARTS, **_N14_ROLES)
+    assert rows[1] == ("COM-CABLE", 2, "C607-B")
+    assert _n14_rows(reversed(_N14_PARTS), **_N14_ROLES) == rows
+
+
+def test_n14_a_library_that_names_no_role_takes_its_first_part_as_before() -> None:
+    """An older library (a pinned version, an import) builds as it did."""
+    assert [part for _tag, _qty, part in _n14_rows(_N14_PARTS)] == ["CM-A", "C607-A"]
+
+
+def test_n14_with_no_role_and_no_part_the_error_names_the_role() -> None:
+    parts = [p for p in _N14_PARTS if p["category"] != "cable_manager"]
+    with pytest.raises(EngineError, match=r"^psa1: the library has no cable manager part"):
+        _n14_rows(parts)
+
+
+_N14_EXAMPLES = Path(__file__).resolve().parents[3] / "examples"
+_N14_ORIGINALS = ("PL1U12NEBK", "SEL-C607")  # the example's cable manager and serial cable
+
+
+def _n14_example_panels(tmp_path: Path, *, roles: bool, moved: bool) -> Any:
+    """The example's panel BOMs, built from a copy of its library that names the two roles
+    (as the example does) or names none, and/or lists those parts after their alternatives."""
+    import shutil
+
+    import yaml
+
+    from bomgen.engine.pipeline import build as build_bom
+    from bomgen.io.loader import load_substation
+
+    shutil.copytree(_N14_EXAMPLES, tmp_path / "ex")
+    file = tmp_path / "ex" / "library.yaml"
+    data = yaml.safe_load(file.read_text(encoding="utf-8"))
+    named = {"cable_manager": {"part_id": "PL1U12NEBK"}, "serial_cable": {"part_id": "SEL-C607"}}
+    housekeeping = data["catalogues"]["housekeeping"]
+    assert {role: housekeeping.pop(role) for role in named} == named  # the example names both
+    if roles:
+        housekeeping |= named
+    if moved:
+        devices = data["devices"]
+        data["devices"] = [d for d in devices if d["part_id"] not in _N14_ORIGINALS] + [
+            d for d in devices if d["part_id"] in _N14_ORIGINALS
+        ]
+    file.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    loaded = load_substation(tmp_path / "ex" / "substations" / "gis01" / "substation.yaml")
+    return build_bom(loaded).panels
+
+
+def test_n14_the_example_builds_the_same_rows_with_its_library_in_another_order(
+    tmp_path: Path,
+) -> None:
+    from bomgen.engine.pipeline import build as build_bom
+    from bomgen.io.loader import load_substation
+
+    today = build_bom(load_substation(_N14_EXAMPLES / "substations" / "gis01" / "substation.yaml"))
+
+    assert _n14_example_panels(tmp_path / "a", roles=True, moved=False) == today.panels
+    assert _n14_example_panels(tmp_path / "b", roles=True, moved=True) == today.panels
+    # without the roles the same re-ordered file takes other parts: the file order chose them
+    assert _n14_example_panels(tmp_path / "c", roles=False, moved=True) != today.panels

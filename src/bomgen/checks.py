@@ -13,7 +13,13 @@ import json
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 
-from bomgen.engine.network import other_make_sfps, port_plan
+from bomgen.engine.network import (
+    COMMODITY_ROLES,
+    commodity_counts,
+    commodity_part,
+    other_make_sfps,
+    port_plan,
+)
 from bomgen.engine.overrides import override_checks
 from bomgen.engine.units import DeviceRow, expand_devices
 from bomgen.io.derived import derived_id
@@ -59,6 +65,7 @@ def check_report(loaded: LoadedSubstation, result: BuildResult) -> CheckReport:
     for panel, rows in expanded:
         items += sfp_slot_checks(panel, rows)
         items += sfp_make_checks(panel, rows, loaded.library)  # plan M121
+    items += commodity_role_checks(expanded, loaded.library)  # N14
     items += duplicate_tag_checks(expanded)
     items += untagged_device_checks(expanded)
     names = {panel.id: panel.cabinet_name for panel in loaded.panels}
@@ -227,6 +234,37 @@ def sfp_make_checks(panel: Panel, rows: Sequence[DeviceRow], library: Library) -
                     values={"speed": speed.value, "media": media.value, "sfp": part.part_id},
                 )
             )
+    return items
+
+
+def commodity_role_checks(
+    expanded: Sequence[tuple[Panel, Sequence[DeviceRow]]], library: Library
+) -> list[CheckItem]:
+    """A warning per cable manager or serial cable role the library's housekeeping catalogue
+    leaves unset while the BOM takes the part (N14): the library's first part of the
+    category is taken, so the file's order chooses it."""
+    taken = {c for panel, rows in expanded for c, n in commodity_counts(panel, rows).items() if n}
+    items = []
+    for category in COMMODITY_ROLES:
+        named = getattr(library.catalogues.housekeeping, category.value) is not None
+        part = commodity_part(library, category)
+        if named or category not in taken or part is None:  # no part: the build stops on it
+            continue
+        words = category.value.replace("_", " ")
+        items.append(
+            CheckItem(
+                check="commodity_role",
+                status=CheckStatus.WARN,
+                subject=words,
+                label=f"{words.capitalize()} named in the library",
+                message=(
+                    f"The library's housekeeping catalogue names no {words}, so the BOM takes "
+                    f"{_part_name(part)}, the first {words} in the library file. Name the "
+                    f"{words} under {_app_path('Library', 'Catalogues', 'Housekeeping')}."
+                ),
+                values={"role": category.value, "part": part.part_id},
+            )
+        )
     return items
 
 

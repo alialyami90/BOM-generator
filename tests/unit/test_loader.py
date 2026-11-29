@@ -176,6 +176,23 @@ def test_unknown_change_over_diode_part_is_reported(tmp_path: Path) -> None:
     ]
 
 
+def test_n14_an_unknown_cable_manager_or_serial_cable_part_is_reported(tmp_path: Path) -> None:
+    library = default_library()
+    library["catalogues"]["housekeeping"]["cable_manager"] = {"part_id": "NO-CM"}
+    library["catalogues"]["housekeeping"]["serial_cable"] = {"part_id": "NO-C607"}
+    issues = issues_for(write_project(tmp_path, library=library))
+    assert [(i.location, i.message) for i in issues] == [
+        (
+            "catalogues.housekeeping.cable_manager.part_id",
+            '"NO-CM" is not in this library. Pick another part.',
+        ),
+        (
+            "catalogues.housekeeping.serial_cable.part_id",
+            '"NO-C607" is not in this library. Pick another part.',
+        ),
+    ]
+
+
 def test_port_plan_key_must_match_a_device(tmp_path: Path) -> None:
     p1 = default_p1()
     p1["port_plans"]["SFP-1G-SM"] = {"serial_ports": 1}  # a part_id key is fine

@@ -168,6 +168,8 @@ def test_housekeeping_roles_name_their_library_parts(app: api.Api, package: Any)
         ("change_over_diode_positive", "COD-POS-IRMD150F12", None),
         ("socket", "SOCKET-730076", "10 A"),
         ("nameplate", "NAMEPLATE-0828805", None),
+        ("cable_manager", "PL1U12NEBK", None),  # plan N14
+        ("serial_cable", "SEL-C607", None),
     ]
     assert all(r["in_library"] for r in roles)  # the loader refuses a dangling part id
 

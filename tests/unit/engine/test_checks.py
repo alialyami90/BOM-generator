@@ -1512,3 +1512,70 @@ def test_adr_0041_a_choice_on_a_row_whose_part_is_not_placed_is_not_checked() ->
     p = panel([{"part_id": "FW"}], port_plans={"FW": {"downlinks": [mm(2)]}})
     entry = Equipment(id="fw", part_id="FW", role="firewall", sfp=FW_CHOICES)
     assert sfp_choice_checks([entry], [(p, expand_devices(p, lib))]) == []
+
+
+def _n14_items(serial_ports: int = 2, **roles: Any) -> list[CheckItem]:
+    """The commodity role checks of a panel with the L2 switch and an RTAC (N14)."""
+    from bomgen.checks import commodity_role_checks
+
+    lib = library(
+        switch("L2", "L2"),
+        powered("RTAC", "rtac", tag_type="RTAC", tag_pattern="{prefix}-RTAC"),
+        device("CM", "cable_manager", make="Marshcom", model="PL1U12NEBK"),
+        device("CM-2", "cable_manager", make="Panduit", model="NM1"),
+        device("C607", "serial_cable", make="SEL", model="SEL-C607"),
+        **roles,
+    )
+    plans = {"RTAC": {"serial_ports": serial_ports}}
+    p = panel([{"part_id": "L2"}, {"part_id": "RTAC"}], port_plans=plans)
+    return commodity_role_checks([(p, expand_devices(p, lib))], lib)
+
+
+def test_n14_a_role_the_catalogue_leaves_unset_warns_with_the_part_the_bom_takes() -> None:
+    items = _n14_items()
+
+    assert [(i.check, i.status, i.panel_id, i.subject) for i in items] == [
+        ("commodity_role", CheckStatus.WARN, None, "cable manager"),
+        ("commodity_role", CheckStatus.WARN, None, "serial cable"),
+    ]
+    # what a screen prints as the item, so the row does not need the subject beside a name
+    assert [i.label for i in items] == [
+        "Cable manager named in the library",
+        "Serial cable named in the library",
+    ]
+    to = " \N{SINGLE RIGHT-POINTING ANGLE QUOTATION MARK} "
+    assert items[0].message == (
+        "The library's housekeeping catalogue names no cable manager, so the BOM takes "
+        "Marshcom PL1U12NEBK, the first cable manager in the library file. Name the cable "
+        f"manager under Library{to}Catalogues{to}Housekeeping."
+    )
+    assert items[0].values == {"role": "cable_manager", "part": "CM"}
+    assert items[1].values == {"role": "serial_cable", "part": "C607"}
+
+
+def test_n14_a_role_the_catalogue_names_passes_silently() -> None:
+    roles: dict[str, Any] = {
+        "cable_manager": {"part_id": "CM-2"},
+        "serial_cable": {"part_id": "C607"},
+    }
+    assert _n14_items(**roles) == []
+
+
+def test_n14_a_role_the_bom_does_not_take_is_not_flagged() -> None:
+    assert [i.subject for i in _n14_items(serial_ports=0)] == ["cable manager"]
+
+
+def test_n14_the_example_names_both_roles_so_its_report_has_no_role_warning() -> None:
+    """Q151 (a): the warning lands with no golden move, as the example's library and the
+    shipped library name the cable manager and the serial cable."""
+    from bomgen.checks import check_report
+    from bomgen.engine.pipeline import build
+
+    loaded = _example()
+    housekeeping = loaded.library.catalogues.housekeeping
+    assert housekeeping.cable_manager is not None
+    assert housekeeping.serial_cable is not None
+    assert housekeeping.cable_manager.part_id == "PL1U12NEBK"
+    assert housekeeping.serial_cable.part_id == "SEL-C607"
+    report = check_report(loaded, build(loaded))
+    assert not [i for i in report.items if i.check == "commodity_role"]

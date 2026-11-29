@@ -18,7 +18,15 @@ from bomgen.io.yaml_source import load_yaml
 from bomgen.models.library import SOURCED_FIELDS, DeviceType, Library, PartState, SourcedField
 
 # roles a housekeeping set may leave empty; a gap only when the default set fills it
-_OPTIONAL_ROLES = ("door_switch", "nameplate", "heater", "hygrostat", "smoke_detector")
+_OPTIONAL_ROLES = (
+    "door_switch",
+    "nameplate",
+    "heater",
+    "hygrostat",
+    "smoke_detector",
+    "cable_manager",  # N14
+    "serial_cable",
+)
 
 
 @dataclass(frozen=True)
