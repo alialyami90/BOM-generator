@@ -20,6 +20,7 @@ from typing import Any, get_args
 
 from bomgen.app import catalogue_edit
 from bomgen.app.catalogue_edit import CatalogueEditError
+from bomgen.app.parts import picker_options
 from bomgen.io.errors import PATTERN_SENTENCES, InputError
 from bomgen.io.loader import load_library
 from bomgen.library_store.alternatives import compare_alternatives
@@ -442,6 +443,17 @@ class LibraryEditor:
         edits.append({"op": "set", "path": [*path, "note"], "value": note})
         return self.add(edits)
 
+    def picker(self) -> dict[str, Any]:
+        """Every part of the library with the pending edits applied, as the part picker shows
+        it (plan N19), for the Library's part fields: ``{"library", "rule", "parts"}``."""
+        pending = self._ready()
+        library = self._edited(pending)
+        return {
+            "library": {"name": self.name, "version": pending.base},
+            "rule": "Any library part",
+            "parts": list(picker_options(library, self._records(pending), None).values()),
+        }
+
     def catalogues(self) -> dict[str, Any]:
         """The Catalogues tab: every brand set as rows, with the pending edits applied."""
         pending = self._ready()
@@ -656,6 +668,20 @@ def describe_records(before: Mapping[str, Any], after: Mapping[str, Any]) -> lis
                 was, now = _text(old.get(key)), _text(new.get(key))
                 entries.append(_entry("Datasheet", part_id, "changed", key, was, now))
     return entries
+
+
+def in_use(usage: Mapping[str, Any]) -> dict[str, list[str]]:
+    """Where each part is used, from the Where used scan (`library_detail.part_usage`), as
+    Health says it: "<project> · <substation>" once per substation (plan Q185 (2) (a)).
+    A substation the scan could not read is left out; health is a hint, not a check."""
+    used: dict[str, list[str]] = {}
+    for project in usage["projects"]:
+        for sub in project["substations"]:
+            label = f"{project['name']} · {sub['id']}"
+            for part_id in sub["uses"] or {}:
+                if label not in used.setdefault(part_id, []):
+                    used[part_id].append(label)
+    return used
 
 
 def _leaves(data: Mapping[str, Any], prefix: str = "") -> dict[str, Any]:

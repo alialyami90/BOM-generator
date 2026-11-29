@@ -845,6 +845,7 @@ h3 .pe-head-sub { font-weight: 400; font-size: 13px; }
 .cat-table .cat-wide { width: 55%; }
 .cat-table .cat-del { width: 40px; }
 .cat-table .select { width: 100%; font-family: var(--font-mono); font-size: 13px; }
+.cat-table .partfield { min-width: 420px; }  /* the column keeps its width when a longer part id is picked (M178) */
 .cat .table-foot { gap: var(--space-3); }
 
 /* Library › Health (M68): one card per measure */
@@ -956,6 +957,7 @@ h3 .pe-head-sub { font-weight: 400; font-size: 13px; }
 .lib-form-520 { margin-top: var(--space-3); max-width: 520px; }
 .lib-wrap-920 { max-width: 920px; margin-top: 6px; }
 .lib-wrap-760 { max-width: 760px; margin-top: 6px; }
+.lib-wrap-760 .partfield { min-width: 240px; font-family: var(--font-mono); }  /* a part id, as the cell's input showed it (M178) */
 .lib-why { color: var(--color-danger-text); display: flex; gap: 6px; }
 .lib-block { display: block; }
 .lib-block-label { display: block; margin-bottom: 4px; }

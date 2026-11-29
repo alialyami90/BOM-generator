@@ -228,7 +228,7 @@
     const isNew = !ED.reply.saved;
     return `<div class="page">${pageHead(esc(d.part_id), esc([d.make, d.model, isNew ? 'new device, not applied yet' : ''].filter(Boolean).join(' · ')), `<button class="btn btn--danger" data-action="delete-device" data-id="${esc(d.part_id)}" data-new="${isNew ? 1 : ''}">${icon('trash')}Delete…</button>`, crumbs)}${notice}${used}${pend}
       ${tabs('devEdit', Object.entries(TABS).map(([k, [label]]) => [k, label]), t, 'Device sections')}
-      <div role="tabpanel" aria-labelledby="tab-devEdit-${t}">${t === 'parts' || t === 'identity' ? `<datalist id="dl-parts">${((names) => (ED.reply.part_ids || []).map((p) => `<option value="${esc(p)}" label="${esc(names[p] || '')}">`).join(''))(ED.reply.part_names || {})}</datalist>` : ''}${lede}${fields.length ? `<div class="form ${t === 'identity' ? 'form--2' : 'form--3'}">${fields.map(spans).join('')}</div>` : ''}${lists}</div>${saveBar()}</div>`;
+      <div role="tabpanel" aria-labelledby="tab-devEdit-${t}">${t === 'identity' ? `<datalist id="dl-parts">${((names) => (ED.reply.part_ids || []).map((p) => `<option value="${esc(p)}" label="${esc(names[p] || '')}">`).join(''))(ED.reply.part_names || {})}</datalist>` : ''}${lede}${fields.length ? `<div class="form ${t === 'identity' ? 'form--2' : 'form--3'}">${fields.map(spans).join('')}</div>` : ''}${lists}</div>${saveBar()}</div>`;
   }
   /* ---------- Alternatives: the device first, then each part with the same alt_group (ADR 0017) ---------- */
   /* A delta chip: plain text with a sign, warning-tinted when higher, success-tinted when lower. */
@@ -274,7 +274,7 @@
     closeDialog(); App.holdParts(picked, el.dataset.to);
     toast(`${picked.length === 1 ? 'One row changes' : `${picked.length} rows change`} to ${el.dataset.to}. Review and save it on Parts.`, 'info');
   };
-  ACTIONS['add-alternative'] = (el) => { ACTIONS['add-device'](); const from = $('#ad-from'); from.value = el.dataset.id; from.dispatchEvent(new Event('change', { bubbles: true })); $('#ad-group').value = el.dataset.group; $('#ad-title-note').textContent = `It joins the group ${el.dataset.group}.`; };
+  ACTIONS['add-alternative'] = (el) => { addDevice(el.dataset.id); $('#ad-from').dispatchEvent(new Event('change', { bubbles: true })); $('#ad-group').value = el.dataset.group; $('#ad-title-note').textContent = `It joins the group ${el.dataset.group}.`; };
 
   /* "GIS Substation uses it in 2 rows: the equipment row rtac (Network) and a row on panel psa3 (Panels)." Library rows that bring it are named apart. */
   function usesText() {
@@ -347,7 +347,8 @@
     const cell = (i, [col, label, kind]) => {
       const id = `dl-${key}-${i}-${col}`, v = rows[i][col];
       const ctl = kind === 'choice' ? select(id, [...(col === 'media' ? [['', '—']] : []), ...(choices[col] || []).map((c) => [c, choiceName(col, c)])], v == null ? '' : String(v), { cls: 'ctl' })
-        : input(id, v == null ? '' : String(v), { mono: kind !== 'text', num: kind === 'int' || kind === 'qty' }).replace('class="input', 'class="ctl input').replace('<input', `<input aria-label="${esc(label)}, row ${i + 1}"${kind === 'part' ? ' list="dl-parts"' : ''}`);
+        : kind === 'part' ? App.libraryPartField(id, { label: `${label}, row ${i + 1}`, value: v || '', missing: !!v && !(ED.reply.part_ids || []).includes(v), cls: 'ctl' })
+        : input(id, v == null ? '' : String(v), { mono: kind !== 'text', num: kind === 'int' || kind === 'qty' }).replace('class="input', 'class="ctl input').replace('<input', `<input aria-label="${esc(label)}, row ${i + 1}"`);
       return `<td>${ctl}</td>`;
     };
     const body = rows.length ? rows.map((r, i) => `<tr>${cols.map((c) => cell(i, c)).join('')}<td><button class="btn btn--ghost btn--icon btn--sm btn--del" data-action="dl-remove" data-key="${key}" data-i="${i}" aria-label="Remove ${esc(title.toLowerCase())} row ${i + 1}">${icon('trash')}</button></td></tr>`).join('')
@@ -482,14 +483,17 @@
   });
 
   /* ---------- Add device and Delete: records, so they go to the pending set at once ---------- */
-  ACTIONS['add-device'] = () => {
+  /* Start from names a copy as the select did: "A copy of <part id> (<make> <model>)" */
+  const copyOf = (v) => { const d = v && App.libraryDevices().find((x) => x.id === v); return v ? `A copy of ${v}${d && d.model ? ` (${[d.make, d.model].filter(Boolean).join(' ')})` : ''}` : ''; };
+  function addDevice(from) {
     const devs = App.libraryDevices(), cats = (PEND.page && PEND.page.choices.category) || [...new Set(devs.map((d) => d.cat))];
     dialog({ title: 'Add a device', body: `<div class="stack">
-      ${field('Start from', select('ad-from', [['', 'A blank device'], ...devs.map((d) => [d.id, `A copy of ${d.id}${d.model ? ` (${[d.make, d.model].filter(Boolean).join(' ')})` : ''}`])], ''), 'A copy keeps the electrical data, ports and parts, so you only change what differs.')}
+      ${field('Start from', App.libraryPartField('ad-from', { label: 'Start from', value: from, none: { text: 'A blank device' } }, copyOf), 'A copy keeps the electrical data, ports and parts, so you only change what differs.')}
       <div class="form form--2">${field('Part ID', input('ad-id', '', { mono: true, placeholder: 'e.g. SEL-2730M-EXT-B' }), 'Unique in the library. Fixed once created: projects refer to it.')}${field('Category', select('ad-cat', cats.map((c) => [c, catName(c)]), cats[0]))}
       ${field('Make', input('ad-make', ''))}${field('Model', input('ad-model', ''))}</div><input type="hidden" id="ad-group" value=""><p class="muted small" id="ad-title-note"></p><div id="ad-err"></div></div>`,
       actions: '<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="add-device-do">Create and edit</button>' });
-  };
+  }
+  ACTIONS['add-device'] = () => addDevice('');
   document.addEventListener('change', (e) => {  /* a copy starts with the source's category */
     if (e.target.id !== 'ad-from' || !e.target.value) return;
     const d = App.libraryDevices().find((x) => x.id === e.target.value);

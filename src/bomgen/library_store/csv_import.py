@@ -40,7 +40,7 @@ from bomgen.library_store.csv_export import (
     TEMPERATURE_COLUMNS,
     cell,
 )
-from bomgen.library_store.diff import LibraryDiff
+from bomgen.library_store.diff import STAMP_FIELDS, LibraryDiff
 from bomgen.library_store.edit import Insert, Remove, SetValue, apply_edits
 from bomgen.library_store.errors import LibraryPackageError, RefusalKind
 from bomgen.library_store.local import LocalSave, next_local_version, save_local_version
@@ -1061,6 +1061,10 @@ def _top_keys(old: Mapping[str, Any], new: Mapping[str, Any]) -> list[str]:
     return sorted(k for k in old.keys() | new.keys() if old.get(k) != new.get(k))
 
 
+def _unstamped(device: Mapping[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in device.items() if k not in STAMP_FIELDS}
+
+
 def _compare(
     old: Mapping[str, Any], new: Mapping[str, Any]
 ) -> tuple[LibraryDiff, list[Change], list[Edit]]:
@@ -1075,9 +1079,12 @@ def _compare(
     for pid, device in new_devices.items():
         if pid in added:
             edits.append(Insert(path=["devices"], value=device))
-        elif device != old_devices[pid]:
-            changed[pid] = _top_keys(old_devices[pid], device)
-            changes += _field_changes("devices", pid, old_devices[pid], device)
+            continue
+        # who and when are the save's to write, never a change (ADR 0037 item 5), as in the save
+        old_part, new_part = (_unstamped(d) for d in (old_devices[pid], device))
+        if new_part != old_part:
+            changed[pid] = _top_keys(old_part, new_part)
+            changes += _field_changes("devices", pid, old_part, new_part)
             edits.append(SetValue(path=["devices", pid], value=device))
     removals += [Remove(path=["devices", pid]) for pid in removed]
     catalogues: list[str] = []
