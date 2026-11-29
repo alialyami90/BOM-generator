@@ -13,15 +13,14 @@ from bomgen.engine.errors import EngineError
 from bomgen.engine.pipeline import build
 from bomgen.engine.spares import spares
 from bomgen.engine.summary import summarize
-from bomgen.engine.units import describe
 from bomgen.library_store.store import LibraryStore
 from bomgen.models.bom import SummaryLine
 
 
 def spares_page(project_file: Path, substation_id: str, store: LibraryStore) -> dict[str, Any]:
     """The lines with the key an override names, the policy, the codes left out and the
-    library parts an extra can name; ``reason`` says why there are none to show and, for an
-    engine stop, ``detail`` holds the engine's own text."""
+    extras (Add item picks a part through ``part_picker``, plan N19); ``reason`` says why
+    there are none to show and, for an engine stop, ``detail`` holds the engine's own text."""
     found = resolve(project_file, substation_id, store)
     page: dict[str, Any] = {
         "reason": None,
@@ -32,7 +31,6 @@ def spares_page(project_file: Path, substation_id: str, store: LibraryStore) -> 
         "excluded": [],
         "left_out": [],  # each excluded key with the part's name
         "extra": [],
-        "parts": [],
     }
     loaded = found.loaded
     if loaded is None:
@@ -48,15 +46,6 @@ def spares_page(project_file: Path, substation_id: str, store: LibraryStore) -> 
     if edits is not None:
         page["excluded"] = list(edits.excluded)
         page["extra"] = [e.model_dump(mode="json", exclude_none=True) for e in edits.extra]
-    page["parts"] = [
-        {
-            "part_id": p.part_id,
-            "make": p.make,  # polish-v07 N11.31: the select names the part by make and model
-            "model": p.model,
-            "description": describe(p, None, None).split("\n")[0],
-        }
-        for p in loaded.library.devices
-    ]
     try:
         result = build(loaded)
         table = spares(loaded, result)

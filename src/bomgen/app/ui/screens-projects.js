@@ -18,7 +18,7 @@
       library: row.library ? { name: row.library.name, builtWith: row.library.version, active: row.library.local_file ? row.library.version : active || '—', note: row.library.note, uses: row.library.uses, local: row.library.local_file } : { name: '—', builtWith: '—', active: '—' },
       opened: day(row.changed), status: row.status.level, statusText: row.status.text, readiness: row.readiness,
       substations: row.substations.map((s) => ({ id: s.id, name: s.name, folder: inside(s.file, row.folder), file: s.file, panels: s.panels == null ? '—' : s.panels, changed: day(s.changed), readiness: s.readiness,
-        why: !s.errors && row.status.errors && s.readiness && s.readiness.state === 'blocked' ? `The project has ${count(row.status.errors, 'error')}` : '', from: '' })),
+        why: !s.errors && row.status.errors && s.readiness && s.readiness.state === 'blocked' ? `The project has ${count(row.status.errors, 'error')}` : '', from: '', issued: s.issued_rev || '' })),
       documents: (row.documents || []).map((d) => ({ key: d.key, sub: d.substation, label: d.title || d.key, docNo: d.doc_no, rev: d.rev, issue: d.issue_date || '', assumed: false, usedBy: '' })),
       defaults: row.defaults ? defaultsRows(row.defaults) : [], raw: row.defaults || null, brands: row.brands || {}, register: row.register || [], layoutAssumed: row.layout_assumed || {},
       vendorLists: row.vendor_lists || [], makes: row.makes || [],
@@ -299,6 +299,25 @@
       <td class="small">${used === null ? '<span class="muted">Not known</span>' : used.length ? esc(used.map((u) => (u.startsWith(own) ? u.slice(own.length) : u)).join(', ')) : '<span class="muted">Not used</span>'}</td>
       <td><button class="btn btn--ghost btn--sm btn--icon btn--del" data-action="rg-remove" data-i="${d.index}" aria-label="Remove ${esc(docName(d))}" title="${esc(why || (RG.dirty() ? 'Save or discard the changes first' : 'Remove'))}" ${why || RG.dirty() ? 'disabled' : ''}>${icon('trash')}</button></td></tr>`;
   }
+  /* M180, plan Q177 (3): while a substation's revision is issued its band offers Build's Start the next revision…
+     (App.nextRevision in screens-verify.js), as Build does; with unsaved register edits it waits, as Add does.
+     It stands beside its note: at 1280 px the register is wider than the page and the band's right end is out of view. */
+  function rgBand(g) {
+    const id = esc(g.s.id), rev = typeof App.nextRevision === 'function' && g.s.issued, wait = RG.dirty() ? 'disabled title="Save or discard the changes first"' : '';
+    return `<tr class="band"><td colspan="9"><div class="row"><b>${esc(g.s.name)}</b> <span class="muted">· ${count(g.rows.length, 'document')}</span>${rev ? ` <span class="muted" id="rg-issued-${id}">· Rev ${esc(rev)} issued</span><button class="btn btn--ghost btn--sm" data-action="rg-next-rev" data-sub="${id}" id="rg-next-${id}" aria-describedby="rg-issued-${id}" ${wait}>Start the next revision…</button>` : ''}<span class="sp pr-sp"></span><button class="btn btn--ghost btn--sm" data-action="rg-add" data-sub="${id}" id="rg-add-${id}" ${wait}>${icon('plus')}Add</button></div></td></tr>`;
+  }
+  /* After the dialog has written the register is read again and the focus goes to the band's first new revision
+     (Add, at the band's right end, would scroll the table sideways); after its Undo, back to the button. */
+  ACTIONS['rg-next-rev'] = (el) => {
+    const file = curProject().file, sub = el.dataset.sub;
+    App.nextRevision(sub, (reply, undone) => Bridge.call('open_project', file).then((page) => {
+      if (!curProject() || curProject().file !== file) return;
+      const at = S.sub, tab = S.tab.project; S.project = view(page); S.sub = at; S.tab.project = tab; App.render();
+      const first = S.project.register.find((d) => d.substation === sub);
+      const b = document.getElementById(undone ? `rg-next-${sub}` : first ? `rg-d${first.index}_rev` : `rg-add-${sub}`);
+      if (b && App.route().a === 'project') b.focus();
+    }).catch(fail));
+  };
   const projectDocs = (p) => {
     const ids = [...new Set([...p.substations.map((s) => s.id), ...p.register.map((d) => d.substation)])];
     const groups = ids.map((id) => ({ s: p.substations.find((x) => x.id === id) || { id, name: id }, rows: p.register.filter((d) => d.substation === id) }));
@@ -306,7 +325,7 @@
     return `<p class="lede muted lede-block">One register for the whole project. Each panel and calculation sheet picks a document from it, so a single transmittal list drives every header.</p>
       ${assumed ? banner('warn', `<b>The issue date${assumed === 1 ? '' : 's'} of ${count(assumed, 'document')} ${assumed === 1 ? 'is' : 'are'} assumed.</b> Confirm the dates before issuing.`) : ''}
       <div class="table-wrap mt-4"><table class="table pr-register"><caption class="sr-only">Document register</caption><thead><tr><th>Document</th><th class="pr-w-220">Document no.</th><th class="pr-w-76">Rev</th><th class="pr-w-170">Issue date</th><th class="pr-w-130">Prepared</th><th class="pr-w-130">Checked</th><th class="pr-w-130">Approved</th><th class="pr-w-170">Used by</th><th class="pr-w-44"><span class="sr-only">Remove</span></th></tr></thead>
-      <tbody>${groups.map((g) => `<tr class="band"><td colspan="9"><div class="row"><b>${esc(g.s.name)}</b> <span class="muted">· ${count(g.rows.length, 'document')}</span><span class="sp pr-sp"></span><button class="btn btn--ghost btn--sm" data-action="rg-add" data-sub="${esc(g.s.id)}" ${RG.dirty() ? 'disabled title="Save or discard the changes first"' : ''}>${icon('plus')}Add</button></div></td></tr>
+      <tbody>${groups.map((g) => `${rgBand(g)}
         ${g.rows.map((d) => rgRow(p, d)).join('')}`).join('')}</tbody></table>
       <div class="table-foot"><span>${count(p.register.length, 'document')} in ${count(groups.filter((g) => g.rows.length).length, 'substation')} · issue dates are written as YYYY-MM-DD</span></div></div>${RG.bar()}`;
   };

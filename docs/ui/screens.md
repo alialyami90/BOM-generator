@@ -143,7 +143,9 @@ Only what belongs to this substation. The tabs run *General*, *Design basis*, *D
 **the page opens on General** (M141, polish L1.18: the name and the catalogue brands are what an engineer sets first; Design basis is second). *Design basis* (voltages, time sync, Purdue scope, vendor list, tag side
 letters and first numbers, nameplate text per category (M75), notes: defaults only, ADR 0031; the first five
 carry an **Assumed** badge and a **Confirm** button while the app filled them in and nobody has confirmed them, with
-**Confirm all** in a banner at the top of the tab: plan N8, `editing.md` "New substation: two steps"; the tab reads Notes first and the tags last), *General* (name, which is also the BOM title line, and a
+**Confirm all** in a banner at the top of the tab: plan N8, built in M163, `editing.md` "New substation: two steps"; the tab reads Notes first and the tags last; its **Spare parts** section has a row per kind of library part and, since M175, one per catalogue family:
+*Spares for MCBs*, *Spares for auxiliary contacts* and *Spares for terminal blocks*, each ticked into the policy with its percentage (the section's lede: "What the Spare Parts sheet gives each ticked kind of library part: the percentage of the installed quantity, rounded up, and never fewer than the minimum. MCBs, auxiliary contacts and terminal blocks follow the same rule, per rating or type; grounding busbars get spares on the Spares page.";
+under the table: "Each MCB rating, and each terminal block type, is its own line."; a percentage under 0 is refused under its field, "Enter a percentage of 0 or more, for example 10.")), *General* (name, which is also the BOM title line, and a
 read-only "From the project" block with a link to the project page), *Documents*
 (which register entry each calculation sheet prints; cabinet BOMs choose theirs on
 each panel), *Output* (main document, file-name pattern with the resulting name,
@@ -231,7 +233,7 @@ with the save bar; everything on it is saved together.
 - **Add, remove and move a row work with an unsaved draft** (plan N10): they write at once with an Undo, the draft
   is kept and follows its row, and removing a row takes only that row's draft with it. Nothing locks while a value
   is unsaved except *Show panel layout*, which needs the saved parts.
-- **States:** new substation (setup card with its "Confirm the design basis" step while a value is assumed; IED
+- **States:** new substation (setup card with its "Confirm the design basis" step while a value is assumed, **not built yet**, M176; IED
   count required; only the rows of the default order, each with no part); set up and clean (one row focused);
   an unsaved draft on rows that are not focused; overrides present; an override that is invalid (the error mark
   at rest, the inline error in the details and the save bar's sentence); a row whose part is not in the active
@@ -352,14 +354,15 @@ with the save bar; everything on it is saved together.
   has none; M81 open end, built on `feat/library-detail-tags`), *Datasheet*, *Alternatives* (the compact comparison list
   with *Use…* and *Compare in full*), and *Edit device* in the pane header. Review, Health and the
   Alternatives tab still lead with the id.
-- **Detail pane and list, plan N19 (proposed, not approved).** Findings 15, 17 and 20 of the workflow review. The Overview tab now reads, top to bottom:
+- **Detail pane and list, plan N19 (built, M168, #550).** Findings 15, 17 and 20 of the workflow review. **Built as designed (Ali, 2026-11-29; Q153 (1) (a)); the departures are under "Departures in the built app".** The pane reads its part by a call of its own
+  (`library_part_figures`, 19 KB and 13 ms; the trimmed `library_overview` is 6 KB, down from 1,332 KB), so the Library opens about twice as fast (about 590 ms to about 300 ms in Edge) and selecting a part is one short round trip. The Overview tab reads, top to bottom:
   1. **Figures the engine uses** (`components.md`): rated power, supply, input range, inrush, mounting, ports by speed and medium, fibre cores and temperature, each with the
      source badge and reference the record cites, from the model's `sources` (ADR 0037). It replaces the Supply, Power and Rated power rows of the key-value list.
   2. **Where used** (`components.md`): one line ("Used in 3 substations of 2 projects.") and *Show where*, which lists the projects and substations across every project Home lists, each use a
      link that opens that substation at the place. It is a section, not a fourth tab, because four tabs do not fit the 400 px pane.
   3. **Identity**: the key-value list that was there (Part ID, make, model, ordering code, category, function tags, tag, branch MCB).
   The list's **Data** column keeps the data-quality badge and adds the Assumed mark ("Assumed", the figures in its tooltip) beside it when a sized figure is assumed, so a part whose power is assumed no longer
-  reads only "Confirmed" (finding 20). **This one line is built** (M166, with the list; its tooltip is a general sentence, "Departures in the built app"). The two systems stay two (the device database's grade of the record, the model's source of a figure); plan L9 joins them. The Datasheet tab and its "Sources" list are the
+  reads only "Confirmed" (finding 20). **This one line is built** (M166, with the list; its tooltip was a general sentence and has named the figures since M168: "Assumed: ports"). The two systems stay two (the device database's grade of the record, the model's source of a figure); plan L9 joins them. The Datasheet tab and its "Sources" list are the
   device-database record's and are unchanged. The part picker's tags are also the Library filters of plan N2 (`components.md` "Part picker").
 - **Catalogues tab:** a segmented switch (MCBs, Aux contacts, Terminal blocks, Busbars, Housekeeping); brand
   tabs with a *Default* badge, *Make default*, *Add brand…*; an editable table with *Add row* and per-row
@@ -367,13 +370,12 @@ with the save bar; everything on it is saved together.
 - **Behaviour:** selecting a row fills the pane; the arrow keys move the selection when the table has focus.
   Every edit becomes a pending entry. Nothing is written to the installed version.
 - **States:** no library installed (banner with an "Import…" action); no match (empty row); no datasheet or
-  alternatives recorded (sentence in the pane); pending set empty (no bar). **N19 (proposed):** a part with no figure
-  given reads "Not given" on its row; Where used while it reads ("Reading 5 substations in 3 projects…"), with nothing
+  alternatives recorded (sentence in the pane); pending set empty (no bar). **N19 (built):** a figure the part lacks reads "Not given" on its row (for a powered part: its input range, inrush and mounting; `components.md` "Figures the engine uses"), one set without a source "No source", one that repeats the source above "Same source as rated power"; Where used while it reads ("Reading 5 substations in 3 projects…"), with nothing
   ("No project on this PC uses this part."), brought by another part only, and with a substation that could not be read.
 
-### Part picking everywhere (plan N19, proposed)
+### Part picking everywhere (plan N19; built on Parts, M168; the rest in work)
 
-**Proposed, not approved.** Finding 19 of the workflow review: ten places pick a part, each its own way, and the ones outside Parts show ids and no state. The design
+**Built on Parts (M168, #548); rows 4 to 9 below are being moved onto it (M176 to M178).** The table's "Today" column is what each place was before M168; `components.md` "Part picker › Where it is used" says which are done, from the code. Finding 19 of the workflow review: ten places pick a part, each its own way, and the ones outside Parts show ids and no state. The design
 is one **part picker** (`components.md` "Part picker"): a part field in every place, one popover behind it. Read from `origin/main` at `7caa16d`; M130 to M132 had
 already put make and model on the part names of Parts, the panel editor and Panel layout, so what is left is the list, the search, the marks and the reasons.
 
@@ -565,11 +567,11 @@ carries the library facts, the catalogues and every device record). The pane rea
   in both directions; the counts agree with the filtered list; the narrow layout at 944 px.
 - **`parts-network`:** calls the same search function from the picker (the search paragraph changes there, `components.md`).
 - **Order:** N4 (the cache) first, as the plan says; the trim goes with this change, not before it.
-- **State after M166:** `library-parts` built its side (the reply, the filters, the sort, the narrow layout, the kept state, the search as `App.partFind`, the registered keys). `parts-network` still has to call `App.partFind` from the part picker (plan N19, not built).
+- **State after M166, and after M168:** `library-parts` built its side (the reply, the filters, the sort, the narrow layout, the kept state, the search as `App.partFind`, the registered keys). **`parts-network`'s part picker calls `App.partFind` since M168**, and the overview reply is trimmed (6 KB; the pane reads each part by `library_part_figures`).
 
 ### Device editor
 - **Route:** `#/library/device/<part id>`, or the same page for a new device. Breadcrumb Library › part id.
-- **Plan N12 (M140, proposed):** seven fields the editor lacks (`input_v_min`, `input_v_max`, `inrush_ms`, `tag_pattern`, `media`, `length_m`, `note`), each placed beside its neighbours: see `editing.md` "Field inventory ›
+- **Plan N12 (M140; built in M167, #546):** seven fields the editor lacked (`input_v_min`, `input_v_max`, `inrush_ms`, `tag_pattern`, `media`, `length_m`, `note`), each placed beside its neighbours: see `editing.md` "Field inventory ›
   Library › Device editor, the seven fields of plan N12".
 - **Layout:** title (part id), make and model, header actions *Copy as alternative…* and *Delete…*; an
   "in use" banner; tabs *Identity*, *Electrical*, *Ports and mounting*, *Parts it brings*, *Datasheet*,
@@ -615,6 +617,11 @@ Per substation, under Loose material in the rail.
   and *Add item…*; a table of the Spare Parts sheet's lines: S.No, description, installed, spare (an
   input), make, model, ordering code, basis, then *Reset* on a line set by hand and *Leave out*; an
   added item has *Remove*. Lines left out are listed under the table with *Put back*.
+- **The policy sentence and the catalogue lines (M171 and M175, ADR 0047, accepted by Ali 2026-11-29).** The lede names every kind and family the policy ticks, each with its percentage: "Policy from the design basis: sfp 10%, MCBs 10%, terminal blocks 5%, rounded up, at least 1 per part."
+  (families are worded "MCBs", "auxiliary contacts" and "terminal blocks"; with none ticked: "The design basis has no spares policy, so only the lines you set or add are listed."). A ticked family adds **one line per MCB rating or terminal block type**, each
+  the percentage of its installed quantity, rounded up, never below the policy's minimum; it is set by hand, left out and reset like any line ("set to 12 (rule gives 8)"). A line shows the Summary BOM's description ("2A, 2P MCB For Fan-1 and TH-1"). Grounding busbars are not a family: they stay an extra
+  typed on this page. The three rows that set the families are on Settings › Design basis › Spare parts (`editing.md` field inventory).
+- **The page reads its list again after a save elsewhere (M175).** It used to read the list once and keep it until a reload, so after the policy was saved on Settings it still showed the old one. Leaving the page drops what it read, so coming back reads it again. *Not seen in Edge by anyone* (the PR's note).
 - **Behaviour:** each edit writes one field at once (`spares_list.items`, `excluded`, `extra`), so
   there is no save bar. Typing a spare quantity sets it by hand ("Set by hand", basis "set to n (rule
   gives m)"); *Reset* gives the policy's back. *Add item…* takes a library part or a description and
@@ -770,7 +777,7 @@ that does nothing. **All the blocks are registered now** (the table was "Built t
 | --- | --- | --- |
 | Everywhere (Tab and the "Skip to content" link, F6 and Shift+F6, Ctrl+O, Ctrl+S on form pages, `?`, Esc), Dialogs (Enter, Esc, Tab), Tabs and tables (← →, Enter and Space) | the shell (`keys.js`) | M169 (#537) |
 | Panels and Panel layout, one block: Tab, Enter or Space, Alt+↑ ↓ ← →, P, U, O, Delete, Ctrl+Z, Esc (`editing.md` "The key map") | the racks (`drag.js`) | M164 (#542) |
-| Parts: the rows (↑ ↓, Home, End, Enter, Space, Alt+↑ ↓, Esc) and The part picker (↑ ↓, Enter, Esc, Tab: what the built Device picker does) | Parts (`screens-parts.js`) | M165 (#541). Plan N19 adds ↓ on the field, typing, PgUp, PgDn, ← → and the chips when the part picker is built |
+| Parts: the rows (↑ ↓, Home, End, Enter, Space, Alt+↑ ↓, Esc) and The part picker (↓ on the field, ↑ ↓, PgUp, PgDn, Ctrl+Home, Ctrl+End, Enter, Tab, ← → in the chips, Esc) | Parts (`screens-parts.js`) | M165 (#541) for the rows; M168 (#548) for the picker, whose block lists these keys |
 | Library: the Devices list (Filters, headings, rows, the popover) | the Library (`screens-library.js`) | M166 (#539) |
 
 Two differences from the design: **Ctrl+Z is not in "Everywhere"**; it is in the racks' block ("One history for both screens"), because it works only there (the design put it in "Everywhere" with the words "on the Panels board and Panel layout"). And Home and End in a tab list are
@@ -808,7 +815,7 @@ file that says it mirrors another. If that is not how the engineers use the word
 
 - **The lead** (`ui.js`, `index.html`, `styles.css`, `ui.js` key handler): the dialog, the `?` handler with its guards, one registry, `App.registerKeys({ id, title, route, note, rows })`, where a row is `{ keys, join, does }`
   (`join` "or" for alternatives), the two tabs with the arrow-key switching of every tab list, the Help button's name and `aria-keyshortcuts`, the words, and a dialog variant `dialog--ref`
-  (`components.md`). The design said the registry is also what the boards' own "Keys:" line (M136) and the N9 hint and tooltips read, so a key is written once; **built, the racks' "Keys:" sentence is still written in `drag.js`**, a second copy of the racks' block.
+  (`components.md`). The design said the registry is also what the boards' own "Keys:" line (M136) and the N9 hint and tooltips read, so a key is written once; **built, the racks' "Keys:" sentence is still written in `drag.js`** (at v0.8.0), a second copy of the racks' block; M177 builds it from the registry.
 - **Each screen's owner** registers that screen's block when it adds a handler: `panel-layout` (Panels, Panel layout, then N9), `parts-network` (Parts rows, the picker), `library-parts` (the Library list, N2).
 - **Tests:** the dialog lists every registered row; `?` opens and closes it and does not fire in a field or over another dialog; Esc and Close return the focus to the Help button (or, when `?` opened it, to the element that had it);
   a row for a key whose handler is missing fails a node test where the handler can be called; the words tab holds the 20 entries above.
@@ -816,8 +823,8 @@ file that says it mirrors another. If that is not how the engineers use the word
 
 ### Open questions of M140 (for Ali; the recommendation is first, and stands until he answers)
 
-**Answered by "Build all as designed" (Ali, 2026-11-29), each as recommended and built: M140-1 to M140-7.** M140-8 and M140-9 (the device editor's seven fields, plan N12) and M140-10's picker half (plan N19) are still proposals. M140-10's Library half is built: "Dual feed" and
-"Rack-mount" are single yes-or-no chips in the Library's Filters.
+**Answered by "Build all as designed" (Ali, 2026-11-29), each as recommended and built: M140-1 to M140-10.** M140-1 to M140-7 and M140-10's Library half were built in M166 and M169; M140-8 and M140-9 (the device editor's seven fields, plan N12) in M167 (#546); M140-10's picker half (plan N19) in M168 (#548):
+"Dual feed" and "Rack-mount" are single yes-or-no chips in the Library's Filters and in the picker. **No question of M140 is open.**
 
 | # | Question | Options |
 | --- | --- | --- |
@@ -863,7 +870,8 @@ reviewed by the design owner and is the intended behaviour; the prototype in
   - A long part name is cut at the edge of the part select (or the Device picker's
     button), and the full name is its tooltip. The picker lists the row's current part
     first and says how many matches it hides ("Showing 8 of 20"). Its search also matches a
-    part's function tags, such as "24-port" (M81).
+    part's function tags, such as "24-port" (M81). (Replaced in M168: every part field on Parts is the Part picker, which lists every offered part,
+    the current part first, with no "Showing 8 of 20".)
   - *Add a device* opens a dialog that picks the part. The model takes no equipment
     row without one, so a row cannot be added empty.
   - A category the library has no parts for (KVM, console) shows "The library has no
@@ -876,10 +884,9 @@ reviewed by the design owner and is the intended behaviour; the prototype in
     extended-temperature SFP, its lowest tier rated down to -40 °C, else its mid tier (M97, M99,
     ADR 0042). Under each, the links, spare, extra and total of each BOM row with the
     rule (M49); spare and extra are derived values set through the save bar.
-  - A part is named by its make and model, never by its library id, in the part select, the
-    Device picker and the *Add a device* dialog (M83, Q82). An alternative says "Low-tier alternative
-    to <original>". Each row offers its own parts only, with *Search all parts* as the way out;
-    `components.md` "Device picker" has the rule. The prototype's select lists "part id · make model"
+  - A part is named by its make and model, never by its library id, in the part field and the *Add a device* dialog (M83, Q82; before M168 also in the part select and the Device picker). An alternative says "Low-tier alternative
+    to <original>". Each row offers its own parts only; since M168 the way out is the group "Not offered for this row" with its reasons, not *Search all parts*;
+    `components.md` "Part picker" has the rule. The prototype's select lists "part id · make model"
     of the whole category.
   - Time accessories write at once, not through the save bar. *Add accessory* needs
     the loose material's host panel; without one the row points to Loose material.
@@ -972,8 +979,8 @@ reviewed by the design owner and is the intended behaviour; the prototype in
 - **Keys and words dialog (M169, plans D7 and N16).** Built as designed (`components.md` "Keys and words dialog"); the one build detail is 4 px of padding on the dialog's tab row, so the tab's focus ring is not cut by the scrolling body.
   The button is back on the top bar under the name Keys and words, and `?` opens it. Every block is registered (see "Keys and words" above). Ctrl+Z is listed in the racks' block, not in "Everywhere".
 - **Library list (M166, plan N2).** Built as designed (`screens.md` "Library list"), with five departures. (1) **The overview reply is not trimmed yet**: the list has its own call, `library_overview` is still loaded because the detail pane reads
-  it, and it is trimmed when N19 moves the pane onto calls per part (M168). (2) **Device sorts by the name as shown** (the model alone when it starts with the make; the description for a part with neither), not by make and then model. (3) **The Data column's "Assumed"
-  badge has one general tooltip**, not the list of figures the design put in it. (4) **The shared search lives in `screens-library.js` as `App.partFind`**; the part picker will call it when it is built (`components.md` "Part search"). (5) **The prototype's tooltips on the
+  it, and it is trimmed when N19 moves the pane onto calls per part (M168). **Resolved in M168 (#550):** the pane reads each part by `library_part_figures` and the overview reply is 6 KB. (2) **Device sorts by the name as shown** (the model alone when it starts with the make; the description for a part with neither), not by make and then model. (3) **The Data column's "Assumed"
+  badge has one general tooltip**, not the list of figures the design put in it (**resolved in M168**: the tooltip names them, "Assumed: ports"). (4) **The shared search lives in `screens-library.js` as `App.partFind`**; the part picker calls it since M168 (`components.md` "Part search"). (5) **The prototype's tooltips on the
   group labels of the Filters popover are not built.** The prototype is not changed.
 - **Parts rows (M165, plan N10).** Built as designed (`components.md` "Part row", `editing.md` "Parts rows: focus and unsaved changes"), with these departures. **No coloured bar on the focused row**: the border colour and the chevron mark it (the ruling above). **The Tab order is
   summary, menu, part, part number, quantity**, as the row is drawn (the design had the menu last). **The row menu's Move items show no key hint.** ***Add a device* keeps its own menu** (a category list, then the part dialog); it is not a row menu. **The "24 V DC supply" mark at rest is not
@@ -981,10 +988,21 @@ reviewed by the design owner and is the intended behaviour; the prototype in
   BOM text, accessories): the row is opened first, and a press on a field of a closed row opens it and still lands on the field.
 - **Racks (M164, plan N9).** Built as designed (`components.md` "Rack", `editing.md` "Racks: one component and one key map"; `App.rack` in `drag.js`), with these departures. **No side bar on a selected unit** (the ruling above), and the focus ring is 2 px outside at an offset of 2 px (the design said 1 px).
   **No Keys button and no legend of its own**: `?` opens the shared dialog. **The selection bar names the part by make and model** after the tag. **The per-rack problem line uses the `info` icon.** **The drag captions and the Move… dialog keep their earlier words** ("Drop in PSA Cabinet - 003, U 14"). **Racks are 24 px apart on
-  both screens** (`space.5` in the stylesheet; the design said 20 px between pairs on the board) and the reserve is drawn below U1. **A pin is written as a panel and a U** on both screens (`top_u`); a saved `position` pin keeps working. What moved for a user: on Panel layout the 1 U step is Alt+↑ and Alt+↓ where it was plain ↑ and ↓, a click on a rack's name opens
+  both screens** (`space.5` in the stylesheet: `.board` and `.elev-strip` 24 px, `.pair-cols` 8 px within a pair; the design said 20 px between pairs on the board; M177 is measuring the drawn gap, and this line is corrected if it differs) and the reserve is drawn below U1. **A pin is written as a panel and a U** on both screens (`top_u`); a saved `position` pin keeps working. What moved for a user: on Panel layout the 1 U step is Alt+↑ and Alt+↓ where it was plain ↑ and ↓, a click on a rack's name opens
   the panel editor, the board's second line shows the BOM tag where it showed make and model (still in the tooltip, the bar and the spoken name), and the board's grip icon is gone.
 - **Start the next revision (M170, plan N15).** There was no design; it was built from the existing Button and Dialog and is recorded in `components.md` and `editing.md` ("Start the next revision"). The note under the disabled *Build as issued…* changed with it
   ("Rev 02 is already issued. Start the next revision to issue again.").
+- **The part picker (M168, plan N19).** Built as designed on Parts (`components.md` "Part picker"), with these departures. **The chips wrap** to more than one row. **The temperature chip reads "Rated to −40 °C".** **A part with no make or no model is named by its description** (as the Library names it).
+  **The supply mark compares with the row's saved part**, not with the station's voltage. ***Add a device* starts empty** and the picker opens with the dialog (it started on the first part). **A set-up row that holds a part also offers "No part".** **Only Parts has it**: the panel editor, *Add hand-written panel*, Loose material, Spares and three places in the Library
+  still use their own select, list or text field (`components.md` "Part picker › Where it is used"; M176 to M178). Not built in the picker: the "No library is installed" state.
+- **The Library detail pane and Where used (M168, plan N19).** Built as designed (`components.md` "Figures the engine uses", "Where used"), with these departures. **"Not given" shows for a powered part's input range, inrush and mounting** when it lacks them (the design: when the category needs them).
+  ***Where used* also lists the places an SFP choice and a Spares extra use the part.** **A link to a Parts row scrolls to the row but leaves the focus on the page heading** (being fixed in M176). **Library health's "obsolete and still used" still reads its older scan** (M178 moves it). The In use banner and the delete warning of the
+  device editor still count the open substation only; the design had them read the same scan (`editing.md` "Device editor").
+- **The device editor's seven fields (M167, plan N12).** Built as designed (`editing.md` "Library › Device editor, the seven fields of plan N12"), with these departures. **The two cable fields show together** when either has a value. **The input range pair is checked on the form.**
+  **Two wordings the design did not give:** "Open each brace. Write {nn}, not nn}." and "Write each word in braces, for example {nn}.". A note alone is applied (M174, ADR 0037 amended), and the editor redraws through `App.renderSoon` so Tab and a click on *Save device* are kept (`editing.md` "Redrawing after a change").
+- **The new-substation setup (M163, plan N8; ADR 0046 accepted).** Built as designed (`editing.md` "New substation: two steps", `components.md` "Assumed mark", `states.md` 6.5), with these departures. **The Assumed badge and Confirm sit beside the field's label, not inside it**, and the badge describes the field.
+  **The calculation documents keep their TBD seeds** (only the enclosure comes from the previous substation). **The Checks warning shows once the substation's checks can run.** **The first substation of a new project still starts with no design basis.** **Not built yet:** the setup card's "Confirm the design basis" step (M176) and the clause on Build's issue line.
+- **Spares for catalogue lines (M171, M175; ADR 0047 accepted).** Built (the Spares section above, `editing.md` field inventory "Design basis, spares per catalogue family"): the three family rows on Settings › Design basis › Spare parts, the Spares page's policy sentence, and the page reading its list again after a save.
 - **The words of a check and of the engine's stops (M162, M172; ADR 0045, accepted 2026-11-29).** Every check's message and every stop of the engine (what Checks shows under "The checks stopped inside the app. Nothing was changed." and what the command line prints) names a part by
   make and model, a cabinet by its name, a field by its label and the place to fix it as a path of screens; none carries an input key, a plan number or an id. The Item cell prints the new `subject_name` where the subject is a key. The built sentences are in ADR 0045's table and in `states.md` section 7.1.
 - **Project and Settings still carry style attributes (L1.25).** `components.md` "No style attribute" is the rule;

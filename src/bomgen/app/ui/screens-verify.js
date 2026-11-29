@@ -201,7 +201,8 @@
     if (B.auto !== t.file_name) { if (B.name === B.auto) B.name = t.file_name || ''; B.auto = t.file_name; }  // M170: a new rev renames the file, unless another name was typed
     const warnings = t.problems.filter((p) => p.level === 'warning').length + t.flags;
     const r = App.readiness(), errors = r.state === 'blocked' ? r.counts.errors : 0;  // plan G9: the rail's answer
-    const busy = B.state === 'building', shown = settle(c), line = issueLine(t), head = readinessLine(r);
+    const busy = B.state === 'building', shown = settle(c), head = readinessLine(r);
+    const line = [issueLine(t), assumedLine(App.checks.data)].filter(Boolean).join(' ');
     let result = '';
     if (busy) result = `<div class="stack vf-busy"><h3>Building…</h3><div class="progress progress--busy" role="progressbar" aria-label="Build progress"><i></i></div>
       <p class="muted small">Loading the inputs, running the engine, building the sheets, then writing the workbook. This takes a few seconds.</p></div>`;
@@ -257,6 +258,12 @@
     if (i.last) return `${rev}, not issued yet. Last issued: Rev ${esc(i.last.rev)}, ${day(i.last.date)}.`;
     return `${rev}. Not issued yet.`;
   }
+  /* docs/ui/states.md 5.5 and 6.5 (plan N8): the design values the app filled in and nobody confirmed, counted by the
+     Checks answer's design basis warning. It informs; a warning never blocks an issue. */
+  const assumedLine = (d) => {
+    const i = d && d.engine.run ? d.engine.items.find((x) => x.check === 'design_basis' && x.status === 'warn' && x.values && x.values.assumed) : null;
+    return i ? `${plural(i.values.assumed, 'design value')} ${i.values.assumed === 1 ? 'is' : 'are'} still assumed.` : '';
+  };
   /* Plan G11: each build says on the page what it does; a button that cannot be used says why beside it.
      polish-v07 L1.11: when blocked, the readiness banner says why, and the buttons are described by it. */
   function buttons(t, errors, busy) {
@@ -339,8 +346,10 @@
       <div class="table-wrap vf-changes"><table class="table"><thead><tr><th>Change</th><th>Sheet</th><th>Tag</th><th>Description</th><th>Columns or reason</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
   function issueDialog(t, c) {
+    const assumed = assumedLine(App.checks.data);
     dialog({ title: `Build Rev ${esc(t.revision)} as issued`, body: `<div class="form"><p>Builds the workbook, then records Rev ${esc(t.revision)} with today's date, the file's fingerprint and the names in the register. Nothing is recorded if a check fails.</p>
       ${changeList(c)}
+      ${assumed ? `<p class="small">${assumed}</p>` : ''}
       ${field('Description', editable(input('bi-desc', '', { placeholder: 'For example, Issued for approval' })), 'Printed on the Revision History sheet.')}<div id="bi-err"></div></div>`,
       actions: '<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="build-issue-do">Build as issued</button>' });
     setTimeout(() => { const n = $('#bi-desc'); if (n) n.focus(); }, 0);
@@ -363,8 +372,11 @@
       ${ask.length ? `<p class="small">Type the new revision where it is empty: the app cannot tell what comes after ${ask.join(', ')}.</p>` : ''}
       ${field('New issue date', editable(input('nr-date', d.today, { mono: true })), 'Written as YYYY-MM-DD. Today unless you change it; every document above gets this date.')}<div id="nr-err" aria-live="polite"></div></div>`;
   }
-  ACTIONS['build-next-rev'] = () => Bridge.call('next_revision', S.project.file, S.sub).then((d) => {
-    NR = d;
+  ACTIONS['build-next-rev'] = () => App.nextRevision(S.sub);
+  /* M180: Project › Documents opens it for the substation of a register band. after(reply, undone) runs once the
+     start is written and once its Undo is; Build's puts the focus on the button that opened up. */
+  App.nextRevision = (sub, after = (r, undone) => to(undone ? '#b-next-rev' : '#b-issue')) => Bridge.call('next_revision', S.project.file, sub).then((d) => {
+    NR = { ...d, file: S.project.file, sub, after };
     dialog({ title: 'Start the next revision', body: nextRevBody(d),
       actions: '<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="build-next-rev-do">Start the next revision</button>' });
   }).catch((err) => toast(err.message, 'error'));
@@ -377,14 +389,14 @@
   const to = (sel) => { const b = $(sel); if (b && !b.disabled) b.focus(); };
   ACTIONS['build-next-rev-do'] = (el) => {
     const revs = Object.fromEntries(NR.documents.map((x, i) => [x.key, $(`#nr-rev-${i}`).value]));
-    const key = cache.target.key;
+    const { file, sub, after } = NR, key = `${file}#${sub}`;  // Build's cache key for that substation
     el.disabled = true; el.setAttribute('aria-busy', 'true');
-    Bridge.call('start_next_revision', S.project.file, S.sub, revs, $('#nr-date').value)
+    Bridge.call('start_next_revision', file, sub, revs, $('#nr-date').value)
       .then((r) => {
         closeDialog(); landed(key, r.target);
-        to('#b-issue');  // the button it opened up; its id keeps the focus across the redraws that follow
-        toast(`Next revision started: Rev ${r.target.revision}`, 'check', () => Bridge.call('restore_revisions', S.project.file, S.sub, r.before)
-          .then((u) => { landed(key, u.target); to('#b-next-rev'); toast(`Back to Rev ${u.target.revision}`, 'undo'); }).catch((err) => toast(err.message, 'error')));
+        after(r, false);  // on Build an id keeps the focus across the redraws that follow
+        toast(`Next revision started: Rev ${r.target.revision}`, 'check', () => Bridge.call('restore_revisions', file, sub, r.before)
+          .then((u) => { landed(key, u.target); after(u, true); toast(`Back to Rev ${u.target.revision}`, 'undo'); }).catch((err) => toast(err.message, 'error')));
       })
       .catch((err) => { el.disabled = false; el.removeAttribute('aria-busy'); $('#nr-err').innerHTML = banner('bad', esc(err.message)); });
   };
