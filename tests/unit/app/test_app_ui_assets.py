@@ -3343,6 +3343,40 @@ def test_m177_both_screens_write_the_drag_line_from_the_rack() -> None:
     assert "d.tops[k] = App.rack.landed(r.tops)" in board
 
 
+def test_m177_the_move_dialog_shows_the_u_the_unit_takes_in_each_panel(tmp_path: Path) -> None:
+    """Q179's open end: editing.md "Racks", the Move… dialog lists each panel with the
+    resulting U; the U follows the Position choice."""
+    replies = _m164_board(tmp_path)
+    numbers = [p["number"] for p in replies["substation_layout"]["panels"]]
+    check = {
+        "fits": True,
+        "issues": [],
+        "panels": [{"number": n, "used_u": 20, "capacity_u": 32} for n in numbers],
+    }
+    steps = (
+        "ACTIONS['pv-select-dev']({ dataset: { uid: '1:hwio#1:' } });\n"
+        + _m164_calls({"check_layout": check, "rack_place": {"tops": [14]}})
+        + f"const lis = {json.dumps(numbers)}.map((n) => {{ const why = {{ textContent: '' }};"
+        " return { dataset: { n: String(n) }, why, classList: { toggle: () => {} },"
+        " querySelector: (q) => (q === 'button' ? {} : why) }; });\n"
+        "document.querySelectorAll = (q) => (q === '.mv-dests li[data-n]' ? lis : []);\n"
+        "const tick = async () => { for (let i = 0; i < 4; i++)"
+        " await new Promise((r) => setTimeout(r, 0)); };\n"
+        "ACTIONS['rack-move'](); await tick();\n"
+        "const auto = lis[0].why.textContent;\n"
+        "ACTIONS['rack-move-where']({ value: 'top' }); await tick();\n"
+        "out({ auto, top: lis[0].why.textContent, asked: calls.filter((c) => c[0] ==="
+        " 'rack_place' && c[3].at(-1).panel === 1).map((c) => c[3].at(-1)) });"
+    )
+    run = _board_run(replies, steps, tmp_path)
+    assert run["auto"] == "At U 14 · After: 20 U of 32 U"
+    assert run["top"] == "At U 14 · After: 20 U of 32 U"
+    assert run["asked"] == [
+        {"device": "hwio", "unit": 1, "side": None, "panel": 1},
+        {"device": "hwio", "unit": 1, "side": None, "panel": 1, "position": 1},
+    ]
+
+
 def test_n9_one_rack_on_both_screens_with_blocks_from_the_engine(tmp_path: Path) -> None:
     board = _board_run(_m164_board(tmp_path), "out(board());", tmp_path)
     first = board[board.index('<section class="elev" data-panel="1"') :]

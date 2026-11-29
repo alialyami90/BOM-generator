@@ -263,7 +263,7 @@
   const refusal = (sc) => (sc.refusal ? `<div class="pv-mb-3">${App.banner('bad', `<b>Not moved.</b> ${esc(sc.refusal)} Nothing was changed.`, `<button class="btn btn--ghost btn--icon btn--sm" data-action="rack-refusal-close" aria-label="Close">${icon('x')}</button>`)}</div>` : '');
 
   /* ---------- Move…: every destination, with panels that cannot take the unit greyed out and the reason ---------- */
-  let mv = null;  // { sc, u, from, alone, where, fits: {n: bool}, why: {n: text}, after: {n: text} }
+  let mv = null;  // { sc, u, from, alone, where, fits: {n: bool}, why: {n: text}, after: {n: text}, tops: {"n:where": "14" or "24 and 26"} }
   const WHERE = [['auto', 'Where the layout puts it'], ['top', 'At the top'], ['bottom', 'At the bottom']];
   const panelOf = (m, n) => m.sc.data().panels.find((p) => p.number === n);
   const rackCount = (m, n) => { const p = panelOf(m, n); return p ? p.blocks.filter((b) => b.kind === 'unit').length : 0; };
@@ -287,33 +287,41 @@
       const n = +li.dataset.n, ok = mv.fits[n], b = li.querySelector('button'), why = li.querySelector('.mv-why');
       b.disabled = ok !== true || stays(mv, n);
       li.classList.toggle('is-off', ok === false);
-      why.textContent = ok === undefined ? 'Checking…' : ok ? mv.after[n] : mv.why[n];
+      const top = mv.tops[`${n}:${mv.where}`];
+      why.textContent = ok === undefined ? 'Checking…' : ok ? [top ? `At U ${top}` : '', mv.after[n]].filter(Boolean).join(' · ') : mv.why[n];
     });
   }
   const afterText = (m, n, panels) => {
     const used = (m.u.side && !m.alone ? [n, n + 1] : [n]).map((k) => panels.find((p) => p.number === k)).filter(Boolean);
     return used.length ? `After: ${used.map((p) => p.used_u + ' U').join(' and ')} of ${used[0].capacity_u} U` : '';
   };
+  /* The U the unit takes in panel n with this Position, as Move here would pin it (rack_place; editing.md "Racks"). */
+  function probeTop(m, n) {
+    const k = `${n}:${m.where}`, position = positionOf(m, n); if (k in m.tops) return;
+    m.tops[k] = undefined;
+    Bridge.call('rack_place', S.project.file, S.sub, [...others(m.sc, m.u, m.alone), moveOf(m.u, n, position ? { position } : {}, m.alone)])
+      .then((r) => { if (mv === m) { m.tops[k] = landed(r.tops); paintMove(); } }).catch(() => {});
+  }
   function probeMove() {
     const m = mv;
     dests(m).forEach((n) => {
       if (!sideFits(m.u, landsIn(m.u, n, m.alone))) { m.fits[n] = false; m.why[n] = `A side ${upper(m.u.side)} unit goes in ${upper(m.u.side) === 'A' ? 'an odd' : 'an even'} panel.`; return; }
       Bridge.call('check_layout', S.project.file, S.sub, [...others(m.sc, m.u, m.alone), moveOf(m.u, n, {}, m.alone)], m.sc.data().removed)
-        .then((r) => { if (mv === m) { m.fits[n] = r.fits; m.why[n] = r.issues[0] ? sentence(r.issues[0].message) : ''; m.after[n] = afterText(m, n, r.panels); paintMove(); } })
+        .then((r) => { if (mv === m) { m.fits[n] = r.fits; m.why[n] = r.issues[0] ? sentence(r.issues[0].message) : ''; m.after[n] = afterText(m, n, r.panels); if (r.fits) probeTop(m, n); paintMove(); } })
         .catch((err) => { if (mv === m) { m.fits[n] = false; m.why[n] = err.message; paintMove(); } });
     });
     paintMove();
   }
   ACTIONS['rack-move'] = (el) => {
     const sc = active(), h = sc && selected(sc); if (!h || R.busy || !sc.editable()) return;
-    mv = { sc, u: h.u, from: h.p.number, alone: !!(el && el.dataset && el.dataset.alone && h.u.side), where: 'auto', fits: {}, why: {}, after: {} };
+    mv = { sc, u: h.u, from: h.p.number, alone: !!(el && el.dataset && el.dataset.alone && h.u.side), where: 'auto', fits: {}, why: {}, after: {}, tops: {} };
     App.dialog({ title: `Move ${esc(name(h.u))}`, body: moveBody(mv), actions: '<button class="btn btn--secondary" data-action="close">Cancel</button>' });
     probeMove();
   };
-  ACTIONS['rack-move-where'] = (el) => { if (mv) { mv.where = el.value; paintMove(); } };
+  ACTIONS['rack-move-where'] = (el) => { if (mv) { mv.where = el.value; dests(mv).forEach((n) => { if (mv.fits[n]) probeTop(mv, n); }); paintMove(); } };
   ACTIONS['rack-move-alone'] = (el) => {
     if (!mv) return;
-    Object.assign(mv, { alone: el.checked, fits: {}, why: {}, after: {} });
+    Object.assign(mv, { alone: el.checked, fits: {}, why: {}, after: {}, tops: {} });
     $('.dialog .body').innerHTML = moveBody(mv);
     $('.dialog [data-action="rack-move-alone"]').focus();
     probeMove();
