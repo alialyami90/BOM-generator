@@ -55,6 +55,8 @@ def at(data: Any, path: tuple[str, ...]) -> Any:
         ((*SPARES, "percent", "sfp"), 10, 12.5),
         ((*SPARES, "minimum_per_part"), 2, 0),
         ((*SPARES, "categories"), ["sfp"], ["sfp", "fan"]),
+        ((*SPARES, "families"), ["mcb"], ["mcb", "terminal_blocks"]),  # plan M175, ADR 0047
+        ((*SPARES, "family_percent", "mcb"), 10, 2.5),
         ((*CABLES, "in_cabinet_m"), 3, 1.5),
         ((*CABLES, "inter_cabinet_m"), 10, 15),
         ((*CABLES, "external_m"), 80, 120),
@@ -98,6 +100,7 @@ LENGTH_WORDS = "Enter a length in metres above 0, for example 2."
     ("path", "value", "words"),
     [
         ((*SPARES, "percent", "sfp"), -5, PERCENT_WORDS),
+        ((*SPARES, "family_percent", "terminal_blocks"), -5, PERCENT_WORDS),  # plan M175
         ((*CABLES, "in_cabinet_m"), 0, LENGTH_WORDS),
         ((*CABLES, "inter_cabinet_m"), -1, LENGTH_WORDS),
         ((*CABLES, "external_m"), 0, LENGTH_WORDS),
@@ -123,3 +126,37 @@ def test_an_unknown_kind_in_the_percentages_keeps_the_models_own_message(
     message = ok(app.check_substation_field(str(project), "gis01", path, 10))
     assert message is not None
     assert message != PERCENT_WORDS
+
+
+def test_a_family_ticked_with_a_percentage_gives_its_lines_and_unticked_takes_them_away(
+    app: api.Api, project: Path
+) -> None:
+    """Plan M175 (ADR 0047): the tick and the percentage Settings writes reach the Spares page
+    as the engine reads them, and clearing the tick leaves the file as it was."""
+    file, before = substation_yaml(project), substation_yaml(project).read_text("utf-8")
+    ok(app.set_substation_field(str(project), "gis01", [*SPARES, "families"], ["mcb"]))
+    ok(app.set_substation_field(str(project), "gis01", [*SPARES, "family_percent", "mcb"], 10))
+    lines = ok(app.spares(str(project), "gis01"))["lines"]
+    assert any(
+        line["basis"].startswith("10% of ") and "MCB" in line["description"] for line in lines
+    )
+    ok(app.set_substation_field(str(project), "gis01", [*SPARES, "families"], None))
+    ok(app.set_substation_field(str(project), "gis01", [*SPARES, "family_percent", "mcb"], None))
+    assert ok(app.spares(str(project), "gis01"))["lines"] == []
+    assert file.read_text("utf-8") == before
+
+
+@pytest.mark.parametrize(
+    ("tokens", "label"),
+    [
+        (("design_basis", "spares_policy", "families", 0), "Spare parts"),
+        (("design_basis", "spares_policy", "family_percent", "mcb"), "Spare percentage"),
+    ],
+)
+def test_a_spares_family_problem_is_labelled_as_the_design_basis_tab_labels_it(
+    tokens: tuple[str | int, ...], label: str
+) -> None:
+    """Plan M175: Checks names the field as the Spare parts section does."""
+    from bomgen.app import substations  # local: this module's imports stay as they are
+
+    assert substations._field_label(tokens) == label

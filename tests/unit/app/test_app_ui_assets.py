@@ -5192,6 +5192,58 @@ def test_a_spares_or_cord_problem_leads_to_its_design_basis_field() -> None:
     ]
 
 
+def test_design_basis_offers_spares_for_each_catalogue_family(tmp_path: Path) -> None:
+    """Plan M175 (ADR 0047): one row per catalogue family after the kinds of library part,
+    each written where the engine reads it and labelled in words."""
+    from bomgen.models.substation import CatalogueFamily  # local: imports stay as they are
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    sub = (UI_DIR / "screens-substation.js").read_text(encoding="utf-8")
+    start = sub.index("  const SPARE_FAMILIES = [")
+    script = tmp_path / "families.js"
+    script.write_text(
+        f"{sub[start : sub.index(chr(10), start)]}\n"
+        "process.stdout.write(JSON.stringify(SPARE_FAMILIES), () => process.exit(0));\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    assert json.loads(run.stdout) == [
+        ["mcb", "MCBs"],
+        ["aux_contact", "auxiliary contacts"],
+        ["terminal_blocks", "terminal blocks"],
+    ]
+    assert [f for f, _ in json.loads(run.stdout)] == [f.value for f in CatalogueFamily]
+    assert "spares_families: [['design_basis', 'spares_policy', 'families'], 'list']" in sub
+    assert "[['design_basis', 'spares_policy', 'family_percent', f], 'num']" in sub
+    assert "Each MCB rating, and each terminal block type, is its own line." in sub
+    # the section's lede no longer sends breakers and terminal blocks to the Spares page
+    assert "Breakers and terminal blocks get spares on the Spares page." not in sub
+    assert (
+        "MCBs, auxiliary contacts and terminal blocks follow the same rule, per rating or type;"
+        " grounding busbars get spares on the Spares page."
+    ) in sub
+
+
+def test_a_spares_family_problem_leads_to_its_design_basis_field() -> None:
+    """Plan M175: a family's percentage lands on its own field; the list on the section."""
+    sub = "C:\\work\\gis01\\substation.yaml"
+    where = {
+        "design_basis.spares_policy.family_percent.mcb": '[id="st-db_spares_family_percent_mcb"]',
+        "design_basis.spares_policy.family_percent.terminal_blocks": (
+            '[id="st-db_spares_family_percent_terminal_blocks"]'
+        ),
+        "design_basis.spares_policy.family_percent": "#db-spares",
+        "design_basis.spares_policy.families[1]": "#db-spares",
+        "design_basis.spares_policy.percent.sfp": '[id="st-db_spares_percent_sfp"]',
+    }
+    found = _where_to_fix([{"file": sub, "location": loc} for loc in where])
+    assert [(f["hash"], f["focus"]) for f in found] == [
+        ("#/settings/basis", focus) for focus in where.values()
+    ]
+
+
 def test_new_substation_starts_from_a_template_and_settings_saves_one() -> None:
     """Plan M55: templates in the Start from select; Save as template on General."""
     proj = (UI_DIR / "screens-projects.js").read_text(encoding="utf-8")
@@ -8872,3 +8924,18 @@ def test_q183_the_device_editor_redraws_through_the_shells_delayed_redraw() -> N
     assert "const redrawSoon = () => App.renderSoon();" in editor
     assert "queueMicrotask(App.render)" not in editor
     assert "setTimeout(App.render, 0)" not in editor
+
+
+def test_m175_spares_reads_its_list_again_when_the_page_is_opened_again(tmp_path: Path) -> None:
+    """A save on another page changes the list (the spares policy on Settings, Design basis,
+    a part on Parts). The page read it once and kept it, so it showed the old policy after a
+    save; leaving the page now drops what it read."""
+    snaps = _failed_load(
+        tmp_path,
+        ("screens-spares.js",),
+        "#/spares",
+        {"spares": [_M143_SPARES]},
+        ("open", "leave", "open"),
+    )
+    assert "spares" in snaps["open"]["calls"]  # the first visit reads the list
+    assert "spares" in snaps["open-last"]["calls"]  # and so does the second

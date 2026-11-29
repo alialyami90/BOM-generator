@@ -376,6 +376,7 @@
       if (['cabinet_name', 'cabinet_number', 'tag_prefix', 'sheet_name'].includes(key)) return { label: 'Open the panel', hash: `${base}/enclosure`, focus: id(`pe-g.${key}`) };
       return line;
     }
+    if (head === 'design_basis' && (m = /^spares_policy\.family_percent\.(\w+)/.exec(rest))) return { label: 'Go to the field', hash: '#/settings/basis', focus: id(`st-db_spares_family_percent_${m[1]}`) };  // plan M175
     if (head === 'design_basis' && (m = /^(spares_policy|cables)\.(\w+)(?:\.(\w+))?/.exec(rest))) {  // plan M123: the spares and cord fields
       const f = m[1] === 'cables' ? `cables_${m[2]}` : m[2] === 'minimum_per_part' ? 'spares_minimum' : m[2] === 'percent' && m[3] ? `spares_percent_${m[3]}` : null;
       return { label: 'Go to the field', hash: '#/settings/basis', focus: f ? id(`st-db_${f}`) : '#db-spares' };

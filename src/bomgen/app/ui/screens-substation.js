@@ -106,6 +106,8 @@
   const PLATES = [['network_switch', 'Switches'], ['firewall', 'Firewalls'], ['gateway', 'Gateways'], ['redbox', 'RedBoxes'], ['media_converter', 'Media converters'], ['patch_panel', 'Patch panels'], ['gps_clock', 'GPS clocks'], ['rtac', 'RTACs'], ['io_chassis', 'I/O chassis'], ['workstation', 'Workstations'], ['monitor', 'Monitors'], ['kvm', 'KVMs'], ['console', 'Consoles']];
   /* plan M123: the spares policy's kinds of part (every library category) and the cord lengths of Suggest cables */
   const SPARE_KINDS = [['network_switch', 'switches'], ['firewall', 'firewalls'], ['gateway', 'gateways'], ['redbox', 'RedBoxes'], ['media_converter', 'media converters'], ['sfp', 'SFPs'], ['patch_panel', 'patch panels'], ['gps_clock', 'GPS clocks'], ['rtac', 'RTACs'], ['io_chassis', 'I/O chassis'], ['workstation', 'workstations'], ['monitor', 'monitors'], ['kvm', 'KVMs'], ['console', 'consoles'], ['peripheral', 'keyboards and mice'], ['cable', 'cables and cords'], ['serial_cable', 'serial cables'], ['cable_manager', 'cable managers'], ['annunciator', 'annunciators'], ['relay', 'relays'], ['fan', 'fans'], ['vent_filter', 'vent filters'], ['thermostat', 'thermostats'], ['lamp', 'cabinet lamps'], ['door_switch', 'door switches'], ['socket', 'sockets'], ['change_over_diode', 'change-over diodes'], ['component', 'other components'], ['accessory', 'accessories'], ['software', 'software']];
+  /* plan M175 (ADR 0047): the catalogue families the policy can name, after the kinds of library part */
+  const SPARE_FAMILIES = [['mcb', 'MCBs'], ['aux_contact', 'auxiliary contacts'], ['terminal_blocks', 'terminal blocks']];
   /* plan N8 (M163): the values a new substation may start with assumed, named as the Confirm button names them */
   const ASSUMABLE = [['dc_voltage_v', 'DC supply voltage'], ['ac_voltage_v', 'AC supply voltage'], ['time_sync', 'Time synchronisation'], ['purdue_scope', 'Purdue scope'], ['vendor_list', 'Vendor list']];
   const CORDS = [['in_cabinet_m', 'Patch cord length inside a cabinet', 'Between two devices in the same cabinet.'], ['inter_cabinet_m', 'Patch cord length between cabinets', 'Between devices in two cabinets of the line-up.'], ['external_m', 'Cord length to the L3 network and external links', 'Used when an external link on Parts gives no cable length. Empty: those cords get no length and stay free text.']];
@@ -114,6 +116,8 @@
     spares_minimum: [['design_basis', 'spares_policy', 'minimum_per_part'], 'int'],
     spares_categories: [['design_basis', 'spares_policy', 'categories'], 'list'],
     ...Object.fromEntries(SPARE_KINDS.map(([c]) => [`spares_percent_${c}`, [['design_basis', 'spares_policy', 'percent', c], 'num']])),
+    spares_families: [['design_basis', 'spares_policy', 'families'], 'list'],
+    ...Object.fromEntries(SPARE_FAMILIES.map(([f]) => [`spares_family_percent_${f}`, [['design_basis', 'spares_policy', 'family_percent', f], 'num']])),
     ...Object.fromEntries(CORDS.map(([k]) => [`cables_${k}`, [['design_basis', 'cables', k], 'num']])),
     purdue_scope: [['design_basis', 'purdue_scope'], 'list'], time_sync: [['design_basis', 'time_sync'], 'choice'],
     side_letters: [['design_basis', 'tagging', 'side_letters'], 'list'], notes: [['design_basis', 'notes'], 'text'],
@@ -133,28 +137,39 @@
     if (rest === 'spares_minimum') return sp.minimum_per_part ?? '';
     if (rest === 'spares_categories') return spareKinds(sp.categories || []).join(',');
     if (rest.startsWith('spares_percent_')) return (sp.percent || {})[rest.slice(15)] ?? '';
+    if (rest === 'spares_families') return inOrder(SPARE_FAMILIES, sp.families || []).join(',');
+    if (rest.startsWith('spares_family_percent_')) return (sp.family_percent || {})[rest.slice(22)] ?? '';
     if (rest.startsWith('cables_')) return (w.cables || {})[rest.slice(7)] ?? '';
     return w[rest] ?? '';
   }
   /* The ticked kinds in the table's order, so a tick undone leaves no change behind. */
-  const spareKinds = (on) => SPARE_KINDS.map(([c]) => c).filter((c) => on.includes(c));
+  const inOrder = (list, on) => list.map(([c]) => c).filter((c) => on.includes(c));
+  const spareKinds = (on) => inOrder(SPARE_KINDS, on);
   const ticked = (v) => String(v ?? '').split(',').filter(Boolean);
-  /* One row per kind: the tick puts it in the policy's list, the percentage is its own field (off while unticked). */
-  function sparesTable(p) {
-    const saved = ticked(dbSaved(p, 'spares_categories')), on = ticked(ST.shown('db_spares_categories'));
-    const rows = SPARE_KINDS.map(([c, l]) => {
-      const key = `db_spares_percent_${c}`, has = on.includes(c), tick = App.changedCell(has !== saved.includes(c)), pct = App.changedCell(key in ST.draft);
-      return `<tr><td${tick[0]}>${tick[1]}<label class="check"><input type="checkbox" data-spares-kind="${c}" ${has ? 'checked' : ''} data-dirty="1">Spares for ${esc(l)}</label></td>
+  /* One row per kind: the tick puts it in the policy's list, the percentage is its own field (off while unticked).
+     plan M175: the catalogue families follow, each ticked into spares_policy.families with its family_percent. */
+  function sparesRows(p, list, listKey, pctKey, attr, describedBy = '') {
+    const saved = ticked(dbSaved(p, listKey)), on = ticked(ST.shown(`db_${listKey}`));
+    return [on.length, list.map(([c, l]) => {
+      const key = `db_${pctKey}_${c}`, has = on.includes(c), tick = App.changedCell(has !== saved.includes(c)), pct = App.changedCell(key in ST.draft);
+      return `<tr><td${tick[0]}>${tick[1]}<label class="check"><input type="checkbox" ${attr}="${c}" ${has ? 'checked' : ''}${describedBy ? ` aria-describedby="${describedBy}"` : ''} data-dirty="1">Spares for ${esc(l)}</label></td>
         <td${pct[0]}>${pct[1]}<label class="sr-only" for="st-${key}">Percent of the installed ${esc(l)}</label><div class="input-affix db-pct">${text(key, { num: true, mono: true, placeholder: 'Default 0' }).replace('<input', has ? '<input' : '<input disabled')}<span class="affix">%</span></div>${ST.errors[key] ? `<span class="err small">${icon('error')}<span>${ST.err(key)}</span></span>` : ''}</td></tr>`;
-    }).join('');
-    return `<div class="table-wrap db-spares"><table class="table"><thead><tr><th>Kind of part</th><th>Percent of the installed quantity</th></tr></thead><tbody>${rows}</tbody></table>
-      <div class="table-foot"><span>${plural(on.length, 'kind')} with spares · a ticked kind with no percentage gets the minimum</span></div></div>`;
+    }).join('')];
   }
-  /* The ticks are one field, spares_policy.categories: a change drafts the whole list. */
+  function sparesTable(p) {
+    const [kinds, rows] = sparesRows(p, SPARE_KINDS, 'spares_categories', 'spares_percent', 'data-spares-kind');
+    const [families, familyRows] = sparesRows(p, SPARE_FAMILIES, 'spares_families', 'spares_family_percent', 'data-spares-family', 'db-families-help');
+    return `<div class="table-wrap db-spares"><table class="table"><thead><tr><th>Kind of part</th><th>Percent of the installed quantity</th></tr></thead><tbody>${rows}${familyRows}</tbody></table>
+      <div class="table-foot"><span>${plural(kinds + families, 'kind')} with spares · a ticked kind with no percentage gets the minimum</span></div></div>
+      <p class="muted small mt-2" id="db-families-help">Each MCB rating, and each terminal block type, is its own line.</p>`;
+  }
+  /* The ticks are one field each, spares_policy.categories and spares_policy.families: a change drafts the whole list. */
   document.addEventListener('change', (e) => {
-    if (!e.target.dataset || !e.target.dataset.sparesKind || App.route().a !== 'settings') return;
-    const on = [...document.querySelectorAll('[data-spares-kind]')].filter((x) => x.checked).map((x) => x.dataset.sparesKind);
-    ST.apply('db_spares_categories', spareKinds(on).join(','));
+    const d = e.target.dataset;
+    if (!d || !(d.sparesKind || d.sparesFamily) || App.route().a !== 'settings') return;
+    const [attr, list, key] = d.sparesKind ? ['spares-kind', SPARE_KINDS, 'db_spares_categories'] : ['spares-family', SPARE_FAMILIES, 'db_spares_families'];
+    const on = [...document.querySelectorAll(`[data-${attr}]`)].filter((x) => x.checked).map((x) => x.getAttribute(`data-${attr}`));
+    ST.apply(key, inOrder(list, on).join(','));
     queueMicrotask(App.render);
   });
   /* The Spares page's Edit the policy opens #/settings/basis/spares: land on the section once. */
@@ -202,7 +217,7 @@
     ${basisEdit(p, 'time_sync', 'Time synchronisation', choice('db_time_sync', SYNC))}
     ${basisEdit(p, 'purdue_scope', 'Purdue scope', choice('db_purdue_scope', SCOPES), 'The levels the client asked for. It changes no quantity.')}
     ${basisEdit(p, 'vendor_list', 'Vendor list', choice('db_vendor_list', [['', 'None'], ...p.design_basis.vendor_lists.map((v) => [v.key, v.name])]), p.design_basis.vendor_lists.length ? 'Parts outside it still build; Parts marks them and Checks warns.' : 'The project has no vendor list yet.')}
-    <div class="span-2 section db-section"><h3 id="db-spares" tabindex="-1">Spare parts</h3><p class="lede">What the Spare Parts sheet gives each ticked kind of library part: the percentage of the installed quantity, rounded up, and never fewer than the minimum. Breakers and terminal blocks get spares on the Spares page.</p>
+    <div class="span-2 section db-section"><h3 id="db-spares" tabindex="-1">Spare parts</h3><p class="lede">What the Spare Parts sheet gives each ticked kind of library part: the percentage of the installed quantity, rounded up, and never fewer than the minimum. MCBs, auxiliary contacts and terminal blocks follow the same rule, per rating or type; grounding busbars get spares on the Spares page.</p>
       <div class="form form--2">${edit('db_spares_minimum', 'Minimum spares per part', text('db_spares_minimum', { num: true, mono: true, placeholder: `Default ${p.design_basis.defaults.spares_policy.minimum_per_part}` }), 'Each part of a ticked kind gets at least this many.')}</div>
       ${sparesTable(p)}</div>
     <div class="span-2 section db-section"><h3>Cord lengths</h3><p class="lede">The lengths Suggest cables on Loose material gives a cord. Empty uses the standard length.</p>
