@@ -88,8 +88,12 @@ def test_explicit_natural_wins_over_a_hot_cabinet() -> None:
 def test_ventilation_heat_needs_counted_rows() -> None:
     lib = library(powered("SW", "network_switch"))
     lines = [BomLine(group=Group.B, description="SW", qty="1 Lot", part_id="SW")]
-    with pytest.raises(EngineError, match="needs a count"):
+    with pytest.raises(EngineError) as stop:
         ventilation_heat_w(lines, lib)
+    # M172 (ADR 0045): the row by what the BOM prints for it, not by a part id
+    assert str(stop.value) == (
+        'SW: a part that draws power needs a whole number as its quantity, not "1 Lot".'
+    )
 
 
 def power_line(panel_id: str | None, unit_w: float, supply: SupplyType, qty: int = 1) -> PowerLine:
