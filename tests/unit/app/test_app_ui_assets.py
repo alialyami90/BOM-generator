@@ -6408,6 +6408,74 @@ def test_g11_the_issue_line_sits_under_the_title_before_the_buttons() -> None:
     assert re.search(r"\.build-issue-line \{[^}]*font-size: 13px;", css)
 
 
+def _m182_assumed(n: int) -> dict[str, Any]:
+    """A run_checks reply, Ready, whose one warning is the design basis with `n` values
+    assumed (checks.assumed_basis_checks, ADR 0046)."""
+    item = {"check": "design_basis", "status": "warn", "panel_id": None, "subject": None,
+            "message": f"Design basis not confirmed: {n} values are assumed.",
+            "values": {"field": "design_basis.dc_voltage_v", "assumed": n}}  # fmt: skip
+    reply = _g9_checks("ready", warnings=1)
+    return {**reply, "data": {**reply["data"], "engine": {"run": True, "failed": False,
+                                                          "items": [item]}}}  # fmt: skip
+
+
+def _m182_build(tmp_path: Path, checks: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Build on `checks`, then Build as issued…; the dialog is the last step's toast."""
+    return _m143_load(
+        tmp_path,
+        ("screens-verify.js",),
+        "#/build",
+        {"build_target": [BUILD_TARGET], "run_checks": [checks],
+         "issue_changes": [{"ok": True, "data": {"previous": None, "rows": []}}]},
+        # the second action changes nothing; it records the dialog the first one opened
+        ("open", "call:act=build-issue", "call:act=build-open-toggle"),
+        {"build-open-toggle": {"checked": True}},
+    )  # fmt: skip
+
+
+def test_m182_builds_issue_line_says_how_many_design_values_are_still_assumed(
+    tmp_path: Path,
+) -> None:
+    """States.md 5.5 and 6.5: the clause follows the issue line's sentence; the count is
+    the design basis warning's. It informs: the buttons stay as they are."""
+    html = _m182_build(tmp_path, _m182_assumed(4))["open"]["html"]
+    assert (
+        '<p class="build-issue-line" aria-live="polite">Rev 02. Not issued yet. '
+        "4 design values are still assumed.</p>" in html
+    )
+    actions = html[html.index('<div class="build-actions">') :]
+    assert " disabled" not in actions
+    one = _m182_build(tmp_path, _m182_assumed(1))["open"]["html"]
+    assert "Rev 02. Not issued yet. 1 design value is still assumed.</p>" in one
+
+
+def test_m182_with_no_assumed_value_the_issue_line_is_as_before(tmp_path: Path) -> None:
+    """A confirmed design basis (its pass) and no design basis item add nothing."""
+    confirmed = _m182_assumed(0)
+    confirmed["data"]["engine"]["items"][0].update(status="pass", values={})
+    for reply in (confirmed, CHECKS_PAGE):
+        snaps = _m182_build(tmp_path, reply)
+        line = '<p class="build-issue-line" aria-live="polite">Rev 02. Not issued yet.</p>'
+        assert line in snaps["open"]["html"]
+        (dialog,) = [t for t in snaps["call-last"]["toasts"] if t.startswith("dialog:")]
+        assert "Description" in dialog
+        assert "assumed" not in dialog
+
+
+def test_m182_build_as_issued_repeats_the_assumed_values_above_its_description(
+    tmp_path: Path,
+) -> None:
+    """States.md 5.5: the dialog repeats the clause above its description field; it does
+    not refuse (open question 6)."""
+    (dialog,) = [
+        t for t in _m182_build(tmp_path, _m182_assumed(2))["call-last"]["toasts"]
+        if t.startswith("dialog:")
+    ]  # fmt: skip
+    said = dialog.index('<p class="small">2 design values are still assumed.</p>')
+    assert said < dialog.index("Description")
+    assert 'data-action="build-issue-do">Build as issued</button>' in dialog
+
+
 def _buttons(tmp_path: Path, refusal: str | None, errors: int) -> str:
     target = {**_facts("02"), "issue": {**_facts("02")["issue"], "refusal": refusal}}
     body = f"console.log(JSON.stringify(buttons({json.dumps(target)}, {errors}, false)));"
