@@ -536,6 +536,8 @@ def test_m131_a_mirror_names_the_panel_it_mirrors(
 
     assert "<b>Mirror of PSA Cabinet - 001.</b>" in html
     assert "Change them on PSA Cabinet - 001." in html
+    # M189: its options are its own to set
+    assert "a value you set on Options or Terminals is kept for this panel only." in html
     assert 'href="#/panels/psa1">Open PSA Cabinet - 001</a>' in html
     assert "psa1" not in html.replace('href="#/panels/psa1"', "")
 
@@ -652,10 +654,15 @@ def test_m131_a_mirrors_tabs_read_the_labels_of_the_editable_tabs(
     hand_pages: dict[str, Any], tmp_path: Path
 ) -> None:
     """polish-v07 N11.44: a mirror's enclosure, options and document as labels and values, the
-    way the editable tabs name them: no keys, no JSON, no register key."""
+    way the editable tabs name them: no keys, no JSON, no register key. Since M189 its
+    options are read so only while another panel has unsaved changes."""
     steps = (
-        "out([await view('psa2', 'enclosure'), await view('psa2', 'options'),\n"
-        "  await view('psa2', 'document')]);"
+        "const enclosure = await view('psa2', 'enclosure');\n"
+        "await view('psa1', 'enclosure');\n"
+        "forms[1].draft['c.cabinet_name'] = 'PSA 1';  /* unsaved on another panel */\n"
+        "const options = await view('psa2', 'options');\n"
+        "delete forms[1].draft['c.cabinet_name'];\n"
+        "out([enclosure, options, await view('psa2', 'document')]);"
     )
     enclosure, options, document = _editor_run(hand_pages, steps, tmp_path)
 
@@ -1109,13 +1116,151 @@ def test_m181_a_mirror_reads_its_branch_ratings_without_an_automatic_value_in_wo
     stopped = ok(app.panel_page(str(heater_stop), "gis01", "psa2"))
     ok(app.set_panel_field(str(heater_stop), "gis01", "psa1", _HEATER_RATING, 6))
     running = ok(app.panel_page(str(heater_stop), "gis01", "psa2"))
-    steps = "out([await view('stopped', 'options'), await view('running', 'options')]);"
+    steps = (  # read-only while another panel has unsaved changes (M189)
+        "forms[1].draft['c.cabinet_name'] = 'PSA 1';\n"
+        "out([await view('stopped', 'options'), await view('running', 'options')]);"
+    )
     pages = {"stopped": stopped, "running": running}
     before, after = _editor_run(pages, steps, tmp_path)
 
     assert "<dt>Heater breaker</dt><dd>Not known while the values are stopped</dd>" in before
     assert "<dt>Heater breaker</dt><dd>6 A</dd>" in after
     assert "null" not in before + after
+
+
+def _control(html: str, id_: str) -> str:
+    """The tag of the control with ``id_``."""
+    at = html.index(f'id="{id_}"')
+    return html[html.rindex("<", 0, at) : html.index(">", at)]
+
+
+def test_m189_a_mirrors_heater_breaker_is_its_field_while_stopped_and_running(
+    app: api.Api, heater_stop: Path, tmp_path: Path
+) -> None:
+    """M181's field on a mirror's editable tab: no automatic value while stopped; once psa1
+    has a rating, psa2 shows it as psa1's until it sets its own."""
+    stopped = ok(app.panel_page(str(heater_stop), "gis01", "psa2"))
+    ok(app.set_panel_field(str(heater_stop), "gis01", "psa1", _HEATER_RATING, 6))
+    running = ok(app.panel_page(str(heater_stop), "gis01", "psa2"))
+    steps = "out([await view('stopped', 'options'), await view('running', 'options')]);"
+    before, after = _editor_run({"stopped": stopped, "running": running}, steps, tmp_path)
+
+    key = "ph-hk.branch_ratings.heater"
+    assert 'placeholder="Automatic"' in _control(before, key)
+    assert "No automatic rating while the values are stopped." in before
+    assert 'placeholder="As PSA Cabinet - 001: 6"' in _control(after, key)
+    assert 'value=""' in _control(after, key)
+    assert "null" not in before + after
+
+
+def test_m189_a_mirrors_options_tab_is_the_editable_form_over_the_mirrored_values(
+    hand_pages: dict[str, Any], tmp_path: Path
+) -> None:
+    """Q180 (2) (a): each option is a field; one psa2 does not set shows psa1's value and
+    says so; psa2's own socket says it is its own; the tab links to psa1's options."""
+    html = _editor_run(hand_pages, "out(await view('psa2', 'options'));", tmp_path)
+
+    assert '<dl class="kv">' not in html
+    spares = _control(html, "ph-o.dc_spare_branches_per_feed")
+    assert 'value=""' in spares
+    assert 'placeholder="As PSA Cabinet - 001: 3"' in spares
+    assert 'value="10"' in _control(html, "ph-o.aux_socket_a")
+    assert "Own value · PSA Cabinet - 001: None" in html
+    assert (
+        'data-action="ph-use-default" data-key="o.aux_socket_a">Use PSA Cabinet - 001\'s '
+        "value</button>"
+    ) in html
+    assert '<option value="" selected>As PSA Cabinet - 001: Automatic (from the heat' in html
+    assert 'href="#/panels/psa1/options">Open PSA Cabinet - 001\'s options</a>' in html
+    assert "16 A is PSA Cabinet - 001's. Click the rating to type this panel's own." in html
+    assert 'data-action="pe-mirrored" data-key="o.main_mcb_override_a"' in html
+    assert 'aria-label="Change it on PSA Cabinet - 001"' in html
+    assert "As PSA Cabinet - 001." in html  # the grounding busbars
+    assert "Default:" not in html
+    assert "Use the default" not in html
+
+
+def test_m189_a_mirrors_reset_of_a_mirrored_value_opens_the_mirrored_panel(
+    hand_pages: dict[str, Any], tmp_path: Path
+) -> None:
+    steps = (
+        "let went = '';\n"
+        "App.go = (hash) => { went = hash; };\n"
+        "await view('psa2', 'options');\n"
+        "ACTIONS['pe-mirrored']({ dataset: { key: 'o.main_mcb_override_a' } });\n"
+        "out(went);"
+    )
+
+    assert _editor_run(hand_pages, steps, tmp_path) == "#/panels/psa1/options"
+
+
+def test_m189_a_mirrors_own_values_draft_and_save_to_its_own_file(
+    hand_pages: dict[str, Any], tmp_path: Path
+) -> None:
+    """The hand-written form: its saved value is the mirror file's own; Use the mirrored
+    value drafts its removal; Save writes psa2's file."""
+    steps = (
+        "await view('psa2', 'options');\n"
+        "const HD = forms[1];\n"
+        "const saved = ['o.aux_socket_a', 'o.dc_spare_branches_per_feed'].map(HD.shown);\n"
+        "ACTIONS['ph-use-default']({ dataset: { key: 'o.aux_socket_a' } });\n"
+        "out([saved, HD.draft, App.panelEditor('psa2').includes('ph-o.aux_socket_a')]);"
+    )
+    saved, draft, drawn = _editor_run(hand_pages, steps, tmp_path)
+
+    assert saved == ["10", ""]
+    assert draft == {"o.aux_socket_a": ""}
+    assert drawn
+
+
+def test_m189_a_mirrors_terminals_tab_is_editable_over_the_mirrored_overrides(
+    hand_pages: dict[str, Any], tmp_path: Path
+) -> None:
+    page = hand_pages["psa2"]
+    overrides = next(o for o in page["options"] if o["key"] == "terminal_overrides")
+    overrides |= {"own": False, "shared": {"XIP": 44}, "value": {"XIP": 44}}
+    html = _editor_run({"psa2": page}, "out(await view('psa2', 'terminals'));", tmp_path)
+
+    assert '<dl class="kv">' not in html
+    assert 'id="ph-tb.XIP"' in html
+    assert 'data-action="pe-dv-edit" data-key="t.XIP"' in html
+    assert "44" in html[html.index('data-key="t.XIP"') :].split("</span></span>")[0]
+    assert "PSA Cabinet - 001's no longer reach it" not in html
+    assert "Empty it to take PSA Cabinet - 001's again." in html
+
+
+def test_m189_a_mirrors_stray_override_from_the_mirrored_panel_clears_for_it_alone(
+    hand_pages: dict[str, Any], tmp_path: Path
+) -> None:
+    """A stray override psa2 takes from psa1 is cleared by giving psa2 its own list, psa1's
+    without it, written at once; one psa2 sets itself drafts its removal, as before."""
+    page = hand_pages["psa2"]
+    page["reason"] = "The automatic values for this substation are stopped"
+    page["terminals"] = []
+    page["stray_strips"] = [
+        {"field": "terminal_overrides", "label": "Quantity", "code": "XYZ", "value": 2},
+        {"field": "terminal_block_overrides", "label": "Block type", "code": "XQ", "value": "U"},
+    ]
+    for key, own, value in (
+        ("terminal_overrides", False, {"XYZ": 2, "XIP": 44}),
+        ("terminal_block_overrides", True, {"XQ": "U"}),
+    ):
+        row = next(o for o in page["options"] if o["key"] == key)
+        row |= {"own": own, "shared": value if not own else {}, "value": value}
+    steps = (
+        "replies.set_panel_field = pages.psa2;\n"
+        "const before = await view('psa2', 'terminals');\n"
+        "ACTIONS['pe-stray-own']({ dataset: { field: 'terminal_overrides' } }); await tick();\n"
+        "out([before, calls.filter((c) => c[0] === 'set_panel_field'), said]);"
+    )
+    before, writes, said = _editor_run({"psa2": page}, steps, tmp_path)
+
+    assert '<span class="cell-sub">From PSA Cabinet - 001</span>' in before
+    assert 'data-action="pe-stray-own" data-field="terminal_overrides"' in before
+    assert 'data-action="pe-stray-clear" data-key="tb.XQ"' in before
+    path = ["options", "terminal_overrides"]
+    assert writes == [["set_panel_field", "p.yaml", "gis01", "psa2", path, {"XIP": 44}]]
+    assert ["toast", "Cleared for PSA Cabinet - 002"] in said
 
 
 @pytest.fixture
@@ -1237,3 +1382,105 @@ def test_m181_saving_the_cleared_overrides_clears_the_stop(
 
     assert (page["reason"], page["stray_strips"]) == (None, [])
     assert page["terminals"]
+
+
+# -- M189: a mirror panel's own options (plan Q180 (2) (a)) --
+
+
+def _options(page: dict[str, Any]) -> dict[str, Any]:
+    return {o["key"]: o for o in page["options"]}
+
+
+def test_m189_a_mirrors_options_fall_back_to_the_mirrored_panels(
+    hand_pages: dict[str, Any],
+) -> None:
+    """A mirror's file may set any option; one it does not set is the mirrored panel's, so
+    that is what "shared" holds for it (psa2 sets only aux_socket_a)."""
+    options = _options(hand_pages["psa2"])
+
+    assert (options["aux_socket_a"]["value"], options["aux_socket_a"]["own"]) == (10, True)
+    assert options["aux_socket_a"]["shared"] is None  # psa1 has no socket
+    main = options["main_mcb_override_a"]
+    assert (main["value"], main["shared"], main["own"]) == (16, 16, False)
+    spares = options["dc_spare_branches_per_feed"]
+    assert (spares["value"], spares["shared"], spares["own"]) == (3, 3, False)
+    assert [k for k, o in options.items() if o["own"]] == ["aux_socket_a"]
+
+
+def test_m189_a_hand_written_panels_options_still_fall_back_to_the_defaults(
+    hand_pages: dict[str, Any],
+) -> None:
+    options = _options(hand_pages["psa1"])
+
+    main = options["main_mcb_override_a"]
+    assert (main["value"], main["shared"], main["own"]) == (16, None, True)
+    assert options["ventilation"] == {
+        "key": "ventilation",
+        "value": "auto",
+        "shared": "auto",
+        "own": False,
+    }
+
+
+def test_m189_a_mirrors_own_option_is_written_to_its_file_and_removed_again(
+    app: api.Api, project: Path
+) -> None:
+    file = str(project)
+    page = ok(app.set_panel_field(file, "gis01", "psa2", ["options", "ventilation"], "forced"))
+
+    ventilation = _options(page)["ventilation"]
+    assert (ventilation["value"], ventilation["own"]) == ("forced", True)
+    psa2 = project.parent / "substations" / "gis01" / "panels" / "psa2.yaml"
+    assert read_yaml(psa2).data["options"] == {"aux_socket_a": 10, "ventilation": "forced"}
+    first = ok(app.panel_page(file, "gis01", "psa1"))
+    assert _options(first)["ventilation"]["value"] == "auto"
+
+    page = ok(app.set_panel_field(file, "gis01", "psa2", ["options", "ventilation"], None))
+    ventilation = _options(page)["ventilation"]
+    assert (ventilation["value"], ventilation["own"]) == ("auto", False)
+
+
+def test_m189_a_mirrors_option_is_checked_against_the_model(app: api.Api, project: Path) -> None:
+    path = ["options", "dc_spare_branches_per_feed"]
+
+    assert ok(app.check_panel_field(str(project), "gis01", "psa2", path, -1))
+    assert ok(app.check_panel_field(str(project), "gis01", "psa2", path, 2)) is None
+
+
+@pytest.fixture
+def socket_stop(app: api.Api, project: Path) -> Path:
+    """psa2's own Auxiliary socket is 16 A and the library's socket is 10 A: the values
+    stop on psa2 alone."""
+    ok(app.set_panel_field(str(project), "gis01", "psa2", ["options", "aux_socket_a"], 16))
+    return project
+
+
+def test_m189_a_stop_on_a_mirrors_own_value_names_the_mirror(
+    app: api.Api, socket_stop: Path
+) -> None:
+    page = ok(app.panel_page(str(socket_stop), "gis01", "psa2"))
+
+    assert page["detail"].startswith("PSA Cabinet - 002: Auxiliary socket is 16 A")
+    assert page["detail"].endswith("under Panels \u203a PSA Cabinet - 002 \u203a Options.")
+    socket = _options(page)["aux_socket_a"]
+    assert (socket["value"], socket["own"]) == (16, True)
+
+
+def test_m189_a_mirror_whose_file_holds_a_refused_rating_opens_with_it_on_its_field(
+    app: api.Api, project: Path
+) -> None:
+    """Plan M106 on a mirror: 7 A is not in the DC set; the page shows it as written, as the
+    mirror's own, over the 16 A of psa1."""
+    file = project.parent / "substations" / "gis01" / "panels" / "psa2.yaml"
+    text = file.read_text("utf-8")
+    anchor = "  aux_socket_a: 10"
+    assert text.count(anchor) == 1
+    file.write_text(text.replace(anchor, "  main_mcb_override_a: 7\n" + anchor), "utf-8")
+
+    page = ok(app.panel_page(str(project), "gis01", "psa2"))
+
+    assert [(r["path"], r["value"]) for r in page["refused"]] == [
+        (["options", "main_mcb_override_a"], 7)
+    ]
+    main = _options(page)["main_mcb_override_a"]
+    assert (main["value"], main["shared"], main["own"]) == (7, 16, True)
