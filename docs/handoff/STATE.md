@@ -9,7 +9,10 @@ rather than copy it.
 
 ## 1. Overview (2026-11-04)
 
-- **On main after v0.8.0, not released** (M176 to M182, #557 to #563): the check
+- **v0.9.0 is released** (#578, 2026-11-29, `b3039cd`) with `bomgen-setup-0.9.0.exe` and the
+  same shipped library as v0.8.0: https://github.com/alialyami90/BOM-generator/releases/tag/v0.9.0. It ships M176 to M191 (#557 to #576; changelog
+  section #577), listed in the next bullet.
+- **What v0.9.0 added to the code** (M176 to M182, #557 to #563): the check
   `fibre_cores` (`checks.fibre_core_checks`; a Skipped item outside the design basis);
   `App.nextRevision(sub, after)` and `issued_rev` on the project page's substation rows;
   the endpoints `rack_place` (`engine.layout.landing_tops`) and `library_part_picker`;

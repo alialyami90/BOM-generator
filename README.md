@@ -13,11 +13,11 @@ setup, and page headers/footers.
 
 ## Status
 
-v0.8.0 is released ([`CHANGELOG.md`](CHANGELOG.md)): the seven screens that
-were designs in v0.7.0 are built, M162 to M175 in `docs/plan.md`
-([`the list`](docs/superpowers/plans/2026-11-28-gap-closure.md)). Next are the
-follow-ups those builds named and the "Later" items of that list
-([`docs/handoff/NEXT.md`](docs/handoff/NEXT.md)).
+v0.9.0 is released ([`CHANGELOG.md`](CHANGELOG.md)): the follow-ups of
+v0.8.0, M176 to M191 in `docs/plan.md`
+([`the list`](docs/superpowers/plans/2026-11-28-gap-closure.md)); the list's
+"must do" and "Next" groups are done. Next are its "Later" items and the
+questions the builds raised ([`docs/handoff/NEXT.md`](docs/handoff/NEXT.md)).
 
 Done in v0.1:
 
@@ -147,6 +147,19 @@ Done in v0.3.4 (the v0.3 roadmap, M35 to M47):
 - M46: an L2 link with no matching library SFP is a located problem on
   Parts, Checks and Build instead of stopping the engine.
 - M47: an edited panel-numbering pattern is no longer marked ASSUMED.
+
+Done in v0.9.0 (the follow-ups of v0.8.0, M176 to M191):
+
+- Checks: the fibre links that leave the cabinets against the patch panels'
+  cores.
+- One part picker on every screen that picks a part; where a part is picked
+  for a substation, a Parts row's part as ordered comes first.
+- Panels: a mirror panel's options can be edited; a typed heater breaker
+  rating clears its stop; a stray strip override can be cleared.
+- Library: the device editor's "In use" counts every project; Health sees
+  hand-written panels and loose material.
+- Project › Documents: *Start the next revision*, and *Add* in view.
+- Fixed: on Loose material a click on Save straight after typing was lost.
 
 Done in v0.8.0 (the designed screens and what Ali decided on 2026-11-29, M162 to M175):
 

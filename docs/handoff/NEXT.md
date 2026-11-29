@@ -123,43 +123,44 @@ path exists before relying on it.
    being an IP KVM (Q78, partly answered). Each open question has a recommended answer that its
    milestone assumes until Ali answers.
 
-**Start here (2026-11-29, tenth entry): v0.8.0 is released; two waves of follow-ups are merged
-on main and not released. What is left is a pass of the design documents, and Ali's checks and
-answers.**
+**Start here (2026-11-29, eleventh entry): v0.9.0 is released. No agent is running and no PR
+is open. What is left needs Ali: his checks on his PC, his answers, and the "Later" items.**
 [`2026-11-28-gap-closure`](../superpowers/plans/2026-11-28-gap-closure.md) is the one list to
 follow; its boxes and rows carry their PRs. `plan.md` "Gap closure" has the milestone numbers
-(M106 to M190) and section 6 the questions (Q114 to Q200), each on its recommended answer until
+(M106 to M191) and section 6 the questions (Q114 to Q200), each on its recommended answer until
 Ali answers.
 
-- **Released:** v0.8.0 on 2026-11-29
-  (https://github.com/alialyami90/BOM-generator/releases/tag/v0.8.0). Main is ahead of it by
-  M176 to M190 (`CHANGELOG.md` "Unreleased"), with one fix of a fault that is in v0.8.0: on
-  Loose material a click on Save straight after typing was lost (M186). A release is Ali's to
-  ask for.
+- **Released:** v0.9.0 on 2026-11-29 (https://github.com/alialyami90/BOM-generator/releases/tag/v0.9.0), the same shipped library as v0.8.0. It ships
+  M176 to M191 and the fix of a fault that was in v0.8.0 (on Loose material a click on Save
+  straight after typing was lost). Ali's answers of that day, in four rounds by the question
+  dialog, the recommended option each time, are in CHECKPOINT.md.
 - **The gap-closure list now:** must-do 20 of 20; "Next" 20 of 20; "Later": L1 and L11 done, L2
   to L10 and L12 each need Ali, an ADR or research.
-- **The part picker is on every screen that picks a part** (N19), and it offers a Parts row's
-  part as ordered wherever a substation's part is picked. The loss that Spares and the panel
-  editor had for a few merges (#558, #560) is closed (#568) and was never released.
-- **A mirror panel's options are editable** on its Options and Terminals tabs (M189); its
-  follow-ups are Q199.
-- **Left after that, none blocking:**
-  1. The third pass of `docs/ui` is merged (M191, #575); its eight questions are Q200, the
-     small builds among them (an "Open in Library" button on the fibre-core Skipped row, the
-     cabinet's name in the drag line, where the focus goes after three actions, the
-     register's width, the Keys dialog's order) wait for Ali's answers.
-  1a. The lead: the `dc_main` and Overrides sentences for a mirror's inherited value (Q199
-     (1), `checks.py`); `panel-detailing`: the mirror's Document tab and identity, and the
-     generated panel's do-nothing reset (Q199 (2), (3)).
-  2. Small, seen and not changed: after a save on Loose material, after Confirm on an assumed
-     date, and after a refused *Add panel* by pointer, the focus is left on the page; in *Add a
-     hand-written panel* the picker opens upward over the name; a comment added to a key that
-     is followed by a blank line inside its block is written with one space before the `#`.
-- **Waiting for Ali:** the PC checks each merged PR lists, first of all the installed v0.8.0:
-  nothing has been seen in the WebView2 window, every screen was driven in Edge; Q171 (the mark
-  of a selected unit, built without a side bar); whether `app/library_detail.py` goes into
-  `library-parts`' agent file (Q186 (3)); Q114 to Q200 if he wants another answer than the
-  recommended one; the next release.
+- **Done since v0.8.0, in a line each:** the fibre-core check; the part picker on every screen
+  that picks a part, with a Parts row's part as ordered first where a substation's part is
+  picked; a mirror panel's editable options; "In use" across projects in the device editor;
+  *Start the next revision* on Project › Documents; the racks' words and keys from one
+  registry; the engine's last stops in the engineer's words; `docs/ui` in line with the build.
+- **Not done, and why:**
+  1. Nothing has been seen in the installed app's own window (WebView2), for any release:
+     every screen was driven in Edge. Each merged PR lists what to check on Ali's PC.
+  2. Q199 (1): on a mirror panel the warning "the main MCB is set to 16 A … Remove the
+     override" names a value that is the mirrored panel's. Saying so changes a message of the
+     example's pinned check report, so it waits for Ali.
+  3. Q200, the small builds the third design pass asked for: an "Open in Library" button on the
+     fibre-core Skipped row; the cabinet's name in the drag line and its toast; one rule for
+     where the focus goes after an action, and its three cases (after a save on Loose
+     material, after Confirm on the register, after a refused *Add panel*); the Documents
+     register's width (Approved, Used by and Remove are cut off at 1280 px); the Words tab's
+     "Mirror" line; the Keys dialog's order. Q199 (2) and (3): the mirror's Document tab and
+     identity; the do-nothing reset on a generated panel's "This panel only" view.
+  4. Designed and not built: the picker's "No library is installed" state; Home and End in tab
+     lists (`docs/ui/README.md`).
+  5. The "Later" items L2 to L10 and L12, and Q114 to Q118 (`states.md` section 9).
+  6. `app/library_list.py` is in no agent file; Ali was asked about `library_detail.py` only.
+- **Waiting for Ali:** the PC checks, first of all the installed v0.9.0; Q199 (1); which of
+  Q200's small builds he wants; Q114 to Q200 where he wants another answer than the
+  recommended one; the "Later" items.
 
 How the work is run, to keep doing: a feature PR carries no `CHANGELOG.md`, `plan.md` or
 gap-closure edit; the lead records merged PRs in docs batches. To integrate an agent's branch:
