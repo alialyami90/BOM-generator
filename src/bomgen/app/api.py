@@ -1418,6 +1418,14 @@ class Api:
         with self._substation(substation_id):
             return picker_page(Path(project_file), substation_id, self._library_store())
 
+    @endpoint
+    def substation_part_picker(self, project_file: str, substation_id: str) -> dict[str, Any]:
+        """``part_picker`` plus the Parts rows' parts as ordered (plan M183), for the screens
+        that place or keep a part of this design: the panel editor and Spares."""
+        with self._substation(substation_id):
+            store = self._library_store()
+            return picker_page(Path(project_file), substation_id, store, as_ordered=True)
+
     def _parts_write(
         self, project_file: str, substation_id: str, write: Callable[..., EditResult]
     ) -> dict[str, Any]:

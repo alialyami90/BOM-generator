@@ -36,6 +36,7 @@ from bomgen.engine.names import (
     label_of,
     numbered_labels,
     row_label,
+    row_names,
 )
 from bomgen.engine.network import automatic_sfp, port_plan, unserved_links
 from bomgen.engine.rules_text import sfp_rule, sfp_spare_rule, sfp_total_rule
@@ -1054,16 +1055,56 @@ def parts_page(project_file: Path, substation_id: str, store: LibraryStore) -> d
     return found
 
 
-def picker_page(project_file: Path, substation_id: str, store: LibraryStore) -> dict[str, Any]:
+def picker_page(
+    project_file: Path, substation_id: str, store: LibraryStore, *, as_ordered: bool = False
+) -> dict[str, Any]:
     """Every own part of the substation's library as the part picker shows it, for the
     screens that pick from any part (plan N19: the panel editor, Panels, Loose material,
-    Spares): ``{"library", "rule", "parts"}``; no parts when the library cannot be read."""
-    substation, library, _loaded, project = _source(project_file, substation_id, store)
+    Spares): ``{"library", "rule", "parts"}``; no parts when the library cannot be read.
+    ``as_ordered`` adds ``ordered``, the rows' parts as ordered (plan M183)."""
+    substation, library, loaded, project = _source(project_file, substation_id, store)
     basis = substation.design_basis if substation is not None else None
     avl = project.vendor_list(basis.vendor_list) if basis is not None else None
-    found = picker_options(library, _records(project, store), avl) if library else {}
-    return {
+    records = _records(project, store)
+    found = picker_options(library, records, avl) if library else {}
+    page = {
         "library": {"name": project.library.name, "version": project.library.version},
         "rule": "Any library part",
         "parts": list(found.values()),
     }
+    if not as_ordered:
+        return page
+    ordered = as_ordered_options(loaded, records, avl) if loaded is not None else []
+    if ordered:
+        page["rule"] = "The parts as ordered on Parts, and any library part"
+    return page | {"ordered": ordered}
+
+
+def as_ordered_options(
+    loaded: LoadedSubstation, records: Mapping[str, DeviceRecord], avl: VendorList | None
+) -> list[dict[str, Any]]:
+    """Each row's derived part (ADR 0024) as the picker shows it, in the rows' order, with
+    ``row``, the row's name as Parts gives it, and what the row changed first among its
+    facts: its part number, then its overrides and SFP choices as one count (plan M183)."""
+    library = loaded.library
+    names = row_names(loaded.substation.equipment, library)
+    found = []
+    for entry in loaded.substation.equipment:
+        part_id = effective_part_id(entry)
+        part = library.get(part_id) if part_id else None
+        base = library.get(part.derived_from) if part and part.derived_from else None
+        if part is None or base is None:
+            continue
+        option = picker_option(
+            part,
+            grade=records[base.part_id].verified if base.part_id in records else None,
+            on_list=avl is None or avl.allows(base.part_id, base.make),
+            original=_original(library, base),
+            obsolete=_obsolete(library, base),
+        )
+        changed = [f"Part number {entry.ordering_code}"] if entry.ordering_code else []
+        count = len(entry.overrides.values()) if entry.overrides else 0
+        if count := count + len(entry.sfp):
+            changed.append(f"{count} override{'' if count == 1 else 's'}")
+        found.append(option | {"row": names[entry.id], "facts": changed + option["facts"]})
+    return found

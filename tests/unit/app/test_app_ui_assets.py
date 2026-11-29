@@ -239,7 +239,7 @@ def test_n19_the_librarys_part_fields_are_the_one_part_picker() -> None:
     edit = LIBEDIT.read_text(encoding="utf-8")
     html = (UI_DIR / "index.html").read_text(encoding="utf-8")
 
-    assert html.index("screens-parts.js") < html.index("screens-library.js")
+    assert html.index("picker.js") < html.index("screens-library.js")
     assert "App.libraryParts = () => Bridge.call('library_part_picker');" in library
     assert "App.partField(id, { ...cfg, text: say(cfg.value), load: App.libraryParts," in library
     # Start from: a blank device first, as the select had it
@@ -265,13 +265,13 @@ def test_in_use_rows_are_named_as_the_screens_show_them() -> None:
 def test_m81_function_tags_are_edited_and_searched() -> None:
     edit = (UI_DIR / "screens-libedit.js").read_text(encoding="utf-8")
     library = (UI_DIR / "screens-library.js").read_text(encoding="utf-8")
-    parts = (UI_DIR / "screens-parts.js").read_text(encoding="utf-8")
+    picker = (UI_DIR / "picker.js").read_text(encoding="utf-8")  # plan Q184: the picker's file
     assert "['tags', 'Function tags', 'tags'" in edit
     assert "if (kind === 'tags') return [t.split" in edit  # none is an empty list, not null
     assert (
         "...(p.tags || [])].map(norm).join('|')" in library
     )  # plan N2: one search with the picker
-    assert "App.partFind(q, o)" in parts  # plan N19: the picker calls the Library's one search
+    assert "App.partFind(q, o)" in picker  # plan N19: the picker calls the Library's one search
 
 
 def test_adr_0042_the_device_editor_edits_the_operating_temperature_as_two_ends() -> None:
@@ -559,7 +559,13 @@ def _m176_setup_steps(tmp_path: Path, confirm: list[str] | None) -> list[str]:
     if confirm is None:  # the example's own basis, with its equipment taken away
         example: Any = api.parts_page(project, "gis01")["data"]
         page = example | {"equipment": []}
-    scripts = ("screens-substation.js", "screens-parts.js", "drag.js", "screens-panels.js")
+    scripts = (
+        "picker.js",
+        "screens-substation.js",
+        "screens-parts.js",
+        "drag.js",
+        "screens-panels.js",
+    )
     html = _m141_run(tmp_path, scripts, {"parts_page": page}, "out(await visit('#/parts'));")
     card = html[html.index('class="setup pp-setup"') : html.index("</ol>")]
     steps = []
@@ -2180,6 +2186,7 @@ def test_a_hand_written_board_offers_to_lay_out_panels_after_a_confirm_that_name
 # -- Parts (plan M23; docs/ui/screens.md "Parts") ---------------------------------------------
 
 PARTS = UI_DIR / "screens-parts.js"
+PICKER = UI_DIR / "picker.js"  # plan Q184: the one part picker, in screens-parts.js until M183
 
 
 def test_parts_replaces_network_and_network_redirects() -> None:
@@ -2231,10 +2238,10 @@ def _parts_accessories_html(row: dict[str, Any], page: dict[str, Any], tmp_path:
     js = PARTS.read_text(encoding="utf-8")
     names = js[js.index("  const TIER = ") : js.index("  /* Every part field on Parts is the one")]
     draw = js[js.index("  const accName = ") : js.index("  /* M59: purpose")]
-    # plan N19: the accessory to add is the one part picker's field
-    picker = js[
-        js.index("  /* ---------- the part picker (plan N19") : js.index("  /* ---------- a new")
-    ]
+    # plan N19: the accessory to add is the one part picker's field (picker.js, plan Q184), its
+    # list Parts' own
+    picker = PICKER.read_text(encoding="utf-8")
+    lists = js[js.index("  /* A Parts list for a field") : js.index("  /* ---------- a new")]
     script = tmp_path / "parts-accessories.js"
     script.write_text(
         'const icon = (n) => `<i data-icon="${n}"></i>`, PF = { dirty: () => false };\n'
@@ -2242,8 +2249,8 @@ def _parts_accessories_html(row: dict[str, Any], page: dict[str, Any], tmp_path:
         ".replace(/\"/g, '&quot;');\n"
         "const document = { addEventListener: () => {} };\n"
         "const window = { addEventListener: () => {} };\n"
-        "const App = {}, ACTIONS = {}, UI = { acc: '' };\n"
-        f"{names}\n{picker}\n{draw}\n"
+        "const ACTIONS = {}, App = { esc, ACTIONS, S: {} }, UI = { acc: '' };\n"
+        f"{names}\n{picker}\n{lists}\n{draw}\n"
         f"console.log(JSON.stringify(accessories({json.dumps(page)}, {json.dumps(row)})));\n",
         encoding="utf-8",
     )
@@ -2292,9 +2299,7 @@ def test_a_parts_row_is_titled_by_its_label_without_its_row_id() -> None:
     """polish-v07 N11.32: the API numbers rows that share a label (test_app_parts_api)."""
     js = PARTS.read_text(encoding="utf-8")
     row = js[
-        js.index("  function partRow(p, r, last) {") : js.index(
-            "  /* ---------- the part picker (plan N19"
-        )
+        js.index("  function partRow(p, r, last) {") : js.index("  /* A Parts list for a field")
     ]
     assert "r.id" not in row
     assert "<span class=\"sr-only\">changed, </span>' : ''}${esc(r.label)}</span>" in row
@@ -2425,15 +2430,16 @@ def test_n19_every_part_field_on_parts_is_the_one_part_picker() -> None:
     """components.md "Part picker"; Q153 (4) (a): a short list uses the picker too, and the
     list scrolls with no cut-off (plan M168)."""
     js = (UI_DIR / "screens-parts.js").read_text(encoding="utf-8")
+    picker = PICKER.read_text(encoding="utf-8")
     assert "opts.length > 12" not in js
-    assert "found.slice(0, 8)" not in js  # the 8-match cap goes: the list scrolls
-    assert 'role="combobox"' in js
-    assert 'role="listbox"' in js
+    assert "found.slice(0, 8)" not in js + picker  # the 8-match cap goes: the list scrolls
+    assert 'role="combobox"' in picker
+    assert 'role="listbox"' in picker
     assert '<select class="select prow-part' not in js
-    assert "No device matches." not in js
-    assert "Check the spelling, or search by make, model, ordering code or a figure" in js
+    assert "No device matches." not in js + picker
+    assert "Check the spelling, or search by make, model, ordering code or a figure" in picker
     # the pick goes through the same change handlers as the select it replaced
-    assert "b.dispatchEvent(new Event('change', { bubbles: true }))" in js
+    assert "b.dispatchEvent(new Event('change', { bubbles: true }))" in picker
 
 
 def test_device_preview_shows_the_ac_branch_mcb_like_any_other() -> None:
@@ -4630,7 +4636,13 @@ const menus = () => (main().match(/role="menu"/g) || []).length;
 def _m157_parts(tmp_path: Path, steps: str) -> Any:
     """The Parts page of the example drawn in node, with `_M157_STEPS`' helpers."""
     page = _m141_parts_page(tmp_path)
-    scripts = ("screens-substation.js", "screens-parts.js", "drag.js", "screens-panels.js")
+    scripts = (
+        "picker.js",
+        "screens-substation.js",
+        "screens-parts.js",
+        "drag.js",
+        "screens-panels.js",
+    )
     return _m141_run(tmp_path, scripts, {"parts_page": page}, _M157_STEPS + steps)
 
 
@@ -4885,6 +4897,7 @@ def _m165_parts(tmp_path: Path, steps: str) -> Any:
         "m165_gone": gone,
     }
     scripts = (
+        "picker.js",
         "screens-substation.js",
         "screens-parts.js",
         "drag.js",
@@ -5036,7 +5049,13 @@ def test_q178_a_row_off_the_station_supply_shows_the_mark_at_rest(tmp_path: Path
         "    l2_ports: 1\n    overrides: { voltage_v: 24 }\n",
     )
     page = _m141_parts_page(tmp_path, overridden)
-    scripts = ("screens-substation.js", "screens-parts.js", "drag.js", "screens-panels.js")
+    scripts = (
+        "picker.js",
+        "screens-substation.js",
+        "screens-parts.js",
+        "drag.js",
+        "screens-panels.js",
+    )
     html: str = _m141_run(tmp_path, scripts, {"parts_page": page}, "out(await visit('#/parts'));")
 
     def marks(i: int) -> str:
@@ -5050,6 +5069,46 @@ def test_q178_a_row_off_the_station_supply_shows_the_mark_at_rest(tmp_path: Path
         marks(4),
         re.S,
     )
+
+
+def test_m183_the_open_rows_data_group_gives_the_supply_reason(tmp_path: Path) -> None:
+    """components.md "Part row", "Where things live": the mark at rest, the reason line in
+    Data, from the same supply_note; a row on the station's supply has no line."""
+    overridden = (
+        "    l2_ports: 1  # ASSUMED\n",
+        "    l2_ports: 1\n    overrides: { voltage_v: 24 }\n",
+    )
+    page = _m141_parts_page(tmp_path, overridden)
+    scripts = (
+        "picker.js",
+        "screens-substation.js",
+        "screens-parts.js",
+        "drag.js",
+        "screens-panels.js",
+    )
+    steps = """
+    await visit('#/parts');
+    await act('pp-toggle', { i: '4' }); const gw = main();
+    await act('pp-toggle', { i: '3' }); out([gw, main()]);
+    """
+    gateway, switch = _m141_run(tmp_path, scripts, {"parts_page": page}, steps)
+
+    def data(html: str) -> str:
+        start = html.index('aria-label="Data"')
+        return html[start : html.index('class="pd-group"', start)]
+
+    assert re.search(
+        r'<div class="prow-reason muted small" id="pp-supply-4"><svg[^>]*>.*?</svg>'
+        r"<span>SEL SEL-3555 takes 24 V DC; the station supply is 125 V DC\. Checks warns\."
+        r"</span></div>",
+        data(gateway),
+        re.S,
+    )
+    assert "pp-supply-" not in data(switch)
+    # a part outside a stated design voltage fails the check: the line says so, with its icon
+    assert "sn.kind === 'bad' ? 'Checks fails it.' : 'Checks warns.'" in PARTS.read_text("utf-8")
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    assert ".prow-reason { display: flex; gap: 6px;" in css  # the icon apart from the words
 
 
 def test_n10_structural_actions_are_on_while_a_value_is_unsaved(tmp_path: Path) -> None:
@@ -5188,7 +5247,13 @@ def test_n10_import_csv_says_which_unsaved_changes_it_discards(tmp_path: Path) -
     await act('pp-ied-csv');
     out(overlay());
     """
-    scripts = ("screens-substation.js", "screens-parts.js", "drag.js", "screens-panels.js")
+    scripts = (
+        "picker.js",
+        "screens-substation.js",
+        "screens-parts.js",
+        "drag.js",
+        "screens-panels.js",
+    )
     html = _m141_run(tmp_path, scripts, replies, _M157_STEPS + steps)
 
     assert "1 unsaved change in them is discarded." in html
@@ -5202,7 +5267,8 @@ def test_n10_parts_registers_its_row_keys_with_keys_and_words() -> None:
         in (js)
     )
     assert "route: 'parts'," in js
-    assert "App.registerKeys({ id: 'picker', title: 'The part picker', rows: [" in js
+    picker = PICKER.read_text(encoding="utf-8")  # plan Q184: the picker registers its own keys
+    assert "App.registerKeys({ id: 'picker', title: 'The part picker', rows: [" in picker
 
 
 def test_n10_the_focused_row_and_a_row_with_an_error_have_their_borders() -> None:
@@ -5691,7 +5757,7 @@ def test_parts_marks_parts_off_the_vendor_list() -> None:
 def test_m119_the_picker_shows_the_supply_and_marks_another_one() -> None:
     """Plan M119 (G14): the option's line says "24 V DC"; a chip only where the supply differs
     from the row's part (gap-closure rule 4: no new control on the row)."""
-    js = PARTS.read_text(encoding="utf-8")
+    js = PARTS.read_text(encoding="utf-8") + PICKER.read_text(encoding="utf-8")  # plan Q184
     # plan N19: the supply is one of the API's facts and the comparison is the API's mark
     # (test_app_part_picker.py); the picker shows both and compares nothing
     assert "...(o.facts || [])" in js
@@ -6287,14 +6353,16 @@ def test_n11_30_spares_left_out_list_names_the_part(tmp_path: Path) -> None:
     assert 'aria-label="Put back Moxa FGR-60F" data-action="sp-include" data-i="0"' in left
 
 
-# Plan N19, M182: Add a spare item draws the one part picker (screens-parts.js, its own tests
+# Plan N19, M182: Add a spare item draws the one part picker (picker.js, its own tests
 # in test_app_part_picker_ui.py). This stand-in records what the dialog asks of it, gives the
 # dialog's fields the values a person left in them, and records each write.
 _M182_PICKER = r"""
 App.allParts = () => Promise.resolve({ rule: 'Any library part', parts: [] });
+App.substationParts = () => Promise.resolve({ rule: 'x', parts: [], ordered: [] });
 App.partField = (id, cfg) => {
   T.toasts.push('field:' + JSON.stringify({ id, label: cfg.label, value: cfg.value,
-    none: cfg.none, all: cfg.load === App.allParts, open: !!T.els.overlay.innerHTML }));
+    none: cfg.none, ordered: cfg.load === App.substationParts,
+    open: !!T.els.overlay.innerHTML }));
   return `<button type="button" class="select partfield" id="${id}">picker</button>`;
 };
 App.openPartPicker = (id) => T.toasts.push('picker:' + id + ':' + !!T.els.overlay.innerHTML);
@@ -6329,12 +6397,13 @@ def _m182_writes(snaps: dict[str, dict[str, Any]]) -> list[Any]:
 
 
 def test_m182_add_a_spare_item_picks_its_part_with_the_one_part_picker(tmp_path: Path) -> None:
-    """Plan N19: the field is the part picker over every library part, with free text as its
+    """Plan N19: the field is the part picker over every library part and the parts as ordered
+    on Parts, which the older select listed too (M183, plan Q188 (1)), with free text as its
     first option, and it opens with the dialog; no select is left."""
     toasts = _m182_add(tmp_path, {})["call"]["toasts"]
     fields = [json.loads(t[6:]) for t in toasts if t.startswith("field:")]
     assert fields == [
-        {"id": "sa-part", "label": "Library part", "value": "", "all": True, "open": False,
+        {"id": "sa-part", "label": "Library part", "value": "", "ordered": True, "open": False,
          "none": {"text": "Free text (no library part)"}},
     ]  # fmt: skip
     (dialog,) = [t for t in toasts if t.startswith("dialog:")]
@@ -7379,11 +7448,12 @@ def test_the_part_picker_offers_the_rows_own_choices_by_make_and_model() -> None
     # which replace Search all parts (Q153 (3) (a))
     assert "rowList(opts, r.choices, r.picker, shown(key), libName())" in js
     assert "rowList(opts, d.choices, d.picker, UI.fresh[j].part_id, libName())" in js
-    assert "'Search all parts'" not in js
-    assert "`Show ${plural2(n)} not offered for this row`" in js
-    assert "esc(o.reason)" in js
+    picker = PICKER.read_text(encoding="utf-8")  # plan Q184: the picker's own file
+    assert "'Search all parts'" not in js + picker
+    assert "`Show ${plural2(n)} not offered for this row`" in picker
+    assert "esc(o.reason)" in picker
     # two parts that share a make and model show their ids (Q82), and a role when it spans
-    assert "dup[name] > 1" in js
+    assert "dup[name] > 1" in picker
     # Add a device: the API gives the role and the parts (a Switch makes an EXT switch)
     assert "opts = c.choices" in js
     assert "ROLE_OF" not in js
@@ -8564,11 +8634,7 @@ def test_m90_a_parts_row_draws_only_the_controls_the_page_offers() -> None:
     ``bom_text``, ``cable_manager``, ``alarm``); the screen draws only what it is sent
     and never decides by role or height itself."""
     js = PARTS.read_text(encoding="utf-8")
-    row = js[
-        js.index("function partRow(p, r, last)") : js.index(
-            "  /* ---------- the part picker (plan N19"
-        )
-    ]
+    row = js[js.index("function partRow(p, r, last)") : js.index("  /* A Parts list for a field")]
     assert "${empty || !r.ab ? '' : `<label class=\"check prow-ab\">" in row
     assert "${r.alarm ? `<label" in row
     fresh = js[js.index("function freshRow(p, d, j)") : js.index("function setupCard(")]
