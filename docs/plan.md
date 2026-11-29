@@ -1783,7 +1783,10 @@ the side bar, which waits for Ali (#527, Q171). **M160** the panel editor's engi
 banner and its button's name, done (#524, Q172). **M161** the toasts' lane and the icons
 (L1.13, L1.15 to L1.17), done (#523). L11's PDF fix, done (#525). **With these the polish
 list (`docs/ui/polish-v07.md`) is done but for the engine's own check messages, which the
-golden check report pins.**
+golden check report pins.** **M162** is those messages: the engine's check messages in the
+engineer's words and a `subject_name` for the screens, draft #534 with ADR 0045 Proposed,
+which waits for Ali (Q175). No golden value moves in it: the keys stay and the names are
+added beside them.
 
 ### M101–M105 — Library expansion (audit of 2026-11-27)
 
@@ -3007,3 +3010,14 @@ The app's counts (the rail, the status bar, Checks' banner, Home and Project) co
 line's last line counts items ("1 skipped"), as ADR 0044's golden line has it (recommended,
 built). (b) Every count is of items: the app reads "1 skipped" beside a row that says three. (c)
 The command line counts checks too, which moves the golden line to "3 skipped".
+
+**Q175 — The check messages in words** (M162, draft #534, ADR 0045 Proposed). *Open; waits for
+Ali.* (1) The ADR and its table of messages: (a) accept as drafted (recommended); (b) change
+sentences first. (2) The main MCB set by hand reads (a) "Remove the override, or accept it with a
+reason", as the row's button is *Accept…* (recommended, drafted); (b) "Remove the override or give
+a reason", as the polish list wrote it. (3) A branch MCB's message is (a) the full sentence, "2 A:
+it runs at 0.80 A and the smallest branch MCB is 2 A. Set by the smallest branch MCB."
+(recommended, drafted, the polish list's words); (b) the short form, "2 A: running 0.80 A, floor
+2 A. Set by the floor." (4) The engine's stops, about twenty sentences in the engine's modules
+(Q161 (3)): (a) reworded under the same rule in a milestone of their own, by the agent that owns
+each module (recommended); (b) left as they are.
