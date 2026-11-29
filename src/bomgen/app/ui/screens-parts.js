@@ -388,12 +388,15 @@
      a make or a model is known by its description first (both as the Library names them) */
   const shortName = (o) => (o.make && o.model ? (o.model.toLowerCase().startsWith(o.make.toLowerCase()) ? o.model : nameOf(o))
     : o.description ? [o.description, o.make || o.model].filter(Boolean).join(' ') : nameOf(o));
+  /* plan M183: a part as ordered on a Parts row leads with the row's name, "Gateway: SEL-3555" */
+  const pickName = (o) => (o.row ? `${o.row}: ${shortName(o)}` : shortName(o));
   const fieldText = (cfg) => (cfg.value ? (cfg.text || cfg.value) : (cfg.none ? cfg.none.text : cfg.placeholder || 'Pick a part'));
   /* App.partField(id, cfg): the part field's html. cfg:
        label        the field's name, "Part for L2 switch"; the popover is "Pick a part: <label>"
        value        the part id it holds, or '' ; text: the name it shows for that value (make and model)
        list()       { rule, library, offered: [part], others: [part with reason], marks: { part_id: [mark] } },
-                    or load(): a Promise of { rule, library, parts } (the `part_picker` endpoint)
+                    or load(): a Promise of { rule, library, parts, ordered } (the `part_picker` endpoint; `ordered`, the
+                    parts as ordered on Parts, from `substation_part_picker`, plan M183)
        none         { text, help }: a first option that holds no part ("The sizing picks the switch", "Automatic: …")
        placeholder  the text of an empty field without `none`; missing: the value is not in the library
        attrs, cls   more attributes and classes for the button; onOpen(field), onPick(id, field): see openPicker and choose */
@@ -405,6 +408,9 @@
   App.openPartPicker = (id) => { const b = document.getElementById(id); if (b && PICK[id]) openPicker(b); };
   /* every library part of the open substation's library, for a field that offers any part: `load: App.allParts` */
   App.allParts = () => Bridge.call('part_picker', S.project.file, S.sub);
+  /* plan M183: every library part and, in a group of their own, the Parts rows' parts as ordered (their derived parts,
+     ADR 0024), for a field that places or keeps a part of this design: `load: App.substationParts` */
+  App.substationParts = () => Bridge.call('substation_part_picker', S.project.file, S.sub);
   ACTIONS['pf-open'] = (el) => { const again = pk && pk.id === el.id; closePicker(false); if (!again) openPicker(el); };
   document.addEventListener('keydown', (e) => {  // ↓ on the field opens it; Enter and Space press the button
     const b = e.target.closest && e.target.closest('.partfield');
@@ -417,9 +423,9 @@
   const has = (o, label) => chipsOf(o).some((c) => c.label === label);
   const chipPass = (o) => CHIP_GROUPS.every((g) => { const on = [...pk.on].filter((c) => c.group === g); return !on.length || on.some((c) => has(o, c.label)); });
   function shownLists() {
-    const L = pk.list, o1 = L.offered.filter((o) => find(pk.q, o)), o2 = L.others.filter((o) => find(pk.q, o));
-    const base = pk.others ? [...o1, ...o2] : o1;
-    return { o1: o1.filter(chipPass), o2: o2.filter(chipPass), base };
+    const L = pk.list, o0 = L.ordered.filter((o) => find(pk.q, o)), o1 = L.offered.filter((o) => find(pk.q, o)), o2 = L.others.filter((o) => find(pk.q, o));
+    const base = pk.others ? [...o0, ...o1, ...o2] : [...o0, ...o1];
+    return { o0: o0.filter(chipPass), o1: o1.filter(chipPass), o2: o2.filter(chipPass), base };
   }
   const marksOf = (o) => [...((pk.list.marks || {})[o.part_id] || []), ...(o.marks || [])].sort((a, b) => SEVERITY[a.kind] - SEVERITY[b.kind]);
   const MARK_ICON = { bad: 'error', warn: 'warn', info: 'info', plain: 'info' };
@@ -428,7 +434,7 @@
     return ms.slice(0, 2).map(markHtml).join('') + (ms.length > 2 ? `<span class="muted small" title="${esc(ms.slice(2).map((m) => m.text).join(', '))}">+${ms.length - 2}</span>` : '');
   }
   function optHtml(r, i, spans, dup) {
-    const o = r.o, cur = o.part_id === pk.cfg.value, ms = marksOf(o), name = shortName(o);
+    const o = r.o, cur = o.part_id === pk.cfg.value, ms = marksOf(o), name = pickName(o);
     const facts = [...(spans && o.role ? [o.role] : []), ...(o.facts || [])];
     const why = pk.q.trim() && App.partFoundBy ? App.partFoundBy(pk.q, o, [name, ...facts, ...(o.tags || [])]) : null;
     const said = why ? { code: `Code ${why.text}`, id: `Part ID ${why.text}`, description: why.text }[why.kind] : '';
@@ -453,18 +459,24 @@
     listEl.removeAttribute('aria-busy'); pop.querySelector('.pkr-lib').textContent = pk.list.library || '';
     const st = shownLists(), cfg = pk.cfg, L = pk.list;
     const none = cfg.none && !pk.q.trim() && !pk.on.size ? [{ kind: 'none' }] : [];
-    const rows = [...none, ...st.o1.map((o) => ({ kind: 'part', o })), ...(pk.others ? st.o2.map((o) => ({ kind: 'other', o })) : [])];
+    const rows = [...none, ...st.o0.map((o) => ({ kind: 'part', o, ordered: true })), ...st.o1.map((o) => ({ kind: 'part', o })), ...(pk.others ? st.o2.map((o) => ({ kind: 'other', o })) : [])];
     const showMore = L.others.length > 0 && (pk.others || st.o2.length > 0);
     if (showMore) rows.push({ kind: 'more' });
     pk.rows = rows; pk.active = Math.max(0, Math.min(pk.active, rows.length - 1));
-    const listed = [...L.offered, ...(pk.others ? L.others : [])], dup = {};
-    listed.forEach((o) => { dup[shortName(o)] = (dup[shortName(o)] || 0) + 1; });
+    const listed = [...L.ordered, ...L.offered, ...(pk.others ? L.others : [])], dup = {};
+    listed.forEach((o) => { dup[pickName(o)] = (dup[pickName(o)] || 0) + 1; });
     const spans = new Set(listed.map((o) => o.role)).size > 1;  // the role only when the list spans roles
-    let html = '', head = false;
+    let html = '', head = false, ordHead = false, libHead = false;
+    const groupHead = (text, n) => `<div class="pkr-group" role="presentation">${text} <span class="muted">${n}</span></div>`;
     rows.forEach((r, i) => {
       const act = i === pk.active ? ' is-active' : '';
       if (r.kind === 'none') html += `<div class="pkr-opt${act}" role="option" id="pkr-o${i}" data-i="${i}" aria-selected="${i === pk.active}"><span class="pkr-name"><span class="pkr-nm">${esc(cfg.none.text)}</span>${!cfg.value ? ' <span class="muted small">current</span>' : ''}</span><span class="pkr-facts">${esc(cfg.none.help || '')}</span></div>`;
-      else if (r.kind === 'part') html += optHtml(r, i, spans, dup);
+      else if (r.kind === 'part') {
+        /* plan M183: the parts as ordered on Parts first, then the library's, each group under its heading */
+        if (r.ordered && !ordHead) { ordHead = true; html += groupHead('As ordered on Parts', st.o0.length); }
+        if (!r.ordered && st.o0.length && !libHead) { libHead = true; html += groupHead('Library parts', st.o1.length); }
+        html += optHtml(r, i, spans, dup);
+      }
       else if (r.kind === 'other') {
         if (!head) { head = true; html += `<div class="pkr-group" role="presentation">Not offered for this row <span class="muted">${st.o2.length}</span></div>`; }
         html += optHtml(r, i, spans, dup);
@@ -473,7 +485,7 @@
         html += `<div class="pkr-opt pkr-more${act}" role="option" id="pkr-o${i}" data-i="${i}" aria-selected="${i === pk.active}" aria-expanded="${pk.others}"><span class="pkr-name"><span class="pkr-nm">${pk.others ? 'Hide the parts not offered' : `Show ${plural2(n)} not offered for this row`}</span></span><span class="pkr-facts">${pk.others ? 'Back to what this row offers.' : 'Another level, an alternative of another part, or obsolete. Each says why.'}</span></div>`;
       }
     });
-    if (!st.o1.length && !(pk.others && st.o2.length) && !none.length) {
+    if (!st.o0.length && !st.o1.length && !(pk.others && st.o2.length) && !none.length) {
       const q = pk.q.trim(), hid = st.o2.length && !pk.others;
       const what = q ? `No part matches “${esc(q)}”.` : 'No part matches these filters.';
       const more = hid ? `${plural2(st.o2.length)} that this row does not offer ${st.o2.length === 1 ? 'matches' : 'match'}.`
@@ -495,8 +507,9 @@
     const focusAt = Math.max(0, drawn.findIndex((c) => c.label === pk.chipFocus));
     pop.querySelector('.pkr-chips').innerHTML = chips.length ? `<div class="pkr-chiprow" role="toolbar" aria-label="Filter by what the part has">${drawn.map((c, k) => `<button type="button" class="chip" data-chip="${esc(c.label)}" data-group="${esc(c.group)}" aria-pressed="${c.on}" tabindex="${k === focusAt ? 0 : -1}" title="${esc(c.group)}">${esc(c.label)}<span class="count">${c.n}</span></button>`).join('')}${chips.length > MAX_CHIPS ? `<button type="button" class="chip chip--more" data-pk="morechips" tabindex="-1" aria-expanded="${pk.more}">${pk.more ? 'Fewer filters' : `${chips.length - MAX_CHIPS} more filters`}</button>` : ''}</div>` : '';
     const narrowed = pk.q.trim() || pk.on.size;
-    pop.querySelector('.pkr-rule').innerHTML = `${esc(L.rule)} <span class="muted">· ${narrowed ? `${st.o1.length} of ${plural2(L.offered.length)}` : plural2(L.offered.length)}</span>`;
-    const count = st.o1.length + (pk.others ? st.o2.length : 0);
+    const all = L.ordered.length + L.offered.length;
+    pop.querySelector('.pkr-rule').innerHTML = `${esc(L.rule)} <span class="muted">· ${narrowed ? `${st.o0.length + st.o1.length} of ${plural2(all)}` : plural2(all)}</span>`;
+    const count = st.o0.length + st.o1.length + (pk.others ? st.o2.length : 0);
     pop.querySelector('.pkr-live').textContent = plural2(count);
     input.setAttribute('aria-activedescendant', rows.length && listEl.querySelector('.is-active') ? `pkr-o${pk.active}` : '');
     const a = listEl.querySelector('.is-active'); if (a && a.scrollIntoView) a.scrollIntoView({ block: 'nearest' });
@@ -513,13 +526,13 @@
   }
   function load() {
     const cfg = pk.cfg;
-    if (cfg.list) { pk.list = cfg.list(); pk.state = 'ready'; return; }
+    if (cfg.list) { pk.list = { ordered: [], ...cfg.list() }; pk.state = 'ready'; return; }
     pk.state = 'reading';
     const at = pk;
+    const currentFirst = (l) => l.filter((o) => o.part_id === cfg.value).concat(l.filter((o) => o.part_id !== cfg.value));
     cfg.load().then((d) => {
       if (pk !== at) return;
-      const offered = d.parts.filter((o) => o.part_id === cfg.value).concat(d.parts.filter((o) => o.part_id !== cfg.value));
-      pk.list = { rule: d.rule, library: `${d.library.name} ${d.library.version}`, offered, others: [], marks: {} }; pk.state = 'ready'; paint();
+      pk.list = { rule: d.rule, library: `${d.library.name} ${d.library.version}`, ordered: currentFirst(d.ordered || []), offered: currentFirst(d.parts), others: [], marks: {} }; pk.state = 'ready'; paint();
     }).catch(() => { if (pk === at) { pk.state = 'failed'; paint(); } });
   }
   function openPicker(btn) {
@@ -557,7 +570,7 @@
   function choose(i) {
     const r = pk.rows[i]; if (!r) return;
     if (r.kind === 'more') { pk.others = !pk.others; paint(); return; }
-    const v = r.kind === 'none' ? '' : r.o.part_id, { id, cfg } = pk, text = v ? partText(r.o) : '';
+    const v = r.kind === 'none' ? '' : r.o.part_id, { id, cfg } = pk, text = !v ? '' : r.o.row ? `${r.o.row}: ${partText(r.o)}` : partText(r.o);
     closePicker(true);
     const b = document.getElementById(id); if (!b) return;
     /* the field holds the pick at once; a screen that draws again draws it from its own state */

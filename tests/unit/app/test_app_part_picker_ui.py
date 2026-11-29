@@ -6,6 +6,7 @@ keys, the chips and the parts a row does not offer.
 """
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -60,7 +61,8 @@ globalThis.document = {
 globalThis.window = { addEventListener() {} };
 globalThis.innerHeight = 900; globalThis.innerWidth = 1280;
 globalThis.CSS = { escape: (s) => s };
-const ACTIONS = {}, App = {};
+const ACTIONS = {}, App = {}, S = {};
+App.S = S;
 const field = (id) => {
   const b = { id, value: (PICKS[id] || {}).value || '', attrs: {}, inPop: false, title: '',
     firstElementChild: { textContent: '' }, classList: { toggle() {}, remove() {} },
@@ -411,3 +413,84 @@ def test_a_list_read_from_the_api_says_it_is_reading_first(tmp_path: Path) -> No
     assert "RST2228-L1" in out[1]["list"]  # two parts share a make and model: their ids show
     assert out[1]["rule"].startswith("Any library part")
     assert out[1]["lib"] == "psa-devices 1.31.0"
+
+
+# ---------- plan M183: a substation's own parts as ordered, in a group of their own ----------
+
+ORDERED_STEPS = (
+    "const RST_GW = { ...P.rst, part_id: 'RST2228-L2+l2', row: 'L2 switch',"
+    " ordering_code: 'RST-X1', facts: ['Part number RST-X1', ...P.rst.facts] };"
+    "const THEIRS = { rule: 'The parts as ordered on Parts, and any library part',"
+    " library: { name: 'psa-devices', version: '1.31.0' }, parts: [P.rst, P.moxa],"
+    " ordered: [RST_GW] };"
+    "draw('ph', { label: 'Device to add', value: '', load: () => Promise.resolve(THEIRS) });"
+    "open('ph'); await tick();"
+)
+
+
+def test_m183_the_parts_as_ordered_come_first_under_their_own_heading(tmp_path: Path) -> None:
+    (s,) = _run(tmp_path, ORDERED_STEPS + "out.push(state());")
+
+    assert s["names"] == ["L2 switch: Siemens RST-2228", "Siemens RST-2228", "Moxa PT-G7728"]
+    heads = re.findall(r'<div class="pkr-group" role="presentation">([^<]*)<', s["list"])
+    assert heads == ["As ordered on Parts ", "Library parts "]
+    first, rest = s["list"].split("Library parts", 1)
+    assert "As ordered on Parts" in first
+    assert "RST2228-L2+l2" not in rest
+    assert "Part number RST-X1 · 125 V DC · 77 W" in first  # what the row changed, first
+    assert s["rule"].startswith("The parts as ordered on Parts, and any library part")
+    assert s["rule"].endswith("· 3 parts</span>")
+    assert s["live"] == "3 parts"
+    assert active_is_first(s)
+
+
+def test_m183_a_part_as_ordered_is_picked_with_its_rows_name(tmp_path: Path) -> None:
+    out = _run(
+        tmp_path,
+        ORDERED_STEPS + "key('Enter'); out.push([changes, els.ph.value,"
+        " els.ph.firstElementChild.textContent]);",
+    )
+
+    assert out[0] == [
+        [["ph", "RST2228-L2+l2", "change"]],
+        "RST2228-L2+l2",
+        "L2 switch: Siemens RST-2228",
+    ]
+
+
+def test_m183_a_search_by_the_rows_part_number_finds_only_its_part(tmp_path: Path) -> None:
+    (s,) = _run(tmp_path, ORDERED_STEPS + "type('rst-x1'); out.push(state());")
+
+    assert s["names"] == ["L2 switch: Siemens RST-2228"]
+    assert "Library parts" not in s["list"]
+    # its facts show the part number, so no "Code RST-X1" line repeats what was found
+    assert "Part number RST-X1" in s["list"]
+    assert "Code RST-X1" not in s["list"]
+
+
+def test_m183_a_list_without_parts_as_ordered_has_no_heading(tmp_path: Path) -> None:
+    (s,) = _run(
+        tmp_path,
+        "draw('lm', { label: 'Part', value: '', load: () => Promise.resolve({ rule: 'Any library"
+        " part', library: { name: 'psa-devices', version: '1.31.0' }, parts: [P.rst, P.moxa],"
+        " ordered: [] }) }); open('lm'); await tick(); out.push(state());",
+    )
+
+    assert s["names"] == ["Siemens RST-2228", "Moxa PT-G7728"]
+    assert "pkr-group" not in s["list"]
+
+
+def test_m183_the_two_loaders_read_their_own_endpoints(tmp_path: Path) -> None:
+    """App.allParts stays every library part; App.substationParts adds the parts as ordered."""
+    out = _run(
+        tmp_path,
+        "const calls = []; globalThis.Bridge = { call: (...a) => { calls.push(a);"
+        " return Promise.resolve(null); } };"
+        "S.project = { file: 'C:/p/project.yaml' }; S.sub = 'gis01';"
+        "App.allParts(); App.substationParts(); out.push(calls);",
+    )
+
+    assert out[0] == [
+        ["part_picker", "C:/p/project.yaml", "gis01"],
+        ["substation_part_picker", "C:/p/project.yaml", "gis01"],
+    ]
