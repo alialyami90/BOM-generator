@@ -3,6 +3,17 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-11-29, twelfth entry: Ali's fourth round of answers; v0.9.0 is next (Lead)
+
+- **Ali answered four questions by the question dialog, the recommended option each time:**
+  release v0.9.0 now; Q171 (1) (a), a selected unit has no side bar; Q186 (3) (a),
+  `app/library_detail.py` goes into `library-parts`' agent file (done in this PR, on his
+  word); Q195 (a), the group "As ordered on Parts" stays first in the picker.
+- **Merged since the last entry:** #575 (M191, `docs/ui` third pass), #576 (docs batch 17).
+- **Noticed, not changed:** `app/library_list.py` (M166) is in no agent file either; only
+  the module Ali was asked about was added.
+- **Next:** the bump to 0.9.0, the release's check, the notes after it.
+
 ## 2026-11-29, eleventh entry: the second wave after v0.8.0 is merged (Lead)
 
 - **Base:** main at `f163bfa`; v0.8.0 is `fbd76b8`.

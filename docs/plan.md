@@ -1877,6 +1877,8 @@ After v0.8.0, the follow-ups its builds named (one agent each, none needing a de
 - **M191** the third pass of `docs/ui` over M176 to M190. *`ui-design`.* **Done (#575,
   Q200);** what is designed and not built is down to the picker's "No library is
   installed" state and Home and End in tab lists.
+- **Release v0.9.0** (Ali, 2026-11-29: "release v0.9.0 now"): M176 to M191; the changelog
+  section is on main; the bump follows.
 
 ### M101–M105 — Library expansion (audit of 2026-11-27)
 
@@ -3068,7 +3070,8 @@ menu closes when Tab leaves it. (2) *Add a device* on Parts, still a menu of its
 onto the same helper in a follow-up (recommended); (b) stays. (3) A scroll of the page closes
 the menu: (a) keep it (recommended); (b) drop it, as the menu scrolls with its row.
 
-**Q171 — The mark of a selected unit** (M159, #527). *Open; waits for Ali.* The polish list asked
+**Q171 — The mark of a selected unit** (M159, #527). *Answered by Ali, 2026-11-29: (1) (a),
+no bar, as built; (2) stays on (a).* The polish list asked
 for a 3 px bar on the left edge of a selected unit and of the device table's selected row.
 `design-language.md` says "no coloured side stripes on alerts or rows" and a test enforces it;
 `components.md` asks for a bar in two places; and in the dark theme the action colour on the
@@ -3195,7 +3198,8 @@ too (recommended, built); (b) Parts rows, hand-written panels and loose material
 ends: a link from the Library to a Parts row scrolls there but leaves the focus on the page
 heading; a Library visit loads each project twice (the usage scan and the project list).
 
-**Q186 — What the design pass found in the build** (M173, #549). *Open; (a) planned.* (1) The
+**Q186 — What the design pass found in the build** (M173, #549). *(1) built (#562), (2)
+recorded; (3) answered by Ali, 2026-11-29: (a), the module is in `library-parts`' file.* (1) The
 rack screens' "Keys:" sentence is a second copy of the key map beside the registry: (a) built
 from the registry's block (recommended); (b) removed, as the dialog covers it; (c) kept, with a
 test that compares the two. (2) The racks are 24 px apart on both screens, where #542's
@@ -3276,7 +3280,8 @@ Built since, each on its recommended answer: Q178 (2) (#571), Q184 (#568), Q188 
 and the same loader on Loose material, #570, and *Add hand-written panel*, #572), Q192 (3)
 (#567), Q194 (2) (#569).
 
-**Q195 — The parts as ordered in the picker** (M183, #568). *Open; (a) built.* Where the group
+**Q195 — The parts as ordered in the picker** (M183, #568). *Answered by Ali, 2026-11-29:
+(a), first, as built.* Where the group
 sits and what it is called: (a) first, under "As ordered on Parts", with "Library parts" after
 it (recommended: with 300 library parts a group at the end is only found by a search); (b)
 last, after the library parts; (c) first, under "This substation's parts", not naming the

@@ -7,6 +7,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-11-29
+
 ### Added
 
 - Checks warns when the fibre links that leave the cabinets need more cores than the patch
@@ -1511,7 +1513,8 @@ as in v0.3.4.
   airflow; future library defaults use 0 W for the SK 3110 thermostat and
   460 m³/h for the SK 3243.100 fan with its outlet filter (#12).
 
-[Unreleased]: https://github.com/alialyami90/BOM-generator/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/alialyami90/BOM-generator/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/alialyami90/BOM-generator/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/alialyami90/BOM-generator/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/alialyami90/BOM-generator/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/alialyami90/BOM-generator/compare/v0.5.0...v0.6.0
