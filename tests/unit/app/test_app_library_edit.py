@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 
 from bomgen.app import api
-from bomgen.app.library_edit import Pending, PendingEdits, describe, merge
+from bomgen.app.library_edit import Pending, PendingEdits, describe, in_use, merge
 from bomgen.engine.dc_dist import branch_sizing
 from bomgen.io.loader import load_library
 from bomgen.io.yaml_source import read_yaml
@@ -696,6 +696,41 @@ def test_health_says_where_projects_on_this_pc_use_an_obsolete_part(
     assert obsolete[0]["where"] == [
         "JAFURAH JFGP2 PKG.3 UTILITIES, SULFUR and INTERCONNECTING SYSTEMS · gis01"
     ]
+
+
+def test_health_sees_an_obsolete_part_on_a_hand_written_panel_or_in_loose_material(
+    app: api.Api, tmp_path: Path
+) -> None:
+    # plan Q185 (2) (a): the Where used scan, not the Parts rows alone (M178)
+    shutil.copytree(EXAMPLES, tmp_path / "workspace" / "jfgp2")
+    ok(app.add_library_edits([state("SEL-3355", "obsolete"), state("NAP-K55", "obsolete")]))
+
+    obsolete = ok(app.library_health())["obsolete_in_use"]
+
+    where = "JAFURAH JFGP2 PKG.3 UTILITIES, SULFUR and INTERCONNECTING SYSTEMS · gis01"
+    assert [(o["part_id"], o["where"]) for o in obsolete] == [
+        ("SEL-3355", [where]),
+        ("NAP-K55", [where]),
+    ]
+
+
+def test_health_leaves_out_a_substation_the_where_used_scan_could_not_read() -> None:
+    usage = {
+        "projects": [
+            {
+                "name": "P",
+                "substations": [
+                    {"id": "s1", "uses": {PART: [{"text": "Parts: RTAC", "go": "#/parts/r"}]}},
+                    {"id": "s2", "uses": None},
+                ],
+            },
+            {"name": "Q", "substations": []},  # its project file has errors
+            # a copy of P in another folder says the same, so once (as before M178)
+            {"name": "P", "substations": [{"id": "s1", "uses": {PART: []}}]},
+        ]
+    }
+
+    assert in_use(usage) == {PART: ["P · s1"]}
 
 
 def test_health_lists_the_weak_spots_as_rows(app: api.Api) -> None:

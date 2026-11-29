@@ -658,6 +658,20 @@ def describe_records(before: Mapping[str, Any], after: Mapping[str, Any]) -> lis
     return entries
 
 
+def in_use(usage: Mapping[str, Any]) -> dict[str, list[str]]:
+    """Where each part is used, from the Where used scan (`library_detail.part_usage`), as
+    Health says it: "<project> · <substation>" once per substation (plan Q185 (2) (a)).
+    A substation the scan could not read is left out; health is a hint, not a check."""
+    used: dict[str, list[str]] = {}
+    for project in usage["projects"]:
+        for sub in project["substations"]:
+            label = f"{project['name']} · {sub['id']}"
+            for part_id in sub["uses"] or {}:
+                if label not in used.setdefault(part_id, []):
+                    used[part_id].append(label)
+    return used
+
+
 def _leaves(data: Mapping[str, Any], prefix: str = "") -> dict[str, Any]:
     """Nested dicts flattened to dotted paths; lists stay whole."""
     flat: dict[str, Any] = {}
