@@ -1826,9 +1826,12 @@ added; decision D12 (a), a spares rule per catalogue family, with an ADR for his
   a second pass records M163, M167 and M168.
 - **M174** a Library change set whose only edit is a note is applied, with an amendment to ADR
   0037 that Ali accepted on 2026-11-29 (Q183 (1) (a)); the device editor keeps the focus on
-  Tab. *`library-parts`; in work.*
-- **M175** the spare families on Settings › Design basis. *`setup-design-basis`; in work.*
-- **Release v0.8.0** when M174 and M175 are in and the whole gate passes (Ali, 2026-11-29).
+  Tab. *`library-parts`.* **Done (#552);** the editor also keeps a click on Save, through the
+  shell's delayed redraw.
+- **M175** the spare families on Settings › Design basis. *`setup-design-basis`.* **Done
+  (#553);** the Spares page reads its list again after a save.
+- **Release v0.8.0** when M174 and M175 are in and the whole gate passes (Ali, 2026-11-29):
+  the changelog section is on main; the bump follows.
 
 ### M101–M105 — Library expansion (audit of 2026-11-27)
 
