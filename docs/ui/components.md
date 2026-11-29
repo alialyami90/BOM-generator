@@ -192,8 +192,7 @@ and next to a unit, left-aligned elsewhere), with a unit suffix (an attached
 
 ### Select
 Native `<select>` styled like the text input with a chevron; same states. Used
-for short fixed lists. A list of library parts, long or short, is never a select: it uses the part picker (N19, built on Parts in M168; the
-screens that still hold a select of parts are listed under "Part picker" below and are being moved onto it).
+for short fixed lists. A list of library parts, long or short, is never a select: it uses the part picker (N19, built on Parts in M168 and on every other screen that picks a part by M188; "Part picker › Where it is used" below lists them; no select of parts is left).
 
 **The first option of a select (design ruling for N17, M135, 2026-11-28).** A select whose first option stands for "no choice here,
 use the fallback" says where the fallback comes from, then the value, **with a colon**: "Default: Fans", "Shared: Network
@@ -263,11 +262,12 @@ the voltage text shows always; the picker compares nothing, it shows `supply_not
   uses a plain select with the same option text; every other row uses the picker. The *Add a device*
   dialog is a select of the category's own list, without Search all parts.
 
-### Part picker (plan N19; built on Parts in M168)
+### Part picker (plan N19; built on Parts in M168, on every other screen by M188)
 
-**Built as designed (Ali, "Build all as designed", 2026-11-29; #548, M168, in `screens-parts.js`)** for every part field on the Parts page: a row's part, the set-up card's rows, an SFP choice, an accessory and the *Add a device*
-dialog. The API answers what a row offers and why it leaves a part out (`parts.py` `offer_refusal`, `picker_option`, the `part_picker` endpoint); the picker shows it. It replaces the Device picker above. **The other screens have not adopted it yet**
-(M176 to M178 are doing so): see "Where it is used" below. Where the build departs from the text that follows, the sentence says so, and `screens.md` "Departures in the built app" lists them. Prototype: **Prototype states ▸ Part picker and where used**
+**Built as designed (Ali, "Build all as designed", 2026-11-29; #548, M168)** for every part field on the Parts page: a row's part, the set-up card's rows, an SFP choice, an accessory and the *Add a device*
+dialog. The API answers what a row offers and why it leaves a part out (`parts.py` `offer_refusal`, `picker_option`, the `part_picker` endpoint); the picker shows it. It replaces the Device picker above. **Every other screen that picks a part has
+adopted it since** (the panel editor in #560, Spares in #558, the Library's three places in #563 and #569, Loose material in #570, *Add a hand-written panel* in #572): see "Where it is used" below. **Since M183 (#568) it lives in `picker.js`**,
+loaded right after `keys.js` and before every screen, so no screen depends on the Parts screen's file loading first (the names on `App` are the same: `App.partField`, `App.openPartPicker`, `App.allParts`, `App.partFind`). Where the build departs from the text that follows, the sentence says so, and `screens.md` "Departures in the built app" lists them. Prototype: **Prototype states ▸ Part picker and where used**
 (unchanged), and every part field on Parts and in *Add a hand-written panel*.
 
 **The departures, each from the built answer.**
@@ -279,6 +279,8 @@ dialog. The API answers what a row offers and why it leaves a part out (`parts.p
 | A part with no make or model | Its id | Named by its **description** with the make or model after it, as the Library names it (`shortName`; Q84) |
 | The supply mark | Shown when the engine says the part's supply differs from the station's (`supply_note`) | The API compares the listed part's supply with **the supply of the row's saved part** (`supply_marks`; Q136 (3) (a)): a row with no saved part, or a part with no supply, gets no mark. A pick not yet saved does not change what the marks compare with |
 | *Add a device* | The dialog's part field, first required field, the picker open with the dialog | As designed, **and the field starts empty** (it used to start on the first part of the list, so *Add* worked at once). *Add* on an empty field says "Pick a part from the library." and the focus goes back to the field |
+| *Add a hand-written panel* › First device (M188, #572) | The picker open with the dialog | **The picker waits for its field.** The dialog's first field is the panel's name and the focus starts there; Tab goes Name, Cabinet number, Kind, First device, where ↓, Enter or Space opens the picker. Because the field sits low in the dialog the popover **opens upward, over Name and Cabinet number**. The panel editor's *Add device…* (#560), Spares (#558) and Loose material (#570) open the picker with the dialog, as designed |
+| A group "As ordered on Parts" (M183, #568; **no earlier design**) | One list of every part the place offers | Where a **substation's own part** is picked (Spares, the panel editor's *Add device…*, Loose material, *Add a hand-written panel*), the list leads with a group **"As ordered on Parts"**: the Parts rows' own *as-ordered* parts (a row that sets a part number, overrides or an SFP choice has a derived part of its own, ADR 0024), then the group **"Library parts"**. See "As ordered on Parts" below; its place and name are question M191-1 in `screens.md` |
 | First option of a set-up card row | "The sizing picks the switch" on the sized L1 row | As designed; **a row that holds a part also gets "No part"** ("Leave this device out. Its row is not saved.") so the select's old empty choice is not lost |
 
 One component in two pieces: the **part field**, which holds a part, and the **popover** it opens. An add flow does not get
@@ -299,7 +301,7 @@ radius and shadow, rising 8 px over 240 ms. Top to bottom:
 | Search | A search input, `role="combobox"`, 32 px, placeholder "Search make, model, code, or a figure such as 24-port" |
 | Filter chips | Five chips, then a dashed "3 more filters" chip (**built: the row wraps** rather than staying on one line, and the dashed chip turns into "Fewer filters"). Absent when no tag would narrow the list |
 | Rule line | `surfaceSunken`, 12 px: what the row offers and how many ("L2 switches, and the alternatives of the row's part · 5 parts"; "of 5" when a search or chip narrows it) |
-| List | `role="listbox"`, scrolls inside the popover, at least 120 px high. Every offered part is in it: no "Showing 8 of 20" cut-off |
+| List | `role="listbox"`, scrolls inside the popover, at least 120 px high. Every offered part is in it: no "Showing 8 of 20" cut-off. **Where a substation's part is picked** and the substation has parts as ordered, it has two groups, each under a small heading with its count, **"As ordered on Parts"** and then **"Library parts"** (M183); with none, and in a Parts row's own picker and the Library's, there is no heading |
 | Foot | `surfaceSunken`, 12 px: the library and its version at the left, "↑ ↓ move · Enter picks · Esc closes" at the right |
 
 **The row** (44 px, two lines; a part with a reason has three). Line 1: the **name** in medium weight, make then model
@@ -361,7 +363,12 @@ and says it. Four places say so:
    a part picked from this group stays in the row's list.
 4. **A search that finds nothing offered** says so and counts what it found outside: "No part matches "rs20". 1 part that this row does not offer matches." with *Show them*.
 
-A list that offers every part (Spares, Loose material, a new library device's "Start from") has no rule beyond "Any library part", no last option and no group.
+A list that offers every part (Spares, Loose material, a new library device's "Start from") has no rule beyond "Any library part" (**where a substation's part is picked the rule line reads "The parts as ordered on Parts, and any library part"**, M183), no last option and no group of parts not offered.
+
+**As ordered on Parts (M183, #568; built, no earlier design).** A Parts row that sets a part number, overrides or an SFP choice has its own *as-ordered* part, a derived part (ADR 0024); a spare line or a panel's device that takes it carries the row's part number and figures. The first build of the picker left these out
+(right for a Parts row's own part, wrong for a place that keeps a part of *this design*), so Spares and the panel editor lost them until M183. The picker has a second loader, `App.substationParts` (the `substation_part_picker` endpoint: the same list plus these parts), for the places that place or keep a part of this design;
+`App.allParts` (every library part) is for the others, and the Library's fields use `App.libraryParts` (the library with the pending changes applied, M178). A row of the group is named by its **Parts row's label, a colon and the part's name** ("Gateway: SEL-3555"), and its facts lead with
+what the row changed ("Part number 3555-GW-X1 · 1 override · 24 V DC · 73 W · 3 U"). It is the list's first group, in the order of Parts. It is drawn only when the substation has such a part (the example has none: its two lists are the same), and a search filters both groups. The field then reads "Gateway: SEL SEL-3555".
 
 **States.**
 
@@ -393,22 +400,24 @@ sits in colour or in a tooltip only. The count is a `status`. With reduced motio
 parts* becomes the group with reasons; the data-quality badge shows only when it is not confirmed, and the model's assumed figures and a part's state
 show for the first time; the sub-line's supply voltage stays; search and chips are new; the picker opens inside dialogs.
 
-**Where it is used** (read from the code at v0.8.0, `origin/main` `92f2699`; the rows are those of `screens.md` "Part picking everywhere").
+**Where it is used** (read from the code at M191, main at `f163bfa`; the rows are those of `screens.md` "Part picking everywhere"). **Every row is built; none is left.**
 
-| # | Where | State |
-| --- | --- | --- |
-| 1 | Parts, the part of every row, and the set-up card's rows | **Built** (M168) |
-| 2 | Parts › *Add a device* | **Built** (M168), the field starts empty |
-| 3 | Parts › the SFP choices and the accessory | **Built** (M168) |
-| 4 | Panel editor › *Add device* on a hand-written panel | Not yet: a select grouped by category (`ph-add-part`) |
-| 5 | Panels › *Add hand-written panel…* › First device | Not yet: a select grouped by category (`ap-part`) |
-| 6 | Loose material › *Add from library…* | Not yet: a search box over a radio list (`lm-part`) |
-| 7 | Spares › *Add item…* › Library part | Not yet: a select (`sa-part`) |
-| 8 | Library › *Add device…* › Start from | Not yet: a select (`ad-from`) |
-| 9 | Library › Device editor › Parts it brings and Successor; Catalogues › Housekeeping | Not yet: text inputs with a datalist of ids; a select |
-| 10 | Library › Alternatives and *Use this instead* | Stays as designed (the same row in a list, not a part field) |
+| # | Where | Built | Loader, and what the list leads with | Opens |
+| --- | --- | --- | --- | --- |
+| 1 | Parts, the part of every row, and the set-up card's rows | M168 (#548) | the row's own list (`part_picker`), no heading | on a press, ↓, Enter or Space |
+| 2 | Parts › *Add a device* | M168 | the category's list, the field starts empty | with the dialog |
+| 3 | Parts › the SFP choices and the accessory | M168 | their own lists, "Automatic: …" first | on a press, ↓, Enter or Space |
+| 4 | Panel editor › *Add device…* on a hand-written panel | M181 (#560) | `App.substationParts`: "As ordered on Parts", then "Library parts" | with the dialog "Add a device to <cabinet>" |
+| 5 | Panels › *Add hand-written panel…* › First device | M188 (#572) | `App.substationParts` | **waits** for the field (the focus starts in Name) |
+| 6 | Loose material › *Add from library…* | M187 (#570) | `App.substationParts` | with the dialog |
+| 7 | Spares › *Add item…* › Library part | M182 (#558) | `App.substationParts`, "Free text (no library part)" first | with the dialog |
+| 8 | Library › *Add device…* › Start from | M178 (#563) | `App.libraryParts` (the library with the pending changes), "A blank device" first | on a press, ↓, Enter or Space |
+| 9 | Library › Device editor › Parts it brings (each child part and loose item) and **Successor** (M184, #569, "None" first); Catalogues › Housekeeping (each role, "None" first for the optional roles) | M178, M184 | `App.libraryParts` | on a press, ↓, Enter or Space |
+| 10 | Library › Alternatives and *Use this instead* | stays as designed | the same row in a list, not a part field | |
 
-Rows 4 to 9 are being moved onto it in M176 to M178, each with one call to `App.partField` (its comment in `screens-parts.js` lists the settings) and `App.openPartPicker`; `App.allParts` loads every library part for a field that offers any.
+One call to `App.partField(id, cfg)` draws a field and `App.openPartPicker(id)` opens it; the comment on `partField` in `picker.js` lists the settings (`load` or `list`, `none`, `placeholder`, `onPick`). A part id typed by hand is found by the search. **Two differences a user can see:** the Library's *Start from* used to list the active version's parts and now lists the library with its pending changes, so a device added in the pending set can be copied and one pending deletion is not offered (M178); and a successor id that is not in the library can no longer be typed (it was always refused; M184). Loose material's old list showed one data-quality badge and the part id under each name; the picker shows its own marks ("Assumed power", "Unverified record") and finds a part by its id (M187).
+
+**Not built in the picker: the "No library is installed" state.** It is the only state of "States" above that is not built, and it stays a recorded gap: the top bar's chip and the Library say it.
 
 ### Part search (plans N2 and N19, M140: one behaviour)
 
@@ -695,6 +704,7 @@ Button and Dialog. Behaviour and refusals are in [`editing.md`](editing.md) "Sta
 | --- | --- |
 | **Button** | **Start the next revision…** on Build, a secondary button in the row of the two Build buttons, after *Build as issued…*. **Drawn only while the register's revision is already issued** (the state in which *Build as issued…* is disabled); it is not disabled for any other reason except while a build runs. `aria-describedby` its note |
 | **Its note** | Muted 12 px, beside the button like the other two: "Sets a new revision and issue date on each document of this substation." |
+| **A second entry: Project › Documents (M180, #559; built, no design before it)** | Each substation's band in the register, while that substation's current revision is already issued (Build's own test), reads **GIS Substation · 3 documents · [+ Add] · Rev 02 issued · [Start the next revision…]** (since M185, #567, each button follows the words it acts on; the band before M185 had *Add* at the right end). The button is a ghost small button with `aria-describedby` the "Rev 02 issued" note, and it opens **the same dialog for that substation** (`App.nextRevision(sub, after)`; Build passes its own substation): the same words, refusals and Undo. A band whose revision is not issued reads **Name · N documents · [+ Add]**. While the register has unsaved edits both buttons are disabled with the title "Save or discard the changes first". **After a start** the table shows the new revisions and the date, the Assumed marks on those dates go (the engineer stated the date) and the focus is on the Rev field of the band's first document; **after Undo** the old values and marks are back and the focus is on the band's button. The reply of the project page gains `issued_rev` on each substation row |
 | **The note under *Build as issued…*** | While the revision is already issued: "Rev 02 is already issued. Start the next revision to issue again." (it read "… Change the revision in the register to issue again."; `states.md` section 5.5) |
 | **Dialog** | The Dialog component, 520 px, title **Start the next revision**, no step count. Opens with the focus in the first "New rev" field |
 | **Lede** | "Gives each document of this substation a new revision and issue date, so Build as issued… can record the next issue. The issues already recorded stay as they are." |
@@ -754,7 +764,7 @@ text, 12 px `warn` icon) reading **Assumed**; it is the same badge as "Assumed d
 "Assumed inrush". It sits at the right end of the field's label row, so the control keeps its normal
 fill and border and an error state still reads. It never changes the control. **Built (#544, M163; ADR 0046 accepted by Ali, 2026-11-29), with one departure: the badge and the *Confirm* button sit
 beside the field's `<label>`, not inside it** (inside, a screen reader read them as part of the field's name; `App.assumedRow` in `screens-projects.js` draws it for the dialog and for Settings), still at the right end of the label row, and the badge **describes the field**
-(`aria-describedby`: "DC supply voltage, V", described by "Assumed"). **Still to build elsewhere** (#544 records them): the "Confirm the design basis" step of the Parts setup card (M176) and the clause on Build's issue line.
+(`aria-describedby`: "DC supply voltage, V", described by "Assumed"). **The two places #544 left are built since:** the "Confirm the design basis" step of the Parts setup card (M176, #561; "Setup card" below) and the clause on Build's issue line and in the *Build as issued…* dialog (M182, #558; `states.md` 5.5).
 
 | Place | Behaviour |
 | --- | --- |
@@ -798,11 +808,18 @@ Delete… in danger colour. `role="menu"` with `menuitem` buttons; ↑ ↓ move,
 activates, Esc closes and returns focus to the button. The row's main action (Open)
 stays visible beside it; the menu holds the rest.
 
+**An item that has a key shows it (plan Q178 (2), M190, #571; built, no earlier design).** `App.rowMenu` takes an optional `key` per item and draws it at the item's right end in a `kbd` (the keys-dialog style, 11.5 px mono, `menu-key`, pushed right with `margin-left: auto`); the item also carries
+`aria-keyshortcuts`. The Parts row menu names its two: **Move up `Alt+↑`** and **Move down `Alt+↓`**. An item with no key is drawn as before, so the Project page's menus do not change. This is rule (4) of "Where the keys are shown" in `editing.md` ("a menu shows the key where it offers the action"), which the Parts rows owed since M165.
+
 ### Setup card
 A bordered box on a new substation's Parts page: "Set up GIS Substation 01" and a list
 of steps. Each step has a status icon (done: green tick, current: cobalt info,
 waiting: muted), a title, one muted sentence and an action when there is one. A step
 is done when its data exists; the card disappears when all are done.
+
+**The steps as built** (M176, #561, with the confirm step of plan N8): **Enter the number of field IEDs** ("It sizes the L1 switches. It is never listed in the BOM."), **Pick a part for each device** ("3 of 9 picked. L1 can be left to the sizing; the L2 switch is needed."), **Confirm the design basis**, **Look at the panels**
+("Check the layout, then run Checks and build."; the design called this step "Show panel layout"). The confirm step is drawn only for a substation whose design basis was filled in by the app (ADR 0046): while values are assumed it reads "4 values are assumed. They were filled in from GIS Substation 01. Confirm them or change them." ("1 value is assumed. It was …")
+with a secondary small link **Open Design basis** (Settings › Design basis); when the last is confirmed it turns done, "Every value was confirmed. Checks compares the parts with them."; a substation that never had a design basis filled in has no such step. **A departure from the design's words** ("4 values are assumed from GIS Substation 01"): the built sentence is the two sentences above.
 
 ### Progress
 Determinate bar (6 px) with `role="progressbar"` and a step list beneath: done
@@ -874,7 +891,7 @@ figures have no source."). The device-database record's own sources (the Datashe
 ### Where used (plan N19; built, M168)
 
 **Built as designed (Ali, 2026-11-29; #550, `screens-library.js` `usedSection`, one call per visit, `library_part_usage`, in `library_detail.py`).** **Departures:** *Where used* also lists the places an **SFP choice** and a **Spares extra** use the part ("Parts: L1 switch, SFP" and "Spares: 1 item" are among the link words, beside "Parts: L1 switch",
-"WS Console, hand-written: 1 device" and "Loose material: 1 item"); a link to a Parts row scrolls to the row but **leaves the focus on the page heading** (being fixed in M176); and Library health's "obsolete and still used" still reads its **older scan** (being moved onto this one in M178). The
+"WS Console, hand-written: 1 device" and "Loose material: 1 item"); a link to a Parts row used to scroll to the row and leave the focus on the page heading (**fixed in M176, #561: the row opens and its part field takes the focus**; seen from *Show where* › "Parts: Gateway"); and Library health's "obsolete and still used" read an older scan (**moved onto this one in M178, #563**). The
 scan runs off the page thread, takes about 44 ms on 3 projects and about 1.1 s on 40 the first time, and never fails the pane: a project or substation whose files do not load is listed with the reason and counted in "N could not be read". A section of the Library detail pane's Overview, after the figures: which projects and substations use the part. It is a section, not a fourth tab: the pane is 400 px,
 four tabs measured 338 px in the 330 px inside it (`getBoundingClientRect`, prototype at 1440 px), with the count still to add. Prototype: **Prototype states ▸ Part picker and where used ▸ Library: where used**.
 
@@ -886,7 +903,8 @@ four tabs measured 338 px in the 330 px inside it (`getBoundingClientRect`, prot
 - **A click** opens that project and substation at that place: *Open* and a link close the Library and go to the screen the use is on (Parts with the row's part field focused, the panel editor's Devices tab, Loose material). If another project is open the app switches to it, after the usual
   "Save your changes?" dialog when it has unsaved changes. The Library remembers its part and opens on it again from the rail. The Library never edits another project: replacing a part in a project goes through that project's Parts page, as *Use this instead* does.
 - **The foot** says what was counted: "Counts the 3 projects Home lists, 5 substations; 1 could not be read. A project in a folder the app has not listed is not counted. Nothing here changes a project."
-- Health's "Obsolete and still used" is meant to read the same scan, so it stops missing a part on a hand-written panel, in loose material or as a child. **Built: it still reads its older scan** (M178 moves it).
+- Health's "Obsolete and still used" reads the same scan (**built in M178, #563**), so it no longer misses a part that is only on a hand-written panel, in loose material or as a child; the older scan read the Parts rows only and was removed. **One difference:** a substation whose files do not load is left out, as the scan leaves it out (the older count used the raw rows). Health stays a hint that never fails the page; a visit to Health loads each project once more.
+- **The device editor reads it too (M184, #569).** The editor's "In use" banner and its delete warning count **every project Home lists**, not the open substation only (`editing.md` "Device editor"). The banner gives the count and a **Show where** button that opens the part in the Library with this section expanded; it no longer lists the open substation's rows. The scan runs once per visit to the Library, never on a keystroke or a redraw (459 ms the first time with two projects in Edge, about 100 ms after).
 
 ### Rack (plan N9, M127; built in M164: one component for the Panels board and Panel layout)
 **Built as designed (Ali, 2026-11-29; `App.rack` in `drag.js`).** The departures are listed under "Departures in the built app" in
@@ -900,7 +918,7 @@ this section, **this section wins**. What each screen did before is in the table
 
 **Anatomy**, top to bottom, in a bordered box (`surface`, 4 px radius, 12 px padding, **232 px wide** on both
 screens, 8 px between the two racks of a pair and 20 px between pairs on the board, 24 px between racks on Panel
-layout (**built: 24 px, `space.5`, between pairs on the board as well**; **as the stylesheet has it today:** `.board` 24 px between pairs, `.pair-cols` 8 px between the two racks of a pair, `.elev-strip` 24 px on Panel layout. This is the stylesheet's value, not a measurement of the drawn racks: M177 is measuring the gap with `getBoundingClientRect` and reports it; this line is corrected then if it differs); 1 U is 18 px on both, so 32 U are 576 px):
+layout (**built, and measured in Edge at 1280 px with `getBoundingClientRect` in M177 (#562): the racks are 24 px apart on both screens, `space.5`, between pairs on the board as well, and 8 px inside a pair** (`.board` and `.elev-strip` 24 px, `.pair-cols` 8 px); the design's 20 px between pairs on the board is the one departure, and the 20 px in #542's description was a mistake); 1 U is 18 px on both, so 32 U are 576 px):
 
 1. **Header:** the panel name as a **link to the panel editor** (13.5 px, heading colour, underline on hover;
    one click opens the panel on both screens) and the side badge ("Side A", `plain`).
@@ -962,8 +980,17 @@ racks while a drag lasts, with the `check`, `error` or `info` icon (colour is ne
 | Waiting for the engine's check | "Checking panel 3…" (the panel keeps its previous colour until the answer comes) |
 | After a drop | The line goes. A drop that fits: the toast "Pinned …" with Undo. A drop that does not: the banner "**Not moved.** <reason> Nothing was changed." with a close button, as today |
 
-**Built: the drag captions keep their earlier words** (`App.dragSay`, polish L1.6), as does the **Move…** dialog (its destination list is unchanged). Over a panel that
-fits the line reads "Drop in PSA Cabinet - 003, U 14" on Panel layout and "Drop in PSA Cabinet - 003 and PSA Cabinet - 004, position 2" on the board, not "Drop to pin …"; "Checking…" shows while the engine answers, and Panel layout says "Move cancelled" after an Esc. The table above is the design and these are the built words; the line has the icon the table asks for.
+**Built (M164 kept the earlier words; M177, #562 brought them to the design, the same on both screens)** (`App.dragSay`, `says` in `drag.js`). The built words, from the PR's table:
+
+| While | Built |
+| --- | --- |
+| Over nothing | "Drag over a panel to place L1 switch (2 of 3, pair). Esc cancels." |
+| Over a panel that fits | "Drop to pin L1 switch (2 of 3, pair) to panels 1 and 2, U 30." |
+| Over a panel that cannot take it | "Cannot drop here: a side A unit goes in an odd panel." (the engine's reason, its first word in lower case after the colon, a name keeps its capital) |
+| Waiting | "Checking panel 3…" |
+| After an Esc | "Move cancelled" (both screens) |
+
+**Three differences from the table above, each the same on both screens.** (1) **The board names a U, not a position** ("U 30", where the design said "position 2"), because Panel layout and the toast after the drop already say U (the PR's question: kept, one form; it needed a read-only endpoint, `rack_place`, and the engine's `landing_tops`, which `pin_at` shares). (2) **The unit is named by its row's label with "(2 of 3, pair)" or "(2 of 3, side A)", not by its BOM tag**, and **the panel by its number** ("panel 3", "panels 1 and 2"), where the design said the tag and the cabinet's name on Panel layout; this is the form of the "Pinned …" toast, which names what the line named. (3) The line has the `check`, `error` or `info` icon as asked. A pair dragged over its B column on the board is refused where Move… treats it as the pair's place (left as it was; recorded in #562). The **Move…** dialog shows where the unit will land: "At U 24 and 26 · After: 23 U and 19 U of 32 U" ("After: …" alone before M177), following the Position choice and *Move this unit only*.
 
 **Selection bar.** One bar on both screens, **above the racks**, in `role="status"` `aria-live="polite"`: the
 name (bold), the tag (mono, muted), the part by make and model (**built; the first design stopped at the tag**), then side, panel, U and height ("Side A · PSA Cabinet - 001 · U 28 to 29 ·
@@ -978,8 +1005,8 @@ keys.", a `help` icon whose tooltip explains blank plates and the cable manager,
 a popover of the key map, and `?` opened the same popover. Built, the button and the popover are gone: `?` opens the app's **Keys and
 words dialog** on the block "Panels and Panel layout: the racks" ("Keys and words dialog" below), which the racks register with
 `App.registerKeys`, so the app has one list of keys (question M140-6 (a)). The dialog is the legend. What stays above the racks is the
-one muted sentence that starts "Keys:" (M136), the units' `aria-describedby`; at v0.8.0 it is written in `drag.js` (`keysLine`), not read from
-the registry, so it is a second copy of the key map: a key that changes must change in both. **M177 is building it from the registry**, so a key is written once; this paragraph is shortened when it reports.
+one muted sentence that starts "Keys:" (M136), the units' `aria-describedby`. **Since M177 (#562) it is built from the registry** (`keysLine` in `drag.js` reads the rows of the racks' block, each with a full text for the dialog and a short `line` for the sentence), so a key is written once. It is three lines (68 px, measured in Edge at 1280 px, on both screens;
+the first build put the dialog's full sentences on it, four lines and 91 px, and was sent back): "Keys: Tab and Shift+Tab visit the units. Enter or Space selects a unit or clears the selection. Alt+↑ or Alt+↓ moves it up or down one place and pins it. Alt+← or Alt+→ moves it to the panel or pair before or after and pins it. P pins it where it is. U unpins it. O opens its row on Parts. Delete deletes it from the BOM. Ctrl+Z undoes. Esc cancels a drag or clears the selection." **Tab is new on the line**; every key of before is still there.
 
 **Read-only racks.** With hand-written panels both screens draw the same rack with no grip, no drop target and
 no Pin, Unpin, Move or Delete, under the existing one-line banner.
@@ -1032,7 +1059,7 @@ with Unpin (or Restore for a deletion).
 
 ### Move dialog
 A list of radio rows, one per destination ("Panels 3 and 4", or a single panel).
-Each row shows the result ("After: 27 U and 27 U of 32 U"), or, greyed and not
+Each row shows the result ("After: 27 U and 27 U of 32 U"; **built since M177, #562: "At U 24 and 26 · After: 23 U and 19 U of 32 U"**, where the unit lands first, following the Position choice and *Move this unit only*), or, greyed and not
 selectable, the reason it does not fit. The current location is marked "(now)".
 The text above says what moves: both units, or one unit and why it stays on its
 side.
@@ -1075,7 +1102,7 @@ nothing about a rule. The drafted value shows, so a closed row never shows a fig
 | "Not in psa-devices 1.18.0" | error | the saved part is not in the library |
 | "Power: enter a number" | error | an unsaved value is invalid (the sentence and fix are in the details, by the field) |
 | "No 1G MM SFP in the library" | error | a link has no SFP to take (M46) |
-| "24 V DC supply" | warning | the engine says the part's supply differs from the station's (plan G14); shown only then. **Not built**: the page's data has no row-level sentence for it |
+| "24 V DC supply" | warning | the engine says the part's supply differs from the station's (plan G14); shown only then. **Built (M176, #561)**: each row's page data gains `supply_note`; the mark is drawn at rest, with the check's own sentence as its tooltip, while the saved part is the part shown. **The kind comes from the engine**: a part that the check fails reads as an error mark, not a warning |
 | "Duplicate tag" | error | **added in the build:** the row's tag is used twice (the page's `duplicate` flag; the BOM text group already carries the sentence) |
 | "Assumed power", "Assumed inrush" | warning | ADR 0037 |
 | "Not on the vendor list" | warning | the part is outside the design basis's list (M53) |
@@ -1086,7 +1113,7 @@ that is not focused has a `danger` border, so the error is found by scrolling, n
 **Not at rest:** the Cable manager switch, the alarm switch, the A and B check, the detail values, *Reset
 all*, *Propose for the library…*, the placement selects, the L2 link, the SFP rows, BOM text and the
 accessories. No new control is drawn on a row at rest (plan rule 4); the row menu holds Move up, Move down, a
-rule, and Remove in danger colour (absent on the L1 and L2 rows), each Move with its key (`Alt+↑`, `Alt+↓`; **built: the Move items show no key hint**, the keys are on the summary
+rule, and Remove in danger colour (absent on the L1 and L2 rows), each Move with its key (`Alt+↑`, `Alt+↓`; **built since M190, #571: each Move item shows its key at its right end**, as the "Row menu" component says; the keys are also on the summary
 button's `aria-keyshortcuts` and in the Keys and words dialog). **Built: *Add a device* keeps its own menu** (a category list, then the part dialog) and is not a row menu.
 
 **Focused row.** Border `actionText` and the chevron pointing down. **No side bar** (the first design had a 3 px `action` bar inside the left edge, as on a selected rack
@@ -1111,7 +1138,7 @@ Options, and a word in the facts only when it differs from the default. Override
 muted line (the derived-value rule, "Below the automatic value: give a reason" with *Give a reason…*, "The
 sizing picked X. Pinning writes it to this row"); at rest only the consequence shows, as a mark. The
 supply-voltage chip (G14): the mark "24 V DC supply" at rest, the reason line in Data, and the badge in the
-Part picker option (**built in the picker; the mark at rest is not drawn**, the page's data has no row-level sentence for it); never a control.
+Part picker option (**all three built**: the mark at rest in M176, #561, and the reason line in M183, #568: "SEL SEL-3555 takes 24 V DC; the station supply is 125 V DC. Checks warns." or "… Checks fails it.", from the same `supply_note`; the "Checks fails it." form was not seen in the app, a string test covers it); never a control.
 
 | State | Appearance |
 | --- | --- |

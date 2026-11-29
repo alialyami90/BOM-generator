@@ -13,7 +13,9 @@ the engine's stop and a label that carries its subject); section 9 question 7 is
 *Start the next revision…* (section 5.5, and `components.md`, `editing.md`); the design-basis skip counted as **3 checks**, not 4, after ADR 0044 and G14 (sections 5.1, 5.5, 6.1, 6.3); and the check messages and the engine's stops in the
 engineer's words after ADR 0045 (section 7 and 7.1). Section 6.5 (N8) was built as a draft (#544).
 
-**Status, 2026-11-29 (M179).** ADR 0046 is accepted and #544 is merged: section 6.5 is built (the Warning row, "Go to Design basis", no *Accept…*). Two things in it are **not built yet**: the "Confirm the design basis" step of the Parts setup card (M176) and the clause on Build's issue line. No section of this page is a proposal any more; what is open is section 9's questions 1 to 5.
+**Status, 2026-11-29 (M179).** ADR 0046 is accepted and #544 is merged: section 6.5 is built (the Warning row, "Go to Design basis", no *Accept…*). No section of this page is a proposal any more; what is open is section 9's questions 1 to 5.
+
+**Status, 2026-11-29 (M191).** The two things M179 listed as not built are built: the "Confirm the design basis" step of the Parts setup card (M176, #561) and the clause on Build's issue line and in the *Build as issued…* dialog (M182, #558; section 5.5 and 6.5). A new check is the first **Skipped item outside the design basis** (the fibre-core check, M176; sections 2, 6.3): one check, so it counts as 1 skipped, and it carries no action button (question 8 of section 9). The check names and the stops follow ADR 0045 as before.
 
 Where this page and an older sentence in `screens.md`, `components.md` or the code differ, this page
 wins. Colours are the existing tokens in [`tokens.json`](tokens.json); nothing here adds one.
@@ -84,7 +86,8 @@ Counts are written in this order, most serious first, zero counts left out, sepa
 
 **A skipped item stands for several checks (ADR 0044, built in M118).** The engine writes one item for the design basis checks that could not run ("Design basis not stated: 3 checks skipped"). The **app counts the checks an item stands for**
 ("3 skipped" on the rail, the status bar, the lists and Checks' banner), so the count agrees with the row's own "3 checks skipped"; the Checks chips and the command line's count line count items ("Skipped 1", "1 skipped"). Plan Q174 holds
-the other choice.
+the other choice. **A second skipped item (M176, #561):** the fibre-core check writes one when a patch panel's part states no cores ("Fibre cores of Hubbell FEUR96LCSM (PSA Cabinet - 001) not stated: 1 check skipped."), and it stands for **one** check, so the rail reads "1 skipped"; it is the first Skipped
+item that is not about the design basis.
 
 ### How a state is drawn
 
@@ -205,7 +208,7 @@ together, because the engineer's question is the same ("what needs me?").
 - **Filter chips:** `All 9`, `Errors 2`, `Failed 3`, `Warnings 4`, `Skipped 1`, `Accepted 2`,
   `Passed 12`. A chip with a zero count is left out. All covers everything except Passed.
 - **Skipped rows** say what they need and where to state it: "Design basis not stated: 3 checks
-  skipped" with the action "Go to Design basis" (section 6.3).
+  skipped" with the action "Go to Design basis" (section 6.3). **The fibre-core row says it in its message and has no action** (section 6.3; question 8 of section 9).
 - **Not checked rows** while errors exist collapse to one: "9 checks are not checked until the 2
   errors are fixed" with the state Not checked. They are listed in full once the run has happened.
 - **Empty (Ready):** the table reads "Nothing to read. 12 checks passed." with the Passed chip.
@@ -291,7 +294,8 @@ last recorded issue. The engine supplies the facts; the UI composes the sentence
 | Register rev was issued, changed since | "Rev B was issued on 12 Nov 2026. This substation was edited since." |
 
 While design values are assumed (section 6.5) any of these sentences is followed by " 4 design values are
-still assumed.", and the *Build as issued…* dialog repeats it above its description field.
+still assumed.", and the *Build as issued…* dialog repeats it above its description field. **Built (M182, #558):** the clause reads "2 design values are still assumed." or "1 design value is still assumed."; it informs and blocks nothing, and with nothing
+assumed the line and the dialog read as before.
 
 **Buttons.** "Build a draft" and "Build as issued…". With decision D2 (a) *Build a draft* is primary
 and *Build as issued…* secondary; with D2 (b) they swap variants and the labels stay. A button that
@@ -371,6 +375,15 @@ The engine writes one item for the whole group; the UI shows its text unchanged.
 - The same pattern serves every future skipped group: "<What is missing> not stated: N checks
   skipped." The engine owner writes the sentence; the screens show it.
 - A skipped group makes readiness **Partly checked** and never **Ready**.
+- **The first skipped group outside the design basis (plan N20, M176, #561): fibre cores.** Item: "Patch panel cores cover the fibre links". State **Skipped**. Message, as built: "Fibre cores of Hubbell FEUR96LCSM (PSA Cabinet - 001 and PSA Cabinet - 002)
+  not stated: 1 check skipped. Set Fibre cores on the part in the Library to run it" ("the parts" when several). It is written only when a fibre link leaves the cabinets **and** a patch panel's part states no cores
+  (in the shipped library 1 of 28 patch panels has none), and it **stands for one check** (`values.skipped` is 1), so the rail and the banner read "1 skipped". It follows ADR 0044's first rule, and so it too makes the substation
+  **Partly checked** and never **Ready** (section 4), cannot be accepted and does not stop a build or an issue. **Built without an action button**: the row's action cell is empty, because the item names no field to go to
+  (the "Go to Design basis" button is drawn only for an item with a field); the part is named in the message and the Library finds it (question 8 of section 9; `screens.md` M191-2).
+- **The same check as a Warning (M176).** When no patch panel lacks cores and the links need more cores than the panels have: "204 fibre links leave the cabinets (204 single-mode) and need 408 cores, 2 a link, but the patch
+  panels have 192: Hubbell FEUR96LCSM, 96 cores, in PSA Cabinet - 001 and PSA Cabinet - 002. Add a patch panel or pick one with more fibre cores on Parts, or under a hand-written panel's Devices › Add device." The rule as built: a link takes 2 cores
+  (duplex); only the links that leave the line-up count (the L2 switches' L3 uplinks and the external links), not the cords between cabinets; one total against all cores, the single-mode and multi-mode split shown in the message; the substation's
+  total, not per side. **No item at all** when the links fit, when there is no patch panel or when no fibre link leaves, so a passing substation shows no new row. The row's state is Warning, its action cell is empty, and nothing is a field to go to.
 
 ### 6.4 G17: the layout screen and its box
 
@@ -398,8 +411,8 @@ substation of the project (else from the engine's standard values), and every fi
 **Assumed** until the engineer confirms or changes it (`editing.md` "New substation: two steps"). Checks
 says so with one row. The engine writes the row; the screens show its words.
 
-**Status (M179):** built in #544 (M163); ADR 0046 (how an assumed value is stored: a comment in the substation file) is accepted. Its Checks row reads one Warning, "Design basis not confirmed: N values are assumed. … Confirm them or change them", with the action
-**Go to Design basis** and no *Accept…*. Not built there, and still to do by their owners: the "Confirm the design basis" step of the Parts setup card and the clause on Build's issue line below.
+**Status (M191):** built in #544 (M163); ADR 0046 (how an assumed value is stored: a comment in the substation file) is accepted. Its Checks row reads one Warning, "Design basis not confirmed: N values are assumed. … Confirm them or change them", with the action
+**Go to Design basis** and no *Accept…*. The Parts setup card's "Confirm the design basis" step (M176, #561) and the clause on Build's issue line and in its dialog (M182, #558) are built too; `editing.md` "New substation: two steps" and `screens.md` "Departures in the built app" give their words.
 
 | Part | Text |
 | --- | --- |
@@ -415,7 +428,7 @@ says so with one row. The engine writes the row; the screens show its words.
   "Not stated", carries no Assumed mark, and its check is Skipped.
 - **Readiness does not change.** Warnings never change it (section 4): a substation whose only warning is
   this one reads "Ready · 1 warning". The Build screen's issue line adds a clause, "4 design values are
-  still assumed.", and the *Build as issued…* dialog repeats it; it does not refuse (open question 6).
+  still assumed." (**built, M182, #558: "Rev 02. Not issued yet. 2 design values are still assumed."; "1 design value is still assumed."; with none assumed the line reads as before**), and the *Build as issued…* dialog repeats it above Description; it does not refuse (open question 6).
 - **The individual checks keep their own words.** The supply check, the scope check and the vendor-list
   check do not add "(assumed)" to their messages: the one row says it once.
 - **Where the mark shows:** the dialog's second step, Settings › Design basis, the Parts setup card
@@ -465,6 +478,10 @@ Examples of the engine's stops, as built (what Checks shows under "The checks st
 | Single-fed loads without diodes | PSA Cabinet - 003: Change-over diodes is set to No, but these single-fed loads need them: Annunciator Ultraview NAP-K55. Set Change-over diodes to Automatic under Panels › PSA Cabinet - 003 › Options. |
 | An unknown busbar | PSA Cabinet - 001: "earth_bar" is not one of the library's busbars. Choose the grounding busbars from the list under Panels › PSA Cabinet - 001 › Options. |
 | No MCB rating large enough | PSA Cabinet - 001, PSA1-Q1 and PSA1-Q2: The Schneider Acti9 2P MCB set has no rating of at least 17.30 A; its largest is 16 A. Add a larger rating under Library › Catalogues › MCBs. |
+| A blank substation's layout (M177, #562) | GIS Substation has no L1 switch yet. Pick its parts on Parts and save them. (It read "the substation has no l1_switch entry yet".) |
+| An SFP the network step cannot use (M176, #561) | PSA Cabinet - 001: the SFP chosen for the 1G MM ports of PSA1-L2-ESW-A01 (Ruggedcom L2), Ruggedcom SFP-FX, is not a 1G MM SFP. Choose another SFP for them on Parts. (It read "PSA1-L2-ESW-A01: SFP SFP-FX is not 1G MM"; the network step's other two stops name the cabinet, the part and one fix the same way.) |
+| A heater with no rated power (M181, #560) | … No automatic rating: the heater part, <make model>, gives no rated power on an AC supply. Set its Rated power in the Library, or type the Heater breaker rating under Panels › <cabinet> › Options. A rating typed there clears the stop |
+| An override on a strip the panel no longer has (M181, #560) | … Clear it under Panels › <cabinet> › Terminals, which lists it, or give the panel that strip again. It names every stray at once |
 
 The rest are in the pull requests' tables. One stop is a backstop: the loader refuses an unknown busbar, a housekeeping part the library lacks and a rating the set lacks before the engine runs, so the app seldom reaches them. The panel editor's Terminals tab,
 which used to say "The strips show once the engine runs on this substation.", says "The strips cannot show while the automatic values for this substation are stopped. The note above says why." (plan Q172 (2)).
@@ -613,6 +630,10 @@ names they were written with.
    the banner for this case to "The checks stopped. The build cannot run." **Recommended: (a)**: the count already
    treats the stop as an error, the build is blocked, and a row in a different state from the banner above it is
    the contradiction this page exists to remove. Neither changes the engine.
+
+8. **The fibre-core row's Skipped item has no action** (M176, #561; section 6.3). It tells the engineer what to do, "Set Fibre cores on the part in the Library", names the part by make and model and gives no button: the "Go to Design basis" button is drawn only for an item
+   with a field to go to, and this item has none. The engineer finds the part in the Library by hand. (a) **Add an action, "Open in Library"**, that opens the Library on the named part (a part id in the item's values; the Library's own search and *Where used* link back).
+   (b) Leave it: the message names the part and the Library searches by make and model. **Recommended: (a)**, because this is the one Skipped row the engineer is asked to act on that has no way to the place, and states.md 6.3 says a skipped row says what it needs *and where to state it*; it costs one value in the engine's item and one button.
 
 ## 10. Where this page is used
 
