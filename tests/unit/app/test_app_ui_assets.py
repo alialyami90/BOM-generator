@@ -314,8 +314,15 @@ def test_n8_new_substation_is_two_steps_and_asks_for_the_design_basis() -> None:
     assert "ns-enc-" not in js
     assert "ns-doc-" not in js
     assert "Both are marked Assumed: change them on a panel's Enclosure tab" in js
-    for rule in (".dialog h2 .step {", ".dialog .foot .foot-left {", ".field > label .ns-mark {"):
+    for rule in (".dialog h2 .step {", ".dialog .foot .foot-left {", ".field > .label-row {"):
         assert rule in css
+    assert ".field > label .ns-mark" not in css  # the mark is beside the label, not in it
+    # the old step's grids went with it
+    assert ".pr-enc-grid" not in css
+    assert ".pr-doc-grid" not in css
+    # the mark is the label's sibling, and its badge describes the field
+    assert "App.assumedRow(field(NS_BASIS.find(([x]) => x === k)[1], ctl," in js
+    assert "nsAssumed(k) ? `ns-m-${k}` : ''" in js
 
 
 def test_project_overview_edits_client_logo_defaults_and_brands_in_the_app() -> None:
@@ -943,7 +950,18 @@ def test_n8_settings_marks_each_assumed_value_and_confirm_is_a_change_to_save(
         "await act('st-save'); out([first, second, T.calls.slice(), main()]);"
     )
     replies = {"parts_page": page, "confirm_design_basis": done}
-    first, second, calls, saved = _m141_run(tmp_path, ("screens-substation.js",), replies, steps)
+    scripts = ("screens-projects.js", "screens-substation.js")  # App.assumedRow is in the first
+    first, second, calls, saved = _m141_run(tmp_path, scripts, replies, steps)
+
+    # the mark is the label's sibling on its row: the label names the field alone, and the
+    # badge describes the field (M163 review)
+    assert (
+        '<div class="label-row"><label for="st-db_dc_voltage_v">DC supply voltage, V</label>'
+        '<span class="ns-mark"><span id="st-db_dc_voltage_v-assumed">' in first
+    )
+    assert 'aria-describedby="st-db_dc_voltage_v-assumed st-db_dc_voltage_v-help"' in first
+    assert '<select aria-describedby="st-db_time_sync-assumed" class="select' in first
+    assert not re.search(r"<label[^>]*>(?:(?!</label>).)*<button", first, re.S)
 
     assert (
         "<b>2 values are assumed.</b> They were filled in from GIS 01 when this substation was "
@@ -955,7 +973,8 @@ def test_n8_settings_marks_each_assumed_value_and_confirm_is_a_change_to_save(
     assert 'aria-label="Confirm Time synchronisation">Confirm</button>' in first
     assert first.index("<b>2 values are assumed.</b>") < first.index('<p class="lede muted')
     assert "<b>1 value is assumed.</b> It was filled in from GIS 01" in second
-    assert '<div class="field is-changed"><label for="st-db_dc_voltage_v">' in second
+    row = '<div class="label-row"><label for="st-db_dc_voltage_v">'
+    assert f'<div class="field is-changed">{row}' in second
     assert '<span class="muted small">Confirmed</span>' in second
     assert "confirm_design_basis" in calls
     assert "assumed.</b>" not in saved

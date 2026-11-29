@@ -515,10 +515,19 @@
     const source = from.has('previous') ? `Filled in from ${esc(NS.basis.previous)}${from.has('standard') ? ' and the standard values' : ''}.` : 'Filled in with the standard values.';
     return `${source} <b>${left} of 5 values ${one ? 'is' : 'are'} assumed</b> and ${one ? 'stays' : 'stay'} marked until you confirm ${one ? 'it' : 'them'} here or on Settings.`;
   }
+  /* The Assumed mark sits on the label's row beside the <label>, never inside it, so the field's name stays its label;
+     `said` (the badge's id) describes the field, so a screen reader still hears "Assumed" there. Settings uses it too. */
+  App.assumedRow = (html, mark, said) => {
+    if (!mark) return html;
+    const out = html.replace(/(<label\b[\s\S]*?<\/label>)/, `<div class="label-row">$1${mark}</div>`);
+    if (!said) return out;
+    return /<(?:input|select)\b[^>]*aria-describedby="/.test(out) ? out.replace(/(<(?:input|select)\b[^>]*?aria-describedby=")/, `$1${said} `)
+      : out.replace(/<(input|select)\b/, `<$1 aria-describedby="${said}"`);
+  };
   const nsOpts = (opts, v) => (opts.some(([x]) => x === v) ? opts : [...opts, [v, v.split(',').join(', ')]]);
   function nsStep2() {
     const v = NS.values, mark = (k) => `<span class="ns-mark" id="ns-m-${k}">${nsAssumed(k) ? badge('warn', 'Assumed', 'warn') : ''}</span>`;
-    const f = (k, ctl) => field(`${NS_BASIS.find(([x]) => x === k)[1]} ${mark(k)}`, ctl, '', NS.errors[k] ? esc(NS.errors[k]) : '');
+    const f = (k, ctl) => App.assumedRow(field(NS_BASIS.find(([x]) => x === k)[1], ctl, '', NS.errors[k] ? esc(NS.errors[k]) : ''), mark(k), nsAssumed(k) ? `ns-m-${k}` : '');
     const num = (k) => input('ns-b-' + k, v[k], { num: true, mono: true, invalid: !!NS.errors[k], placeholder: 'Not stated' });
     const sel = (k, opts) => select('ns-b-' + k, nsOpts(opts, v[k]), v[k]);
     const lists = [['', 'None'], ...NS.basis.vendor_lists.map((x) => [x.key, x.name])];

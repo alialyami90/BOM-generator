@@ -175,11 +175,13 @@
     if (!assumed(p).includes(k)) return '';
     if (!stillAssumed(p).includes(k)) return '<span class="ns-mark"><span class="muted small">Confirmed</span></span>';
     const name = ASSUMABLE.find(([x]) => x === k)[1];
-    return `<span class="ns-mark">${badge('warn', 'Assumed', 'warn')}<button class="btn btn--ghost btn--sm" data-action="st-db-confirm" data-k="${k}" aria-label="Confirm ${name}">Confirm</button></span>`;
+    return `<span class="ns-mark"><span id="st-db_${k}-assumed">${badge('warn', 'Assumed', 'warn')}</span><button class="btn btn--ghost btn--sm" data-action="st-db-confirm" data-k="${k}" aria-label="Confirm ${name}">Confirm</button></span>`;
   }
   const basisEdit = (p, k, label, html, help) => {
-    const mark = dbMark(p, k), out = edit(`db_${k}`, mark ? `${label} ${mark}` : label, html, help);
-    return `db_confirm_${k}` in ST.draft && !(`db_${k}` in ST.draft) ? App.changedField(out) : out;
+    const out = edit(`db_${k}`, label, html, help), mark = dbMark(p, k);
+    if (!mark) return out;  // App.assumedRow is screens-projects.js's, loaded before this script
+    const confirmedOnly = `db_confirm_${k}` in ST.draft && !(`db_${k}` in ST.draft);
+    return App.assumedRow(confirmedOnly ? App.changedField(out) : out, mark, stillAssumed(p).includes(k) ? `st-db_${k}-assumed` : '');
   };
   function assumedBanner(p) {
     const n = stillAssumed(p).length, one = n === 1;
