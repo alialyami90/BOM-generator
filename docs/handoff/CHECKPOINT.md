@@ -3,6 +3,33 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-11-29, eleventh entry: the second wave after v0.8.0 is merged (Lead)
+
+- **Base:** main at `f163bfa`; v0.8.0 is `fbd76b8`.
+- **Merged since the last entry:** #564 (the lead's fix of `round_trip.set_comment`), #565 (docs
+  batch 15), #566 (M186, Loose material's lost click and Tab), #567 (M185, the register's *Add*
+  and the page's width), #568 (M183, the parts as ordered in the picker; `picker.js`), #569
+  (M184, "In use" across projects; Successor), #570 (M187, Loose material on the picker), #571
+  (M190, the row menu's keys), #572 (M188, *Add hand-written panel* on the picker), #573
+  (M189, a mirror panel's options).
+- **Main now:** the whole gate, 5555 passed, 7 skipped; ruff, the format check and mypy clean.
+- **Found by the lead in Edge and fixed:** on v0.8.0's Loose material a click on Save straight
+  after typing did nothing and Tab dropped the focus (M186; seen failing on main, then
+  passing). **Found by an agent and fixed by the lead on review:** the Documents page scrolled
+  sideways at 960 px (1153 px wide before, 960 px after).
+- **Seen in Edge by the lead, on each merged branch:** the register's *Add* at 1280 and 960 px;
+  the as-ordered part first in the panel editor's and Spares' pickers and absent from a Parts
+  row's; the Library's Start from through `picker.js`; the "In use" banner, delete warning and
+  *Show where* for a part only another project uses; Successor and its refusal; Loose
+  material's *Add from library…* from the dialog to the saved file; the row menu's keys; *Add a
+  hand-written panel* by keyboard with an as-ordered first device in the panel file; the
+  mirror panel's Options and Terminals tabs (the agent's walk, run again).
+- **Changed on review:** M183 (the two screens' loader, tests first), M184 (a test's script
+  list after the picker's move; a docstring), M185 (the stylesheet fix and its test).
+- **Open PRs:** none. **Running:** `ui-design` on M191.
+- **Next numbers:** ADR 0048; Q200; M192.
+- **Next:** NEXT.md "Start here".
+
 ## 2026-11-29, tenth entry: the follow-ups of v0.8.0 are merged (Lead)
 
 - **Base:** main at `a8b04bc`; v0.8.0 is `fbd76b8`.
