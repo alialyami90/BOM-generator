@@ -193,11 +193,6 @@
   });
 
   /* ---------- Add: from the library, or free text; the engine checks the item before it joins the draft ---------- */
-  const pickRows = (q) => {
-    const l = LM.data.parts.filter((p) => [p.part_id, p.make, p.model].join(' ').toLowerCase().includes(q.toLowerCase())).slice(0, 40);
-    return l.map((p) => `<label class="pick-row"><input type="radio" name="lm-part" value="${esc(p.part_id)}"><span><span class="lm-part">${esc(nameOf(p))}</span><span class="cell-sub mono">${esc(p.part_id)}</span></span>${p.data_quality ? `${App.verified(p.data_quality)}` : ''}</label>`).join('')
-      || '<div class="muted lm-none">No library part matches. Use free text, or add the part to the library.</div>';
-  };
   const LABELS = { part_id: 'Part', fed_from: 'Fed from', children: 'Comes with', qty: 'Quantity', tag: 'Designation', description: 'Description' };
   const labelOf = (k) => LABELS[k.replace(/\[\d+\]$/, '').split('.')[0]] || k.replace(/_/g, ' ');
   const errorLine = (msgs) => Object.entries(msgs).map(([k, v]) => `${k ? labelOf(k) + ': ' : ''}${v}`).join(' ');
@@ -208,20 +203,24 @@
       closeDialog(); App.render(); done();
     }).catch((err) => { $('#lm-err').innerHTML = banner('bad', esc(err.message)); });
   }
-  ACTIONS['lm-add-lib'] = () => dialog({ title: 'Add a library part as loose material', body: `<div class="stack">
-    <div class="input-wrap"><label class="sr-only" for="lm-q">Search library</label>${icon('search')}<input class="input" id="lm-q" type="search" placeholder="Search part, make or model" autocomplete="off"></div>
-    <div class="pick-list" id="lm-list" role="radiogroup" aria-label="Library parts">${pickRows('')}</div>
+  /* Plan N19: the one part picker (picker.js) over the parts as ordered on Parts and every library part, open with the dialog. */
+  ACTIONS['lm-add-lib'] = () => {
+    const pick = App.partField('lm-part', { label: 'Library part', value: '', load: App.substationParts,
+      onPick: () => { const e = $('#lm-err'); if (e) e.innerHTML = ''; } });
+    dialog({ title: 'Add a library part as loose material', body: `<div class="stack">
+    <div class="form">${field('Library part', pick)}</div>
     <div class="form form--3">${field('Quantity', input('lm-nq', '1', { num: true, mono: true }), 'A whole number, or 1 Lot.')}${field('Designation', input('lm-nt', '', { placeholder: 'e.g. SRV/OAS - HMI Software' }))}${field('Fed from', select('lm-nf', fedOptions(), ''))}</div>
     <p class="muted small">Anything that comes with the part, such as a cable or a mounting kit, is added from the library.</p><div id="lm-err"></div></div>`,
-    actions: '<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="lm-add-lib-do">Add item</button>' });
-  document.addEventListener('input', (e) => { if (e.target.id === 'lm-q') $('#lm-list').innerHTML = pickRows(e.target.value); });
+      actions: '<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="lm-add-lib-do">Add item</button>' });
+    App.openPartPicker('lm-part');
+  };
   ACTIONS['lm-add-lib-do'] = () => {
-    const picked = $('input[name="lm-part"]:checked'), qty = $('#lm-nq').value.trim();
-    if (!picked) { $('#lm-err').innerHTML = banner('bad', 'Choose a part from the list.'); return; }
+    const id = $('#lm-part').value, qty = $('#lm-nq').value.trim();
+    if (!id) { $('#lm-err').innerHTML = banner('bad', 'Pick a part from the library.'); $('#lm-part').focus(); return; }
     if (!qty) { $('#lm-nq').setAttribute('aria-invalid', 'true'); $('#lm-nq').focus(); return; }
-    const p = part(picked.value);
-    const item = clean({ part_id: picked.value, qty: qtyOf(qty), tag: $('#lm-nt').value.trim() || [p && p.make, p && p.model].filter(Boolean).join(' ') || null, fed_from: $('#lm-nf').value || null });
-    check(item, () => toast(`Added ${nameOf(p || { part_id: picked.value })}. Save to write it.`, 'plus'));
+    const p = part(id);
+    const item = clean({ part_id: id, qty: qtyOf(qty), tag: $('#lm-nt').value.trim() || [p && p.make, p && p.model].filter(Boolean).join(' ') || null, fed_from: $('#lm-nf').value || null });
+    check(item, () => toast(`Added ${nameOf(p || { part_id: id })}. Save to write it.`, 'plus'));
   };
   ACTIONS['lm-add-free'] = () => dialog({ title: 'Add a free-text item', body: `<div class="stack">
     <div class="form">${field('Description', input('lm-fd', '', { placeholder: 'e.g. Fibre optic patch cords, LC to LC' }), 'Printed as it is. Required.')}</div>

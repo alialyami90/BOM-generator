@@ -541,18 +541,10 @@ body.is-dragging-dev { user-select: none; }
 .kv.lm-kv { margin-top: var(--space-2); grid-template-columns: 78px 1fr; }
 .lm-kv b { font-weight: 500; }
 .lm-card-note { margin-top: var(--space-2); }
-.lm-none { padding: 12px; }
 .lm-warn { margin-bottom: var(--space-3); }
 .lm-lede { margin-bottom: var(--space-2); }
 .table-wrap.lm-suggest { max-height: 50vh; }
 .lm-leave-why { color: var(--color-danger-text); display: flex; gap: 6px; }
-.pick-list { display: grid; border: 1px solid var(--color-border-control); border-radius: var(--radius-sm); background: var(--color-surface); max-height: 240px; overflow: auto; }
-.pick-row { display: flex; align-items: center; gap: var(--space-3); padding: 7px 10px; cursor: pointer; border-top: 1px solid var(--color-border); }
-.pick-row:first-child { border-top: 0; }
-.pick-row:hover { background: var(--color-action-faint); }
-.pick-row > span:first-of-type { flex: 1; min-width: 0; }
-.pick-row:has(input:checked) { background: var(--color-action-soft); }
-.pick-row .cell-sub { display: block; font-size: 12px; color: var(--color-text-muted); line-height: 1.25; }
 .savebar { position: sticky; bottom: 0; z-index: 20; display: flex; align-items: center; gap: var(--space-3); margin: var(--space-5) calc(-1 * var(--space-6)) 0; padding: var(--space-3) var(--space-6); background: var(--color-surface); border-top: 1px solid var(--color-border-control); box-shadow: 0 -4px 12px rgb(10 25 45 / 0.08); }
 .savebar-msg { display: inline-flex; align-items: center; gap: var(--space-2); font-size: 13.5px; }
 .savebar .sp { flex: 1; }
