@@ -56,13 +56,22 @@ def test_first_nn_continues_a_range_from_another_panel() -> None:
 
 
 def test_first_nn_below_the_levels_first_number_is_an_error() -> None:
-    with pytest.raises(EngineError, match="first_nn 5 is below 11"):
+    with pytest.raises(EngineError) as stop:
         rows({"part_id": "L1", "first_nn": 5}, lib_devices=SWITCHES)
+    # M172 (ADR 0045): the cabinet, the part and the field by the names the screens give them
+    assert str(stop.value) == (
+        "PSA Cabinet - 001: Ruggedcom L1 has First number 5, below 11, the first number of its "
+        "level. Raise it or clear it."
+    )
 
 
 def test_first_nn_below_the_running_count_is_an_error() -> None:
-    with pytest.raises(EngineError, match="first_nn 12"):
+    with pytest.raises(EngineError) as stop:
         rows({"part_id": "L1", "qty": 2}, {"part_id": "L1", "first_nn": 12}, lib_devices=SWITCHES)
+    assert str(stop.value) == (
+        "PSA Cabinet - 001: Ruggedcom L1 has First number 12, which repeats numbers already "
+        "used in the panel. The next free number is 13."
+    )
 
 
 def test_ext_switch_and_firewall_get_side_and_running_number() -> None:
@@ -213,3 +222,29 @@ def test_tagging_first_numbers_from_design_basis() -> None:
     assert l1.tag == "PSA1-L1-ESW-Y21 to Y22"
     assert l2.tag == "PSA1-L2-ESW-Y01"  # L2 keeps the default first number
     assert tagging.first_numbers[PurdueLevel.L2] == 1
+
+
+def test_m172_a_part_the_library_lacks_stops_in_the_loaders_words() -> None:
+    """ADR 0045: the loader says the same of a part it does not find (M158)."""
+    from bomgen.engine.units import lookup
+
+    with pytest.raises(EngineError) as stop:
+        lookup(library(*SWITCHES), "NOPE")
+    assert str(stop.value) == '"NOPE" is not in this library. Pick another part.'
+
+
+def test_m172_a_revision_mark_on_a_row_the_panel_lacks_names_the_cabinet() -> None:
+    from bomgen.engine.assemble import mark_revisions
+    from bomgen.models.bom import BomLine, Group
+
+    marked = panel(
+        [{"part_id": "L1"}],
+        revision={"highlight": [{"tag": "GONE-01", "columns": ["C"]}]},
+    )
+    lines = [BomLine(group=Group.B, tag="PSA1-L1-ESW-A11", description="Switch", qty=1)]
+    with pytest.raises(EngineError) as stop:
+        mark_revisions(marked, lines)
+    assert str(stop.value) == (
+        "PSA Cabinet - 001: the rows marked as revised are not on this panel: GONE-01. "
+        "Clear the marks on Workbook preview."
+    )

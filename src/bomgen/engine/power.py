@@ -48,7 +48,8 @@ def count(line: BomLine) -> int:
     """A powered row's quantity, which must be a plain count."""
     if not isinstance(line.qty, int):
         raise EngineError(
-            f"{line.tag or line.part_id}: a powered row needs a count, not {line.qty!r}"
+            f"{line.tag or line.description}: a part that draws power needs a whole number as "
+            f'its quantity, not "{line.qty}".'
         )
     return line.qty
 
