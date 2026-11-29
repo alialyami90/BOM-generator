@@ -166,7 +166,7 @@ Done in v0.7.0 (M96 to M105; the gap closure, M106 to M161):
   manager and serial cable, MCB ratings to 63 A.
 - App: keyboard use of the Panels board, one row menu, the failure block with
   its fix button, light, dark and "Follows Windows" themes, page titles, the
-  spares policy and the vendor lists on their screens.
+  spares policy on Settings › Design basis.
 
 Done in v0.6.0 (Ali's six points on v0.5.0, M82 to M91 and M95): the
 substation switch in the rail, the part picker that offers what fits a row,
