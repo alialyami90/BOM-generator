@@ -387,6 +387,41 @@ def _span(unit: Unit, top: int) -> str:
     return f"U{top}" if bottom == top else f"U{top} to U{bottom}"
 
 
+@dataclass(frozen=True)
+class RackBlock:
+    """One piece of a drawn rack, top down: a placed unit, the blank plate under it (R5),
+    or a run of free U (docs/ui/editing.md "Racks: one component and one key map")."""
+
+    kind: Literal["unit", "plate", "free"]
+    top_u: int
+    height_u: int
+    unit: Unit | None = None
+
+
+def rack_blocks(panel: PanelFill, rules: LayoutRules) -> list[RackBlock]:
+    """The panel's rack from U ``capacity_u`` down to U1, as the screens draw it: each placed
+    unit at its top U, a blank plate under a unit that ends in its active device and has a
+    unit below it, and the free U between. Units that do not fit are not in it."""
+    tops = panel.placement(rules).tops
+    placed = sorted(tops, key=lambda x: -tops[x])
+    blocks: list[RackBlock] = []
+    cursor = rules.capacity_u  # the highest U not drawn yet
+    for i, unit in enumerate(placed):
+        top = tops[unit]
+        if top < cursor:
+            blocks.append(RackBlock("free", cursor, cursor - top))
+        blocks.append(RackBlock("unit", top, unit.block_u, unit))
+        cursor = min(cursor, top - unit.block_u)
+        below = placed[i + 1] if i + 1 < len(placed) else None
+        plate = min(rules.blank_plate_u, cursor - tops[below]) if below else 0
+        if unit.cable_manager_u == 0 and plate > 0:
+            blocks.append(RackBlock("plate", cursor, plate))
+            cursor -= plate
+    if cursor >= 1:
+        blocks.append(RackBlock("free", cursor, cursor))
+    return blocks
+
+
 @dataclass
 class Layout:
     panels: list[PanelFill]
@@ -1311,6 +1346,95 @@ def layout_preview(loaded: LoadedSubstation, overrides: LayoutInputs | None = No
         issues=issues + layout.issues,
     )
     return LayoutResult(panels, layout.panels, plan, candidates, report, rules)
+
+
+Move = DeviceMove | PairMove
+
+
+def places(move: Move, unit: UnitRef) -> bool:
+    """Whether ``move`` places ``unit`` (a common unit has no side): a pair move of its row,
+    or a move of the unit itself. A new pin of the unit replaces such a move."""
+    if isinstance(move, PairMove):
+        return move.pair == unit.device and move.unit in (None, unit.unit)
+    return (
+        move.device == unit.device
+        and move.unit in (None, unit.unit)
+        and (move.side is None or unit.side is None or move.side == unit.side)
+    )
+
+
+def _ref(unit: Unit) -> UnitRef:
+    side = None if unit.side is Side.NONE else unit.side.value
+    return UnitRef(device=unit.device, unit=unit.n, side=side)
+
+
+def _found(result: LayoutResult, ref: UnitRef) -> list[tuple[PanelFill, Unit]]:
+    return [(f, x) for f in result.fills for x in f.units if _matches(x, ref)]
+
+
+def _errors(result: LayoutResult) -> set[tuple[str, str]]:
+    return {(i.subject, i.message) for i in result.report.issues if i.is_error}
+
+
+def _pin(result: LayoutResult, unit: Unit, panel: PanelFill, top_u: int) -> Move:
+    """A pin of ``unit`` at ``top_u``; a redundant unit moves with its partner (the board's
+    and Panel layout's rule: a pair moves together)."""
+    if unit.side is Side.NONE:
+        return DeviceMove(device=unit.device, unit=unit.n, panel=panel.number, top_u=top_u)
+    halves = {x.side: f.number for f, x in _found(result, UnitRef(device=unit.device, unit=unit.n))}
+    if set(halves) != {Side.A, Side.B}:
+        return DeviceMove(
+            device=unit.device, unit=unit.n, side=unit.side.value, panel=panel.number, top_u=top_u
+        )
+    return PairMove(
+        pair=unit.device, unit=unit.n, panel=(halves[Side.A], halves[Side.B]), top_u=top_u
+    )
+
+
+def next_place(loaded: LoadedSubstation, ref: UnitRef, *, up: bool) -> Move | None:
+    """The pin Alt+Up (``up``) or Alt+Down gives the unit ``ref`` names: one U into the free
+    space beside it, else past the neighbouring unit (docs/ui/editing.md "The key map").
+    None when it has no such place, or the layout would then report an error it does not
+    report now."""
+    result = layout_preview(loaded)
+    found = _found(result, ref)
+    if len(found) != 1:
+        return None
+    panel, unit = found[0]
+    blocks = rack_blocks(panel, result.rules)
+    index = next((i for i, b in enumerate(blocks) if b.unit == unit), None)
+    if index is None:  # it does not fit in the panel
+        return None
+    beside = blocks[:index][::-1] if up else blocks[index + 1 :]
+    if not up and beside and beside[0].kind == "plate":
+        beside = beside[1:]  # its own blank plate goes with it
+    if not beside:
+        return None
+    top = blocks[index].top_u
+    if beside[0].kind == "free":
+        target = top + 1 if up else top - 1
+    else:
+        other = next(b for b in beside if b.kind == "unit")
+        target = other.top_u if up else other.top_u - other.height_u + unit.block_u
+    move = _pin(result, unit, panel, target)
+    layout = loaded.substation.layout
+    kept = [o for o in layout.overrides if not places(o, _ref(unit))]
+    after = layout_preview(loaded, layout.model_copy(update={"overrides": [*kept, move]}))
+    return None if _errors(after) - _errors(result) else move
+
+
+def pin_at(loaded: LoadedSubstation, others: Sequence[Move], move: Move) -> Move:
+    """``move`` as a pin at a U (plan Q135 (6)): one without ``top_u`` gets the U the layout
+    gives its units after ``others``; it stays as it is when they land at different U."""
+    if move.top_u is not None:
+        return move
+    inputs = loaded.substation.layout.model_copy(update={"overrides": [*others, move]})
+    result = layout_preview(loaded, inputs)
+    ref = UnitRef(device=move.pair, unit=move.unit) if isinstance(move, PairMove) else move
+    tops = {f.placement(result.rules).tops.get(x) for f, x in _found(result, ref)}
+    if len(tops) != 1 or None in tops:
+        return move
+    return move.model_copy(update={"top_u": tops.pop(), "position": None})
 
 
 def _loose_material_issues(loaded: LoadedSubstation, panels: Sequence[Panel]) -> list[LayoutIssue]:

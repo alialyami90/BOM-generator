@@ -23,6 +23,9 @@ from bomgen.engine.layout import (
     l1_candidates,
     layout_preview,
     layout_substation,
+    next_place,
+    pin_at,
+    rack_blocks,
     reconcile_panels_list,
     render_panel_yaml,
     used_u,
@@ -1493,3 +1496,116 @@ def test_m92_a_network_device_stacks_with_the_switches() -> None:
     from bomgen.io.references import NETWORK_DEVICES
 
     assert {c for c, p in PRIORITY.items() if p == 2} == NETWORK_DEVICES
+
+
+# --- One rack for the Panels board and Panel layout (plan N9, M164) ---------------------
+# docs/ui/editing.md "Racks: one component and one key map": the engine gives each panel's
+# blocks, the next place Alt+Up and Alt+Down pin a unit at, and the U a pin is written at.
+
+
+def _blocks(panel: PanelFill, rules: LayoutRules = RULES) -> list[tuple[str, str, int, int]]:
+    return [
+        (b.kind, b.unit.device if b.unit else "", b.top_u, b.height_u)
+        for b in rack_blocks(panel, rules)
+    ]
+
+
+def test_r5_rack_blocks_draw_each_unit_its_plate_and_the_free_run() -> None:
+    panel = fill(_stack((1, 0), (1, 1), (2, 0)), RULES).panels[0]
+    assert _blocks(panel) == [
+        ("unit", "d0", 32, 1),
+        ("plate", "", 31, 1),  # under a unit that ends in its active device
+        ("unit", "d1", 30, 2),  # its cable manager touches the unit below (M12)
+        ("unit", "d2", 28, 2),  # the last unit: no plate under it
+        ("free", "", 26, 26),
+    ]
+
+
+def test_r5_rack_blocks_cover_the_rack_once(example: LoadedSubstation) -> None:
+    result = layout_preview(example)
+    for panel in result.fills:
+        blocks = rack_blocks(panel, result.rules)
+        tops = [b.top_u for b in blocks]
+        assert tops == sorted(tops, reverse=True)
+        assert sum(b.height_u for b in blocks) == result.rules.capacity_u
+        plates = sum(b.height_u for b in blocks if b.kind == "plate")
+        assert plates == panel.blank_plates() * result.rules.blank_plate_u
+
+
+def test_r7_rack_blocks_draw_a_top_u_pin_at_its_u_with_free_space_around_it() -> None:
+    pinned = u("p", 1, NONE, rank=1)
+    panel = PanelFill(1, [u("a", 1, NONE, rank=0), pinned])
+    panel.fixed[pinned] = 10
+    assert _blocks(panel) == [
+        ("unit", "a", 32, 1),
+        ("plate", "", 31, 1),
+        ("free", "", 30, 20),
+        ("unit", "p", 10, 1),
+        ("free", "", 9, 9),
+    ]
+
+
+def _example_tops(loaded: LoadedSubstation, number: int) -> dict[str, int]:
+    result = layout_preview(loaded)
+    panel = result.fills[number - 1]
+    return {f"{x.key}/{x.side.value}": t for x, t in panel.placement(result.rules).tops.items()}
+
+
+def with_moves(loaded: LoadedSubstation, *moves: DeviceMove | PairMove) -> LoadedSubstation:
+    layout = loaded.substation.layout.model_copy(update={"overrides": list(moves)})
+    return with_changes(loaded, layout=layout)
+
+
+def test_r7_alt_up_swaps_a_unit_past_the_neighbour_above(example: LoadedSubstation) -> None:
+    # panel 1: L1 switch 2 (24 to 23) sits under L1 switch 1 (26 to 25), nothing between
+    move = next_place(example, UnitRef(device="l1", unit=2, side="a"), up=True)
+    assert move == PairMove(pair="l1", unit=2, panel=(1, 2), top_u=26)
+    tops = _example_tops(with_moves(example, move), 1)
+    assert (tops["l1#2/a"], tops["l1#1/a"]) == (26, 24)  # the neighbour takes its place
+    assert tops["l2#1/a"] == 28  # nothing else moves
+
+
+def test_r7_alt_down_swaps_a_unit_past_the_neighbour_below(example: LoadedSubstation) -> None:
+    move = next_place(example, UnitRef(device="l1", unit=1, side="a"), up=False)
+    assert move == PairMove(pair="l1", unit=1, panel=(1, 2), top_u=24)
+    tops = _example_tops(with_moves(example, move), 1)
+    assert (tops["l1#2/a"], tops["l1#1/a"]) == (26, 24)
+
+
+def test_r7_alt_down_moves_the_last_unit_one_u_into_free_space(
+    example: LoadedSubstation,
+) -> None:
+    # the I/O rack (14 to 10) is panel 1's last unit, with 9 U free under it
+    move = next_place(example, UnitRef(device="hwio", unit=1), up=False)
+    assert move == DeviceMove(device="hwio", unit=1, panel=1, top_u=13)
+
+
+def test_r7_alt_up_from_the_top_of_the_rack_finds_no_place(example: LoadedSubstation) -> None:
+    assert next_place(example, UnitRef(device="gps", unit=1), up=True) is None
+    assert next_place(example, UnitRef(device="nothing", unit=1), up=True) is None
+
+
+def test_r7_alt_down_finds_no_place_the_layout_refuses(example: LoadedSubstation) -> None:
+    # the gateway is pinned at its U, so the external switch above cannot swap past it
+    pinned = with_moves(example, PairMove(pair="gw", unit=1, panel=(1, 2), top_u=18))
+    assert next_place(pinned, UnitRef(device="ext-esw", unit=1, side="a"), up=False) is None
+
+
+def test_r7_a_pin_is_written_at_the_u_the_layout_gives_it(example: LoadedSubstation) -> None:
+    at_top = PairMove(pair="l1", unit=3, panel=(1, 2), position=1)
+    pinned = pin_at(example, [], at_top)
+    tops = _example_tops(with_moves(example, at_top), 1)
+    assert pinned == PairMove(pair="l1", unit=3, panel=(1, 2), top_u=tops["l1#3/a"])
+    # a pin by U holds the unit where the position put it: the panel file is the same
+    by_position = render_panel_yaml(layout_preview(with_moves(example, at_top)).panels[0])
+    by_u = render_panel_yaml(layout_preview(with_moves(example, pinned)).panels[0])
+    assert by_u == by_position
+
+
+def test_r7_a_pin_that_already_names_its_u_is_written_as_it_is(
+    example: LoadedSubstation,
+) -> None:
+    move = DeviceMove(device="hwio", unit=1, panel=1, top_u=9)
+    assert pin_at(example, [], move) == move
+    to_panel = DeviceMove(device="rtac", unit=1, panel=1)
+    assert pin_at(example, [], to_panel).top_u is not None

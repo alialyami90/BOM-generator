@@ -10,7 +10,7 @@ it is checked against the whole project before it is written.
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -118,6 +118,35 @@ def set_field(
         words = comment_of(parent, path[-1]).split()
         if confirm and ASSUMED in words:
             set_comment(parent, path[-1], " ".join(w for w in words if w != ASSUMED))
+
+    return _edit(project_file, change, substation, panel, store)
+
+
+def set_fields(
+    project_file: Path,
+    values: Mapping[Loc, Any],
+    *,
+    assumed: Mapping[Loc, bool] | None = None,
+    substation: str | None = None,
+    panel: str | None = None,
+    store: LibraryStore | None = None,
+) -> EditResult:
+    """Set every field of ``values`` in one edit, checked and written together (plan
+    M170); ``assumed`` drops a field's ``ASSUMED`` mark (False) or adds it (True), the rest
+    of its comment staying."""
+    for path in values:
+        _check_path(path)
+
+    def change(data: CommentedMap) -> None:
+        for path, mark in (assumed or {}).items():  # first: a new value keeps its comment
+            parent = _walk(data, path, create=False)
+            words = [w for w in comment_of(parent, path[-1]).split() if w != ASSUMED]
+            set_comment(parent, path[-1], " ".join([*words, ASSUMED] if mark else words))
+            token = parent.ca.items[path[-1]][2 if isinstance(parent, CommentedMap) else 0]
+            if token is not None and not token.value.endswith("\n"):
+                token.value += "\n"  # as a comment read from a file, so a blank line after stays
+        for path, value in values.items():
+            set_entry(_walk(data, path, create=True), path[-1], value)
 
     return _edit(project_file, change, substation, panel, store)
 

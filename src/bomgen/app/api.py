@@ -45,7 +45,7 @@ from bomgen.app.hand_panels import new_panel
 from bomgen.app.library_edit import EditRefusedError, LibraryEditor, PendingEdits
 from bomgen.app.library_list import list_parts
 from bomgen.app.loose import loose_page
-from bomgen.app.network import layout_page
+from bomgen.app.network import layout_page, pinned_overrides, rack_steps
 from bomgen.app.output import (
     OutputRefusedError,
     build_file,
@@ -54,7 +54,10 @@ from bomgen.app.output import (
     export_pdf,
     export_summary_csv,
     issue_changes,
+    next_revision,
     pdf_options,
+    restore_revisions,
+    start_next_revision,
 )
 from bomgen.app.panel_page import PanelNotFoundError, panel_page, part_list
 from bomgen.app.parts import parts_page, sfp_basis
@@ -1970,6 +1973,27 @@ class Api:
         return {"fits": not check["issues"], **check}
 
     @endpoint
+    def rack_steps(
+        self, project_file: str, substation_id: str, unit: dict[str, Any]
+    ) -> dict[str, Any]:
+        """The overrides Alt+Up and Alt+Down write for a unit on the Panels board or Panel
+        layout (``device``, ``n``, ``side``), or None where the engine finds no place."""
+        with self._substation(substation_id):
+            return rack_steps(Path(project_file), substation_id, self._library_store(), unit)
+
+    @endpoint
+    def pin_layout(
+        self, project_file: str, substation_id: str, overrides: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        """Write the pins as ``set_layout_overrides`` does, the last one, the move being
+        made, at the U the layout gives it (plan Q135 (6))."""
+        with self._substation(substation_id):
+            pinned = pinned_overrides(
+                Path(project_file), substation_id, self._library_store(), overrides
+            )
+        return self._layout_edit(project_file, substation_id, overrides=pinned)
+
+    @endpoint
     def generate_panels(self, project_file: str, substation_id: str) -> dict[str, Any]:
         """Lay out the substation's panels from its equipment and write them, replacing
         hand-written panel files after copying them to ``panels/hand-written-<time>/``; the
@@ -2195,6 +2219,32 @@ class Api:
                 self._library_store(),
                 Path(compare) if compare else None,
             )
+
+    @endpoint
+    def next_revision(self, project_file: str, substation_id: str) -> dict[str, Any]:
+        """The substation's documents with their revision and date now and next, for
+        *Start the next revision…* on Build (plan M170)."""
+        with self._substation(substation_id):
+            return next_revision(Path(project_file), substation_id, self._library_store())
+
+    @endpoint
+    def start_next_revision(
+        self, project_file: str, substation_id: str, revs: dict[str, str], issue_date: str
+    ) -> dict[str, Any]:
+        """Write each document's new revision and the issue date; returns the Build target
+        and the values before, for Undo (plan M170)."""
+        with self._substation(substation_id):
+            return start_next_revision(
+                Path(project_file), substation_id, self._library_store(), revs, issue_date
+            )
+
+    @endpoint
+    def restore_revisions(
+        self, project_file: str, substation_id: str, rows: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        """Undo *Start the next revision…*: write the values before back (plan M170)."""
+        with self._substation(substation_id):
+            return restore_revisions(Path(project_file), substation_id, self._library_store(), rows)
 
     @endpoint
     def build_workbook(
