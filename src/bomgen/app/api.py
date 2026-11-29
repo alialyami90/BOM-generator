@@ -45,7 +45,7 @@ from bomgen.app.hand_panels import new_panel
 from bomgen.app.library_edit import EditRefusedError, LibraryEditor, PendingEdits
 from bomgen.app.library_list import list_parts
 from bomgen.app.loose import loose_page
-from bomgen.app.network import layout_page
+from bomgen.app.network import layout_page, pinned_overrides, rack_steps
 from bomgen.app.output import (
     OutputRefusedError,
     build_file,
@@ -1971,6 +1971,27 @@ class Api:
                 removed=removed,
             )
         return {"fits": not check["issues"], **check}
+
+    @endpoint
+    def rack_steps(
+        self, project_file: str, substation_id: str, unit: dict[str, Any]
+    ) -> dict[str, Any]:
+        """The overrides Alt+Up and Alt+Down write for a unit on the Panels board or Panel
+        layout (``device``, ``n``, ``side``), or None where the engine finds no place."""
+        with self._substation(substation_id):
+            return rack_steps(Path(project_file), substation_id, self._library_store(), unit)
+
+    @endpoint
+    def pin_layout(
+        self, project_file: str, substation_id: str, overrides: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        """Write the pins as ``set_layout_overrides`` does, the last one, the move being
+        made, at the U the layout gives it (plan Q135 (6))."""
+        with self._substation(substation_id):
+            pinned = pinned_overrides(
+                Path(project_file), substation_id, self._library_store(), overrides
+            )
+        return self._layout_edit(project_file, substation_id, overrides=pinned)
 
     @endpoint
     def generate_panels(self, project_file: str, substation_id: str) -> dict[str, Any]:
