@@ -676,7 +676,6 @@ def test_the_parts_datalist_shows_make_and_model() -> None:
 
 def test_loose_material_follows_the_design_review_notes() -> None:
     loose = (UI_DIR / "screens-loose.js").read_text(encoding="utf-8")
-    assert "App.verified(p.data_quality)" in loose  # a data-quality badge in the picker
     assert "App.fixLine('lm-first-bad', bad)" in loose  # the count moves focus to the first one
     assert "Not fed: a free-text item has no library part" in loose
     assert "part_id: 'Part', fed_from: 'Fed from', children: 'Comes with'" in loose
@@ -778,8 +777,9 @@ def test_n11_46_loose_messages_and_lists_name_a_part_by_make_and_model() -> None
 
     assert "toast(`Removed ${nameOf(r.item) || r.item.description || 'the item'}`" in js
     assert "r.item.part_id || r.item.description" not in js
-    # the picker and Suggest cables: the name first, the id under it
-    assert js.count('<span class="lm-part">${esc(nameOf(') == 3
+    # the rows and Suggest cables: the name first, the id under it (the library dialog is the
+    # one part picker since M187)
+    assert js.count('<span class="lm-part">${esc(nameOf(') == 2
     assert 'value="${esc(p.part_id)}"><span><span class="mono">' not in js
     assert "${esc(r.part_id || r.description)}" not in js
 
@@ -9567,3 +9567,29 @@ def test_m186_loose_material_redraws_through_the_shells_delayed_redraw() -> None
     loose = (UI_DIR / "screens-loose.js").read_text(encoding="utf-8")
     assert "if (r || t.id === 'lm-host') App.renderSoon();" in loose
     assert "queueMicrotask(App.render)" not in loose
+
+
+def test_m187_loose_material_adds_a_library_part_with_the_one_part_picker() -> None:
+    """Plan N19, the last place of the lead's: Add from library… is the part picker, open with
+    the dialog, over every library part and the parts as ordered on Parts (the older list had
+    both: it read the substation's resolved library). Its own search box and radio list are
+    gone, with the data-quality key only they read; an empty field is refused in the words the
+    panel editor uses."""
+    loose = (UI_DIR / "screens-loose.js").read_text(encoding="utf-8")
+    assert (
+        "App.partField('lm-part', { label: 'Library part', value: '', "
+        "load: App.substationParts," in loose
+    )
+    assert "App.openPartPicker('lm-part');" in loose
+    add = loose[loose.index("ACTIONS['lm-add-lib-do'] = ") :]
+    add = add[: add.index("ACTIONS['lm-add-free'] = ")]
+    assert "const id = $('#lm-part').value" in add
+    assert "banner('bad', 'Pick a part from the library.')" in add
+    assert "$('#lm-part').focus();" in add
+    for gone in ('id="lm-q"', "pickRows", 'name="lm-part"', "data_quality", "pick-list"):
+        assert gone not in loose, gone
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    for rule in (".pick-row", ".pick-list", ".lm-none"):
+        assert rule not in css, rule
+    page = (UI_DIR.parent / "loose.py").read_text(encoding="utf-8")
+    assert "data_quality" not in page
