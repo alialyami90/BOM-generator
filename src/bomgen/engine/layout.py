@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Literal
 import yaml
 
 from bomgen.engine.errors import EngineError
-from bomgen.engine.names import row_names
+from bomgen.engine.names import ROLE_LABEL, row_names
 from bomgen.engine.sizing import (
     L1Candidate,
     L2Link,
@@ -858,7 +858,10 @@ def l1_candidates(loaded: LoadedSubstation) -> list[L1Candidate]:
 def _role(loaded: LoadedSubstation, role: EquipmentRole) -> Equipment:
     found = next((e for e in loaded.substation.equipment if e.role is role), None)
     if found is None:  # a blank substation: its parts are not picked yet
-        raise EngineError(f"the substation has no {role.value} entry yet")
+        raise EngineError(
+            f"{loaded.substation.substation.name} has no {ROLE_LABEL[role]} yet. "
+            "Pick its parts on Parts and save them."
+        )
     return found
 
 

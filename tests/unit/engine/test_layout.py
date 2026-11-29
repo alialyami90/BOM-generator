@@ -411,9 +411,13 @@ def with_changes(loaded: LoadedSubstation, **changes: Any) -> LoadedSubstation:
 
 
 def test_a_substation_without_switches_cannot_be_laid_out(example: LoadedSubstation) -> None:
-    # A blank substation reaches the layout from Device preview and Panels (audit APP-1).
-    with pytest.raises(EngineError, match="no l1_switch"):
+    # A blank substation reaches the layout from Device preview and Panels (audit APP-1); the
+    # stop names the row as Parts does and where to add it (ADR 0045, M177).
+    with pytest.raises(EngineError) as stop:
         layout_preview(with_changes(example, equipment=[]))
+    assert str(stop.value) == (
+        "GIS Substation has no L1 switch yet. Pick its parts on Parts and save them."
+    )
 
 
 def rows(panel: Panel) -> list[tuple[str, int, str | None, int | None]]:
