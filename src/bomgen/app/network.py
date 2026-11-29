@@ -21,6 +21,7 @@ from bomgen.engine.layout import (
     PanelFill,
     Unit,
     blank_plates,
+    landing_tops,
     layout_preview,
     make_model,
     network_inputs,
@@ -327,6 +328,21 @@ def rack_steps(
         if move is not None:
             steps[key] = [o.model_dump(mode="json") for o in (*kept, move)]
     return steps
+
+
+def landing(
+    project_file: Path, substation_id: str, store: LibraryStore, overrides: list[dict[str, Any]]
+) -> list[int | None]:
+    """The top U each unit of the last of ``overrides`` lands at, in panel order, as the
+    engine lays them out (``landing_tops``); empty when they do not read."""
+    loaded = _loaded(project_file, substation_id, store)
+    if loaded is None or not overrides:
+        return []
+    try:
+        *others, move = Layout.model_validate({"overrides": overrides}).overrides
+        return landing_tops(loaded, others, move)
+    except (ValidationError, EngineError):
+        return []
 
 
 def pinned_overrides(

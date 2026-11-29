@@ -134,20 +134,21 @@
     Bridge.call('check_layout', S.project.file, S.sub, [...App.rack.others(SC, d.u, d.alone), App.rack.moveOf(d.u, at.n, { top_u: at.top }, d.alone)], DP.data.removed)
       .then((r) => { if (drag === d) { d.fits[k] = r.fits; d.why[k] = r.issues[0] ? sentence(r.issues[0].message) : ''; paint(); } }).catch(() => {});
   }
+  const says = App.rack.says;
   function paint() {
     $$('.elev-strip .elev.drop-ok, .elev-strip .elev.drop-bad').forEach((x) => x.classList.remove('drop-ok', 'drop-bad'));
     $$('.elev-ghost').forEach((x) => x.remove());
     document.body.classList.remove('is-drop-bad');
-    if (!drag || !drag.at) { App.dragSay('dp-drag-say', '', ''); return; }
+    if (!drag || !drag.at) { App.dragSay('dp-drag-say', '', drag ? says.nothing(drag.u, drag.alone) : ''); return; }
     const k = spot(drag.at), ok = drag.fits[k], col = $(`.elev-strip .elev[data-panel="${drag.at.n}"]`); if (!col) return;
     if (ok !== undefined) col.classList.add(ok ? 'drop-ok' : 'drop-bad');
     document.body.classList.toggle('is-drop-bad', ok === false);
     /* polish L1.7: the drop in words; a refused ghost says why */
     const p = DP.data.panels.find((x) => x.number === drag.at.n), why = drag.why[k] || `${p ? p.name : 'Panel ' + drag.at.n} cannot take it here.`;
     col.querySelector('.elev-frame').insertAdjacentHTML('beforeend', `<div class="elev-ghost${ok === false ? ' is-bad' : ''}" style="top:${(DP.data.capacity_u - drag.at.top) * PX}px;height:${block(drag.u) * PX}px" aria-hidden="true">${ok === false ? `Cannot go here: ${esc(why)}` : `U ${drag.at.top}`}</div>`);
-    if (ok === undefined) App.dragSay('dp-drag-say', '', 'Checking…');
-    else if (ok) App.dragSay('dp-drag-say', 'ok', `Drop in ${p ? p.name : 'panel ' + drag.at.n}, U ${drag.at.top}`);
-    else App.dragSay('dp-drag-say', 'bad', why);
+    if (ok === undefined) App.dragSay('dp-drag-say', '', says.checking(drag.at.n));
+    else if (ok) App.dragSay('dp-drag-say', 'ok', says.fits(App.rack.moveOf(drag.u, drag.at.n, { top_u: drag.at.top }, drag.alone)));
+    else App.dragSay('dp-drag-say', 'bad', says.cannot(why));
   }
   function endDrag(cancelled) {
     const d = drag; drag = null; paint();

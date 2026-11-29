@@ -532,6 +532,21 @@ def test_q135_6_a_pin_on_either_screen_writes_a_panel_and_a_u(
     assert (l1["pinned"], l1["top_u"]) == (True, 32)
 
 
+def test_q179_the_u_a_drop_or_move_would_pin_is_the_one_pin_layout_writes(
+    app: api.Api, project: Path, substation: Path
+) -> None:
+    """M177: the drag line and the Move… dialog name the U before anything is written."""
+    before = substation.read_text(encoding="utf-8")
+    first = [{"pair": "l1", "unit": 3, "panel": [1, 2], "position": 1}]
+    assert ok(app.rack_place(str(project), "gis01", first)) == {"tops": [32, 32]}
+    pair = [{"pair": "l1", "unit": 2, "panel": [1, 2]}]  # each side at its own U
+    assert ok(app.rack_place(str(project), "gis01", pair)) == {"tops": [24, 26]}
+    auto = [{"device": "hwio", "unit": 1, "panel": 1}]
+    assert ok(app.rack_place(str(project), "gis01", auto)) == {"tops": [14]}
+    assert ok(app.rack_place(str(project), "gis01", [])) == {"tops": []}
+    assert substation.read_text(encoding="utf-8") == before
+
+
 def test_q135_6_a_pin_the_layout_cannot_take_is_refused_and_nothing_is_written(
     app: api.Api, project: Path, substation: Path
 ) -> None:
