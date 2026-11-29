@@ -71,6 +71,14 @@ a field is invalid, and says why. Moving between tabs of the same page keeps the
 - A save that the engine refuses shows a red banner at the top of the page naming the file and the
   reason; nothing is written and the edits stay in the form.
 
+### Redrawing after a change (M174)
+
+A screen that draws again after a field changed does it through the shell's **`App.renderSoon`** (`ui.js`), never by calling `App.render()` from the `input`, `change` or `keydown` handler that made the change. `renderSoon` waits until the
+key or the press that made the change is over (a timeout of 0, and, while the pointer is down, until it comes up, at most 400 ms), so the page is not drawn in the middle of it. A redraw in the middle did two things the engineer saw: **Tab out of a changed field left
+the focus on the page**, not on the next field, and **a click on *Save device* straight after typing did nothing**, because the button was replaced between the press and the release. Both were found in the Library's device editor and fixed there (#552, M174).
+The shared form helper (`App.draftForm`: Parts, the panel editor, Project and Settings) already redrew this way; the device editor now does too. **Loose material may still redraw at once** on a change and lose a Tab (the PR's own follow-up; not checked here).
+A new editor is built on `renderSoon`, and its test presses Tab out of a changed field and clicks Save straight after typing.
+
 ## When the file changes behind the app
 
 Colleagues and Windows sync can change a file the app has open. When the window regains focus the app
@@ -86,7 +94,7 @@ compares the modified time of the open project and substation files.
 | Record | Entry point | What the person enters | What the app fills in |
 | --- | --- | --- | --- |
 | Project | Home › **New project…** (dialog) | Name, client (optional), device library (default: the active one), whether to add a first substation and its name | The folder, named from the project (shown, with "Change where projects are kept"), shared defaults from the spec, an empty document register, the library version stamp |
-| Substation | Project › Substations › **New substation…** (dialog), or **Create from this…** | Step 1: name, start from (blank, a project template (plan M55), or a copy) and, for a blank one, the cabinet number, cabinet name and tag prefix patterns. Step 2, blank only: the design basis (DC and AC voltage, time synchronisation, Purdue scope, vendor list), prefilled and marked Assumed (plan N8, below) | Folder from the name; the enclosure and the three calculation documents from the previous substation or the example's values, marked assumed (plan M51), and three calculation documents in the register; Checks warns while a document number is TBD or a design value is assumed |
+| Substation | Project › Substations › **New substation…** (dialog), or **Create from this…** | Step 1: name, start from (blank, a project template (plan M55), or a copy) and, for a blank one, the cabinet number, cabinet name and tag prefix patterns. Step 2, blank only: the design basis (DC and AC voltage, time synchronisation, Purdue scope, vendor list), prefilled and marked Assumed (plan N8, built, below) | Folder from the name; the enclosure and the three calculation documents from the previous substation or the example's values, marked assumed (plan M51), and three calculation documents in the register; Checks warns while a document number is TBD or a design value is assumed |
 | Template | Substation › Settings › General › **Save as template…** (dialog) | Name, description (optional) | `templates/<key>.yaml` in the project folder: design basis, brands, spares, panel look, parts and roles, loose items; no panels, documents or quantities |
 | Document | Project › Documents › **Add** (dialog) | Substation, name, number, revision, issue date | The register key |
 | Part row | Parts › **Add a device** (category menu) | The category; then the part, part number, quantity, A and B and overrides in the row | Role from the category; data from the library part |
@@ -97,7 +105,17 @@ field IEDs, a part for each device row, confirm the design basis (plan N8, when 
 Creating never needs a path, a file name or YAML. The folder name of a substation is fixed once it
 exists; its **name** can change at any time (Rename), so file paths in a `.bomproj` do not move.
 
-### New substation: two steps (plan N8, M126)
+### New substation: two steps (plan N8, M126; built in M163, #544)
+
+**Built as designed (Ali, 2026-11-29; Q135 (1) (a) and (2) (a); ADR 0046 accepted the same day: an assumed value is a comment in the substation file, `dc_voltage_v: 125  # ASSUMED`, and `design_basis:  # filled in from <name>`; deleting the comment by hand confirms the value).**
+The departures, each from the built answer:
+
+- **The Assumed badge and Confirm sit beside the field's `<label>`, not inside it**, and the badge describes the field (`components.md` "Assumed mark").
+- **The three calculation documents keep their seeds**: numbered **TBD**, revision 00, dated today, with the number and the issue date marked Assumed (Project › Documents has its Assumed date and Confirm). The enclosure is the previous substation's, else the example's. The design said
+  the documents were "filled in from the previous substation".
+- **The Checks warning shows once the substation's checks can run**, that is once it has parts and panels. A brand-new substation with neither shows no Checks row yet.
+- **The first substation of a new project** (made by the New project dialog) **still starts with no design basis**: it asks nothing and carries no mark, as before.
+- **The "Confirm the design basis" step of the Parts setup card is not built** (M176 builds it), nor the clause about assumed values on Build's issue line (`states.md` 6.5). The toast and the Settings banner say where to confirm.
 
 Decision D8 (a), conflicts C1 and UI critique 34. A new substation keeps the seeds the engine needs, but asks
 for the **design basis** before it is made and says which of its values nobody has confirmed. The dialog is
@@ -117,10 +135,10 @@ basis, so nothing is asked twice). Component rules: [`components.md`](components
 
 The enclosure (make, model, three sizes, base frame, cable entry) and the three calculation documents (number,
 revision and issue date each) are **not asked in the dialog**: with them step 1 held 19 fields, which is over
-the limit the dialog component sets (it already did before this design). They are filled in from the previous
-substation, marked Assumed, and edited where they live: the panel's Enclosure tab (shared by all generated
+the limit the dialog component sets (it already did before this design). They are filled in (the enclosure from the previous
+substation; **the documents keep their TBD seeds**, see the departures above), marked Assumed, and edited where they live: the panel's Enclosure tab (shared by all generated
 panels) and Project › Documents, whose "Assumed date" mark and *Confirm* already exist. A line under the
-cabinet fields says so. This is open question N8-1.
+cabinet fields says so. This is open question N8-1. **Built words:** "The enclosure is filled in from GIS Substation 01 [or: takes the example project's values] and the three calculation documents are numbered TBD. Both are marked Assumed: change them on a panel's Enclosure tab and on the project's Documents."
 
 **Step 2 of 2, "<Name>: design basis"**: five fields, the first with the caret when the step opens.
 
@@ -135,7 +153,7 @@ cabinet fields says so. This is open question N8-1.
 - **The previous substation** is the one made last in this project, named by the API with the values. The
   step's status line says where the values came from: "Filled in from GIS Substation 01." or "Filled in with
   the standard values." A value the previous substation had not confirmed is Assumed here too.
-- **Assumed on every prefilled value**, on the right of the label row (**as built in #544, M163, a draft that waits for ADR 0046: beside the label, not inside it, and the badge describes the field**; `components.md` "Assumed mark"). A value with no standard is
+- **Assumed on every prefilled value**, on the right of the label row (**as built in #544, M163, ADR 0046 accepted: beside the label, not inside it, and the badge describes the field**; `components.md` "Assumed mark"). A value with no standard is
   "Not stated", carries no mark and its check will read Skipped (`states.md` 6.3).
 - **Confirm all** (secondary, small) beside the status line; editing a field removes that field's mark; the
   status line counts what is left ("4 of 5 values are assumed", "All 5 values are confirmed") and is
@@ -144,13 +162,14 @@ cabinet fields says so. This is open question N8-1.
   Create. Back keeps both steps' values. Esc cancels the dialog.
 - **After Create:** the new substation opens on **Parts** with its setup card, whose steps now are: the number
   of field IEDs, a part for each device, **Confirm the design basis** ("4 values are assumed from GIS Substation
-  01. Confirm them or change them." with *Open Design basis*; done when none is left), show the panel layout.
+  01. Confirm them or change them." with *Open Design basis*; done when none is left), show the panel layout
+  (**built today: three steps, without the confirm step**; M176 adds it).
   A toast says "GIS Substation 04 created. 4 design values are assumed: confirm them under Settings, Design
-  basis."
+  basis." (**built as written**).
 
 **Settings › Design basis, afterwards.** The five fields carry the same Assumed badge, each with a ghost
 **Confirm** button, and a warning banner at the top of the tab with **Confirm all** (`components.md` "Assumed
-mark"). Confirming or changing a value is an ordinary form edit (Changed marker, save bar); Save changes
+mark"; built: after *Confirm* the badge reads a muted "Confirmed" with the Changed marker, until Save changes writes it). Confirming or changing a value is an ordinary form edit (Changed marker, save bar); Save changes
 writes it and the mark, the banner, the setup-card step and the Checks row go together. The other fields of the
 tab (tags, nameplate text, notes) are not prefilled and never marked.
 
@@ -162,6 +181,8 @@ convention is the model for storing it, the engine owner decides) and a writer t
 `run_checks` returns the Checks row of `states.md` 6.5.
 
 **Open questions (N8).**
+
+**Both answered, as recommended, and built** (Q135 (1) (a), (2) (a)).
 
 1. **N8-1: where the enclosure and the three documents are asked.** (a) Out of the dialog, filled in from the
    previous substation and marked Assumed, edited on their own pages (as above). (b) A third step, "Enclosure
@@ -396,7 +417,7 @@ Alt+drag moves one unit of a pair, as before. The keys do nothing on a read-only
 **Where the keys are shown.** (1) **`?`** opens the app's **Keys and words dialog** on this screen's block ("Panels and Panel layout: the racks") from anywhere on the page, so the app keeps
 one list of keys (`screens.md` "Keys and words"; question M140-6 (a)). **Built without the Keys button and without a legend of its own**: the design had a Keys button at the right of the selection bar and
 of the hint, and a popover legend. (2) Each bar button carries its key in its tooltip and in `aria-keyshortcuts`. (3) The hint says "Press ? for the keys." (4) A menu shows the key where it offers the action
-(**built: not on the Parts row menu's Move items**). Nothing is shown only in a tooltip. The muted "Keys:" sentence above the racks (M136) stays, as the units' description.
+(**built: not on the Parts row menu's Move items**). Nothing is shown only in a tooltip. The muted "Keys:" sentence above the racks (M136) stays, as the units' description; **at v0.8.0 it is still written in `drag.js` (`keysLine`), a second copy of the registry's block, and M177 builds it from the registry.**
 
 **Delete on Panel layout.** The unit and its table row are the same thing the board shows, and a unit that
 should not be in the BOM is as likely to be noticed here as there, so Panel layout offers Delete with the same
@@ -438,7 +459,7 @@ rules (`layout.removed`, one undo step, Restore from the board's "N pinned · M 
 
 **Built, where it differs from the table** (M164): the aligned column is what both screens do, except that the Keys button and its legend are not drawn (the shared dialog), the selected unit has no side bar (Q171),
 the focus ring is 2 px outside at an offset of 2 px, the selection bar names the part by make and model after the tag, the per-rack problem line uses the `info` icon, the drag captions and the Move… dialog
-keep their earlier words, racks are 24 px apart on both screens (by the stylesheet; the design said 20 px between pairs on the board), and the reserve is drawn below U1. On Panel layout the 1 U step moved from plain ↑ and ↓ to Alt+↑ and Alt+↓, and a click on a rack's name opens the panel editor;
+keep their earlier words, racks are 24 px apart on both screens (by the stylesheet: `.board` and `.elev-strip` 24 px, `.pair-cols` 8 px within a pair; the design said 20 px between pairs on the board; M177 is measuring the drawn gap and reports it), and the reserve is drawn below U1. On Panel layout the 1 U step moved from plain ↑ and ↓ to Alt+↑ and Alt+↓, and a click on a rack's name opens the panel editor;
 the board's grip icon is gone and its second line shows the BOM tag from 2 U up where it showed make and model (still in the tooltip, the bar and the spoken name).
 
 ### What the builders need from the engine and the API
@@ -626,7 +647,7 @@ Part picking design §3 and §4 (ADR 0024 when M20 lands). All fields write `sub
 | External links (M61) | A table: name, links per side, speed, media, lands on (L2 or EXT), through the firewall, sides (Both or A only), cable length (m, optional); **Add a link**, remove with Undo | `network.external_links[i].*` | "Enter a whole number, for example 2." for links; Checks fails a firewall link without a firewall row and an EXT link without an external switch row |
 | Topology | Star or Ring (segmented) | `network.topology` | — |
 | Network fine tuning | Number fields in a disclosure: switches per ring (Ring), L1 uplinks per switch, A–B interlink, L3 uplinks per L2, ports kept free (%), DC branches per feed, AC branches, rack U kept free, most panels (M62; empty: as many as needed) | `network.*`, `spares.*`, `layout.max_panels` | As today's Network fields; changed ones are marked |
-| Part | Device picker filtered to the row's category | `equipment[i].part_id` | "Pick a part from the library." (empty on save) · "Not in psa-devices 1.1.0. Pick another part." |
+| Part | Part picker (the part field) offering the row's own parts, and the others with their reasons | `equipment[i].part_id` | "Pick a part from the library." (empty on save) · "Not in psa-devices 1.1.0. Pick another part." |
 | Part number | Text, mono, optional | `equipment[i].ordering_code` | None; empty means the library model is printed, and Checks warns |
 | Qty | Number ≥ 1; "Sized" on L1 and L2 | `equipment[i].qty` | "Enter a whole number, 1 or more." |
 | A and B | Checkbox | `equipment[i].redundant` | — |
@@ -663,10 +684,10 @@ A **generated panel** shows the same tabs read-only under a banner that says wha
 page that does (Parts, Panels board). Those fields are not disabled inputs that look editable: they are
 shown as plain values.
 
-### Part picker and Where used (plan N19, proposed)
+### Part picker and Where used (plan N19; built, M168)
 
 Nothing here is a field the app saves: the picker chooses a value another field then holds, and Where used only reads.
-Listed so the inventory says so.
+Listed so the inventory says so. **Built:** the part field on the Parts page only (M168); the other call sites are listed in `components.md` "Part picker › Where it is used". Where used is built in the Library's detail pane.
 
 | Control | Where | Writes | Validation sentence |
 | --- | --- | --- | --- |
@@ -674,11 +695,19 @@ Listed so the inventory says so.
 | Search, filter chips, *Show parts not offered* | the picker's popover | nothing; they are forgotten when the popover closes | none |
 | Where used (*Show where*, *Open*, a use) | Library › detail pane › Overview | nothing; *Open* and a use switch the open project and substation, after the "Save your changes?" dialog if needed | none |
 
-### Library › Device editor, the seven fields of plan N12 (M140, proposed)
+### Library › Device editor, the seven fields of plan N12 (M140; built in M167, #546)
 
-**Proposed, not approved.** Workflow finding 16 and audit 4.5: the device editor cannot set `input_v_min`, `input_v_max`, `inrush_ms`, `tag_pattern`, `media`, `length_m` or `note`, although the engine reads them: the supply check
+**Built as designed (Ali, 2026-11-29; M140-8 (a), M140-9 (a); `screens-libedit.js` `TABS`, the words in `library_edit.py` `in_words`).** The departures, each from the built answer:
+
+- **The two cable fields show together.** Cable media and Cable length show for a part of the Cable category or one holding **either** value (the design said each shows when it applies or holds its own value).
+- **The input range pair is checked on the form**, on the values as typed: "The lowest input voltage must not be above the highest." sits under the end just left, as the temperature pair's does (the model only checks the pair as saved).
+- **Two wordings the design did not give.** A brace that was never opened: "Open each brace. Write {nn}, not nn}."; and a fallback when the pattern is malformed in another way: "Write each word in braces, for example {nn}." Several unknown words read "{a} and {b} are not among them." where one reads "{unit} is not one of them."
+
+What shows for which part, as built: a DC or an AC part shows the range and the inrush duration; a cable shows media and length; an SFP shows the tag pattern and the note only; a figure that came in by CSV is shown whatever the category. The source rule is as designed:
+changing the highest input voltage without its source stops the save with "Highest input voltage changed: give where the new value comes from under Sources." The description's help no longer names `{side}` (it names `{lan}`, `{level}` and `{purpose}`).
+The note's second line, "Last changed 2026-11-29 by PCD.", is read-only under the field. **The design text follows.** Workflow finding 16 and audit 4.5: the device editor cannot set `input_v_min`, `input_v_max`, `inrush_ms`, `tag_pattern`, `media`, `length_m` or `note`, although the engine reads them: the supply check
 (`checks.py` `supply_checks`, G14, and `design_basis_checks`), the battery float check, the branch MCB sizing (`dc_dist.branch_sizing`), the generated tags (`engine/tags.py`) and the cable suggestions (`engine/cables.py`). A cord or a
-supply range added in the app therefore cannot be used until a spreadsheet round trip. Prototype: **Prototype states ▸ Device editor fields (N12, proposed)**; a label there ends "· proposed", which is the prototype's mark and not the app's.
+supply range added in the app therefore cannot be used until a spreadsheet round trip. Prototype: **Prototype states ▸ Device editor fields (N12, proposed)**; a label there ends "· proposed", which is the prototype's mark (it is not changed) and not the app's.
 
 Every label is the engineer's word, the unit is an affix on the control, the help says what the engine does with the value and what an empty field means, and a placeholder is an example that starts "e.g." (plan N17's rule,
 `components.md` "Text input"). The validation sentences are the app's, not the model's: "Input should be greater than 0" is never shown. Each saves as one pending edit per changed field, like the others in "Library editing".
@@ -703,11 +732,11 @@ Every label is the engineer's word, the unit is an affix on the control, the hel
   type (a cable, a patch panel or software has none); the cable fields to the Cable category (`engine/cables.py` reads only that category); the tag pattern and the note to every part. Question M140-9 has the other two ways.
 - **Review and the pending set.** `labelOf` and `withUnit` gain the seven labels and units, so a pending line reads "Highest input voltage: 300 to 280 V" and "Cable length: empty to 2 m". The CSV export and import carry the fields already.
 - **`note`.** The model stamps `changed_by`, `changed_on` and `note` on each part an applied set touches (`library_store/local.py` `_stamped`); a note the set gave that part itself is kept over the set's. So the field is the note on the last
-  change, and the editor says so in its label and help (question M140-8). The line "Last changed 2026-11-03 by ali." (from `changed_on` and `changed_by`) sits under it, read-only, when they are set.
-- **The Identity tab's help line for the description is wrong in the built editor** (`screens-libedit.js`, the "Description in the BOM" help names `{side}` and `{level}`): the model allows `{lan}`, `{level}` and `{purpose}` (`DESCRIPTION_PLACEHOLDERS`) and
-  rejects the rest. The help reads "Placeholders in braces are filled in by the engine: {lan}, {level} and {purpose}." (fixed in the prototype). It goes in the same change.
+  change, and the editor says so in its label and help (question M140-8). The line "Last changed 2026-11-03 by ali." (from `changed_on` and `changed_by`) sits under it, read-only, when they are set. **A note alone is a change (M174, Q183 (1) (a), ADR 0037 amended):** a pending set whose only edit is a note is applied and makes the next local version, stamps who and when on the part, and the part keeps the note the set gave it; a note emptied in the editor stays empty. A set that changes nothing, and the same set applied twice, are still refused ("nothing differs from 1.31.0+local.1"). Recorded, not changed: the CSV preview lists an edit of only who or when, which the save then refuses.
+- **The Identity tab's help line for the description named `{side}` and `{level}`**; the model allows `{lan}`, `{level}` and `{purpose}` (`DESCRIPTION_PLACEHOLDERS`) and
+  rejects the rest. The help reads "Placeholders in braces are filled in by the engine: {lan}, {level} and {purpose}." (fixed in the prototype and, with M167, in the app).
 
-**What `library-parts` builds** (`screens-libedit.js` `TABS`): the seven rows above, in the places above, with `shownWhen` (category or supply, or a value present); a decimal-number kind that refuses 0 with the sentences above, mapped from the model's
+**What `library-parts` built** (`screens-libedit.js` `TABS`): the seven rows above, in the places above, with `shownWhen` (category or supply, or a value present); a decimal-number kind that refuses 0 with the sentences above, mapped from the model's
 `greater_than` error so the model's wording is never shown; a `tag_pattern` check that names the unknown word (the model's message lists the allowed ones; the app says it in its own words and names the word the engineer typed); a prose text area kind for `note`; the
 labels and units in `labelOf`/`withUnit`; `choices.media` from `library_device`; the `input_v_max` source row. **Tests:** each field round-trips through a pending edit and Review; a part with a value shows the field whatever its category; the sentences appear for 0,
 for `300`-over-`88`, for `{unit}` and for an open brace; setting `input_v_max` without a source is refused on apply with the part and the field named; with `media` and `length_m` set a cord is suggested (`engine/cables.py`); with `inrush_ms` 3.6 the branch MCB ignores
@@ -772,7 +801,7 @@ Tabs and fields, mapped to the model's `DeviceType`:
 | Datasheet | Supply range, Operating temperature, Typical and Maximum power, Ports, Dimensions, Weight, Certifications, Datasheet link, Data quality, Sources. A datasheet height is labelled **Height in the datasheet** with the help "The layout uses Ports and mounting › Height.", so the two heights never read as one field |
 | Alternatives | Alternative group key and the comparison list below, *Add alternative…* |
 
-**Plan N12 (M140, proposed)** adds seven fields to these tabs: Lowest and Highest input voltage and Inrush duration on Electrical, Tag pattern and Note on the last change on Identity, Cable media and Cable length on Ports and mounting.
+**Plan N12 (M140, built in M167)** added seven fields to these tabs: Lowest and Highest input voltage and Inrush duration on Electrical, Tag pattern and Note on the last change on Identity, Cable media and Cable length on Ports and mounting.
 Their labels, units, help, placeholders, validation and the parts that show them are in "Field inventory › Library › Device editor, the seven fields of plan N12".
 
 Lifecycle and sources (ADR 0037): `state`, `successor`, a `source` per sized field (`unit_power_w`,
@@ -795,7 +824,7 @@ record's, kept apart as with the two heights.
 
 - **In use:** a banner says how many equipment rows in the open substation use the device, and that an edit
   reaches a project only when it records the version you apply. *Delete…* names the rows that use it and
-  warns that the substation will report an error until another part is picked. **Plan N19 (proposed):** the banner and
+  warns that the substation will report an error until another part is picked. **Plan N19 (designed, not built at v0.8.0: the editor still reads `library_part_users`, the open substation only):** the banner and
   the delete warning read the same scan as the Library's *Where used* (`screens.md` "Library"), so they count every
   project Home lists, not only the open substation, and the banner links to it. The scan reads project files and
   never writes one: replacing a part in another project is done on that project's Parts page.
