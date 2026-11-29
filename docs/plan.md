@@ -1855,11 +1855,25 @@ After v0.8.0, the follow-ups its builds named (one agent each, none needing a de
   check the engine can write has a name on Checks. *`issue-outputs`.* **Done (#558, Q193).**
 - **M183** the picker offers a substation's own as-ordered (derived) parts to the panel editor
   and Spares again (Q188 (1)), moves to a file of its own (Q184) and shows the supply reason in
-  the open row. *`parts-network`; in work.*
+  the open row. *`parts-network`, the two screens' one-word changes by the lead.* **Done (#568,
+  Q195).**
 - **M184** the device editor's "In use" banner and delete warning on the *Where used* scan
-  (Q194 (2) (a)); Successor on the picker. *`library-parts`; in work.*
+  (Q194 (2) (a)); Successor on the picker. *`library-parts`.* **Done (#569, Q196).**
 - **M185** the register band's *Add* in view at 1280 px (Q192 (3) (a)). *`setup-design-basis`;
-  in work.*
+  the lead's stylesheet fix: the register's hidden cell labels no longer widen the page.* **Done
+  (#567, Q197).**
+- **M186** Loose material redraws through the shell's delayed redraw: a click on Save straight
+  after typing was lost and Tab left the focus on the page. *Lead.* **Done (#566).**
+- **M187** Loose material › *Add from library…* on the picker. *Lead.* **Done (#570).**
+- **M188** Panels › *Add hand-written panel…* picks its first device with the picker.
+  *`panel-layout`.* **Done (#572, Q198).** N19 is then on every screen.
+- **M189** a mirror panel's own options can be edited on its Options and Terminals tabs (Q180
+  (2) (a)); a mirror may set any option, and the loader lays its values over the mirrored
+  panel's. *`panel-detailing`.* **Done (#573, Q199).**
+- **M190** the row menu shows a key per item; the Parts row menu names Alt+↑ and Alt+↓
+  (Q178 (2) (a)). *Lead.* **Done (#571).**
+- A fix outside a milestone: `round_trip.set_comment` keeps the blank line after a block
+  (#564, M170's report).
 
 ### M101–M105 — Library expansion (audit of 2026-11-27)
 
@@ -3254,3 +3268,41 @@ fan, lamp, relay or annunciator. (2) The device editor's "In use" banner and del
 count the open substation only, where the design reads the *Where used* scan: (a) built as
 designed, a follow-up for `library-parts` (recommended); (b) the sentence leaves the design.
 Q114 to Q118 (`states.md` section 9) stay open: "build all as designed" did not cover them.
+
+Built since, each on its recommended answer: Q178 (2) (#571), Q184 (#568), Q188 (1) (a) (#568,
+and the same loader on Loose material, #570, and *Add hand-written panel*, #572), Q192 (3)
+(#567), Q194 (2) (#569).
+
+**Q195 — The parts as ordered in the picker** (M183, #568). *Open; (a) built.* Where the group
+sits and what it is called: (a) first, under "As ordered on Parts", with "Library parts" after
+it (recommended: with 300 library parts a group at the end is only found by a search); (b)
+last, after the library parts; (c) first, under "This substation's parts", not naming the
+Parts screen. An as-ordered part is named by its row ("Gateway: SEL-3555") and its facts start
+with what the row changed ("Part number 3555-GW-X1 · 1 override").
+
+**Q196 — The device editor's "In use" banner** (M184, #569). *Open; (a) built.* (a) The count
+across every project and a *Show where* button, as the design has it (recommended); the open
+substation's rows, which the banner listed before, are in *Show where* and in the delete
+warning; (b) the banner also names the open substation's places.
+
+**Q197 — Where *Add* sits on a register band** (M185, #567). *Open; (a) built.* (a) Right after
+the document count, before the issued note (recommended: always in view, first by keyboard,
+and it does not move when the note goes); (b) after *Start the next revision…*; (c) at the
+band's right end, as the older prototype has it, out of view at 1280 px.
+
+**Q198 — The picker in *Add a hand-written panel*** (M188, #572). *Open; (a) built.* (a) It
+opens when its field is reached, as the dialog's first field is the panel's name (recommended);
+(b) it opens with the dialog, as in the panel editor's *Add device…*, where the part is the
+only field.
+
+**Q199 — What a mirror panel's editable options leave open** (M189, #573). *Open; (a)
+planned.* (1) The "main MCB is set to 16 A … Remove the override" warning and the Overrides
+item on a mirror whose value is the mirrored panel's: (a) they say where to change it ("… set
+on PSA Cabinet - 001, which PSA Cabinet - 002 mirrors"), a line in `checks.py` (recommended);
+(b) a mirror can write "use the automatic value" for itself, which needs a new endpoint; (c)
+left. (2) The mirror's Document tab and identity fields, its own and still read-only: (a) made
+editable in a follow-up (recommended); (b) left. (3) The ↺ that does nothing on a generated
+panel's "This panel only" view of a shared override: (a) it opens the shared scope, as on a
+mirror (recommended); (b) left. Open ends: `di_capacity` can point at a mirror's Devices ›
+Add device, which a mirror does not have; a reason saved on a mirror replaces the reasons it
+took from the mirrored panel.
