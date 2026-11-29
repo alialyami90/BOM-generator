@@ -1029,3 +1029,88 @@ def test_m181_add_device_writes_the_picked_part_last_and_refuses_no_pick(
     assert write[5][-1] == {"part_id": "SEL-2488"}
     assert len(write[5]) == len(hand_pages["psa1"]["devices"]) + 1
     assert ["toast", "Added SEL SEL-2488"] in said
+
+
+@pytest.fixture
+def heater_stop(app: api.Api, project: Path) -> Path:
+    """psa1 asks for a heater whose part gives no rated power: the values stop."""
+    library = project.parent / "library.yaml"
+    text = library.read_text("utf-8")
+    anchor = "    thermostat: { part_id: SK3110-TH }\n"
+    assert text.count(anchor) == 1
+    heater = "    heater: { part_id: IPR-BASE-2900934 }\n"
+    library.write_text(text.replace(anchor, anchor + heater), "utf-8")
+    path = ["options", "housekeeping", "heater"]
+    ok(app.set_panel_field(str(project), "gis01", "psa1", path, True))
+    return project
+
+
+_HEATER_RATING = ["options", "housekeeping", "branch_ratings", "heater"]
+
+
+def test_m181_the_heater_stop_offers_the_heater_breaker_rating_again(
+    app: api.Api, heater_stop: Path
+) -> None:
+    """Q180 (1) (a): the field it names is on the page while the values are stopped."""
+    page = ok(app.panel_page(str(heater_stop), "gis01", "psa1"))
+
+    assert page["detail"] == (
+        "PSA Cabinet - 001: the heater part, Phoenix 2900934, gives no rated power on an AC "
+        "supply, so its breaker cannot be sized. Set its Rated power in the Library, or type "
+        "the Heater breaker rating under Panels \u203a PSA Cabinet - 001 \u203a Options."
+    )
+    ratings = page["housekeeping"]["ratings"]
+    assert list(ratings) == ["lamp", "fan", "thermostat", "heater"]  # automatic ventilation
+    assert all(r["value"] is None and r["override"] is None for r in ratings.values())
+
+
+def test_m181_the_branch_ratings_show_while_stopped_without_an_automatic_value(
+    app: api.Api, heater_stop: Path, tmp_path: Path
+) -> None:
+    page = ok(app.panel_page(str(heater_stop), "gis01", "psa1"))
+    html = _editor_run({"psa1": page}, "out(await view('psa1', 'options'));", tmp_path)
+
+    for label in ("Lamp breaker", "Fan and thermostat breaker", "Heater breaker"):
+        assert f">{label}</label>" in html
+    assert 'id="ph-hk.branch_ratings.heater"' in html
+    assert 'data-key="hk.branch_ratings.heater"' not in html  # no derived value to click
+    kit = html[html.index("Cabinet housekeeping") :].split("Miscellaneous")[0]
+    assert "dv-lib" not in kit  # no automatic value beside a rating
+    at = kit.index('id="ph-hk.branch_ratings.heater"')
+    assert 'placeholder="Automatic"' in kit[kit.rindex("<input", 0, at) : kit.index(">", at)]
+    assert "null" not in html
+
+
+def test_m181_a_typed_heater_rating_clears_the_stop(
+    app: api.Api, heater_stop: Path, tmp_path: Path
+) -> None:
+    """The typed rating is the breaker's; there is still no automatic value beside it, and
+    the field says why."""
+    page = ok(app.set_panel_field(str(heater_stop), "gis01", "psa1", _HEATER_RATING, 6))
+
+    assert (page["reason"], page["detail"]) == (None, None)
+    heater = page["housekeeping"]["ratings"]["heater"]
+    assert (heater["value"], heater["override"]) == (None, 6)
+    assert heater["rule"] == (
+        "No automatic rating: the heater part, Phoenix 2900934, gives no rated power on an "
+        "AC supply"
+    )
+    html = _editor_run({"psa1": page}, "out(await view('psa1', 'options'));", tmp_path)
+    at = html.index('id="ph-hk.branch_ratings.heater"')
+    assert 'value="6"' in html[html.rindex("<input", 0, at) : html.index(">", at)]
+    assert "No automatic rating: the heater part, Phoenix 2900934" in html
+
+
+def test_m181_a_mirror_reads_its_branch_ratings_without_an_automatic_value_in_words(
+    app: api.Api, heater_stop: Path, tmp_path: Path
+) -> None:
+    stopped = ok(app.panel_page(str(heater_stop), "gis01", "psa2"))
+    ok(app.set_panel_field(str(heater_stop), "gis01", "psa1", _HEATER_RATING, 6))
+    running = ok(app.panel_page(str(heater_stop), "gis01", "psa2"))
+    steps = "out([await view('stopped', 'options'), await view('running', 'options')]);"
+    pages = {"stopped": stopped, "running": running}
+    before, after = _editor_run(pages, steps, tmp_path)
+
+    assert "<dt>Heater breaker</dt><dd>Not known while the values are stopped</dd>" in before
+    assert "<dt>Heater breaker</dt><dd>6 A</dd>" in after
+    assert "null" not in before + after

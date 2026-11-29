@@ -411,7 +411,7 @@
   /* a register document by its number, then its title; the key only when both are empty (polish-v07 N11.20) */
   const docName = (x) => [x.doc_no, x.title].filter(Boolean).join(' · ') || x.key;
   const docLabel = (p) => { const x = p.documents.find((y) => y.key === p.document); return x ? docName(x) : p.document; };
-  const rated = (d, v) => (v == null ? `${d.value} A, automatic` : `${v} A`);
+  const rated = (d, v) => (v != null ? `${v} A` : d.value != null ? `${d.value} A, automatic` : d.rule ? 'No automatic rating' : 'Not known while the values are stopped');
   function shownOptions(p) {
     const value = (k) => p.options.find((x) => x.key === k).value, hk = value('housekeeping'), yes = (v) => (v === true ? 'Yes' : 'No');
     const opts = OPTIONS.map(([k, label, kind]) => {
@@ -597,8 +597,10 @@
     /* the socket from the library's sockets (the page's list); empty is the catalogue's */
     const sk = `hk.${pre}socket`, sockLabel = (id) => (hk.sockets.find((s) => s.part_id === id) || { label: id }).label;
     const socket = edit(sk, 'Socket', choice(sk, [['', `${own && !o.own ? 'Shared' : 'Default'}: ${sockLabel(inh(['socket']) || hk.socket_default)}`], ...hk.sockets.map((s) => [s.part_id, s.label])]), 'Fitted when the panel has an auxiliary socket (Options above).');
-    const ratings = Object.keys(LOADS).filter((k) => hk.ratings[k]).map((k) => { const key = `hk.${pre}branch_ratings.${k}`;
-      return edit(key, LOADS[k], stripQty(key, hk.ratings[k], inh(['branch_ratings', k]), 'Rating', 'A', `housekeeping.${k}`, `${LOADS[k]} rating`), 'Click the rating to type your own.'); }).join('');
+    /* a breaker with no automatic rating, or any while the values are stopped (M181): the plain field, so a typed rating can clear the stop */
+    const ratings = Object.keys(LOADS).filter((k) => hk.ratings[k]).map((k) => { const key = `hk.${pre}branch_ratings.${k}`, d = hk.ratings[k], i = inh(['branch_ratings', k]);
+      if (d.value == null) return edit(key, LOADS[k], num(key, 'A', { placeholder: i ? `Shared ${i}` : d.rule ? 'None' : 'Automatic' }), esc(d.rule || 'No automatic rating while the values are stopped. A rating you type here is used.'));
+      return edit(key, LOADS[k], stripQty(key, d, i, 'Rating', 'A', `housekeeping.${k}`, `${LOADS[k]} rating`), 'Click the rating to type your own.'); }).join('');
     const note = !p.panel.generated ? '' : own && o.own ? ` ${badge('info', 'Own value')} Once this panel has its own kit, the shared one no longer reaches it.` : !own && o.own ? ' <span class="muted small">This panel has its own kit.</span>' : '';
     return `<section class="section pe-mt-5"><h3>Cabinet housekeeping</h3>
       <p class="lede">Empty counts use the spec's kit. Fans or filters follow the ventilation.${note}</p>
