@@ -43,6 +43,7 @@ from bomgen.app.editing import (
 )
 from bomgen.app.hand_panels import new_panel
 from bomgen.app.library_edit import EditRefusedError, LibraryEditor, PendingEdits
+from bomgen.app.library_list import list_parts
 from bomgen.app.loose import loose_page
 from bomgen.app.network import layout_page, pinned_overrides, rack_steps
 from bomgen.app.output import (
@@ -455,6 +456,26 @@ class Api:
             "catalogues": catalogues_page(library.catalogues, set(library.part_ids()), records),
             "alternative_of": alternative_of(library),  # plan M84
         }
+
+    @endpoint
+    def library_list(self) -> dict[str, Any]:
+        """The Devices list of the active library (plan N2): each part's fields the list
+        shows, searches, filters and sorts, in the library's order."""
+        installed = self._active_library()
+        if installed is None or installed.active is None:
+            return {"parts": []}
+        store = self._library_store()
+        try:
+            library = load_library(store.library_file(installed.name, installed.active))
+        except InputError as exc:
+            raise LibraryPackageError(
+                f"library {installed.name} {installed.active} is damaged: {exc}",
+                RefusalKind.STORE_DAMAGED,
+            ) from exc
+        records: Mapping[str, DeviceRecord] = {}
+        with contextlib.suppress(LibraryPackageError):  # the overview says why they are missing
+            records = load_device_records(store, installed.name, installed.active)
+        return {"parts": list_parts(library, records)}
 
     @endpoint
     def library_versions(self) -> dict[str, Any]:

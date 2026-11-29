@@ -123,47 +123,49 @@ path exists before relying on it.
    being an IP KVM (Q78, partly answered). Each open question has a recommended answer that its
    milestone assumes until Ali answers.
 
-**Start here (2026-11-29, fourth entry): v0.7.0 is released. What is left waits for Ali, or is
-the draft he asked for.**
+**Start here (2026-11-29, fifth entry): v0.7.0 is released, and Ali's second round of answers
+started the build of every designed screen.**
 [`2026-11-28-gap-closure`](../superpowers/plans/2026-11-28-gap-closure.md) is the one list to
 follow; its boxes and rows carry their PRs. `plan.md` "Gap closure" has the milestone numbers
-(M106 to M162) and section 6 the questions (Q114 to Q175), each on its recommended answer until
-Ali answers.
+(M106 to M172) and section 6 the questions (Q114 to Q175).
 
-- **Released:** v0.7.0 on 2026-11-29 (https://github.com/alialyami90/BOM-generator/releases/tag/v0.7.0), psa-devices 1.31.0. Ali's answers of that day: ADR
-  0044 accepted (G13, #475), Q151 (a) and the line in ADR 0017 (N14, #495), the reworded check
-  messages as a draft for his review, the release after G13 and N14.
-- **Must-do: 20 of 20.**
-- **"Next" list, merged:** N1, N3 to N7, N11, N13, N14, N17, N18; N16 but for the keys dialog.
-  **Designed, waiting for Ali's look at the prototype, no app code before that:** N8, N9, N10
-  (#470, Q135), N19 (#494, Q153), N2, N12 and the keys and words dialog (#502, Q157). **Not
-  started:** N15 (needs D2), N20 (needs D12 for its first half).
+- **Released:** v0.7.0 on 2026-11-29, psa-devices 1.31.0
+  (https://github.com/alialyami90/BOM-generator/releases/tag/v0.7.0). On main since: M162, the
+  check messages in words (#534, ADR 0045 accepted).
+- **Ali's answers of 2026-11-29**, by the question dialog, the recommended option each time.
+  First round: ADR 0044 and G13; N14 with the warning; the check messages as a draft; release
+  after G13 and N14. Second round: ADR 0045; **build all seven designs as designed**; D2 (a) with
+  *Start the next revision*; D12 (a), spares for breakers and terminals by a rule per catalogue
+  family, with an ADR for his acceptance.
+- **In work, one agent each on its own branch and worktree:** M163 (N8, `setup-design-basis`),
+  M164 (N9, `panel-layout`), M165 (N10, `parts-network`), M166 (N2, `library-parts`), M170 (N15,
+  `issue-outputs`). **Next for the same agents:** M167 (N12) and M168 (N19) for `library-parts`,
+  the part picker of M168 for `parts-network`. **The lead's own:** M169 (the keys and words
+  dialog), M171 (N20: ADR 0047 Proposed for the spares rule, then the build; the fibre-core
+  check), M172 (the engine's stops in words).
+- **How each of these lands:** the agent reports; the lead reads every before-and-after text as
+  a list of facts, drives the screen in Edge with real keys and clicks, merges main in, runs the
+  gate through `integrate.sh`, opens the PR and merges it when CI is green; then a docs batch
+  records it. A design departure goes to `ui-design` to record in `docs/ui`.
+- **Waiting for Ali:** ADR 0046 if M163 writes one, and ADR 0047 (M171), each as a draft; Q171
+  (the mark of a selected unit, built without a side bar); a read of `docs/ui/states.md`; the PC
+  checks each merged PR lists, first of all the installed v0.7.0 (nothing was seen in the
+  WebView2 window; many items were seen in Edge, LESSONS section 1); the next release when this
+  round is in.
 - **"Later" list:** L1 and L11 are done. L2 to L10 and L12 each need Ali, an ADR or research.
-- **M162, the draft Ali asked for, is up: draft #534**, the engine's own check messages in the
-  engineer's words (polish-v07 N11.1, N11.3 to N11.8, Q158 (2)) with ADR 0045 Proposed and every
-  message before and after in the PR. It merges only when Ali accepts (Q175). No golden value
-  moves in it. When it merges: rebase it on main first and read it again, tick the rows of
-  `docs/ui/polish-v07.md`, and plan the engine's stops (Q161 (3), 20 `EngineError` messages in
-  the agents' modules) as the next milestone under the same rule.
 - **Small follow-ups the agents named**, none urgent: one `App.copyText` for the nine copy
-  buttons (Q167 (4)); *Add a device* on the shared row menu (Q170 (2)); the Terminals tab's
-  "engine" (Q172 (2)); two old-style texts (Q173 (2)); the failure block's place and label (Q173
-  (4)); the side bar of a selected unit (Q171, Ali); two notes in `data/device-db` that still
-  explain the old Cisco code; an engine stop as an Error row on Checks (Q165 (1)).
-- **Waiting for Ali:** the draft of M162 (#534, Q175); a read of `docs/ui/states.md`; a look at
-  the prototype for N8, N9, N10, N19, N2, N12 and the dialog; D2 and D12; Q171; the PC checks
-  each merged PR lists (nothing was seen in the WebView2 window; many items were seen in Edge,
-  LESSONS section 1), first of all the installed v0.7.0; Q114 to Q175 if he wants another answer
-  than the recommended one.
+  buttons (Q167 (4)); *Add a device* on the shared row menu (Q170 (2), may come with M165); the
+  Terminals tab's "engine" (Q172 (2)); two old-style texts (Q173 (2)); the failure block's place
+  and label (Q173 (4)); two notes in `data/device-db` that still explain the old Cisco code; an
+  engine stop as an Error row on Checks (Q165 (1)).
 
-How the work was run, to keep doing: a feature PR carries no `CHANGELOG.md`, `plan.md` or
+How the work is run, to keep doing: a feature PR carries no `CHANGELOG.md`, `plan.md` or
 gap-closure edit; the lead records merged PRs in docs batches. To integrate an agent's branch:
 merge main, run ruff, the format check, mypy and the tests of its area, and push only when all
 pass, in one script. After a batch of merges run the whole suite on main and walk every screen
-in Edge. Read each before-and-after text in a report as a list of facts. Drive an interactive
-change (a menu, a drag, a toast) in Edge with real keys and clicks before its PR. A draft that
-waited while main moved is merged with main first and read again: #475 had lost a fourth of
-its subject to M119 and all of its screen changes to G8 and G9 by the time Ali accepted it.
+in Edge. A draft that waited while main moved is merged with main first and read again. Before
+a docs PR that touches `README.md`, run `tests/unit/test_packaging.py`. Agents see the app in
+Edge through the harness the lead keeps in its scratchpad, each on its own copies and port.
 
 **Audit of 2026-11-27.** Ali asked for a deep audit and a task for the library builder. Read
 [`2026-11-27-repo-audit`](../superpowers/specs/2026-11-27-repo-audit.md) (section 5 ranks the

@@ -929,3 +929,77 @@ h3.pr-vl-head { margin: var(--space-3) 0 var(--space-2); }
 .err.st-yaml-err { color: var(--color-danger-text); margin-top: 8px; display: flex; gap: 6px; }
 .mono.st-yaml-name { font-size: 12.5px; }
 .st-yaml-note { margin: 0 0 var(--space-2); }
+/* Library list (plan N2, M166): search, the Filters popover and its chips, sortable headings, the pane as its own view below 944 px */
+.lib-list { container-type: inline-size; container-name: liblist; }
+.toolbar.lib-toolbar { position: relative; }
+.input-wrap.lib-search { width: 400px; flex: 0 1 400px; }
+.lib-w-180 { width: 180px; }
+.lib-w-150 { width: 150px; }
+.lib-w-120 { width: 120px; }
+.lib-fcount { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: var(--radius-sm); background: var(--color-action); color: var(--color-on-action); font-size: 12px; font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
+.lib-count { white-space: nowrap; margin-left: auto; }
+.lib-active { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 var(--space-3); }
+.chip--x { background: var(--color-action-soft); border-color: var(--color-action); color: var(--color-heading); }
+.chip--x svg.i { width: 12px; height: 12px; }
+.chip.is-zero { color: var(--color-text-muted); border-style: dashed; cursor: not-allowed; }
+.popover.lib-pop { top: calc(100% + 4px); left: 0; width: min(640px, 100%); display: flex; flex-direction: column; max-height: min(520px, calc(100vh - 140px)); }
+.lib-pop-head { display: flex; justify-content: space-between; align-items: center; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); }
+.lib-pop-body { padding: 0 var(--space-3); overflow: auto; min-height: 120px; }
+.lib-g { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: var(--space-3); align-items: center; padding: 8px 0; border-bottom: 1px solid var(--color-border); }
+.lib-gl { font-size: 13px; font-weight: var(--weight-medium); color: var(--color-heading); }
+.lib-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.lib-g .err { color: var(--color-danger-text); display: flex; gap: 6px; align-items: flex-start; font-size: 12px; }
+.lib-pop-note { padding: var(--space-2) 0; }
+.lib-pop-foot { display: flex; align-items: center; gap: var(--space-2); padding: 8px var(--space-3); border-top: 1px solid var(--color-border); background: var(--color-surface-sunken); font-size: 12px; border-radius: 0 0 var(--radius-md) var(--radius-md); }
+.lib-pop-foot .sp { flex: 1; }
+@media (prefers-reduced-motion: reduce) { .popover.lib-pop { animation: none; } }
+.table.lib-table { table-layout: fixed; }
+.lib-table col.lib-c-ports { width: 132px; }
+.lib-table col.lib-c-supply { width: 96px; }
+.lib-table col.lib-c-data { width: 104px; }
+.lib-table td { height: auto; padding-top: 6px; padding-bottom: 6px; vertical-align: top; }
+.lib-table td.lib-name { white-space: normal; overflow-wrap: anywhere; }
+.lib-table td.lib-ports, .lib-table td.lib-supply, .lib-table td.lib-data { white-space: nowrap; }
+.lib-table td .cell-sub { white-space: normal; overflow-wrap: anywhere; }
+.lib-table td .cell-sub + .cell-sub { margin-top: 2px; }
+.lib-table td .lib-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lib-table td .lib-why { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.table th .lib-sort { min-height: 24px; }
+.table th .lib-sort:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.table th .lib-sort svg.i { width: 12px; height: 12px; opacity: .55; }
+.table th[aria-sort="ascending"] .lib-sort svg.i, .table th[aria-sort="descending"] .lib-sort svg.i { opacity: 1; color: var(--color-action-text); }
+.table th[aria-sort="ascending"], .table th[aria-sort="descending"] { color: var(--color-heading); }
+.lib-empty-note { margin-top: 4px; }
+.lib-empty-actions { display: flex; justify-content: center; gap: var(--space-2); margin-top: var(--space-3); }
+.lib-empty-actions:empty { display: none; }
+.lib-back { display: none; margin-bottom: var(--space-3); }
+.lib-listcol { min-width: 0; }
+.lib-detail { min-width: 0; }
+@container liblist (max-width: 943px) {
+  .lib-list .lib-split { grid-template-columns: minmax(0, 1fr); }
+  .lib-list:not(.is-detail) .lib-detail { display: none; }
+  .lib-list.is-detail .lib-listcol, .lib-list.is-detail .lib-toolbar, .lib-list.is-detail .lib-active { display: none; }
+  .lib-back { display: inline-flex; }
+}
+
+/* Keys and words (plan M169; components.md "Keys and words dialog"): the reference variant of the dialog */
+.dialog--ref { width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 64px); }
+.dialog--ref .body { min-height: 120px; }
+.dialog--ref .tabs { margin-bottom: var(--space-3); padding: var(--space-1) var(--space-1) 0; overflow: visible; }  /* room for the focus ring: two tabs never scroll, and the body cuts what leaves it */
+.dialog--ref .foot .sp { flex: 1; }
+.dialog--ref .foot .muted { align-self: center; font-size: var(--type-small-size); }
+.kw h3 { font-size: 14px; margin: var(--space-4) 0 var(--space-1); }
+.kw section:first-of-type h3 { margin-top: 0; }
+.kw table { width: 100%; border-collapse: collapse; }
+.kw td { padding: 6px 0; border-bottom: 1px solid var(--color-border); vertical-align: baseline; font-size: 13px; }
+.kw td:first-child { width: 200px; padding-right: var(--space-3); white-space: nowrap; }
+.kw td:first-child .kbd + .kbd { margin-left: 4px; }
+.kw .or { color: var(--color-text-muted); margin: 0 4px; font-size: var(--type-small-size); }
+.kw-lead, .kw-note { color: var(--color-text-muted); font-size: var(--type-small-size); }
+.kw-lead { margin-bottom: var(--space-3); }
+.kw-note { margin-bottom: var(--space-1); }
+.kw dl { display: grid; grid-template-columns: 170px minmax(0, 1fr); column-gap: var(--space-3); margin: 0; }
+.kw dt, .kw dd { margin: 0; padding: 7px 0; border-bottom: 1px solid var(--color-border); font-size: 13px; }
+.kw dt { font-weight: var(--weight-medium); color: var(--color-heading); }
+.kw:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+

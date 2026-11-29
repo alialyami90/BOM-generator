@@ -7,6 +7,16 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Checks, Build and Panel layout: the engine's check messages name things as the screens do. A
+  part is named by its make and model, a cabinet by its name and a field by its label, with no
+  input key, plan number or id: "The main MCB is set to 16 A, but the rule gives 10 A for ΣQ
+  7.05 A. Remove the override, or accept it with a reason." where it read "Q1/Q2 16 A for ΣQ
+  7.05 A; main_mcb_override_a, the rule gives 10 A (plan Q3)". The Item cell prints "I/O rack,
+  SEL SEL-2240" where it printed the row's id, "hwio". Accepted warnings and override reasons
+  stay as they are (M162, ADR 0045).
+
 ## [0.7.0] - 2026-11-29
 
 ### Fixed

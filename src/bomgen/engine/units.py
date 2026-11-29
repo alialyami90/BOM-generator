@@ -51,13 +51,15 @@ def expand_devices(
         if instance.first_nn is not None:
             if instance.first_nn < first:
                 raise EngineError(
-                    f"{panel.id}: {instance.part_id} first_nn {instance.first_nn} is below "
-                    f"{first}, the first number of its level"
+                    f"{panel.cabinet_name}: {_name(device)} has First number "
+                    f"{instance.first_nn}, below {first}, the first number of its level. "
+                    "Raise it or clear it."
                 )
             if instance.first_nn < next_free:
                 raise EngineError(
-                    f"{panel.id}: {instance.part_id} first_nn {instance.first_nn} repeats "
-                    f"numbers already used in the panel (next free {next_free})"
+                    f"{panel.cabinet_name}: {_name(device)} has First number "
+                    f"{instance.first_nn}, which repeats numbers already used in the panel. "
+                    f"The next free number is {next_free}."
                 )
             start = instance.first_nn
         tags = device_tags(
@@ -79,8 +81,13 @@ def lookup(library: Library, part_id: str) -> DeviceType:
     """The library record for ``part_id``; the loader has already checked it exists."""
     device = library.get(part_id)
     if device is None:
-        raise EngineError(f"part '{part_id}' is not in the library")
+        raise EngineError(f'"{part_id}" is not in this library. Pick another part.')
     return device
+
+
+def _name(device: DeviceType) -> str:
+    """A part as the screens name it: its make and model, the id where it has no model."""
+    return f"{device.make or ''} {device.model or device.part_id}".strip()
 
 
 def describe(device: DeviceType, lan: Lan | None, purpose: str | None) -> str:

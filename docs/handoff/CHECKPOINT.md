@@ -3,6 +3,22 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-11-29, sixth entry: the build of the designs is dispatched (Lead)
+
+- **Base:** main at `f61f23f` (#534).
+- **Ali answered four more questions:** accept ADR 0045 and merge #534; build all seven designs
+  as designed; D2 (a) with *Start the next revision*; D12 (a) with an ADR.
+- **Merged since the last entry:** #535 (docs batch 11), #534 (M162, ADR 0045 accepted; CI green
+  on Linux and Windows, the installer built).
+- **Running:** five agents, one milestone each: M163 `setup-design-basis` on
+  `feat/m163-new-substation-design-basis`, M164 `panel-layout` on `feat/m164-one-rack-component`,
+  M165 `parts-network` on `feat/m165-parts-focused-row`, M166 `library-parts` on
+  `feat/m166-library-list-search-filters`, M170 `issue-outputs` on
+  `feat/m170-start-the-next-revision`. None is pushed; each reports to the lead.
+- **Open PRs:** none but this docs batch.
+- **Next numbers:** ADR 0046 (M163, if it needs one), ADR 0047 (M171); Q176; M173.
+- **Next:** NEXT.md "Start here".
+
 ## 2026-11-29, fifth entry: the draft of the check messages is up (Lead)
 
 - **Base:** main after #533.
