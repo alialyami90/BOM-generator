@@ -3,16 +3,17 @@
 Plan item G8 (milestone M113) of `docs/superpowers/plans/2026-11-28-gap-closure.md`; it answers UI
 critique items 11, 12 and 33 and conflicts C5, C6 and C7. One set of words, written once, so that
 Checks, the rail, the status bar, Home, Project, Build and every check added later say the same
-thing. The design is a proposal until Ali has read it; the built app follows it from G9 on.
+thing. The built app follows it from G9 on; Ali's "Build all as designed" (2026-11-29) covered the screens that were proposals. Questions 1 to 5 of section 9 are still open in `docs/plan.md` (Q114 to Q118, each with its recommendation assumed).
 
 **Status, 2026-11-29 (M154).** The app follows this page from G9 (M114), M133, M143 and M148 on. Section 5.5 and
 sections 7.1 and 7.2 were written after the build, to say what it does and why (the buttons of a blocked build,
-the engine's stop and a label that carries its subject); section 9 question 7 is new. Everything else stays a
-proposal until Ali has read it, as above.
+the engine's stop and a label that carries its subject); section 9 question 7 is new.
 
 **Status, 2026-11-29 (M173).** Ali said "Build all as designed" and the screens that were proposals are built. For this page that is: the refusal sentence under *Build as issued…* and the new action
 *Start the next revision…* (section 5.5, and `components.md`, `editing.md`); the design-basis skip counted as **3 checks**, not 4, after ADR 0044 and G14 (sections 5.1, 5.5, 6.1, 6.3); and the check messages and the engine's stops in the
-engineer's words after ADR 0045 (section 7 and 7.1). Section 6.5 (N8) is built as a draft (#544) and waits for ADR 0046.
+engineer's words after ADR 0045 (section 7 and 7.1). Section 6.5 (N8) was built as a draft (#544).
+
+**Status, 2026-11-29 (M179).** ADR 0046 is accepted and #544 is merged: section 6.5 is built (the Warning row, "Go to Design basis", no *Accept…*). Two things in it are **not built yet**: the "Confirm the design basis" step of the Parts setup card (M176) and the clause on Build's issue line. No section of this page is a proposal any more; what is open is section 9's questions 1 to 5.
 
 Where this page and an older sentence in `screens.md`, `components.md` or the code differ, this page
 wins. Colours are the existing tokens in [`tokens.json`](tokens.json); nothing here adds one.
@@ -128,7 +129,7 @@ Every word in the left column is replaced by the word in the middle.
 | Library, health | "The library could not be checked." | "The library check could not run." (the *Checks could not run* wording, section 4) |
 | Library import and project import checklist (`ui.js` `CHECK`) | status icons; "N later checks were not run"; "Not signed (not used)" | Words as in section 2; "N later checks: Not checked"; the signature line reads "Signature: Skipped. Packages are not signed." |
 | Settings, YAML badge | "No errors", "N errors" | Kept: it counts syntax errors of the text, not a check state |
-| Parts, Device picker | "Not on the list" (vendor list) | Unchanged: it is a part property, and the Checks row for it is a **Warning** |
+| Parts, Part picker (was Device picker) | "Not on the list" (vendor list) | Unchanged: it is a part property, and the Checks row for it is a **Warning** |
 
 ## 4. Readiness
 
@@ -397,7 +398,7 @@ substation of the project (else from the engine's standard values), and every fi
 **Assumed** until the engineer confirms or changes it (`editing.md` "New substation: two steps"). Checks
 says so with one row. The engine writes the row; the screens show its words.
 
-**Status (M173):** built as a draft in #544 (M163), which waits for ADR 0046 (how an assumed value is stored). Its Checks row reads one Warning, "Design basis not confirmed: N values are assumed. … Confirm them or change them", with the action
+**Status (M179):** built in #544 (M163); ADR 0046 (how an assumed value is stored: a comment in the substation file) is accepted. Its Checks row reads one Warning, "Design basis not confirmed: N values are assumed. … Confirm them or change them", with the action
 **Go to Design basis** and no *Accept…*. Not built there, and still to do by their owners: the "Confirm the design basis" step of the Parts setup card and the clause on Build's issue line below.
 
 | Part | Text |
@@ -597,7 +598,7 @@ names they were written with.
    fallback is "Could not run". Decide on the built app at 125 % scaling.
 5. **Copy details** on the failure block is a new small capability. If Ali prefers no clipboard action, the
    failure block loses that one button and nothing else changes.
-6. **Assumed design values and readiness** (section 6.5, plan N8). (a) A Warning that never changes
+6. **Assumed design values and readiness** (section 6.5, plan N8). **Answered (a), as recommended, and built (Q135 (2) (a)).** (a) A Warning that never changes
    readiness: "Ready · 1 warning", with a clause on the Build issue line and in the issue dialog.
    (b) Count them as Partly checked, so the substation never reads Ready while a guess stands.
    (c) Refuse *Build as issued…* while a value is assumed. **Recommended: (a).** The checks did run, on

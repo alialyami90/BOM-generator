@@ -45,7 +45,6 @@ def test_no_policy_means_no_lines(app: api.Api, project: Path) -> None:
     assert page["policy"] is None
     assert page["lines"] == []
     assert page["sheet_name"] == "Spare Parts"
-    assert any(p["part_id"] == "SK3243-FAN" for p in page["parts"])
 
 
 def test_policy_lines_carry_the_key_an_override_names(app: api.Api, project: Path) -> None:
@@ -120,14 +119,12 @@ def test_n11_30_a_left_out_line_is_named_by_make_and_model(app: api.Api, project
     ]
 
 
-def test_n11_31_each_library_part_carries_its_make_and_model(app: api.Api, project: Path) -> None:
-    """polish-v07 N11.31: Add item lists a part as make and model, with its description."""
-    parts = ok(app.spares(str(project), "gis01"))["parts"]
-
-    fan = next(p for p in parts if p["part_id"] == "SK3243-FAN")
-    assert set(fan) == {"part_id", "make", "model", "description"}
-    assert fan["make"]
-    assert fan["model"]
+def test_m182_add_item_reads_its_parts_from_the_part_picker(app: api.Api, project: Path) -> None:
+    """Plan N19: Add item picks with the one part picker, which reads every library part
+    from `part_picker`; the page no longer carries its own list of them."""
+    assert "parts" not in ok(app.spares(str(project), "gis01"))
+    picked = ok(app.part_picker(str(project), "gis01"))["parts"]
+    assert any(p["part_id"] == "SK3243-FAN" for p in picked)
 
 
 def test_an_engine_stop_on_spares_says_so_in_words_and_keeps_the_engines_text(

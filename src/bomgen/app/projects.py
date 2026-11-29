@@ -21,11 +21,12 @@ from pydantic import ValidationError
 from bomgen import __version__
 from bomgen.app import settings
 from bomgen.app.launcher import BUNDLED_LIBRARY
+from bomgen.build import issue_refusal
 from bomgen.bundle.container import inspect_bundle
 from bomgen.io.errors import InputError, Issue
 from bomgen.io.fields import assumed_fields, document_users
 from bomgen.io.lifecycle import project_id_for, vendor_list_users
-from bomgen.io.loader import PROJECT_FILE, LoadedProject, load_project
+from bomgen.io.loader import PROJECT_FILE, LoadedProject, LoadedSubstation, load_project
 from bomgen.io.yaml_source import read_yaml
 from bomgen.library_store.errors import LibraryPackageError
 from bomgen.library_store.package import parse_manifest
@@ -267,6 +268,7 @@ def _substations(
                 "panels": len(s.panels),
                 "changed": _changed(s.file),
                 "errors": 0,
+                "issued_rev": _issued_rev(s),
             }
             for s in loaded.substations
         ]
@@ -292,9 +294,18 @@ def _substations(
                 "panels": None,
                 "changed": _changed(file),
                 "errors": errors_in(file),
+                "issued_rev": None,
             }
         )
     return rows
+
+
+def _issued_rev(loaded: LoadedSubstation) -> str | None:
+    """The main document's rev while it is already recorded as issued: then Build and the
+    register's band offer *Start the next revision* (plan M180). Else None."""
+    if issue_refusal(loaded) is None:
+        return None
+    return loaded.documents[loaded.substation.document].rev
 
 
 def brands(library: Library) -> dict[str, list[dict[str, str | None]]]:
