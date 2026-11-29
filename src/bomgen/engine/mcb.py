@@ -1,10 +1,25 @@
 """Breaker and auxiliary-contact rows (spec: Derivation rules -> Breaker part numbers;
 Columns of a panel BOM, DESCRIPTION)."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+
 from bomgen.engine.errors import EngineError
 from bomgen.models.bom import BomLine, Group
 from bomgen.models.library import DeviceType, Library, McbCatalogue, SupplyType
 from bomgen.models.panel import Panel, PanelKind
+
+ADD_LARGER = "Add a larger rating under Library \u203a Catalogues \u203a MCBs."
+
+
+@contextmanager
+def for_breakers(panel: Panel, breakers: str) -> Iterator[None]:
+    """Puts the cabinet and the breakers being sized in front of a stop of the helpers
+    below, which know neither (ADR 0045 rule 1)."""
+    try:
+        yield
+    except EngineError as error:
+        raise EngineError(f"{panel.cabinet_name}, {breakers}: {error}") from error
 
 
 def rating_at_least(mcb: McbCatalogue, amps: float) -> int:
@@ -13,7 +28,10 @@ def rating_at_least(mcb: McbCatalogue, amps: float) -> int:
     for rating in ratings:
         if rating >= amps:
             return rating
-    raise EngineError(f"{amps:.2f} A is above the largest catalogue MCB ({ratings[-1]} A)")
+    raise EngineError(
+        f"The {mcb.make} {mcb.family} MCB set has no rating of at least {amps:.2f} A; its "
+        f"largest is {ratings[-1]} A. {ADD_LARGER}"
+    )
 
 
 def rating_above(mcb: McbCatalogue, amps: float) -> int:
@@ -22,7 +40,10 @@ def rating_above(mcb: McbCatalogue, amps: float) -> int:
     for rating in ratings:
         if rating > amps:
             return rating
-    raise EngineError(f"no catalogue MCB above {amps:g} A (largest {ratings[-1]} A)")
+    raise EngineError(
+        f"The {mcb.make} {mcb.family} MCB set has no rating above {amps:g} A; its largest is "
+        f"{ratings[-1]} A. {ADD_LARGER}"
+    )
 
 
 def amps_list(mcb: McbCatalogue) -> str:
@@ -37,7 +58,8 @@ def mcb_line(mcb: McbCatalogue, group: Group, tag: str, rating: int, load: str) 
     branches take ``catalogues.mcb``, the DC ones ``catalogues.dc_mcb`` (ADR 0023)."""
     if rating not in mcb.ratings_a:  # the loader refuses a typed one first (plan M106)
         raise EngineError(
-            f"{tag}: {rating} A is not in the {mcb.family} MCB set; it has {amps_list(mcb)}"
+            f"{tag}: {rating} A is not in the {mcb.make} {mcb.family} MCB set; it has "
+            f"{amps_list(mcb)}. Set one of these ratings."
         )
     code = mcb.code_for(rating)
     return BomLine(

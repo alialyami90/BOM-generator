@@ -10,26 +10,34 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from pydantic import ValidationError
+
 from bomgen.app.device_preview import row_names, unit_name
 from bomgen.app.output import problems_of, stopped
 from bomgen.app.substations import layout_message, resolve
 from bomgen.engine.errors import EngineError
 from bomgen.engine.layout import (
     LayoutResult,
+    PanelFill,
     Unit,
     blank_plates,
     layout_preview,
     make_model,
     network_inputs,
+    next_place,
+    pin_at,
+    places,
     units_per_side,
 )
+from bomgen.engine.preview import panel_number, preview_blocks, unit_tags
 from bomgen.engine.rules_text import reserved_rule, spare_ports_rule, switch_count_rule
 from bomgen.engine.sizing import NetworkPlan, PortBudget, port_budgets, switch_ports
 from bomgen.io.loader import LoadedSubstation
 from bomgen.library_store.store import LibraryStore
 from bomgen.models.library import DeviceType
 from bomgen.models.output import Derived
-from bomgen.models.substation import EquipmentRole, Side, Topology
+from bomgen.models.panel import Panel
+from bomgen.models.substation import EquipmentRole, Layout, Side, Topology, UnitRef
 
 
 def _label(loaded: LoadedSubstation, unit: Unit) -> str:
@@ -45,6 +53,15 @@ def _plates_below(units: list[Unit], plate_u: int) -> dict[int, int]:
     return {id(u): blank_plates(rack[i : i + 2]) * plate_u for i, u in enumerate(rack)}
 
 
+def _tags(loaded: LoadedSubstation, panel: Panel, fill: PanelFill) -> dict[Unit, str | None]:
+    """The units' BOM tags (Q135 (7)); none when a row's first number cannot be used, which
+    the build reports."""
+    try:
+        return unit_tags(loaded, panel, fill)
+    except EngineError:
+        return {}
+
+
 def _board(loaded: LoadedSubstation, result: LayoutResult) -> list[Any]:
     rules = result.rules
     roles = {e.id: e.role for e in loaded.substation.equipment}
@@ -52,7 +69,9 @@ def _board(loaded: LoadedSubstation, result: LayoutResult) -> list[Any]:
     counts = {e.id: units_per_side(e, result.plan) for e in loaded.substation.equipment}
     stacks = [fill.stack() for fill in result.fills]
     plates = {k: v for s in stacks for k, v in _plates_below(s, rules.blank_plate_u).items()}
-    tops = [fill.placement(rules).tops for fill in result.fills]  # for the waist mark (M152)
+    places = [fill.placement(rules) for fill in result.fills]
+    tops = [p.tops for p in places]  # for the waist mark (M152)
+    tags = [_tags(loaded, p, f) for p, f in zip(result.panels, result.fills, strict=True)]
     return [
         {
             "number": fill.number,
@@ -87,11 +106,18 @@ def _board(loaded: LoadedSubstation, result: LayoutResult) -> list[Any]:
                     "position": fill.position(unit),
                     "waist": unit.waist,  # a KVM or console, as on Panel layout
                     "away_from_waist": fill.away_from_waist(unit, top.get(unit), rules),
+                    "tag": tag.get(unit),  # the unit's second line from 2 U (Q135 (7))
+                    "top_u": top.get(unit),  # where the rack draws it and a pin holds it
                 }
                 for unit in stack
             ],
+            "overflow_u": place.overflow_u,
+            "base_frame_mm": frame.h_mm if (frame := panel.enclosure.base_frame) else None,
+            "blocks": [b.model_dump() for b in preview_blocks(fill, rules, stack)],  # plan N9
         }
-        for panel, fill, stack, top in zip(result.panels, result.fills, stacks, tops, strict=True)
+        for panel, fill, stack, top, tag, place in zip(
+            result.panels, result.fills, stacks, tops, tags, places, strict=True
+        )
     ]
 
 
@@ -211,9 +237,12 @@ def _network(loaded: LoadedSubstation, page: dict[str, Any]) -> None:
                 "level": "error" if i.is_error else "warning",
                 "subject": i.subject,
                 "message": layout_message(i),
+                "panel": panel_number(i.subject),  # each rack's problem line (plan N9)
             }
             for i in result.report.issues
         ],
+        "waist_u": result.rules.waist_u,
+        "waist_height_mm": loaded.project.defaults.layout.waist_height_mm,
     }
 
 
@@ -267,3 +296,50 @@ def layout_page(project_file: Path, substation_id: str, store: LibraryStore) -> 
         page["reason"] = stopped("panel layout")  # M151: as on Checks
         page["detail"] = str(exc)
     return page
+
+
+# -- The racks' moves (plan N9, M164; docs/ui/editing.md "Racks: one component and one key
+# map"): the engine finds the place, the screens write what it gives.
+
+
+def _loaded(project_file: Path, substation_id: str, store: LibraryStore) -> LoadedSubstation | None:
+    found = resolve(project_file, substation_id, store)
+    return found.source or found.loaded
+
+
+def rack_steps(
+    project_file: Path, substation_id: str, store: LibraryStore, unit: dict[str, Any]
+) -> dict[str, Any]:
+    """The overrides Alt+Up and Alt+Down write for ``unit`` (``device``, ``n``, ``side``),
+    or None where the engine finds no place; the Up 1 U and Down 1 U buttons show only
+    where there is one."""
+    loaded = _loaded(project_file, substation_id, store)
+    steps: dict[str, Any] = {"up": None, "down": None}
+    if loaded is None:
+        return steps
+    ref = UnitRef(device=unit["device"], unit=unit["n"], side=unit.get("side"))
+    kept = [o for o in loaded.substation.layout.overrides if not places(o, ref)]
+    for key in steps:
+        try:
+            move = next_place(loaded, ref, up=key == "up")
+        except EngineError:
+            return steps
+        if move is not None:
+            steps[key] = [o.model_dump(mode="json") for o in (*kept, move)]
+    return steps
+
+
+def pinned_overrides(
+    project_file: Path, substation_id: str, store: LibraryStore, overrides: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """``overrides`` with the last one, the move being made, pinned at the U the layout
+    gives it (plan Q135 (6)); as they are when they do not read, for the writer to refuse."""
+    loaded = _loaded(project_file, substation_id, store)
+    if loaded is None or not overrides:
+        return overrides
+    try:
+        *others, move = Layout.model_validate({"overrides": overrides}).overrides
+        pinned = pin_at(loaded, others, move)
+    except (ValidationError, EngineError):
+        return overrides
+    return [*overrides[:-1], pinned.model_dump(mode="json")]

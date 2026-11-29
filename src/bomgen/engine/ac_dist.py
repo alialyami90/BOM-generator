@@ -8,9 +8,11 @@ from bomgen.engine.dc_dist import branch_sizing, unit_current
 from bomgen.engine.errors import EngineError
 from bomgen.engine.housekeeping import kit_counts, kit_role, socket_part
 from bomgen.engine.items import BomItem
+from bomgen.engine.layout import make_model
 from bomgen.engine.mcb import (
     alarms_wired,
     aux_contact_line,
+    for_breakers,
     mcb_line,
     rating_above,
     rating_at_least,
@@ -58,7 +60,8 @@ def ac_distribution(
         part, carried = lookup(library, socket), float(socket_a)
         if part.unit_power_w and part.supply_type is SupplyType.VAC:
             carried = max(carried, unit_current(part, constants))
-        socket_a = rating_at_least(mcb, carried)
+        with for_breakers(panel, f"{panel.tag_prefix}-C{len(loads) + 1}"):
+            socket_a = rating_at_least(mcb, carried)
         loads.append(("Aux PS", socket_a))
     prefix = panel.tag_prefix
     first = len(loads) + 1  # the first AC unit's C number
@@ -72,7 +75,8 @@ def ac_distribution(
     alarmed_units: list[str] = []
     for n, (row, tag) in enumerate(units, start=first):
         device = row.device
-        sizing = branch_sizing(device, library, constants)
+        with for_breakers(panel, f"{prefix}-C{n}"):
+            sizing = branch_sizing(device, library, constants)
         name = short_tag(tag, device, prefix)
         loads.append((name, sizing.rating_a))
         branch_mcbs.append(
@@ -89,11 +93,12 @@ def ac_distribution(
     own_spare_a = panel.options.ac_spare_rating_a or spare_a
     loads += [("SPARE", own_spare_a)] * panel.options.ac_spare_branches
 
-    cinc_a = CINC_A if socket_a is None else rating_above(mcb, socket_a)
-    if branch_mcbs:  # CINC carries the AC units too (ADR 0025)
-        largest = max(b.rating_a for b in branch_mcbs)
-        design = sum(unit_current(row.device, constants) for row, _tag in units)
-        cinc_a = max(cinc_a, rating_above(mcb, largest), rating_at_least(mcb, design))
+    with for_breakers(panel, f"{prefix}-CINC"):
+        cinc_a = CINC_A if socket_a is None else rating_above(mcb, socket_a)
+        if branch_mcbs:  # CINC carries the AC units too (ADR 0025)
+            largest = max(b.rating_a for b in branch_mcbs)
+            design = sum(unit_current(row.device, constants) for row, _tag in units)
+            cinc_a = max(cinc_a, rating_above(mcb, largest), rating_at_least(mcb, design))
     lines = [mcb_line(mcb, Group.E, f"{prefix}-CINC", cinc_a, "Main Auxiliary AC Supply")]
     lines += [
         mcb_line(mcb, Group.E, f"{prefix}-C{n}", rating, load)
@@ -151,11 +156,12 @@ def housekeeping_branches(
     own = panel.options.housekeeping.branch_ratings
     branches = []
     for n, (load, key, parts) in enumerate(plan, start=1):
-        rule_a, rule = _housekeeping_rating(panel, key, parts, mcb, constants)
+        tag = f"{panel.tag_prefix}-C{n}"
+        rule_a, rule = _housekeeping_rating(panel, tag, key, parts, mcb, constants)
         branches.append(
             HousekeepingBranch(
                 panel_id=panel.id,
-                tag=f"{panel.tag_prefix}-C{n}",
+                tag=tag,
                 load=load,
                 key=key,
                 rating_a=own.get(key, rule_a),
@@ -168,6 +174,7 @@ def housekeeping_branches(
 
 def _housekeeping_rating(
     panel: Panel,
+    tag: str,
     key: HousekeepingLoad,
     parts: list[tuple[DeviceType, int]],
     mcb: McbCatalogue,
@@ -178,13 +185,15 @@ def _housekeeping_rating(
     powered = [(d, q) for d, q in parts if d.unit_power_w and d.supply_type is SupplyType.VAC]
     if powered:
         running = sum(unit_current(d, constants) * q for d, q in powered)
-        sized = rating_at_least(mcb, running)
+        with for_breakers(panel, tag):
+            sized = rating_at_least(mcb, running)
         if fixed is None or sized > fixed:
             return sized, f"{sized} A: carries {running:.2f} A running, from the part's watts"
         return fixed, f"{fixed} A: the spec's {key} rating; the parts draw {running:.2f} A"
     if fixed is None:
+        names = ", ".join(make_model(d) for d, _q in parts)
         raise EngineError(
-            f"{panel.id}: the {key} part gives no AC watts; set its unit_power_w or the "
-            f"panel's housekeeping branch_ratings.{key}"
+            f"{panel.cabinet_name}: the {key} part, {names}, gives no rated power on an AC "
+            "supply, so its breaker cannot be sized. Set its Rated power in the Library."
         )
     return fixed, f"{fixed} A: the spec's {key} rating"

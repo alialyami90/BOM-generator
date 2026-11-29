@@ -165,7 +165,7 @@ def test_an_engine_error_still_gives_the_panel_and_says_why(app: api.Api, genera
 
     page = ok(app.panel_page(str(generated), "gis01", "psa2"))
     assert page["panel"]["id"] == "psa2"
-    assert "aux_socket_a is 16 A" in page["detail"]
+    assert "Auxiliary socket is 16 A" in page["detail"]
     assert all(p["lines"] == [] for p in page["ports"])
 
 
@@ -878,7 +878,7 @@ def test_an_engine_stop_in_the_panel_editor_gives_the_sentence_and_the_engines_t
 
     assert page["panel"]["id"] == "psa2"
     assert page["reason"] == _M160_STOPPED
-    assert "aux_socket_a is 16 A" in page["detail"]
+    assert "Auxiliary socket is 16 A" in page["detail"]
     assert "engine_error" not in page
 
 
@@ -941,3 +941,32 @@ def test_q166_show_on_panel_layout_names_its_unit(
     assert "Show on Panel layout, Gateway" in labels
     assert len(labels) == len(page["devices"]) == len(set(labels))
     assert "Show on Panel layout</button>" in html
+
+
+# -- M172: the engine's stops in the engineer's words (ADR 0045 rule 1, Q172 (2)) --
+
+
+def test_m172_the_socket_stop_on_the_example_names_the_cabinet_the_part_and_the_fix(
+    app: api.Api, generated: Path
+) -> None:
+    page = _m160_stopped_page(app, generated)
+
+    assert page["detail"] == (
+        "PSA Cabinet - 002: Auxiliary socket is 16 A, but the library's socket, Legrand 730076, "
+        "is 10 A. Set Auxiliary socket to 10 A, or pick another Socket, under "
+        "Panels \u203a PSA Cabinet - 002 \u203a Options."
+    )
+
+
+def test_m172_the_terminals_tab_of_a_stopped_panel_says_why_without_the_engine(
+    app: api.Api, generated: Path, tmp_path: Path
+) -> None:
+    page = _m160_stopped_page(app, generated)
+    html = _editor_run({"psa2": page}, "out(await view('psa2', 'terminals'));", tmp_path)
+
+    assert (
+        '<p class="muted">The strips cannot show while the automatic values for this substation '
+        "are stopped. The note above says why.</p>"
+    ) in html
+    js = (UI / "screens-panel-editor.js").read_text(encoding="utf-8")
+    assert "once the engine runs" not in js

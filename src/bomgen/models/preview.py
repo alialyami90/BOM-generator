@@ -42,6 +42,15 @@ class PreviewUnit(OutputModel):
     strips: tuple[str, ...]  # the unit's own terminal strip codes
 
 
+class PreviewBlock(OutputModel):
+    """One piece of the drawn rack, top down (docs/ui/editing.md "Racks", plan N9)."""
+
+    kind: Literal["unit", "plate", "free"]
+    top_u: int
+    height_u: int
+    unit: int | None = None  # a unit block: the unit's index in its panel's ``units``
+
+
 class PreviewPanel(OutputModel):
     panel_id: str
     name: str
@@ -51,6 +60,7 @@ class PreviewPanel(OutputModel):
     overflow_u: int
     base_frame_mm: int | None
     units: tuple[PreviewUnit, ...]  # placed in stack order, then unplaced, then DIN rail
+    blocks: tuple[PreviewBlock, ...] = ()  # the rack from its top U down
 
 
 class PreviewIssue(OutputModel):

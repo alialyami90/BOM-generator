@@ -464,63 +464,36 @@ fieldset.readonly .btn, fieldset.readonly .grip { opacity: .5; cursor: default; 
 .pair-head { font: 600 12px/1.3 var(--font-sans); letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-text-muted); margin-bottom: var(--space-2); }
 .pair-head .muted { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .pair-cols { display: flex; gap: var(--space-2); }
-.bcol { width: 232px; flex: none; min-width: 0; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); transition: border-color var(--duration-fast), background var(--duration-fast); }
-.bcol > header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.bcol > header b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bcol > header a { color: var(--color-heading); text-decoration: none; font-size: 13.5px; }
-.bcol > header a:hover { text-decoration: underline; }
-.bcol > footer { font-size: 12px; color: var(--color-text-muted); }
 .umeter { height: 6px; background: var(--color-surface-sunken); border: 1px solid var(--color-border); border-radius: var(--radius-full); overflow: hidden; }
 .umeter i { display: block; height: 100%; background: var(--color-action); }
 .umeter.is-full i { background: var(--color-warning); }
 .ulabel { font-size: 12px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
 .ulabel b { color: var(--color-text); font-weight: var(--weight-semibold); }
-.rack { display: flex; flex-direction: column; background: var(--color-surface-sunken); border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 2px; }
-.plate { flex: none; display: grid; place-items: center; }
+/* N9 (M164): the rack the board and Panel layout share (components.md "Rack"); its frame and units are the .elev rules below */
+.rack-meta { display: grid; gap: 2px; }
+.plate, .freeu, .reserve { position: absolute; left: 2px; right: 2px; box-sizing: border-box; }
+.plate { display: grid; place-items: center; }
 .plate::after { content: ""; width: 60%; height: 2px; background: var(--color-border); border-radius: 1px; }
-.dev { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 6px; background: var(--color-surface); border: 1px solid var(--color-border-control); border-radius: var(--radius-sm); font-size: 12.5px; line-height: 1.2; cursor: pointer; overflow: hidden; user-select: none; }
-.dev.is-movable { cursor: grab; touch-action: none; }  /* only a board that can write draws the grab cursor */
-.dev.is-movable:active, body.is-dragging-dev, body.is-dragging-dev .dev { cursor: grabbing; }
+.freeu { display: grid; place-items: center; color: var(--color-text-muted); border: 1px dashed var(--color-border-control); border-radius: var(--radius-sm); }
+.reserve { display: grid; place-items: center; color: var(--color-text-muted); background: var(--color-surface); border: 1px dotted var(--color-border-control); border-radius: var(--radius-sm); }
+.eu.is-movable { cursor: grab; touch-action: none; }  /* only a rack that can write draws the grab cursor */
+.eu.is-movable:active, body.is-dragging-dev, body.is-dragging-dev .eu { cursor: grabbing; }
 body.is-dragging-dev { user-select: none; }
-.dev:hover { border-color: var(--color-action-text); }
-.dev-grip { color: var(--color-text-muted); display: inline-flex; }
-.dev-grip svg.i { width: 12px; height: 12px; }
-.dev-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.dev-main b { font-weight: var(--weight-medium); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dev-main .mono { font-size: 11.5px; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dev-u { font-size: 11.5px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.dev-flag { display: inline-flex; color: var(--color-action-text); }
-.dev-flag svg.i { width: 12px; height: 12px; }
-.dev-flag--warn { color: var(--color-warning); }  /* M152: a KVM or console pinned away from waist height */
-.dev.is-sel { background: var(--color-action-soft); border-color: var(--color-action); }  /* L1.8: never an outline, which is the focus ring; the check marks it */
-.dev.is-partner { border-style: dashed; border-color: var(--color-action-text); background: var(--color-action-faint); }
-.dev.is-pinned { border-color: var(--color-action-text); }
-.dev.is-dragging { opacity: .45; }
-.freeu { flex: none; display: grid; place-items: center; font-size: 11.5px; color: var(--color-text-muted); border: 1px dashed var(--color-border-control); border-radius: var(--radius-sm); margin-top: 2px; }
-.reserve { flex: none; display: grid; place-items: center; margin-top: 2px; font-size: 11.5px; color: var(--color-text-muted); background: var(--color-surface); border: 1px dotted var(--color-border-control); border-radius: var(--radius-sm); }
-.bcol.drop-ok { border-color: var(--color-success); background: var(--color-success-soft); }
-.bcol.drop-bad { border-color: var(--color-danger); background: var(--color-danger-soft); }
-.bcol.drop-bad, .bcol.drop-bad .dev, body.is-drop-bad, body.is-drop-bad .dev { cursor: not-allowed; }
-/* the insertion line: where the dragged block will land */
-.dev.ins-before { box-shadow: 0 -3px 0 0 var(--color-action); }
-.dev.ins-after { box-shadow: 0 3px 0 0 var(--color-action); }
+.eu.is-partner { border-style: dashed; border-color: var(--color-action-text); background: var(--color-action-faint); }
+.elev.drop-bad, .elev.drop-bad .eu, body.is-drop-bad, body.is-drop-bad .eu { cursor: not-allowed; }
+/* the board's insertion line: where the dragged block will land */
+.eu.ins-before { box-shadow: 0 -3px 0 0 var(--color-action); }
+.eu.ins-after { box-shadow: 0 3px 0 0 var(--color-action); }
 .board-wrap.is-busy .board { opacity: .6; pointer-events: none; }
 .move-row { align-items: flex-start; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-sm); width: 100%; }
 .move-row span { display: grid; }
 .move-row.is-off { opacity: .6; cursor: not-allowed; }
 .move-row:has(input:checked) { border-color: var(--color-action); background: var(--color-action-faint); }
-@media (prefers-reduced-motion: reduce) { .bcol { transition: none; } }
 .nav a > span:not(.tail) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav a .tail { flex: none; }
 .field > .segmented { align-self: flex-start; }
-.dev-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
-.dev.has-cm { flex-direction: column; align-items: stretch; gap: 0; padding: 0 6px; }
-.dev-cm { flex: none; height: 17px; display: flex; align-items: center; justify-content: space-between; gap: 6px; border-top: 1px dashed var(--color-border-control); font-size: 11.5px; color: var(--color-text-muted); margin: 0 -6px; padding: 0 6px; }
 /* Polish v0.7 (M132, docs/ui/polish-v07.md), the board and the Result card */
-.dev-u, .freeu, .reserve, .dev-cm { font-size: var(--type-small-size); }  /* L1.1: no text under 12 px */
-.dev-main .dev-part { font-size: var(--type-small-size); color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }  /* N11.39 */
-.dev-sel { display: inline-flex; color: var(--color-action-text); }  /* L1.9: the selected block's mark */
-.dev-sel svg.i { width: 12px; height: 12px; }
+.freeu, .reserve { font-size: var(--type-small-size); }  /* L1.1: no text under 12 px */
 /* L1.6: where a dragged device drops, in words; a refused column is hatched, so it differs without colour */
 .drag-say { min-height: 20px; display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); font-size: var(--type-small-size); color: var(--color-text-muted); }
 .drag-say svg.i { width: 14px; height: 14px; flex: none; }
@@ -740,14 +713,14 @@ body.is-dragging-dev { user-select: none; }
 
 /* ---------- Device preview (M22 design, M24) ---------- */
 .elev-strip { display: flex; gap: var(--space-5); overflow-x: auto; padding-bottom: var(--space-3); margin-bottom: var(--space-4); align-items: flex-start; }
-.elev { flex: none; width: 268px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out); }
+.elev { flex: none; width: 232px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out); }
 .elev.is-filtered { border-color: var(--color-action); }
 .elev.drop-ok { border-color: var(--color-success); background: var(--color-success-soft); }
 .elev.drop-bad { border-color: var(--color-danger); background: var(--color-danger-soft); }
-.elev.drop-bad, .elev.drop-bad .eu { cursor: not-allowed; }
 .elev > header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .elev-name { font-weight: var(--weight-medium); color: var(--color-heading); text-decoration: none; font-size: 13.5px; }
-.elev-name:hover, .elev-name[aria-pressed="true"] { text-decoration: underline; }
+.elev-name:hover { text-decoration: underline; }
+.elev-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .elev-meta b { color: var(--color-text); font-weight: var(--weight-semibold); }
 .elev-need b, .elev-need { color: var(--color-danger-text); }
 .elev-problems { display: inline-flex; align-items: center; gap: 3px; font-weight: var(--weight-medium); }
@@ -756,8 +729,10 @@ body.is-dragging-dev { user-select: none; }
 .elev-ruler { position: relative; font-family: var(--font-mono); font-size: 11px; color: var(--color-text-muted); }
 .elev-ruler span { position: absolute; right: 0; line-height: 14px; font-variant-numeric: tabular-nums; }
 .elev-frame { position: relative; background: var(--color-surface-sunken); border: 1px solid var(--color-border-control); border-radius: var(--radius-sm); }
+.elev-ruler, .elev-frame { height: var(--rack-h); box-sizing: content-box; }  /* the rack and its reserve, 18 px a U */
 .elev-base { margin-left: 26px; height: 24px; display: grid; place-items: center; font-size: 11px; color: var(--color-text-muted); background: var(--color-surface-band); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
-.eu { all: unset; box-sizing: border-box; position: absolute; left: 2px; right: 2px; display: flex; align-items: center; gap: 4px; padding: 0 6px; background: var(--color-surface); border: 1px solid var(--color-border-control); border-radius: 3px; font-size: 11.5px; cursor: grab; touch-action: none; overflow: hidden; z-index: 1; }
+.eu { all: unset; box-sizing: border-box; position: absolute; left: 2px; right: 2px; display: flex; flex-direction: column; padding: 0 6px; background: var(--color-surface); border: 1px solid var(--color-border-control); border-radius: 3px; font-size: 11.5px; line-height: 1.2; cursor: pointer; overflow: hidden; z-index: 1; user-select: none; }
+.eu-row { flex: 1; min-height: 0; min-width: 0; display: flex; align-items: center; gap: 4px; }
 .eu:hover { border-color: var(--color-action-text); }
 .eu:focus-visible { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 1px; }
 .eu.is-sel { background: var(--color-action-soft); border-color: var(--color-action); }  /* L1.8: never a ring, which is the focus ring; the check marks it */
@@ -766,8 +741,7 @@ body.is-dragging-dev { user-select: none; }
 .eu.is-dragging { opacity: .45; }
 .eu-tag { font-family: var(--font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
 .eu-h { color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
-.eu.has-cm { align-items: flex-start; padding-top: 1px; }
-.eu-cm { position: absolute; left: 0; right: 0; bottom: 0; height: 16px; display: grid; place-items: center; font-size: 10px; color: var(--color-text-muted); background: var(--color-surface-band); border-top: 1px dashed var(--color-border-control); pointer-events: none; }
+.eu-cm { flex: none; height: 17px; display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0 -6px; padding: 0 6px; color: var(--color-text-muted); border-top: 1px dashed var(--color-border-control); pointer-events: none; }  /* no fill (components.md "Rack", Cable manager) */
 .eu-flag { display: inline-flex; color: var(--color-action-text); }
 .eu-flag--ok { color: var(--color-success); } .eu-flag--warn { color: var(--color-warning); }
 .eu-flag svg.i, .flag svg.i { width: 12px; height: 12px; }
@@ -792,12 +766,10 @@ body.is-dragging-dev { user-select: none; }
 .pin-tag { font-size: 11px; color: var(--color-action-text); font-weight: var(--weight-medium); margin-right: 2px; }
 .dp-legend { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-bottom: var(--space-2); }
 .dp-legend .ov-dot { margin-left: 2px; }
-.dp-bar { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; padding: var(--space-2) var(--space-3); margin-bottom: var(--space-3); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
-.dp-bar > span:first-child { margin-right: auto; }
 .dp-pn { min-width: 160px; max-width: 260px; overflow-wrap: anywhere; }  /* long ordering codes wrap; the rest of the row stays on one line */
 /* Polish v0.7 (M132, docs/ui/polish-v07.md), Panel layout */
 .eu, .elev-ruler, .elev-base, .elev-ghost, .pin-tag, .eu-cm { font-size: var(--type-small-size); }  /* L1.1: no text under 12 px */
-.eu-cm { line-height: 1; }  /* one line in the 16 px band (polish open question 5 (a)) */
+.eu-cm { line-height: 1; }  /* one line in the 17 px band (polish open question 5 (a)) */
 .eu-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }  /* N11.39: the tag, then make and model */
 .eu-main .eu-tag { flex: none; }
 .eu-part { font-family: var(--font-sans); color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -809,14 +781,13 @@ body.is-dragging-dev { user-select: none; }
 .eu-main .eu-name + .eu-tag { color: var(--color-text-muted); }
 .eu-flag--waist { color: var(--color-action-text); }
 /* L1.6, L1.7: a refused column or front view is hatched (after .elev.drop-bad, whose background would clear it) */
-.bcol.drop-bad, .elev.drop-bad { border-style: dashed; background-image: repeating-linear-gradient(-45deg, transparent 0 6px, var(--color-surface) 6px 9px); }
+.elev.drop-bad { border-style: dashed; background-image: repeating-linear-gradient(-45deg, transparent 0 6px, var(--color-surface) 6px 9px); }
 /* L1.7: a refused ghost says why, on a hatched fill */
 .elev-ghost.is-bad { display: block; padding: 0 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font-family: var(--font-sans); border-color: var(--color-danger); color: var(--color-danger-text); background: repeating-linear-gradient(-45deg, var(--color-danger-soft) 0 6px, var(--color-surface) 6px 9px); }
 .dp-empty-lede { margin: 4px 0 12px; }  /* L1.28 */
 /* L1.8 (M159): focus is the ring, 2 px outside a unit, so a selected, focused unit shows the ring and the selection */
-.dev:focus-visible, .eu:focus-visible { outline-offset: 2px; }
+.eu:focus-visible { outline-offset: 2px; }
 /* units touch, so the ring lies on the neighbours: lift the focused one (under the waist line, which comes later) */
-.dev:focus-visible { position: relative; z-index: 1; }
 .eu:focus-visible { z-index: 2; }
 
 /* ---------- Panel editor (polish-v07 L1.27): the screen's former inline styles, each as it looked ---------- */
@@ -959,6 +930,8 @@ h3 .pe-head-sub { font-weight: 400; font-size: 13px; }
 .lib-copy-row { gap: 4px; flex-wrap: nowrap; }
 .lib-review-actions { gap: var(--space-2); flex-wrap: nowrap; justify-content: flex-end; }
 .lib-textarea { height: auto; padding: 8px 10px; }
+.lib-row-start { grid-column-start: 1; }  /* plan N12: the cable fields start the row under Height */
+.lib-cord-note { margin: calc(-1 * var(--space-2)) 0 0; }
 .lib-spread-baseline { justify-content: space-between; align-items: baseline; }
 .lib-spread-head { justify-content: space-between; margin: var(--space-5) 0 var(--space-2); }
 .lib-spread-760 { justify-content: space-between; max-width: 760px; }

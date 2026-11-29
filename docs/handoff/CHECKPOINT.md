@@ -3,6 +3,28 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-11-29, seventh entry: the build round is in but for two drafts (Lead)
+
+- **Base:** main after #546.
+- **Merged since the last entry:** #536 (docs batch 12), #537 (M169, the Keys and words dialog),
+  #538 and #543 (M172, the engine's stops), #539 (M166, the Library list), #540 (M170, *Start
+  the next revision*), #541 (M165, the Parts rows), #542 (M164, one rack), #546 (M167, the
+  device editor's fields).
+- **Drafts for Ali:** #544 (M163, ADR 0046 Proposed) and #545 (M171, ADR 0047 Proposed).
+- **Each merged PR:** the agent's whole gate, then on the merged branch ruff, the format check,
+  mypy and its area's tests through `integrate.sh`, then CI's whole suite on Linux and Windows
+  and the installer build. The whole suite has not been run on main itself after the last
+  merge; do that and the walk over every screen in Edge before the next release.
+- **Seen in Edge by the lead, on the merged branches:** the Keys and words dialog (both themes,
+  960 x 540), the Library list with its filters, the Parts rows, both rack screens with their
+  keys, the two-step New substation dialog with Settings. *Start the next revision*, the spares
+  lines, the device editor's fields and the stops were seen by their agents only.
+- **Sent back on review:** M163 (the Assumed badge and Confirm were inside the field's label)
+  and M172 (two stops named no cabinet; one offered a fix in a field the editor hides).
+- **Running:** `parts-network` on M168 (the picker), `ui-design` on M173.
+- **Next numbers:** ADR 0048; Q184; M174.
+- **Next:** NEXT.md "Start here".
+
 ## 2026-11-29, sixth entry: the build of the designs is dispatched (Lead)
 
 - **Base:** main at `f61f23f` (#534).

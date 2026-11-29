@@ -324,3 +324,35 @@ def test_chosen_socket_brings_its_parts_own_strip_beside_xps() -> None:
     assert (table["XPS"], table["XSO"]) == (4, 2)
     p = panel([{"part_id": "SW"}], options={"housekeeping": {"socket": "SOCKET-13"}})
     assert "XSO" not in {s.code for s in strip_table(p, lib_, [], inputs())}
+
+
+# -- M172: the engine's stops in the engineer's words (ADR 0045 rule 1) --
+
+
+def test_m172_a_quantity_for_a_strip_the_panel_lacks_names_the_field_and_the_strip() -> None:
+    with pytest.raises(EngineError) as caught:
+        strips(inputs(), options={"terminal_overrides": {"XYZ": 1}})
+    assert str(caught.value) == (
+        "PSA Cabinet - 001: the Terminals tab sets a Quantity for strip XYZ, which this panel "
+        "does not have. Give the panel that strip again, then clear its Quantity under "
+        "Panels \u203a PSA Cabinet - 001 \u203a Terminals."
+    )
+
+
+def test_m172_block_types_for_strips_the_panel_lacks_name_each_strip() -> None:
+    with pytest.raises(EngineError) as caught:
+        strips(inputs(), options={"terminal_block_overrides": {"XZ": "UT-16", "XY": "UT-16"}})
+    assert str(caught.value) == (
+        "PSA Cabinet - 001: the Terminals tab sets a Block type for strips XY, XZ, which this "
+        "panel does not have. Give the panel those strips again, then clear their Block type "
+        "under Panels \u203a PSA Cabinet - 001 \u203a Terminals."
+    )
+
+
+def test_m172_a_block_the_library_lacks_names_the_cabinet_strip_and_where_to_add_it() -> None:
+    with pytest.raises(EngineError) as caught:
+        strips(inputs(), options={"terminal_block_overrides": {"X3-AC": "UT-99"}})
+    assert str(caught.value) == (
+        "PSA Cabinet - 001: strip X3-AC takes terminal block UT-99, which is not in the "
+        "library's terminal blocks. Add it under Library \u203a Catalogues \u203a Terminal blocks."
+    )
