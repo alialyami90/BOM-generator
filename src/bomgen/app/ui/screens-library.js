@@ -17,30 +17,122 @@
   const tagRow = (d) => (d.tags.length ? `<dt>Function tags</dt><dd class="row lib-gap-4px">${d.tags.map((t) => badge('plain', t)).join('')}</dd>` : '');
   /* Originals, each with its alternatives (`of`, from the API) folded under it and opened when in
      `toggled`. An original shows when it or one of its alternatives matches; one shown only for its
-     alternatives (`hit` false) is open on those, by make and then tier. `flat` lists every matching part as a row. */
-  function libraryRows(all, match, { flat = false, toggled = [] } = {}) {
-    if (flat) return all.filter(match).map((d) => ({ d, depth: 0, kids: 0, open: false, hit: true }));
+     alternatives (`hit` false) is open on those, by make and then tier. `flat` lists every matching part as a row.
+     `cmp` sorts the originals (every part when `flat`); alternatives keep their order under their original (plan N2). */
+  function libraryRows(all, match, { flat = false, toggled = [], cmp = null } = {}) {
+    if (flat) { const list = all.filter(match); if (cmp) list.sort(cmp); return list.map((d) => ({ d, depth: 0, kids: 0, open: false, hit: true })); }
     const kids = {}, rank = Object.keys(TIER);
     all.forEach((d) => { if (d.of) (kids[d.of] = kids[d.of] || []).push(d); });
     Object.values(kids).forEach((k) => k.sort((a, b) => a.make.localeCompare(b.make) || rank.indexOf(a.tier) - rank.indexOf(b.tier)));
-    return all.filter((d) => !d.of).flatMap((d) => {
+    const originals = all.filter((d) => !d.of);
+    if (cmp) originals.sort(cmp);
+    return originals.flatMap((d) => {
       const own = kids[d.id] || [], hit = match(d), shown = hit ? own : own.filter(match);
       if (!hit && !shown.length) return [];
       const open = !hit || toggled.includes(d.id);
       return [{ d, depth: 0, kids: shown.length, open, hit }, ...(open ? shown.map((k) => ({ d: k, depth: 1, kids: 0, open: false, hit: match(k) })) : [])];
     });
   }
-  const F = { q: '', cat: '', ver: '', alt: false, assumed: false, flat: false, open: [] };
+  const noFigures = () => ({ level: [], supply: [], feed: false, cold: false, rack: false, speed: [], medium: [], ports: '' });
+  /* The list's state (plan N2): kept while the person is on other screens, never written to disk. */
+  const F = { q: '', cat: '', ver: '', alt: false, assumed: false, flat: false, open: [], f: noFigures(), sort: { key: '', dir: '' }, panel: false, detail: false, back: false, say: '' };
+
+  /* ---------- Part search: one behaviour for the Library and the part picker (components.md "Part search", plan N2) ----------
+     Every word of the query must appear somewhere in the part's make, model, ordering code, part id, description, role,
+     category or tags, or in its port count as the tag writes it ("28-port"). Case, spaces, dashes, dots and every other mark
+     are ignored on both sides. A part is an object with those keys (`part_id`, `make`, `model`, `ordering_code`,
+     `description`, `role`, `category`, `tags`, `port_total`); any may be missing. */
+  const norm = (s) => String(s == null ? '' : s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  const searchWords = (q) => String(q || '').split(/\s+/).map(norm).filter(Boolean);
+  const HAY = new WeakMap();
+  const hay = (p) => {
+    if (!HAY.has(p)) HAY.set(p, [p.make, p.model, p.ordering_code, p.part_id, p.description, p.role, p.category && catName(p.category), p.port_total ? `${p.port_total}-port` : '', ...(p.tags || [])].map(norm).join('|'));
+    return HAY.get(p);
+  };
+  const found = (ws, p) => ws.every((w) => hay(p).includes(w));
+  /* Why a part was found when the row shows none of the text a word matched: its ordering code, its part id or its description. */
+  const foundBy = (ws, p, shown) => {
+    const seen = shown.map(norm).join('|'), miss = ws.filter((w) => !seen.includes(w)), hit = (v) => !!v && miss.some((w) => norm(v).includes(w));
+    if (!miss.length) return null;
+    if (hit(p.ordering_code)) return { kind: 'code', text: p.ordering_code };
+    if (hit(p.part_id)) return { kind: 'id', text: p.part_id };
+    if (hit(p.description)) return { kind: 'description', text: p.description };
+    return null;
+  };
+  App.partFind = (query, part) => found(searchWords(query), part);
+  App.partFoundBy = (query, part, shown) => foundBy(searchWords(query), part, shown);
+
+  /* ---------- the filters (screens.md "The filters, by group"): each reads the part's own fields, never its tags,
+     so a part added in the app is filtered as a shipped one is. Across groups they narrow; inside a group they add. ---------- */
+  const MINUS = '−';
+  const supplyOf = (d) => (d.supply_type && d.voltage_v ? `${d.voltage_v} V ${d.supply_type === 'VDC' ? 'DC' : 'AC'}` : null);
+  const mediumOf = (g) => (g.kind === 'sfp_slot' ? 'SFP' : g.media);
+  const portsAtLeast = (s) => (/^[1-9]\d*$/.test(s) ? Number(s) : 0);
+  const figuresPass = (d, f) => {
+    if (f.level.length && !f.level.includes(d.level)) return false;
+    if (f.supply.length && !f.supply.includes(supplyOf(d))) return false;
+    if (f.feed && d.power_supplies !== 2) return false;
+    if (f.cold && !(d.operating_temp_c && d.operating_temp_c.min <= -40)) return false;
+    if (f.rack && !(d.height_u >= 1)) return false;
+    /* a speed and a medium together mean one port group that has both */
+    if ((f.speed.length || f.medium.length) && !d.ports.some((g) => (!f.speed.length || f.speed.includes(g.speed)) && (!f.medium.length || f.medium.includes(mediumOf(g))))) return false;
+    const n = portsAtLeast(f.ports);
+    return !n || d.port_total >= n;
+  };
+  const recordPass = (d) => (!F.ver || F.ver === d.verified) && (!F.alt || d.alt) && (!F.assumed || d.assumed);
+  const present = (all, order, has) => order.filter((v) => all.some((d) => has(d, v)));
+  const dcFirst = (a, b) => (a.endsWith('DC') === b.endsWith('DC') ? parseFloat(a) - parseFloat(b) : a.endsWith('DC') ? -1 : 1);
+  const GROUPS = [
+    { id: 'level', label: 'Level', pre: 'Level', values: (all) => present(all, ['L1', 'L2', 'EXT', 'L3'], (d, v) => d.level === v) },
+    { id: 'supply', label: 'Supply', pre: 'Supply', values: (all) => [...new Set(all.map(supplyOf).filter(Boolean))].sort(dcFirst) },
+    { id: 'feed', flag: 'Dual feed' }, { id: 'cold', flag: `Rated to ${MINUS}40 °C` }, { id: 'rack', flag: 'Rack-mount' },
+    { id: 'speed', label: 'Port speed', pre: 'Speed', values: (all) => present(all, ['10M', '100M', '1G', '2.5G', '5G', '10G', '25G'], (d, v) => d.ports.some((g) => g.speed === v)) },
+    { id: 'medium', label: 'Port medium', pre: 'Medium', values: (all) => present(all, ['RJ45', 'MM', 'SM', 'SFP'], (d, v) => d.ports.some((g) => mediumOf(g) === v)) }
+  ];
+  const filterGroup = (id) => GROUPS.find((g) => g.id === id);
+  const isOn = (g, v) => (g.flag ? F.f[g.id] : F.f[g.id].includes(v));
+  /* the filters with this chip the only one on in its group */
+  const withOne = (g, v) => ({ ...F.f, [g.id]: g.flag ? true : [v] });
+  const cap = (s) => s[0].toUpperCase() + s.slice(1);
+  const activeFilters = () => [
+    ...(F.cat ? [{ g: 'cat', v: '', label: `Category: ${catName(F.cat)}` }] : []),
+    ...GROUPS.flatMap((g) => (g.flag ? (F.f[g.id] ? [{ g: g.id, v: '', label: g.flag }] : []) : F.f[g.id].map((v) => ({ g: g.id, v, label: `${g.pre}: ${v}` })))),
+    ...(portsAtLeast(F.f.ports) ? [{ g: 'ports', v: '', label: `At least ${portsAtLeast(F.f.ports)} ports` }] : []),
+    ...(F.ver ? [{ g: 'ver', v: '', label: `Data: ${cap(F.ver)}` }] : []),
+    ...(F.alt ? [{ g: 'alt', v: '', label: 'Has alternatives' }] : []),
+    ...(F.assumed ? [{ g: 'assumed', v: '', label: 'Assumed values' }] : [])
+  ];
+  const FIGURE_FILTERS = ['level', 'supply', 'feed', 'cold', 'rack', 'speed', 'medium', 'ports'];
+  const clearFilters = () => { F.f = noFigures(); F.cat = ''; F.ver = ''; F.alt = false; F.assumed = false; };
+
+  /* ---------- sorting (components.md "Sortable column heading"): a column sorts by its first line; a part that states
+     nothing for it comes last in both directions, and ties keep the library's order ---------- */
+  const RANK = { unverified: 0, partial: 1, confirmed: 2 };
+  /* the name as the row shows it (partName), as text */
+  const nameText = (d) => (d.make && d.model ? (d.model.toLowerCase().startsWith(d.make.toLowerCase()) ? d.model : `${d.make} ${d.model}`) : [d.desc, d.make || d.model].filter(Boolean).join(' '));
+  const byNumber = (a, b) => a - b;
+  const SORTS = {
+    device: { label: 'Device', say: ['A to Z', 'Z to A'], val: nameText, cmp: (a, b) => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' }) },
+    ports: { label: 'Ports', say: ['fewest ports first', 'most ports first'], val: (d) => d.port_total, cmp: byNumber },
+    supply: { label: 'Supply', say: ['lowest voltage first', 'highest voltage first'], val: (d) => (d.voltage_v == null ? null : d.voltage_v + (d.supply_type === 'VAC' ? 0.5 : 0)), cmp: byNumber },
+    data: { label: 'Data', say: ['weakest record first', 'strongest record first'], val: (d) => (d.verified ? RANK[d.verified] : null), cmp: byNumber }
+  };
+  const sorter = () => {
+    const s = SORTS[F.sort.key]; if (!s) return null;
+    const sign = F.sort.dir === 'desc' ? -1 : 1;
+    return (a, b) => { const x = s.val(a), y = s.val(b); if (x == null || y == null) return (x == null) - (y == null); return sign * s.cmp(x, y); };
+  };
+  const sortSay = () => { const s = SORTS[F.sort.key]; return s ? `Sorted by ${s.label.toLowerCase()}, ${s.say[F.sort.dir === 'desc' ? 1 : 0]}.` : 'In the library’s order.'; };
 
   /* ---------- data from Python ---------- */
-  const LIB = { state: 'idle', overview: null, versions: null, projects: [], errors: {} };
+  const LIB = { state: 'idle', overview: null, list: null, versions: null, projects: [], errors: {} };
   function loadLibrary() {
     LIB.state = 'loading';
     // Loaded independently: a damaged active version must not hide the versions that can repair it.
     const load = (call, key) => call.then((data) => { LIB[key] = data; LIB.errors[key] = null; })
       .catch((err) => { LIB[key] = null; LIB.errors[key] = err; });
     const projects = Bridge.call('list_projects').then((list) => { LIB.projects = list; }).catch(() => { LIB.projects = []; });  // only for the Projects column
-    return Promise.all([load(Bridge.call('library_overview'), 'overview'), load(Bridge.call('library_versions'), 'versions'), projects]).then(() => {
+    return Promise.all([load(Bridge.call('library_overview'), 'overview'), load(Bridge.call('library_list'), 'list'), load(Bridge.call('library_versions'), 'versions'), projects]).then(() => {
       LIB.state = 'loaded';
       App.render();
     });
@@ -86,7 +178,17 @@
     };
   };
   const lib = () => (LIB.overview && LIB.overview.library ? { name: LIB.overview.library.name, version: LIB.overview.library.version, date: day(LIB.overview.library.created), notes: LIB.overview.library.notes } : null);
-  const devices = () => (LIB.overview ? LIB.overview.devices.map((d) => row(d, LIB.overview.records, LIB.overview.alternative_of)) : []);
+  /* Built once per reply, not on every redraw (plan N2: the list stays fast on about 430 parts). */
+  const once = (make) => { let from, made; return (reply) => (reply === from ? made : (from = reply, made = make(reply))); };
+  const devicesOf = once((o) => (o ? o.devices.map((d) => row(d, o.records, o.alternative_of)) : []));
+  const devices = () => devicesOf(LIB.overview);
+  /* The Devices list's parts (`library_list`, the 22 fields of screens.md "The list's field set") under the names the rows use. */
+  const listOf = once((l) => (l ? l.parts.map((p) => {
+    const d = { ...p, id: p.part_id, make: p.make || '', model: p.model || '', desc: p.description, cat: p.category, level: p.purdue_level, of: p.original, code: p.ordering_code, alt: p.has_alternatives };
+    d.role = role(d);
+    return d;
+  }) : []));
+  const listParts = () => listOf(LIB.list);
   const versions = () => (LIB.versions ? LIB.versions.versions.map((v) => ({ ...v, projects: builtWith(LIB.versions.name, v.version) })) : []);
   const builtWith = (name, version) => LIB.projects.filter((p) => p.library && !p.library.local_file && p.library.name === name && p.library.version === version).length;
   /* Data quality, datasheets and alternatives come from the device database a package may carry. */
@@ -183,31 +285,89 @@
   /* ADR 0037: a released part shows nothing; the others say their state. */
   const STATE = { draft: ['warn', 'Draft'], reviewed: ['info', 'Reviewed'], obsolete: ['bad', 'Obsolete'] };
   const stateBadge = (st) => (STATE[st] ? ` ${badge(...STATE[st])}` : '');
-  const matches = (d) => (!F.q || [d.id, d.make, d.model, ...d.tags].join(' ').toLowerCase().includes(F.q.toLowerCase()))
-    && (!F.cat || F.cat === d.cat) && (!F.ver || F.ver === d.verified) && (!F.alt || d.alt) && (!F.assumed || d.assumed);
+  /* ---------- the Devices list (plan N2): search, filters, sortable headings, the pane as its own view on a narrow page ---------- */
+  const deg = (x) => (x < 0 ? `${MINUS}${Math.abs(x)}` : String(x));
+  /* mounting and temperature, after what the part is for */
+  const facts = (d) => [d.height_u >= 1 ? `${d.height_u} U` : '', d.operating_temp_c ? `${deg(d.operating_temp_c.min)} to ${deg(d.operating_temp_c.max)} °C` : ''].filter(Boolean);
+  /* the text a row already shows, so a search word found there needs no "found by" line */
+  const shownText = (d) => [d.make, d.model, d.role, TIER[d.tier], ...d.tags, d.make && d.model ? '' : d.desc];
+  const WHY = { code: (t) => `Code <span class="mono">${esc(t)}</span>`, id: (t) => `Part ID <span class="mono">${esc(t)}</span>`, description: esc };
+  const WHY_TEXT = { code: 'Code ', id: 'Part ID ', description: '' };
   /* The first cell: name, state and what the part is for; an original that is a match opens and shuts its alternatives. */
-  const nameCell = (r) => {
+  const nameCell = (r, ws) => {
     const d = r.d, toggle = r.kids && r.hit ? ` · <button class="link-btn" data-action="lib-open" data-id="${esc(d.id)}" aria-expanded="${r.open}">${icon(r.open ? 'chevd' : 'chevr')}${r.kids} alternative${r.kids === 1 ? '' : 's'}</button>` : '';
-    return `<td${r.depth ? ' class="lib-indent"' : ''}>${partName(d)}${stateBadge(d.state)}<span class="cell-sub">${esc(rowSub(r))}${toggle}</span></td>`;
+    const why = ws.length ? foundBy(ws, d, shownText(d)) : null;
+    return `<td class="lib-name${r.depth ? ' lib-indent' : ''}">${partName(d)}${stateBadge(d.state)}<span class="cell-sub">${esc([rowSub(r), ...facts(d)].filter(Boolean).join(' · '))}${toggle}</span>${why ? `<span class="cell-sub lib-why" title="${esc(WHY_TEXT[why.kind] + why.text)}">${WHY[why.kind](why.text)}</span>` : ''}</td>`;
   };
+  const groupText = (g) => `${g.count} × ${g.speed} ${mediumOf(g)}`;
+  const portsCell = (d) => {
+    if (!d.ports.length) return '<td class="lib-ports"><span class="sr-only">No ports</span></td>';
+    if (d.port_total == null) return `<td class="lib-ports">${esc(groupText(d.ports[0]))}</td>`;  // an SFP: its one group
+    const all = d.ports.map(groupText).join(', ');
+    return `<td class="lib-ports">${d.port_total} port${d.port_total === 1 ? '' : 's'}<span class="cell-sub lib-clamp" title="${esc(all)}">${esc(all)}</span></td>`;
+  };
+  const supplyCell = (d) => {
+    const sub = [d.unit_power_w ? `${d.unit_power_w} W` : '', d.power_supplies === 2 ? 'dual feed' : ''].filter(Boolean).join(' · ');
+    return `<td class="lib-supply">${supplyOf(d) ? esc(supplyOf(d)) : '<span class="muted">—</span>'}${sub ? `<span class="cell-sub">${esc(sub)}</span>` : ''}</td>`;
+  };
+  const partDataCell = (d) => `<td class="lib-data">${d.verified ? verified(d.verified) : ''}${d.assumed ? `<span class="cell-sub" title="A sized figure of this part rests on an assumed source">${badge('warn', 'Assumed', 'warn')}</span>` : ''}</td>`;
+  const sortHead = (key) => {
+    const s = SORTS[key], on = F.sort.key === key, dir = on ? (F.sort.dir === 'desc' ? 'descending' : 'ascending') : 'none';
+    const hint = !on ? ', not sorted. Press to sort' : dir === 'ascending' ? ', sorted ascending. Press to reverse' : ', sorted descending. Press to return to the library’s order';
+    return `<th scope="col" aria-sort="${dir}"><button type="button" class="lib-sort" id="lib-sort-${key}" data-action="lib-sort" data-key="${key}">${s.label}${icon(on ? (dir === 'ascending' ? 'chevu' : 'chevd') : 'sort')}<span class="sr-only">${hint}</span></button></th>`;
+  };
+  const chipId = (g, v) => `lib-chip-${g}-${String(v).replace(/[^A-Za-z0-9]+/g, '_')}`;
+  /* The Filters popover (components.md "Library filters"). `base` is the parts the search, the category and the
+     record filters keep: a chip's count is how many of them its group would keep with that chip the only one on. */
+  function filtersPopover(all, base, n, listed, quality) {
+    const chip = (g, v, word, first) => {
+      const on = isOn(g, v), count = base.filter((d) => figuresPass(d, withOne(g, v))).length, zero = !on && !count;
+      return `<button type="button" class="chip${zero ? ' is-zero' : ''}" id="${chipId(g.id, v)}" aria-pressed="${on}"${zero ? ' aria-disabled="true"' : ''} tabindex="${first ? 0 : -1}" data-action="lib-chip" data-g="${g.id}" data-v="${esc(v)}">${esc(word)} <span class="count">${count}</span></button>`;
+    };
+    const row = (id, label, inner) => `<div class="lib-g" role="group" aria-labelledby="lib-g-${id}"><span class="lib-gl" id="lib-g-${id}">${label}</span><div class="lib-chips">${inner}</div></div>`;
+    const chips = (g) => { const vs = g.values(all), at = Math.max(0, vs.findIndex((v) => isOn(g, v))); return vs.length ? row(g.id, g.label, vs.map((v, i) => chip(g, v, v, i === at)).join('')) : ''; };
+    const also = ['feed', 'cold', 'rack'].map(filterGroup), alsoAt = Math.max(0, also.findIndex((g) => F.f[g.id]));
+    const ok = /^\d*$/.test(F.f.ports);
+    const ports = `<div class="lib-g"><label class="lib-gl" for="lib-f-ports">Ports, at least</label><div class="lib-chips"><div class="input-affix"><input class="input input--num input--mono lib-w-120" id="lib-f-ports" inputmode="numeric" autocomplete="off" value="${esc(F.f.ports)}" placeholder="e.g. 24"${ok ? '' : ' aria-invalid="true"'} aria-describedby="lib-f-ports-h"><span class="affix">ports</span></div><span class="muted small" id="lib-f-ports-h">${ok ? 'Counts every port of the part, SFP slots included.' : `<span class="err">${icon('error')}<span>Enter a whole number, for example 24.</span></span>`}</span></div></div>`;
+    const record = `<div class="lib-g"><label class="lib-gl" for="lib-ver">${quality ? 'Data quality' : 'Data'}</label><div class="lib-chips">${quality ? `${select('lib-ver', [['', 'Any'], ['confirmed', 'Confirmed'], ['partial', 'Partial'], ['unverified', 'Unverified']], F.ver, { cls: 'ctl' }).replace('data-dirty="1"', 'data-action="lib-ver"').replace('class="select ctl"', 'class="select lib-w-150"')}
+      <label class="check"><input type="checkbox" id="lib-alt" data-action="lib-alt" ${F.alt ? 'checked' : ''}> Has alternatives</label>` : ''}<label class="check"><input type="checkbox" id="lib-assumed" data-action="lib-assumed" ${F.assumed ? 'checked' : ''}> Assumed values</label></div></div>`;
+    return `<div class="popover lib-pop" id="lib-pop" role="dialog" aria-label="Filters"><div class="lib-pop-head"><b>Filters</b><button type="button" class="btn btn--ghost btn--icon btn--sm" data-action="lib-panel" aria-label="Close the filters">${icon('x')}</button></div>
+      <div class="lib-pop-body">${chips(filterGroup('level'))}${chips(filterGroup('supply'))}${row('also', 'Also', also.map((g, i) => chip(g, '', g.flag, i === alsoAt)).join(''))}${ports}${chips(filterGroup('speed'))}${chips(filterGroup('medium'))}${record}
+        <p class="muted small lib-pop-note">A filter lists only the parts that state the figure: a part with no level, temperature, ports or supply is left out by that filter. The counts are parts, alternatives included.</p></div>
+      <div class="lib-pop-foot"><span role="status" aria-live="polite"><b>${n}</b> ${n === 1 ? 'part matches' : 'parts match'}, ${listed}</span><span class="sp"></span><button type="button" class="btn btn--ghost btn--sm" data-action="lib-clear" ${activeFilters().length ? '' : 'disabled'}>Clear all</button><button type="button" class="btn btn--primary btn--sm" data-action="lib-panel">Show ${n} ${n === 1 ? 'part' : 'parts'}</button></div></div>`;
+  }
+  const activeRow = (a) => (a.length ? `<div class="lib-active" role="group" aria-label="Filters that are on">${a.map((x) => `<button type="button" class="chip chip--x" data-action="lib-off" data-g="${x.g}" data-v="${esc(x.v)}" aria-label="Remove the filter ${esc(x.label)}">${esc(x.label)}${icon('x')}</button>`).join('')}<button type="button" class="link-btn" data-action="lib-clear">Clear filters</button></div>` : '');
+  function noMatch(ws, a, cols) {
+    const what = [ws.length ? `“${esc(F.q.trim())}”` : '', a.map((x) => esc(x.label)).join(', ')].filter(Boolean);
+    const figure = a.some((x) => FIGURE_FILTERS.includes(x.g));
+    return `<tr class="empty-row"><td colspan="${cols}"><b>No part matches ${what.length ? what.join(' with ') : 'this'}.</b><div class="muted small lib-empty-note">${figure ? 'A filter leaves out the parts that do not state its figure. ' : ''}Check the spelling, or search by make, model, ordering code or a figure such as 24-port or 125 V DC.</div>
+      <div class="lib-empty-actions">${a.length ? '<button type="button" class="btn btn--secondary btn--sm" data-action="lib-clear">Clear the filters</button>' : ''}${ws.length ? '<button type="button" class="btn btn--secondary btn--sm" data-action="lib-clearq">Clear the search</button>' : ''}</div></td></tr>`;
+  }
+  /* "31 parts match." for the list's status line */
+  const matchSay = () => { const ws = searchWords(F.q), n = listParts().filter((d) => found(ws, d) && (!F.cat || F.cat === d.cat) && recordPass(d) && figuresPass(d, F.f)).length; return `${n} ${n === 1 ? 'part matches' : 'parts match'}.`; };
   function devicesView() {
-    const all = devices(), rows = libraryRows(all, matches, { flat: F.flat, toggled: F.open }), cats = [...new Set(all.map((d) => d.cat))], quality = hasDeviceDb();
-    const sel = all.find((d) => d.id === S.selectedDevice) || (rows[0] && rows[0].d);
-    const count = F.flat ? `${rows.length} of ${all.length} parts` : `${rows.filter((r) => !r.depth).length} of ${all.filter((d) => !d.of).length} devices`;
-    return `<div class="toolbar" role="search">
-        <div class="input-wrap lib-w-280"><label class="sr-only" for="lib-q">Search library</label>${icon('search')}<input class="input" id="lib-q" type="search" placeholder="Search part, make, model, tag" value="${esc(F.q)}"></div>
-        <label class="sr-only" for="lib-cat">Category</label>${select('lib-cat', [['', 'All categories'], ...cats.map((c) => [c, catName(c)])], F.cat, { cls: 'ctl' }).replace('data-dirty="1"', 'data-action="lib-cat"').replace('class="select ctl"', 'class="select lib-w-190"')}
-        ${quality ? `<label class="sr-only" for="lib-ver">Data quality</label>${select('lib-ver', [['', 'Any data quality'], ['confirmed', 'Confirmed'], ['partial', 'Partial'], ['unverified', 'Unverified']], F.ver, {}).replace('data-dirty="1"', 'data-action="lib-ver"').replace('class="select "', 'class="select lib-w-190"')}
-        <label class="check"><input type="checkbox" data-action="lib-alt" ${F.alt ? 'checked' : ''}> Has alternatives</label>` : ''}
-        <label class="check"><input type="checkbox" data-action="lib-assumed" ${F.assumed ? 'checked' : ''}> Assumed values</label>
-        <label class="check"><input type="checkbox" data-action="lib-flat" ${F.flat ? 'checked' : ''}> List every part</label>
-        <span class="sp"></span><span class="muted small">${count}</span></div>
-      <div class="lib-split">
-        <div><div class="table-wrap"><table class="table"><thead><tr><th>Device</th><th>Supply</th>${quality ? '<th>Data</th>' : ''}</tr></thead><tbody>
-          ${rows.map((r) => { const d = r.d; return `<tr class="clickable" tabindex="0" data-action="lib-select" data-id="${esc(d.id)}" aria-selected="${sel && sel.id === d.id}">${nameCell(r)}<td class="nowrap">${esc(d.supply)}${d.w ? `<span class="cell-sub">${d.w} W</span>` : ''}</td>${quality ? `<td class="nowrap">${d.verified ? verified(d.verified) : ''}</td>` : ''}</tr>`; }).join('') || `<tr class="empty-row"><td colspan="${quality ? 3 : 2}">No device matches these filters. Clear a filter or search for a different part.</td></tr>`}
-        </tbody></table><div class="table-foot"><span>Select a row to see its details</span></div></div></div>
-        ${sel ? detail(sel, all) : ''}
-      </div>`;
+    if (LIB.errors.list) return `<div class="lib-mt-4">${banner('bad', `<b>The device list could not be read.</b> ${esc(LIB.errors.list.message)}`)}</div>`;
+    const all = listParts(), quality = all.some((d) => d.verified), ws = searchWords(F.q), cats = [...new Set(all.map((d) => d.cat))];
+    const base = all.filter((d) => found(ws, d) && (!F.cat || F.cat === d.cat) && recordPass(d));
+    const hits = new Set(base.filter((d) => figuresPass(d, F.f)));
+    const rows = libraryRows(all, (d) => hits.has(d), { flat: F.flat, toggled: F.open, cmp: sorter() });
+    const top = rows.filter((r) => !r.depth).length, a = activeFilters(), cols = quality ? 4 : 3;
+    const sel = all.find((d) => d.id === S.selectedDevice) || (rows[0] && rows[0].d), full = sel && devices().find((d) => d.id === sel.id);
+    const count = F.flat ? `${rows.length} of ${all.length} parts` : `${top} of ${all.filter((d) => !d.of).length} devices`;
+    const listed = `${top} ${F.flat ? (top === 1 ? 'part' : 'parts') : top === 1 ? 'device' : 'devices'} listed`;
+    const say = F.say; F.say = '';  // said once: a later redraw does not repeat it
+    return `<div class="lib-list${F.detail ? ' is-detail' : ''}"><div class="toolbar lib-toolbar" role="search">
+        <div class="input-wrap lib-search"><label class="sr-only" for="lib-q">Search library</label>${icon('search')}<input class="input" id="lib-q" type="search" autocomplete="off" placeholder="Search make, model, code, or a figure such as 24-port" value="${esc(F.q)}"></div>
+        <label class="sr-only" for="lib-cat">Category</label>${select('lib-cat', [['', 'All categories'], ...cats.map((c) => [c, catName(c)])], F.cat, { cls: 'ctl' }).replace('data-dirty="1"', 'data-action="lib-cat"').replace('class="select ctl"', 'class="select lib-w-180"')}
+        <button type="button" class="btn btn--secondary" id="lib-filters" data-action="lib-panel" aria-expanded="${F.panel}" aria-controls="lib-pop" aria-haspopup="dialog"${a.length ? ` aria-label="Filters, ${a.length} on"` : ''}>${icon('filter')}Filters${a.length ? ` <span class="lib-fcount" aria-hidden="true">${a.length}</span>` : ''}</button>
+        <label class="check"><input type="checkbox" id="lib-flat" data-action="lib-flat" ${F.flat ? 'checked' : ''}> List every part</label>
+        <span class="sp"></span><span class="muted small lib-count">${count}</span>${F.panel ? filtersPopover(all, base, hits.size, listed, quality) : ''}</div>
+      ${activeRow(a)}
+      <div class="lib-split"><div class="lib-listcol"><div class="table-wrap"><table class="table lib-table"><colgroup><col><col class="lib-c-ports"><col class="lib-c-supply">${quality ? '<col class="lib-c-data">' : ''}</colgroup>
+        <thead><tr>${sortHead('device')}${sortHead('ports')}${sortHead('supply')}${quality ? sortHead('data') : ''}</tr></thead><tbody>
+          ${rows.map((r) => { const d = r.d; return `<tr class="clickable" tabindex="0" id="lib-row-${esc(d.id)}" data-action="lib-select" data-id="${esc(d.id)}" aria-selected="${!!sel && sel.id === d.id}">${nameCell(r, ws)}${portsCell(d)}${supplyCell(d)}${quality ? partDataCell(d) : ''}</tr>`; }).join('') || noMatch(ws, a, cols)}
+        </tbody></table><div class="table-foot"><span>${F.sort.key ? `${esc(sortSay())} <button type="button" class="link-btn" data-action="lib-unsort">Back to the library’s order</button>` : 'In the library’s order. Select a column heading to sort.'}</span></div></div></div>
+        ${full ? detail(full, devices()) : ''}</div><div class="sr-only" id="lib-live" role="status" aria-live="polite">${esc(say)}</div></div>`;
   }
   /* The library's own alternatives (same alt_group), compact: part, power and inrush against this device. */
   const ALT = { id: '', reply: null };
@@ -236,7 +396,7 @@
       ${d.alt.map((a) => `<h3 class="lib-mt-4">${esc(a.brand)}</h3><div class="table-wrap lib-mt-6px"><table class="table"><thead><tr><th class="lib-w-56">Tier</th><th>Model</th><th>Data</th><th class="lib-w-40"><span class="sr-only">Copy</span></th></tr></thead><tbody>${a.rows.map((r) => `<tr><td>${esc(r.tier)}</td><td><span class="mono nowrap">${esc(r.model)}</span><span class="cell-sub">${r.same_as ? `Same as ${esc(r.same_as)}` : esc(r.sub || '')}</span></td><td>${verified(r.verified)}</td><td class="lib-w-40"><button class="btn btn--ghost btn--icon btn--sm" data-action="copy" data-v="${esc(r.model)}" aria-label="Copy ${esc(r.model)}">${icon('copy')}</button></td></tr>`).join('')}</tbody></table></div>`).join('')}</details>` : ''}`;
     const what = 'Device detail';
     /* plan M84: named by make and model; the library id, the key links and projects use, comes after what the part is for */
-    return `<aside class="detail" aria-label="${what}"><h2 class="lib-h2-18">${partName(d)}</h2><p class="muted lib-mb-3">${esc(role(d))}${original ? ` · ${esc(TIER[d.tier])} alternative to ${partName(original)}` : ''} · <span class="mono nowrap">${esc(d.id)}</span></p><a class="btn btn--secondary btn--sm lib-mb-3" href="#/library/device/${encodeURIComponent(d.id)}">${icon('edit')}Edit device</a>
+    return `<aside class="detail lib-detail" aria-label="${what}"><button type="button" class="btn btn--ghost btn--sm lib-back" data-action="lib-back">${icon('back')}Back to the list</button><h2 class="lib-h2-18">${partName(d)}</h2><p class="muted lib-mb-3">${esc(role(d))}${original ? ` · ${esc(TIER[d.tier])} alternative to ${partName(original)}` : ''} · <span class="mono nowrap">${esc(d.id)}</span></p><a class="btn btn--secondary btn--sm lib-mb-3" href="#/library/device/${encodeURIComponent(d.id)}">${icon('edit')}Edit device</a>
       ${tabs('libdetail', tabsList, t, what)}<div role="tabpanel" aria-labelledby="tab-libdetail-${t}">${body}</div></aside>`;
   }
 
@@ -360,25 +520,111 @@
     Bridge.call('add_catalogue_brand', kind, id, name, from).then((r) => { S.tab[`cb_${kind}`] = id; catReply(r, `Brand ${name || id} added, pending`); }).catch((e) => say(e.message.replace(/^The library cannot take this change: /, '')));
   };
 
-  ACTIONS['lib-select'] = (el) => { S.selectedDevice = el.dataset.id; S.tab.libdetail = 'overview'; App.render(); };
+  /* Each redraw keeps the focus on the element with the same id (ui.js holdFocus): rows, chips and headings have ids. */
+  const redraw = (say) => { F.say = say == null ? '' : say; App.render(); };
+  const focus = (sel) => { const n = $(sel); if (n) n.focus(); };
+  ACTIONS['lib-select'] = (el) => {
+    S.selectedDevice = el.dataset.id; S.tab.libdetail = 'overview'; F.detail = true; App.render();
+    const back = $('.lib-back'); if (back && back.offsetParent) back.focus();  // a narrow page: the pane is its own view
+  };
+  ACTIONS['lib-back'] = () => {
+    F.detail = false; App.render();
+    const r = document.getElementById(`lib-row-${S.selectedDevice}`); if (r) { r.focus(); r.scrollIntoView({ block: 'nearest' }); }
+  };
   document.addEventListener('keydown', (e) => { const r = e.target.closest && e.target.closest('tr.clickable[data-action^="lib-"]'); if (r && e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); r.click(); } });  /* a button in the row keeps its own keys */
   ACTIONS['lib-open'] = (el) => {
     const id = el.dataset.id;
     F.open = F.open.includes(id) ? F.open.filter((x) => x !== id) : [...F.open, id];
     App.render(); const n = $(`[data-action="lib-open"][data-id="${CSS.escape(id)}"]`); n && n.focus();
   };
-  ACTIONS['lib-flat'] = () => { F.flat = !F.flat; App.render(); };
-  document.addEventListener('change', (e) => { if (e.target.id === 'lib-cat') { F.cat = e.target.value; App.render(); } if (e.target.id === 'lib-ver') { F.ver = e.target.value; App.render(); } });
+  ACTIONS['lib-flat'] = () => { F.flat = !F.flat; redraw(); };
+  document.addEventListener('change', (e) => { if (e.target.id === 'lib-cat') { F.cat = e.target.value; redraw(matchSay()); } if (e.target.id === 'lib-ver') { F.ver = e.target.value; redraw(matchSay()); } });
   ACTIONS['lib-cat'] = () => {}; ACTIONS['lib-ver'] = () => {};
-  ACTIONS['lib-alt'] = () => { F.alt = !F.alt; App.render(); };
-  ACTIONS['lib-assumed'] = () => { F.assumed = !F.assumed; App.render(); };
+  ACTIONS['lib-alt'] = () => { F.alt = !F.alt; redraw(matchSay()); };
+  ACTIONS['lib-assumed'] = () => { F.assumed = !F.assumed; redraw(matchSay()); };
+  /* the headings: ascending, descending, then the library's order; another heading starts at ascending */
+  ACTIONS['lib-sort'] = (el) => {
+    const k = el.dataset.key, s = F.sort;
+    F.sort = s.key !== k ? { key: k, dir: 'asc' } : s.dir === 'asc' ? { key: k, dir: 'desc' } : { key: '', dir: '' };
+    redraw(sortSay());
+  };
+  ACTIONS['lib-unsort'] = () => { const k = F.sort.key; F.sort = { key: '', dir: '' }; redraw(sortSay()); focus(`#lib-sort-${k}`); };
+  ACTIONS['lib-panel'] = () => {
+    F.panel = !F.panel; App.render();
+    if (!F.panel) { focus('#lib-filters'); return; }
+    focus('#lib-pop .chip[tabindex="0"], #lib-pop input');
+    const p = $('#lib-pop'); if (p) p.scrollIntoView({ block: 'nearest' });
+  };
+  ACTIONS['lib-chip'] = (el) => {
+    if (el.getAttribute('aria-disabled') === 'true') return;  // no part would be left: the chip stays and does nothing
+    const g = filterGroup(el.dataset.g), v = el.dataset.v;
+    if (g.flag) F.f[g.id] = !F.f[g.id];
+    else F.f[g.id] = F.f[g.id].includes(v) ? F.f[g.id].filter((x) => x !== v) : [...F.f[g.id], v];
+    redraw(matchSay());
+  };
+  ACTIONS['lib-off'] = (el) => {
+    const g = el.dataset.g, v = el.dataset.v;
+    if (g === 'cat') F.cat = ''; else if (g === 'ports') F.f.ports = ''; else if (g === 'ver') F.ver = ''; else if (g === 'alt') F.alt = false; else if (g === 'assumed') F.assumed = false;
+    else if (filterGroup(g).flag) F.f[g] = false; else F.f[g] = F.f[g].filter((x) => x !== v);
+    redraw(`Filter removed. ${matchSay()}`); focus('#lib-filters');
+  };
+  ACTIONS['lib-clear'] = () => { clearFilters(); redraw(`Filters cleared. ${matchSay()}`); focus('#lib-filters'); };
+  ACTIONS['lib-clearq'] = () => { F.q = ''; redraw(matchSay()); focus('#lib-q'); };
+  const onList = () => App.route().a === 'library' && !App.route().b && !!$('#main .lib-list');
+  document.addEventListener('keydown', (e) => {
+    if (!onList() || $('#overlay .dialog')) return;
+    if (e.key === 'Escape' && F.panel) { e.preventDefault(); F.panel = false; App.render(); focus('#lib-filters'); return; }
+    const back = $('.lib-back');
+    if (e.key === 'Escape' && F.detail && back && back.offsetParent) { e.preventDefault(); ACTIONS['lib-back'](); return; }
+    const r = e.target.closest && e.target.closest('tr.clickable[data-action="lib-select"]');
+    if (r && e.target === r) {
+      const list = [...document.querySelectorAll('#main tr.clickable[data-action="lib-select"]')], i = list.indexOf(r);
+      const to = { ArrowDown: list[i + 1], ArrowUp: list[i - 1], Home: list[0], End: list[list.length - 1] }[e.key];
+      if (to) { e.preventDefault(); to.focus(); }
+    }
+    /* the chips of a group are one tab stop; the arrows move among them */
+    const c = e.target.closest && e.target.closest('#lib-pop .chip');
+    if (c && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+      const list = [...c.parentElement.querySelectorAll('.chip')], i = list.indexOf(c), n = list[(i + (e.key === 'ArrowRight' ? 1 : list.length - 1)) % list.length];
+      e.preventDefault(); list.forEach((x) => { x.tabIndex = -1; }); n.tabIndex = 0; n.focus();
+    }
+  });
+  /* a press outside the popover closes it; read before the press's own action redraws the page under it */
+  document.addEventListener('click', (e) => {
+    if (!F.panel || !onList() || e.target.closest('#lib-pop, #lib-filters')) return;
+    F.panel = false;
+    if (!e.target.closest('[data-action]')) App.render();
+  }, true);
+  /* Coming back to the list, the selected row is scrolled into view: now when the shell has drawn the list already
+     (its own hashchange listener runs first), else once the list has been read. */
+  const showSelected = () => { const r = document.getElementById(`lib-row-${S.selectedDevice}`); if (r) r.scrollIntoView({ block: 'nearest' }); return !!r; };
+  window.addEventListener('hashchange', () => {
+    F.panel = false;
+    if (App.route().a === 'library' && !App.route().b) F.back = !(onList() && showSelected());
+  });
+  SCREENS.libraryAfter = () => { if (F.back && onList()) { F.back = false; showSelected(); } };
+  /* the keys this list handles, for the Keys and words dialog (M169) */
+  if (App.registerKeys) {
+    App.registerKeys({ id: 'library-list', title: 'Library: the Devices list', route: 'library', rows: [
+      { keys: ['Enter', 'Space'], join: 'or', does: 'On Filters: open or close the filters. On a column heading: sort by it, then reverse, then back to the library’s order.' },
+      { keys: ['↑', '↓', 'Home', 'End'], join: 'or', does: 'On a row: move to the previous, next, first or last row.' },
+      { keys: ['Enter', 'Space'], join: 'or', does: 'On a row: select it. On a narrow window this opens the detail as its own view; Esc returns to the list.' },
+      { keys: ['←', '→'], join: 'or', does: 'In the filters: move between the chips of a group. Tab goes to the next group.' },
+      { keys: ['Enter', 'Space'], join: 'or', does: 'In the filters: turn the chip on or off.' },
+      { keys: ['Esc'], does: 'Close the filters and return to the Filters button.' }
+    ] });
+  }
   ACTIONS.copy = (el) => {
     const text = el.dataset.v;
     const fallback = () => { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); };
     (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(fallback).then(() => toast(`Copied ${text}`));
   };
   ACTIONS.noop = (el, e) => e.preventDefault();
-  document.addEventListener('input', (e) => { if (e.target.id === 'lib-q') { F.q = e.target.value; const pos = e.target.selectionStart; App.render(); const n = $('#lib-q'); n.focus(); n.setSelectionRange(pos, pos); } });
+  /* typing redraws the list; the shell keeps the focus and the caret in the box (holdFocus by id) */
+  document.addEventListener('input', (e) => {
+    if (e.target.id === 'lib-q') { F.q = e.target.value; F.say = matchSay(); App.render(); }
+    if (e.target.id === 'lib-f-ports') { F.f.ports = e.target.value.trim(); F.say = matchSay(); App.render(); }
+  });
 
   /* ---------- Import and versions ---------- */
   function importScreen() {

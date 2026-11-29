@@ -1,13 +1,15 @@
 """Field-level writers and checks for the app's forms (plan M17c, ADR 0021)."""
 
 import shutil
+from datetime import date
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from bomgen.io import fields
 from bomgen.io.edit import EditError
-from bomgen.io.errors import format_location
+from bomgen.io.errors import Loc, format_location
 from bomgen.io.loader import LoadedSubstation, load_project
 
 EXAMPLES = Path(__file__).parents[2] / "examples"
@@ -117,6 +119,38 @@ def test_assumed_values_are_listed_and_confirmed(project: Path) -> None:
     assert ("equipment", 4, "l2_ports") in fields.assumed_fields(substation_yaml(project))
     with pytest.raises(EditError, match="not marked ASSUMED"):
         fields.confirm_field(project, ("documents", 0, "issue_date"))
+
+
+def test_m170_several_fields_are_written_in_one_edit_with_their_marks(project: Path) -> None:
+    """Start the next revision writes every document of a substation at once; ``assumed``
+    drops a mark (False) or puts it back (True, for Undo)."""
+    day = date(2026, 11, 29)
+    values: dict[Loc, Any] = {}
+    for i, rev in ((0, "03"), (2, "01")):  # the last also keeps the blank line after it
+        values |= {("documents", i, "rev"): rev, ("documents", i, "issue_date"): day}
+    marks: dict[Loc, bool] = {("documents", i, "issue_date"): False for i in (0, 2)}
+    assert fields.set_fields(project, values, assumed=marks).written
+    text = project.read_text("utf-8")
+    assert '    rev: "03"\n    issue_date: 2026-11-29\n  - key: gis01-power' in text
+    assert '    rev: "01"\n    issue_date: 2026-11-29\n\ndefaults:' in text
+    assert fields.assumed_fields(project) == [("documents", 1, "issue_date")]
+
+    old = date(2026, 10, 28)
+    back: dict[Loc, Any] = {}
+    for i, rev in ((0, "02"), (2, "00")):
+        back |= {("documents", i, "rev"): rev, ("documents", i, "issue_date"): old}
+    marks = {("documents", i, "issue_date"): True for i in (0, 2)}
+    assert fields.set_fields(project, back, assumed=marks).written
+    assert project.read_text("utf-8") == (EXAMPLES / "project.yaml").read_text("utf-8")
+
+
+def test_m170_several_fields_are_refused_together(project: Path) -> None:
+    before = project.read_text("utf-8")
+    values: dict[Loc, Any] = {("documents", 0, "rev"): "03", ("documents", 1, "rev"): ""}
+    result = fields.set_fields(project, values)
+    assert not result.written
+    assert result.issues
+    assert project.read_text("utf-8") == before
 
 
 def test_fingerprint_changes_with_the_file(project: Path) -> None:
