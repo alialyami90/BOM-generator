@@ -51,7 +51,7 @@ def test_no_policy_means_no_lines(app: api.Api, project: Path) -> None:
 def test_policy_lines_carry_the_key_an_override_names(app: api.Api, project: Path) -> None:
     ok(app.set_substation_field(str(project), "gis01", ["design_basis", "spares_policy"], POLICY))
     page = ok(app.spares(str(project), "gis01"))
-    assert page["policy"] == POLICY
+    assert page["policy"] == POLICY | {"families": [], "family_percent": {}}  # ADR 0047
     sx = next(line for line in page["lines"] if line["key"] == SX)
     assert (sx["spare"], sx["overridden"]) == (9, False)
 
@@ -75,6 +75,32 @@ def test_override_exclude_and_extra_through_substation_fields(app: api.Api, proj
     ok(app.set_substation_field(file, sub, ["spares_list", "items", SX], None))
     sx = next(line for line in ok(app.spares(file, sub))["lines"] if line["key"] == SX)
     assert sx["spare"] == 9
+
+
+def test_family_lines_take_overrides_and_exclusions_like_a_parts_line(
+    app: api.Api, project: Path
+) -> None:
+    """ADR 0047 (Proposed): an MCB or terminal block line from the policy's families is keyed
+    by its ordering code, so Set by hand and Leave out work on it as on a library part's."""
+    file, sub = str(project), "gis01"
+    policy = POLICY | {"families": ["mcb", "terminal_blocks"], "family_percent": {"mcb": 10}}
+    ok(app.set_substation_field(file, sub, ["design_basis", "spares_policy"], policy))
+    page = ok(app.spares(file, sub))
+    assert page["policy"]["families"] == ["mcb", "terminal_blocks"]
+    lines = {line["key"]: line for line in page["lines"]}
+    assert (lines["A9F74202"]["spare"], lines["A9F74202"]["basis"]) == (8, "10% of 77, min 1 = 8")
+    assert lines["3046362"]["basis"] == "0% of 382, min 1 = 1"
+
+    ok(app.set_substation_field(file, sub, ["spares_list", "items", "A9F74202"], 12))
+    ok(app.set_substation_field(file, sub, ["spares_list", "excluded"], ["3046362"]))
+    page = ok(app.spares(file, sub))
+    lines = {line["key"]: line for line in page["lines"]}
+    assert (lines["A9F74202"]["spare"], lines["A9F74202"]["basis"]) == (
+        12,
+        "set to 12 (rule gives 8)",
+    )
+    assert "3046362" not in lines
+    assert page["left_out"] == [{"key": "3046362", "name": "Phoenix UT-2.5-MT"}]
 
 
 def test_n11_30_a_left_out_line_is_named_by_make_and_model(app: api.Api, project: Path) -> None:

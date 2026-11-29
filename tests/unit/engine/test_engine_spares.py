@@ -11,7 +11,13 @@ from bomgen.engine.spares import spares
 from bomgen.io.loader import LoadedSubstation, load_substation
 from bomgen.models.bom import SpareLine
 from bomgen.models.library import Category
-from bomgen.models.substation import DesignBasis, SpareExtra, SparesList, SparesPolicy
+from bomgen.models.substation import (
+    CatalogueFamily,
+    DesignBasis,
+    SpareExtra,
+    SparesList,
+    SparesPolicy,
+)
 
 EXAMPLE = Path(__file__).parents[3] / "examples" / "substations" / "gis01" / "substation.yaml"
 SX = "6GK6000-8FG51-0AA0"  # 84 installed
@@ -112,3 +118,110 @@ def test_extras_follow_with_no_installed_qty(example: LoadedSubstation) -> None:
 def test_an_extra_needs_a_part_or_a_description() -> None:
     with pytest.raises(ValueError, match="exactly one"):
         SpareExtra(qty=1)
+
+
+# ADR 0047 (Proposed, plan M171, D12 (a)): a rule per catalogue family beside the categories.
+MCB_10 = SparesPolicy(families=[CatalogueFamily.MCB], family_percent={CatalogueFamily.MCB: 10})
+
+
+def test_a_family_rule_gives_each_mcb_rating_its_own_line(example: LoadedSubstation) -> None:
+    lines = by_code(setup(example, MCB_10))
+    assert {code: (line.installed, line.spare) for code, line in lines.items()} == {
+        "A9F74206": (7, 1),
+        "A9F74201": (9, 1),
+        "A9F74202": (77, 8),
+        "A9F74216": (5, 1),
+        "A9F74210": (1, 1),
+    }
+    two = lines["A9F74202"]
+    assert two.basis == "10% of 77, min 1 = 8"
+    assert (two.percent, two.minimum, two.overridden) == (10, 1, False)
+    assert two.summary_line is not None
+
+
+def test_each_terminal_block_type_is_its_own_line(example: LoadedSubstation) -> None:
+    family = CatalogueFamily.TERMINAL_BLOCKS
+    policy = SparesPolicy(families=[family], family_percent={family: 5})
+    lines = by_code(setup(example, policy))
+    assert {code: (line.model, line.installed, line.spare) for code, line in lines.items()} == {
+        "3044199": ("UT-16", 66, 4),
+        "3064085": ("UT-2.5-MTD", 313, 16),
+        "3046362": ("UT-2.5-MT", 382, 20),
+    }
+    assert lines["3046362"].basis == "5% of 382, min 1 = 20"
+
+
+def test_auxiliary_contacts_are_a_family_of_their_own(example: LoadedSubstation) -> None:
+    family = CatalogueFamily.AUX_CONTACT
+    policy = SparesPolicy(families=[family], family_percent={family: 10})
+    (aux,) = setup(example, policy)
+    assert (aux.ordering_code, aux.installed, aux.spare) == ("A9A26924", 22, 3)
+    assert "A9A26924" not in by_code(setup(example, MCB_10))
+
+
+def test_a_family_without_a_percent_gets_the_minimum(example: LoadedSubstation) -> None:
+    policy = SparesPolicy(minimum_per_part=2, families=[CatalogueFamily.MCB])
+    lines = by_code(setup(example, policy))
+    assert (lines["A9F74202"].spare, lines["A9F74202"].basis) == (2, "0% of 77, min 2 = 2")
+
+
+def test_a_percent_for_a_family_not_named_gives_nothing(example: LoadedSubstation) -> None:
+    assert setup(example, SparesPolicy(family_percent={CatalogueFamily.MCB: 10})) == []
+
+
+def test_categories_and_families_together_keep_the_summary_order(
+    example: LoadedSubstation,
+) -> None:
+    both = SFP_10.model_copy(
+        update={"families": MCB_10.families, "family_percent": MCB_10.family_percent}
+    )
+    lines = setup(example, both)
+    assert {SX, LX, "A9F74202", "A9F74216"} <= {line.ordering_code for line in lines}
+    order = [line.summary_line for line in lines]
+    assert order == sorted(n for n in order if n is not None)
+
+
+def test_an_override_on_a_family_line_says_what_the_rule_gives(
+    example: LoadedSubstation,
+) -> None:
+    two = by_code(setup(example, MCB_10, SparesList(items={"A9F74202": 5})))["A9F74202"]
+    assert (two.spare, two.basis, two.overridden, two.rule_spare) == (
+        5,
+        "set to 5 (rule gives 8)",
+        True,
+        8,
+    )
+
+
+def test_an_excluded_family_line_is_left_out(example: LoadedSubstation) -> None:
+    lines = by_code(setup(example, MCB_10, SparesList(excluded=["A9F74202"])))
+    assert "A9F74202" not in lines
+    assert "A9F74201" in lines
+
+
+def test_a_dc_mcb_set_of_its_own_is_in_the_mcb_family(example: LoadedSubstation) -> None:
+    catalogues = example.library.catalogues
+    dc = catalogues.mcb.model_copy(
+        update={
+            "make": "ABB",
+            "code_pattern": "S202M-C{rating}DC",
+            "codes": None,
+            "dc_rating_v": 250.0,
+        }
+    )
+    library = example.library.model_copy(
+        update={"catalogues": catalogues.model_copy(update={"mcb_dc": dc})}
+    )
+    lines = by_code(setup(replace(example, library=library), MCB_10))
+    assert lines["S202M-C16DC"].make == "ABB"
+    assert "A9F74202" in lines  # the AC set's lines stay
+
+
+def test_a_family_percentage_reads_in_words() -> None:
+    with pytest.raises(ValueError, match=r"Enter a percentage of 0 or more, for example 10."):
+        SparesPolicy.model_validate({"families": ["mcb"], "family_percent": {"mcb": -1}})
+
+
+def test_a_family_must_be_one_the_bom_lists_by_code() -> None:
+    with pytest.raises(ValueError, match="'mcb', 'aux_contact' or 'terminal_blocks'"):
+        SparesPolicy.model_validate({"families": ["busbars"]})

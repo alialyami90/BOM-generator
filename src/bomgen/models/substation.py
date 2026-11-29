@@ -21,6 +21,7 @@ from pydantic import (
     TypeAdapter,
     ValidationError,
     ValidatorFunctionWrapHandler,
+    WrapValidator,
     field_validator,
     model_validator,
 )
@@ -378,12 +379,34 @@ class Tagging(InputModel):
         return FIRST_NUMBERS | value  # a level left out keeps today's number
 
 
+class CatalogueFamily(StrEnum):
+    """The catalogue lines a spares policy can name (ADR 0047): each MCB code, the
+    auxiliary contact and each terminal block type is a Summary BOM line of its own."""
+
+    MCB = "mcb"  # the AC and the DC set
+    AUX_CONTACT = "aux_contact"
+    TERMINAL_BLOCKS = "terminal_blocks"
+
+
+def _percentage_in_words(value: Any, handler: ValidatorFunctionWrapHandler) -> float:
+    """A bad family percentage in the same words as a category's (ADR 0047)."""
+    try:
+        result: float = handler(value)
+    except ValidationError:
+        raise ValueError("Enter a percentage of 0 or more, for example 10.") from None
+    return result
+
+
 class SparesPolicy(InputModel):
     """The spares list's policy (ADR 0031); read by the spares list (plan M64) only."""
 
     percent: dict[Category, NonNegativeFloat] = Field(default_factory=dict)
     minimum_per_part: NonNegativeInt = 1  # Q65: at least one spare per policy line
     categories: list[Category] = Field(default_factory=list)
+    families: list[CatalogueFamily] = Field(default_factory=list)  # ADR 0047
+    family_percent: dict[
+        CatalogueFamily, Annotated[NonNegativeFloat, WrapValidator(_percentage_in_words)]
+    ] = Field(default_factory=dict)
 
     @field_validator("percent", mode="wrap")
     @classmethod

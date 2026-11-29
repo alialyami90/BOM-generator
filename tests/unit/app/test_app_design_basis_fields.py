@@ -80,7 +80,13 @@ def test_the_page_gives_the_spares_minimum_and_cord_lengths_an_empty_field_leave
     written value does not change them."""
     ok(app.set_substation_field(str(project), "gis01", [*CABLES, "in_cabinet_m"], 3))
     defaults = ok(app.parts_page(str(project), "gis01"))["design_basis"]["defaults"]
-    assert defaults["spares_policy"] == {"percent": {}, "minimum_per_part": 1, "categories": []}
+    assert defaults["spares_policy"] == {
+        "percent": {},
+        "minimum_per_part": 1,
+        "categories": [],
+        "families": [],  # ADR 0047 (Proposed, M171)
+        "family_percent": {},
+    }
     assert defaults["cables"] == {"in_cabinet_m": 2, "inter_cabinet_m": 5, "external_m": None}
 
 

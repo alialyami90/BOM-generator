@@ -7,7 +7,13 @@ from bomgen.engine.pipeline import build
 from bomgen.io.loader import LoadedSubstation, load_substation
 from bomgen.models.library import Category
 from bomgen.models.sheet import Formula, SheetModel
-from bomgen.models.substation import DesignBasis, SpareExtra, SparesList, SparesPolicy
+from bomgen.models.substation import (
+    CatalogueFamily,
+    DesignBasis,
+    SpareExtra,
+    SparesList,
+    SparesPolicy,
+)
 from bomgen.sheets.workbook import build_workbook
 
 EXAMPLE = Path(__file__).parents[3] / "examples" / "substations" / "gis01" / "substation.yaml"
@@ -78,6 +84,21 @@ def test_an_override_and_an_extra_are_values() -> None:
     m = sheets(target(None, edits))["Spare Parts"]
     assert [cell(m, f"{c}3") for c in "CDH"] == [77, 5, "set to 5"]
     assert [cell(m, f"{c}4") for c in "BCDH"] == ["Fuse kit", None, 2, "added"]
+
+
+def test_a_family_line_is_a_rule_formula_on_the_summary_quantity() -> None:
+    # ADR 0047 (Proposed): an MCB line follows its family's rule as a category's does.
+    family = CatalogueFamily.MCB
+    policy = SparesPolicy(families=[family], family_percent={family: 10})
+    m = sheets(target(policy, summary=True))["Spare Parts"]
+    rows = {cell(m, f"G{r}"): r for r in range(3, 8)}
+    row = rows["A9F74202"]
+    installed, spare = cell(m, f"C{row}"), cell(m, f"D{row}")
+    assert isinstance(installed, Formula)
+    assert installed.text.startswith("='Summary BOM'!C")
+    assert isinstance(spare, Formula)
+    assert (spare.text, spare.result) == (f"=MAX(1,ROUNDUP(C{row}*10/100,0))", 8)
+    assert cell(m, f"H{row}") == "10% of 77, min 1 = 8"
 
 
 def test_written_workbook_recalculates_the_spare(tmp_path: Path) -> None:
