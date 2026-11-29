@@ -734,12 +734,17 @@
      that row is the focused one, so the control is drawn (plan N10). */
   let landed = null;  // the fix whose row was opened: once, so the row can still be closed while the fix waits
   function landing(p) {
-    const want = decodeURIComponent(App.route().b || ''), to = App.fixTarget ? App.fixTarget() : null, m = to !== landed && to && /^\[id="p-[eofcl]\.(\d+)[."]/.exec(to);
+    const to = App.fixTarget ? App.fixTarget() : null, m = to !== landed && to && /^\[id="p-[eofcl]\.(\d+)[."]/.exec(to);
     landed = to;
-    const r = want ? p.parts.rows.find((x) => x.id === want) : m ? p.parts.rows[+m[1]] : null;
+    let r = m ? p.parts.rows[+m[1]] : null;
+    if (goRow && !goRow.until) {  // the row of #/parts/<row id>, once the page has it; an id it lacks is dropped
+      r = p.parts.rows.find((x) => x.id === goRow.id);
+      if (r) goRow.until = Date.now() + 3000; else goRow = null;
+    }
     if (r) UI.focus = r.id;
   }
   SCREENS.parts = () => {
+    wantRow();
     if (!sub().real()) return `<div class="page">${pageHead('Parts')}<div class="empty"><b>Open a substation first.</b></div></div>`;
     const p = sub().page(); if (!p) return sub().waiting('Parts');
     if (!p.parts) { if (p.network) sub().reload(); return `<div class="page">${pageHead('Parts', 'Pick a library part for each device.')}${sub().problems(p)}</div>`; }
@@ -788,17 +793,25 @@
       ${UI.addOpen ? `<div class="menu prow-add-menu" role="menu">${p.parts.add_categories.map((c, i) => { const n = c.choices.length; return `<button role="menuitem" data-action="pp-add-cat" data-i="${i}" ${n ? '' : `disabled title="The library has no ${esc(c.label)} parts yet."`}>${esc(c.label)}${n ? '' : `<span class="muted small">The library has no ${esc(c.label)} parts yet.</span>`}</button>`; }).join('')}</div>` : ''}</div>`;
   }
 
-  /* "Go to the row" from Device preview: #/parts/<device> scrolls to the row and focuses its part. The page
+  /* "Go to the row" from Panel layout and the Library's Where used: #/parts/<row id> opens the row (landing), scrolls
+     to it and focuses its part. The id leaves the hash on the first draw and waits in goRow, as the page may load
+     after it (M176): a screen just opened has the focus on its heading by then, which the field takes. The page
      re-renders as its parts load (the Result card), so the focus is put back on the row for a few seconds. */
-  let goRow = null;  // { id, until, scrolled }
-  SCREENS.partsAfter = () => {
+  let goRow = null;  // { id, until, scrolled }: until is set when the page has the row
+  function wantRow() {
     const want = decodeURIComponent(App.route().b || '');
-    if (want) { goRow = { id: want, until: Date.now() + 3000, scrolled: false }; history.replaceState(null, '', '#/parts'); }
-    const p = goRow && Date.now() < goRow.until && sub().page(); if (!p || !p.parts) return;
+    if (want) { goRow = { id: want, until: null, scrolled: false }; history.replaceState(null, '', '#/parts'); }
+  }
+  SCREENS.partsAfter = () => {
+    const p = goRow && goRow.until && Date.now() < goRow.until && sub().page(); if (!p || !p.parts) return;
     const r = p.parts.rows.find((x) => x.id === goRow.id), el = r && document.getElementById(`p-e.${r.index}.part_id`);
     if (!el) return;
-    if (!goRow.scrolled) { el.closest('.prow').scrollIntoView({ block: 'center' }); goRow.scrolled = true; }
-    if (document.activeElement === document.body) el.focus({ preventScroll: true });
+    if (!goRow.scrolled) {  // after the shell's own scroll to the top on a screen change
+      goRow.scrolled = true;
+      setTimeout(() => { const row = document.getElementById(`prow-${r.index}`); if (row) row.scrollIntoView({ block: 'center' }); }, 0);
+    }
+    const at = document.activeElement;
+    if (!at || at === document.body || at === document.querySelector('#main h1')) el.focus({ preventScroll: true });
   };
 
   /* ---------- actions ---------- */

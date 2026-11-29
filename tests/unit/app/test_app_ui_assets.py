@@ -4830,6 +4830,36 @@ def test_n10_the_summary_keys_move_the_focus_and_alt_moves_the_row(tmp_path: Pat
     assert still_open is True  # and the row stays open
 
 
+def test_n10_a_row_reached_by_its_id_from_another_screen_opens_and_takes_the_focus(
+    tmp_path: Path,
+) -> None:
+    """M176: the Library's Where used (M168) and Panel layout open #/parts/<row id>. The shell
+    puts the focus on the heading of a screen just opened, and the page loads after it; the
+    row still opens and its part field takes the focus (editing.md: "Script moves focus to a
+    field in that row, and the row opens"). The hash loses the id at once, as the browser's
+    history.replaceState does."""
+    steps = """
+    history.replaceState = (_s, _t, hash) => { location.hash = hash; };
+    const own = document.getElementById;  // the stand-in finds no id with a dot in it
+    document.getElementById = (id) => own(id)
+      || (main().includes(`id="${id}"`) ? focusable(id) : null);
+    await visit('#/parts/gw');
+    const landed = [T.focused.splice(0), main().includes('id="prow-d-4"'), location.hash];
+    await act('pp-toggle', { i: '4' });
+    App.render(); await tick();
+    out([...landed, main().includes('id="prow-d-4"')]);
+    """
+    focused, opened, hash, reopened = _m165_parts(tmp_path, steps)
+
+    assert reopened is False  # it opens once: the row can be closed again
+
+    # the heading first, then the row's part, which each redraw while the page loads keeps
+    assert focused[0] == "h1"
+    assert set(focused[1:]) == {"p-e.4.part_id"}
+    assert opened is True
+    assert hash == "#/parts"
+
+
 def test_n10_structural_actions_are_on_while_a_value_is_unsaved(tmp_path: Path) -> None:
     """UI 17: no "Save or discard the changes first" on the row menu, Add a device, the
     IED schedule, the external links, accessories or Pin; Show panel layout stays off."""
