@@ -60,8 +60,8 @@ def build_substation(
     ``.checks.json`` beside it."""
     if not target.panels:
         raise EngineError(
-            f"substation '{target.substation.substation.id}' has no panels yet: "
-            "list its equipment or add a panel"
+            f"{target.substation.substation.name} has no panels yet. Add its equipment on "
+            "Parts, or add a panel on Panels."
         )
     result = build_bom(target)
     marked: BuildResult = result
