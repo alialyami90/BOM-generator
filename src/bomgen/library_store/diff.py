@@ -93,15 +93,18 @@ def _devices(library: Mapping[str, Any] | None) -> dict[str, Mapping[str, Any]]:
 
 
 # Written by every local save on the parts it touched (ADR 0037): never a change on its own
-_CHANGE_FIELDS = frozenset({"changed_by", "changed_on", "note"})
+_CHANGE_FIELDS = frozenset({"changed_by", "changed_on"})
 
 
 def _changed_keys(old: Mapping[str, Any], new: Mapping[str, Any]) -> list[str]:
-    return sorted(
+    """The keys that differ. The save also writes its note on each part it changes, so a note
+    counts only where nothing else differs: the set gave it (ADR 0037 amendment, M174)."""
+    keys = sorted(
         key
         for key in old.keys() | new.keys()
         if old.get(key) != new.get(key) and key not in _CHANGE_FIELDS
     )
+    return [key for key in keys if key != "note"] or keys
 
 
 def _brand_changes(old: Mapping[str, Any], new: Mapping[str, Any]) -> list[str]:

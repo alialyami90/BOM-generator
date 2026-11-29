@@ -825,6 +825,19 @@ def test_importing_saves_the_rows_as_the_next_local_version(
     assert "from Excel" in saved.manifest.release_notes
 
 
+def test_importing_a_file_whose_only_edit_is_a_note_saves_it(
+    store: LibraryStore, folder: Path
+) -> None:
+    # ADR 0037 amendment (M174)
+    _edit(folder, "devices.csv", lambda rows: _set(rows, SWITCH, note="see ECN 12"))
+
+    assert _preview(store, folder).diff.changed == {SWITCH: ["note"]}  # type: ignore[union-attr]
+    saved = import_csv(folder, store, "psa")
+
+    assert saved.diff.changed == {SWITCH: ["note"]}
+    assert _device(load_library(store.library_file("psa")), SWITCH).note == "see ECN 12"
+
+
 def test_importing_a_file_with_row_problems_is_refused_unless_they_are_skipped(
     store: LibraryStore, folder: Path
 ) -> None:

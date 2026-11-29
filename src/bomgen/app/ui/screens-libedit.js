@@ -6,6 +6,9 @@
   const real = () => S.backend === 'yes';
   const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
   const onLibrary = () => App.route().a === 'library';
+  /* A field's change redraws once the focus has moved: Tab is still moving it while change fires,
+     and a redraw then would give it back to the field being left (plan Q183 (2)). */
+  const redrawSoon = () => App.renderSoon();  // after the key or the press that made the change is over: a redraw in between loses a Tab's focus and a click's button
 
   /* ---------- the pending set ---------- */
   const PEND = { state: 'idle', page: null };
@@ -329,8 +332,8 @@
     const sources = JSON.parse(JSON.stringify(value('sources') || {})), src = sources[f] || {}, t = String(raw).trim();
     if (col === 'kind' && !t) delete sources[f];
     else { if (t) src[col] = t; else delete src[col]; if (col !== 'kind' && !src.kind) src.kind = 'datasheet'; sources[f] = { kind: src.kind, ref: src.ref || '', ...(src.date ? { date: src.date } : {}) }; }
-    if (same(sources, current('sources') || {})) { delete ED.draft.sources; delete ED.errors.sources; queueMicrotask(App.render); return; }
-    ED.draft.sources = sources; delete ED.errors.sources; queueMicrotask(App.render);
+    if (same(sources, current('sources') || {})) { delete ED.draft.sources; delete ED.errors.sources; redrawSoon(); return; }
+    ED.draft.sources = sources; delete ED.errors.sources; redrawSoon();
     const id = ED.key;
     Bridge.call('check_library_field', id, 'sources', sources).then((msg) => {
       if (ED.key !== id || ED.draft.sources !== sources) return;
@@ -358,8 +361,8 @@
   const unfinished = (r) => Object.values(r).some((v) => v === '');
   function setList(key, rows) {
     const saved = ED.reply.device[key] || [];
-    if (JSON.stringify(rows) === JSON.stringify(saved)) { delete ED.draft[key]; delete ED.errors[key]; queueMicrotask(App.render); return; }
-    ED.draft[key] = rows; delete ED.errors[key]; queueMicrotask(App.render);
+    if (JSON.stringify(rows) === JSON.stringify(saved)) { delete ED.draft[key]; delete ED.errors[key]; redrawSoon(); return; }
+    ED.draft[key] = rows; delete ED.errors[key]; redrawSoon();
     const id = ED.key;
     Bridge.call('check_library_field', id, key, rows.filter((r) => !unfinished(r))).then((msg) => {
       if (ED.key !== id || ED.draft[key] !== rows) return;
@@ -409,12 +412,12 @@
     ED.left = key;
     if (isEnd(key)) { setEnd(key, v, local); return; }
     const was = current(key);
-    if (same(v, was) || (Array.isArray(v) && !v.length && was == null)) { delete ED.draft[key]; delete ED.errors[key]; queueMicrotask(App.render); return; }
+    if (same(v, was) || (Array.isArray(v) && !v.length && was == null)) { delete ED.draft[key]; delete ED.errors[key]; redrawSoon(); return; }
     ED.draft[key] = v;
-    if (local) { ED.errors[key] = local; queueMicrotask(App.render); return; }
-    if (key === 'state' || key === 'successor') { queueMicrotask(App.render); return; }  // successorRule checks the pair
+    if (local) { ED.errors[key] = local; redrawSoon(); return; }
+    if (key === 'state' || key === 'successor') { redrawSoon(); return; }  // successorRule checks the pair
     delete ED.errors[key];
-    queueMicrotask(App.render);
+    redrawSoon();
     const id = ED.key;
     (isRec(key) ? Bridge.call('check_library_record', id, recPath(key).join('.'), v) : Bridge.call('check_library_field', id, key, v)).then((msg) => {
       if (ED.key !== id || ED.draft[key] !== v) return;
@@ -428,7 +431,7 @@
     const top = endOf(key)[0], other = top + (endOf(key)[1] === 'min' ? '__max' : '__min');
     if (same(v, current(key))) delete ED.draft[key]; else ED.draft[key] = v;
     delete ED.errors[key];
-    queueMicrotask(App.render);
+    redrawSoon();
     if (local) { ED.errors[key] = local; return; }
     if (typeof value(other) === 'string') return;
     delete ED.errors[other];

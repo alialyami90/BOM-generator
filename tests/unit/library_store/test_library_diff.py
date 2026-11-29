@@ -130,8 +130,21 @@ def test_parse_library_rejects_malformed_documents(data: bytes, message: str) ->
         parse_library(data)
 
 
-def test_who_when_and_note_alone_are_not_a_change() -> None:
+def test_who_and_when_alone_are_not_a_change() -> None:
     # ADR 0037 item 5: every save writes them on the parts it touched; they are not edits.
     old = {"devices": [{"part_id": "A", "make": "X"}]}
-    new = {"devices": [{"part_id": "A", "make": "X", "changed_by": "ali", "note": "n"}]}
+    new = {"devices": [{"part_id": "A", "make": "X", "changed_by": "ali", "changed_on": "d"}]}
     assert diff_libraries(old, new).is_empty
+
+
+def test_a_note_alone_is_a_change() -> None:
+    # ADR 0037 amendment M174: a part whose only difference is its note was given it by the set.
+    old = {"devices": [{"part_id": "A", "make": "X"}]}
+    new = {"devices": [{"part_id": "A", "make": "X", "changed_by": "ali", "note": "n"}]}
+    assert diff_libraries(old, new).changed == {"A": ["note"]}
+
+
+def test_the_note_beside_another_change_is_the_saves_stamp_and_not_listed() -> None:
+    old = {"devices": [{"part_id": "A", "make": "X"}]}
+    new = {"devices": [{"part_id": "A", "make": "Y", "changed_by": "ali", "note": "n"}]}
+    assert diff_libraries(old, new).changed == {"A": ["make"]}
