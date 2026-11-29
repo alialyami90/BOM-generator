@@ -372,7 +372,14 @@
     const body = `${empty || !r.ab ? '' : `<label class="check prow-ab"><input type="checkbox" id="p-${ab}" ${shown(ab) === 'true' ? 'checked' : ''} data-dirty="1"> A and B</label>`}${r.cable_manager ? `<label class="switch prow-cm" title="${r.cable_manager.zero_u ? 'This part is 0 U, so the BOM has no cable manager for it.' : r.cable_manager.default ? 'On by default for this part' : 'Off by default for this part'}"><input type="checkbox" id="p-${cm}" ${shown(cm) === 'true' ? 'checked' : ''} data-dirty="1">Cable manager</label>${r.cable_manager.zero_u ? '<span class="muted small">0 U: none in the BOM</span>' : ''}` : ''}${r.alarm ? `<label class="switch prow-cm" title="The library says ${r.alarm.default ? 'on' : 'off'}. An alarm adds an auxiliary contact on the device's branch MCBs; on an AC branch it is also one HWIO point."><input type="checkbox" id="p-${al}" ${shown(al) === 'true' ? 'checked' : ''} data-dirty="1">Alarm on branch MCB trip</label>` : ''}`;
     return body ? `<div class="pd-options">${body}</div>` : '';
   }
-  const details = (p, r, empty) => `<div class="prow-details" id="prow-d-${r.index}" role="group" aria-label="Details of ${esc(r.label)}">${group('Data', empty ? '' : strip(r))}${group('Options', options(r, empty))}${group('Placement', placeRow(p, r))}${group('Link to the L2 switch', linkRow(r))}${group('SFPs', sfpRows(r))}${group('BOM text', bomText(r))}${group('Accessories', accessories(p, r))}</div>`;
+  /* M183, components.md "Part row" (Where things live): the reason behind the row's "24 V DC supply" mark, in Data; the
+     sentence is the engine's check's (supply_note), shown while the saved part is the one shown, as the mark is */
+  function supplyLine(r) {
+    const sn = r.supply_note;
+    if (!sn || shown(`e.${r.index}.part_id`) !== r.part_id) return '';
+    return `<div class="prow-reason${sn.kind === 'bad' ? ' is-bad' : ''} muted small" id="pp-supply-${r.index}">${icon(sn.kind === 'bad' ? 'error' : 'warn')}<span>${esc(sn.title)}. ${sn.kind === 'bad' ? 'Checks fails it.' : 'Checks warns.'}</span></div>`;
+  }
+  const details = (p, r, empty) => `<div class="prow-details" id="prow-d-${r.index}" role="group" aria-label="Details of ${esc(r.label)}">${group('Data', empty ? '' : strip(r) + supplyLine(r))}${group('Options', options(r, empty))}${group('Placement', placeRow(p, r))}${group('Link to the L2 switch', linkRow(r))}${group('SFPs', sfpRows(r))}${group('BOM text', bomText(r))}${group('Accessories', accessories(p, r))}</div>`;
 
   /* A Parts list for a field: the row's choices first, the current part first of them, and a part picked from those
      not offered stays in the row's list (as with Search all parts before). `all` names every part of the category. */

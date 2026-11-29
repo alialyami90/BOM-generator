@@ -4951,6 +4951,46 @@ def test_q178_a_row_off_the_station_supply_shows_the_mark_at_rest(tmp_path: Path
     )
 
 
+def test_m183_the_open_rows_data_group_gives_the_supply_reason(tmp_path: Path) -> None:
+    """components.md "Part row", "Where things live": the mark at rest, the reason line in
+    Data, from the same supply_note; a row on the station's supply has no line."""
+    overridden = (
+        "    l2_ports: 1  # ASSUMED\n",
+        "    l2_ports: 1\n    overrides: { voltage_v: 24 }\n",
+    )
+    page = _m141_parts_page(tmp_path, overridden)
+    scripts = (
+        "picker.js",
+        "screens-substation.js",
+        "screens-parts.js",
+        "drag.js",
+        "screens-panels.js",
+    )
+    steps = """
+    await visit('#/parts');
+    await act('pp-toggle', { i: '4' }); const gw = main();
+    await act('pp-toggle', { i: '3' }); out([gw, main()]);
+    """
+    gateway, switch = _m141_run(tmp_path, scripts, {"parts_page": page}, steps)
+
+    def data(html: str) -> str:
+        start = html.index('aria-label="Data"')
+        return html[start : html.index('class="pd-group"', start)]
+
+    assert re.search(
+        r'<div class="prow-reason muted small" id="pp-supply-4"><svg[^>]*>.*?</svg>'
+        r"<span>SEL SEL-3555 takes 24 V DC; the station supply is 125 V DC\. Checks warns\."
+        r"</span></div>",
+        data(gateway),
+        re.S,
+    )
+    assert "pp-supply-" not in data(switch)
+    # a part outside a stated design voltage fails the check: the line says so, with its icon
+    assert "sn.kind === 'bad' ? 'Checks fails it.' : 'Checks warns.'" in PARTS.read_text("utf-8")
+    css = (UI_DIR / "styles.css").read_text(encoding="utf-8")
+    assert ".prow-reason { display: flex; gap: 6px;" in css  # the icon apart from the words
+
+
 def test_n10_structural_actions_are_on_while_a_value_is_unsaved(tmp_path: Path) -> None:
     """UI 17: no "Save or discard the changes first" on the row menu, Add a device, the
     IED schedule, the external links, accessories or Pin; Show panel layout stays off."""

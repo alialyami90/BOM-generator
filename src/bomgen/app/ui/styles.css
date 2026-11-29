@@ -611,6 +611,10 @@ body.is-dragging-dev { user-select: none; }
 .prow-menu-wrap { position: relative; }
 .prow-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-1); margin: var(--space-1) 0 0 -7px; min-height: 26px; }
 .prow-err { margin-top: 2px; }
+/* plan M183: the reason behind a row's supply mark, in its Data group (components.md "Part row", Where things live) */
+.prow-reason { display: flex; gap: 6px; align-items: flex-start; margin-top: 2px; }
+.prow-reason svg.i { flex: none; margin-top: 2px; color: var(--color-warning); }
+.prow-reason.is-bad svg.i { color: var(--color-danger); }
 .dv { display: inline-flex; align-items: center; gap: 4px; }
 .dv-btn { all: unset; box-sizing: border-box; display: inline-flex; align-items: baseline; gap: 4px; height: 24px; padding: 0 5px; border: 1px solid transparent; border-bottom: 1px dotted var(--color-border-control); border-radius: var(--radius-sm); cursor: pointer; font-size: 12px; }  /* the dotted line says it can be pressed (polish-v07 N17.10) */
 .dv-btn:hover { border-color: var(--color-border-control); border-bottom-style: solid; background: var(--color-surface-sunken); }
