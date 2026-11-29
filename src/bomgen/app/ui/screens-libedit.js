@@ -8,7 +8,7 @@
   const onLibrary = () => App.route().a === 'library';
   /* A field's change redraws once the focus has moved: Tab is still moving it while change fires,
      and a redraw then would give it back to the field being left (plan Q183 (2)). */
-  const redrawSoon = () => setTimeout(App.render, 0);
+  const redrawSoon = () => App.renderSoon();  // after the key or the press that made the change is over: a redraw in between loses a Tab's focus and a click's button
 
   /* ---------- the pending set ---------- */
   const PEND = { state: 'idle', page: null };

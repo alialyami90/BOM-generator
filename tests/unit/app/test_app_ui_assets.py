@@ -8572,3 +8572,16 @@ def test_m174_tab_out_of_a_changed_editor_field_lands_on_the_next_field(tmp_path
         {"during": [], "after": ["de-ordering_code"]},
         {"during": [], "after": ["de-description_template"]},
     ]
+
+
+def test_q183_the_device_editor_redraws_through_the_shells_delayed_redraw() -> None:
+    """Plan Q183 (2), M174: a field's change redraws once the key or the press that made it is
+    over. The shell's `renderSoon` waits for the pointer to come up (G5), so a click on Save
+    device right after typing still finds its button; the editor reaches it through `App`."""
+    ui = (UI_DIR / "ui.js").read_text(encoding="utf-8")
+    export = ui[ui.index("window.App = {") :]
+    assert " renderSoon," in export[: export.index("};")]
+    editor = (UI_DIR / "screens-libedit.js").read_text(encoding="utf-8")
+    assert "const redrawSoon = () => App.renderSoon();" in editor
+    assert "queueMicrotask(App.render)" not in editor
+    assert "setTimeout(App.render, 0)" not in editor
