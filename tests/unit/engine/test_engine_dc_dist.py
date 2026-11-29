@@ -439,6 +439,45 @@ def test_m172_a_current_above_the_largest_mcb_names_the_set_and_where_to_add_one
     )
 
 
+def test_m172_mains_above_the_largest_mcb_name_the_cabinet_and_q1_q2() -> None:
+    with pytest.raises(EngineError) as caught:
+        build([{"part_id": "BIG", "qty": 12}])  # 12 x 1.3 x 200 W / 125 V = 24.96 A
+    assert str(caught.value) == (
+        "PSA Cabinet - 001, PSA1-Q1 and PSA1-Q2: The Schneider Acti9 2P MCB set has no rating "
+        "of at least 24.96 A; its largest is 16 A. Add a larger rating under "
+        "Library \u203a Catalogues \u203a MCBs."
+    )
+
+
+def build_hot(hot: dict[str, Any]) -> DcCircuits:
+    """An L2 switch and ``hot``, a part whose branch no MCB of the set carries."""
+    lib = library(*PARTS, hot)
+    p = panel([{"part_id": "L2"}, {"part_id": hot["part_id"]}])
+    rows = expand_devices(p, lib)
+    return dc_distribution(
+        p, lib, DesignConstants(), rows, single_fed_loads(p, rows, lib, []), True
+    )
+
+
+def test_m172_a_branch_above_the_largest_mcb_names_the_cabinet_and_its_breakers() -> None:
+    with pytest.raises(EngineError) as caught:  # 1.3 x 3000 W / 125 V = 31.2 A
+        build_hot(powered("HOT", "rtac", tag_type="RTAC", unit_power_w=3000))
+    assert str(caught.value).startswith(
+        "PSA Cabinet - 001, PSA1-Q1.2 and PSA1-Q2.2: The Schneider Acti9 2P MCB set"
+    )
+
+
+def test_m172_a_qcod_above_the_largest_mcb_names_the_cabinet_and_its_breaker() -> None:
+    # a loose load fed from the panel: on its QCOD, not in the cabinet's mains
+    lib = library(*PARTS, powered("HOT", "annunciator", power_supplies=1, unit_power_w=3000))
+    p = panel([{"part_id": "L2"}])
+    rows = expand_devices(p, lib)
+    fed = single_fed_loads(p, rows, lib, [loose("HOT", fed_from="psa1")])
+    with pytest.raises(EngineError) as caught:
+        dc_distribution(p, lib, DesignConstants(), rows, fed, True)
+    assert str(caught.value).startswith("PSA Cabinet - 001, PSA1-QCOD-1: The Schneider Acti9 2P")
+
+
 def test_m172_a_rating_the_set_lacks_names_the_breaker_the_set_and_its_ratings() -> None:
     with pytest.raises(EngineError) as caught:
         build([{"part_id": "L2"}], options={"main_mcb_override_a": 7})

@@ -295,22 +295,50 @@ def test_branch_ratings_option_wins_and_keeps_the_rule() -> None:
 # -- M172: the engine's stops in the engineer's words (ADR 0045 rule 1) --
 
 
-def test_m172_a_heater_with_no_ac_watts_names_its_cabinet_part_and_both_fixes() -> None:
+def test_m172_a_heater_with_no_ac_watts_names_its_cabinet_part_and_the_fix() -> None:
+    """Only the fix the user can follow: the editor hides the Heater breaker rating while
+    the values are stopped (lead's review of M172)."""
     lib = library(SWITCH, device("HEATER"), heater={"part_id": "HEATER"})
     with pytest.raises(EngineError) as caught:
         kit_branches(lib, housekeeping={"heater": True})
     assert str(caught.value) == (
         "PSA Cabinet - 001: the heater part, Acme HEATER, gives no rated power on an AC "
-        "supply, so its breaker cannot be sized. Set its Rated power in the Library, or type "
-        "the Heater breaker rating under Panels \u203a PSA Cabinet - 001 \u203a Options."
+        "supply, so its breaker cannot be sized. Set its Rated power in the Library."
     )
 
 
-def test_m172_no_mcb_above_the_socket_names_the_set_and_where_to_add_one() -> None:
+def test_m172_no_mcb_above_the_socket_names_the_cabinet_cinc_and_where_to_add_one() -> None:
     lib = library(SWITCH, socket={"part_id": "SOCKET", "rating_a": 16})
     with pytest.raises(EngineError) as caught:
         ac(panel([{"part_id": "SW"}], options={"aux_socket_a": 16}), lib, Ventilation.FORCED)
     assert str(caught.value) == (
-        "The Schneider Acti9 2P MCB set has no rating above 16 A; its largest is 16 A. "
-        "Add a larger rating under Library \u203a Catalogues \u203a MCBs."
+        "PSA Cabinet - 001, PSA1-CINC: The Schneider Acti9 2P MCB set has no rating above "
+        "16 A; its largest is 16 A. Add a larger rating under Library \u203a Catalogues \u203a "
+        "MCBs."
     )
+
+
+def test_m172_a_socket_above_the_largest_mcb_names_the_cabinet_and_its_branch() -> None:
+    lib = library(SWITCH, socket={"part_id": "SOCKET", "rating_a": 20})
+    with pytest.raises(EngineError) as caught:
+        ac(panel([{"part_id": "SW"}], options={"aux_socket_a": 20}), lib, Ventilation.FORCED)
+    assert str(caught.value).startswith(
+        "PSA Cabinet - 001, PSA1-C5: The Schneider Acti9 2P MCB set has no rating of at least "
+        "20.00 A; its largest is 16 A."
+    )
+
+
+def test_m172_a_housekeeping_branch_above_the_largest_mcb_names_its_breaker() -> None:
+    hot = {"supply_type": "VAC", "voltage_v": None, "power_supplies": 0, "unit_power_w": 9000}
+    lib = library(
+        SWITCH, powered("BIGFAN", "fan", **hot), fan={"part_id": "BIGFAN", "airflow_m3h": 358}
+    )
+    with pytest.raises(EngineError) as caught:
+        kit_branches(lib)
+    assert str(caught.value).startswith("PSA Cabinet - 001, PSA1-C2: The Schneider Acti9 2P")
+
+
+def test_m172_an_ac_unit_above_the_largest_mcb_names_its_breaker() -> None:
+    with pytest.raises(EngineError) as caught:
+        with_server(part={**SERVER, "unit_power_w": 9000})
+    assert str(caught.value).startswith("PSA Cabinet - 001, PSA1-C5: The Schneider Acti9 2P")

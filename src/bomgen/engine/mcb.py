@@ -1,12 +1,25 @@
 """Breaker and auxiliary-contact rows (spec: Derivation rules -> Breaker part numbers;
 Columns of a panel BOM, DESCRIPTION)."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+
 from bomgen.engine.errors import EngineError
 from bomgen.models.bom import BomLine, Group
 from bomgen.models.library import DeviceType, Library, McbCatalogue, SupplyType
 from bomgen.models.panel import Panel, PanelKind
 
 ADD_LARGER = "Add a larger rating under Library \u203a Catalogues \u203a MCBs."
+
+
+@contextmanager
+def for_breakers(panel: Panel, breakers: str) -> Iterator[None]:
+    """Puts the cabinet and the breakers being sized in front of a stop of the helpers
+    below, which know neither (ADR 0045 rule 1)."""
+    try:
+        yield
+    except EngineError as error:
+        raise EngineError(f"{panel.cabinet_name}, {breakers}: {error}") from error
 
 
 def rating_at_least(mcb: McbCatalogue, amps: float) -> int:
