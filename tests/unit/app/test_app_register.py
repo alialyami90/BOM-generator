@@ -145,3 +145,30 @@ def test_the_register_names_no_user_while_the_project_does_not_load(
     rows = register(app, project)
 
     assert [row["used_by_names"] for row in rows] == [None] * len(rows)
+
+
+def _m180_issued(app: api.Api, project: Path) -> list[str | None]:
+    return [s["issued_rev"] for s in ok(app.open_project(str(project)))["substations"]]
+
+
+def test_m180_the_project_page_says_which_substation_has_its_revision_issued(
+    app: api.Api, project: Path
+) -> None:
+    """Plan Q177 (3) (a): a register band offers Start the next revision as Build does, only
+    while the substation's revision is already recorded as issued."""
+    assert _m180_issued(app, project) == [None]
+    folder = project.parent / "substations" / "gis01" / "out"
+    ok(app.build_workbook(str(project), "gis01", str(folder), issue="For review"))
+    assert _m180_issued(app, project) == ["02"]
+    revs = {"gis01-bom": "03", "gis01-power": "01", "gis01-heat": "01"}
+    ok(app.start_next_revision(str(project), "gis01", revs, "2026-11-29"))
+    assert _m180_issued(app, project) == [None]
+
+
+def test_m180_no_substation_reads_as_issued_while_the_project_does_not_load(
+    app: api.Api, project: Path
+) -> None:
+    substation = project.parent / "substations" / "gis01" / "substation.yaml"
+    substation.write_text(substation.read_text("utf-8") + "not_a_field: 1\n", "utf-8")
+
+    assert _m180_issued(app, project) == [None]

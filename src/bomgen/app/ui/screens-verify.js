@@ -372,8 +372,11 @@
       ${ask.length ? `<p class="small">Type the new revision where it is empty: the app cannot tell what comes after ${ask.join(', ')}.</p>` : ''}
       ${field('New issue date', editable(input('nr-date', d.today, { mono: true })), 'Written as YYYY-MM-DD. Today unless you change it; every document above gets this date.')}<div id="nr-err" aria-live="polite"></div></div>`;
   }
-  ACTIONS['build-next-rev'] = () => Bridge.call('next_revision', S.project.file, S.sub).then((d) => {
-    NR = d;
+  ACTIONS['build-next-rev'] = () => App.nextRevision(S.sub);
+  /* M180: Project › Documents opens it for the substation of a register band. after(reply, undone) runs once the
+     start is written and once its Undo is; Build's puts the focus on the button that opened up. */
+  App.nextRevision = (sub, after = (r, undone) => to(undone ? '#b-next-rev' : '#b-issue')) => Bridge.call('next_revision', S.project.file, sub).then((d) => {
+    NR = { ...d, file: S.project.file, sub, after };
     dialog({ title: 'Start the next revision', body: nextRevBody(d),
       actions: '<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="build-next-rev-do">Start the next revision</button>' });
   }).catch((err) => toast(err.message, 'error'));
@@ -386,14 +389,14 @@
   const to = (sel) => { const b = $(sel); if (b && !b.disabled) b.focus(); };
   ACTIONS['build-next-rev-do'] = (el) => {
     const revs = Object.fromEntries(NR.documents.map((x, i) => [x.key, $(`#nr-rev-${i}`).value]));
-    const key = cache.target.key;
+    const { file, sub, after } = NR, key = `${file}#${sub}`;  // Build's cache key for that substation
     el.disabled = true; el.setAttribute('aria-busy', 'true');
-    Bridge.call('start_next_revision', S.project.file, S.sub, revs, $('#nr-date').value)
+    Bridge.call('start_next_revision', file, sub, revs, $('#nr-date').value)
       .then((r) => {
         closeDialog(); landed(key, r.target);
-        to('#b-issue');  // the button it opened up; its id keeps the focus across the redraws that follow
-        toast(`Next revision started: Rev ${r.target.revision}`, 'check', () => Bridge.call('restore_revisions', S.project.file, S.sub, r.before)
-          .then((u) => { landed(key, u.target); to('#b-next-rev'); toast(`Back to Rev ${u.target.revision}`, 'undo'); }).catch((err) => toast(err.message, 'error')));
+        after(r, false);  // on Build an id keeps the focus across the redraws that follow
+        toast(`Next revision started: Rev ${r.target.revision}`, 'check', () => Bridge.call('restore_revisions', file, sub, r.before)
+          .then((u) => { landed(key, u.target); after(u, true); toast(`Back to Rev ${u.target.revision}`, 'undo'); }).catch((err) => toast(err.message, 'error')));
       })
       .catch((err) => { el.disabled = false; el.removeAttribute('aria-busy'); $('#nr-err').innerHTML = banner('bad', esc(err.message)); });
   };

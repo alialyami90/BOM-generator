@@ -5138,6 +5138,116 @@ def test_the_register_names_the_panels_and_sheets_that_use_a_document(tmp_path: 
     assert "panel psa1" not in html
 
 
+# M180, plan Q177 (3) (a): Build's Start the next revision… on a register band. Build's dialog is
+# App.nextRevision(sub, after) in screens-verify.js; these runs stand in for it.
+_M180_DIALOG = "App.nextRevision = (sub, after) => { T.opened = sub; T.after = after; };\n"
+
+
+def _m180_band(html: str) -> str:
+    start = html.index('<tr class="band">')
+    return html[start : html.index("</tr>", start)]
+
+
+def _m180_page(page: dict[str, Any], issued: str | None) -> dict[str, Any]:
+    changed: dict[str, Any] = json.loads(json.dumps(page))
+    changed["substations"][0]["issued_rev"] = issued
+    return changed
+
+
+def test_m180_a_band_offers_start_the_next_revision_while_its_revision_is_issued(
+    tmp_path: Path,
+) -> None:
+    """As on Build: only while the substation's revision is already issued, before Add; the
+    band names the issued revision, which describes the button. Otherwise it reads as before.
+    The button stands beside the note, left of the spacer: at 1280 px the register is wider than
+    the page, and the band's right end, with Add, is seen only after scrolling the table."""
+    page = _m141_project_page(tmp_path)
+    visit = "out(await visit('#/project/documents'));"
+
+    issued = _m180_band(_m141_project(tmp_path, _m180_page(page, "02"), _M180_DIALOG + visit))
+    other = _m180_band(_m141_project(tmp_path, _m180_page(page, None), _M180_DIALOG + visit))
+    no_dialog = _m180_band(_m141_project(tmp_path, _m180_page(page, "02"), visit))
+
+    assert (
+        '<span class="muted">· 3 documents</span> '
+        '<span class="muted" id="rg-issued-gis01">· Rev 02 issued</span>'
+    ) in issued
+    button = (
+        '<button class="btn btn--ghost btn--sm" data-action="rg-next-rev" data-sub="gis01" '
+        'id="rg-next-gis01" aria-describedby="rg-issued-gis01" >Start the next revision…</button>'
+    )
+    assert f'<span class="muted" id="rg-issued-gis01">· Rev 02 issued</span>{button}' in issued
+    assert issued.index(button) < issued.index('<span class="sp pr-sp"></span>')
+    assert issued.index(button) < issued.index('data-action="rg-add"')
+    assert 'data-action="rg-add" data-sub="gis01" id="rg-add-gis01"' in issued
+    for band in (other, no_dialog):  # the button waits for Build's dialog to take a substation
+        assert "rg-next-rev" not in band
+        assert "issued" not in band
+        assert 'data-action="rg-add" data-sub="gis01" id="rg-add-gis01"' in band
+
+
+def test_m180_the_band_waits_for_the_registers_unsaved_changes_as_add_does(
+    tmp_path: Path,
+) -> None:
+    page = _m180_page(_m141_project_page(tmp_path), "02")
+    steps = (
+        _M180_DIALOG
+        + """
+    await visit('#/project/documents');
+    await change('rg-d0_rev', '09');
+    out(main());
+    """
+    )
+
+    band = _m180_band(_m141_project(tmp_path, page, steps))
+
+    wait = 'disabled title="Save or discard the changes first"'
+    assert f'aria-describedby="rg-issued-gis01" {wait}>Start the next revision…' in band
+    assert f'id="rg-add-gis01" {wait}>' in band
+
+
+def test_m180_the_band_opens_builds_dialog_and_reads_the_register_again_after_it(
+    tmp_path: Path,
+) -> None:
+    """The band's substation goes to Build's dialog. Once it has written, and once its Undo has,
+    the register is read again: the table shows the new revisions and dates, and the focus goes
+    to the Rev of the band's first document (Add, off to the right at 1280 px, would scroll the
+    table sideways), then back to the button."""
+    page = _m180_page(_m141_project_page(tmp_path), "02")
+    steps = (
+        _M180_DIALOG
+        + """
+    await visit('#/project/documents'); T.calls.splice(0);
+    await act('rg-next-rev', { sub: 'gis01' });
+    const opened = T.opened, calls = T.calls.splice(0);
+    const sent = REPLIES.open_project.data, was = sent.register[0];
+    sent.substations[0].issued_rev = null;
+    sent.register[0] = { ...was, rev: '03', issue_date: '2026-11-29', assumed: [] };
+    await T.after({ target: { revision: '03' }, before: [] }, false); await tick();
+    const started = [main(), T.focused.splice(0), T.calls.splice(0)];
+    sent.substations[0].issued_rev = '02'; sent.register[0] = was;
+    await T.after({ target: { revision: '02' } }, true); await tick();
+    out([opened, calls, started, [main(), T.focused.splice(0)]]);
+    """
+    )
+
+    opened, calls, started, undone = _m141_project(tmp_path, page, steps)
+
+    assert opened == "gis01"
+    assert "open_project" not in calls  # nothing is read until the dialog has written
+    html, focus, reads = started
+    assert 'id="rg-d0_rev" value="03"' in html
+    assert 'id="rg-d0_issue_date" value="2026-11-29"' in html
+    assert "Assumed date" not in html.split('id="rg-d1_title"')[0]  # the date was stated
+    assert "rg-next-rev" not in html
+    assert focus[-1] == "rg-d0_rev"
+    assert reads.count("open_project") == 1
+    html, focus = undone
+    assert 'id="rg-d0_rev" value="02"' in html
+    assert 'id="rg-next-gis01"' in html
+    assert focus[-1] == "rg-next-gis01"
+
+
 def test_n11_25_l1_4_a_vendor_list_reads_its_name_and_deletes_like_every_row(
     tmp_path: Path,
 ) -> None:
@@ -6787,9 +6897,11 @@ def test_m170_a_revision_no_rule_advances_is_asked_for_not_guessed(tmp_path: Pat
 
 def test_m170_start_the_next_revision_writes_once_and_offers_undo() -> None:
     verify = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
-    assert "Bridge.call('next_revision', S.project.file, S.sub)" in verify
-    assert "Bridge.call('start_next_revision', S.project.file, S.sub, revs, " in verify
-    assert "Bridge.call('restore_revisions', S.project.file, S.sub, r.before)" in verify
+    # M180: the dialog opens for a given substation, so Project > Documents can open it too
+    assert "ACTIONS['build-next-rev'] = () => App.nextRevision(S.sub);" in verify
+    assert "Bridge.call('next_revision', S.project.file, sub)" in verify
+    assert "Bridge.call('start_next_revision', file, sub, revs, " in verify
+    assert "Bridge.call('restore_revisions', file, sub, r.before)" in verify
     assert "toast(`Next revision started: Rev ${r.target.revision}`, 'check', () =>" in verify
     assert ">Start the next revision</button>" in verify  # the dialog's primary action
     # the file name follows the new rev unless the engineer typed another
