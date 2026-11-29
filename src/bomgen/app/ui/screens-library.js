@@ -429,7 +429,7 @@
   function usage() {
     if (USE.state === 'idle') {
       USE.state = 'loading';
-      Bridge.call('library_part_usage').then((u) => { USE.data = u; USE.state = 'loaded'; App.render(); })
+      USE.ready = Bridge.call('library_part_usage').then((u) => { USE.data = u; USE.state = 'loaded'; App.render(); })
         .catch((e) => { USE.state = 'failed'; USE.failed = e.message; App.render(); });
     }
     return USE;
@@ -461,6 +461,10 @@
     return `${head}<div class="lib-used-sum"><span role="status">${say}</span>${toggle}</div>${open ? `<div id="${esc(id)}">${projects}${bring}</div>` : ''}${!can || open ? `<p class="muted small lib-used-foot">${foot}</p>` : ''}`;
   }
   ACTIONS['lib-used'] = (el) => { USE.open[el.dataset.id] = !USE.open[el.dataset.id]; App.render(); const b = $('#lib-used-toggle'); if (b) b.focus(); };
+  /* The device editor's In use banner and delete warning read this scan too (editing.md "Device editor"); its Show where
+     opens the part here with Where used open. */
+  App.partUsage = usage;
+  App.showWhereUsed = (id) => { S.selectedDevice = id; S.tab.libdetail = 'overview'; F.detail = true; USE.open[id] = true; go('#/library'); };
   /* A use opens its project and substation at that place, as Home and the project page do; the Library keeps its part. */
   ACTIONS['lib-use'] = (el) => {
     const t = { file: el.dataset.file, sub: el.dataset.sub, go: el.dataset.go };

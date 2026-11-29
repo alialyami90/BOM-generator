@@ -71,7 +71,7 @@
   };
 
   /* ---------- Device editor ---------- */
-  const ED = { key: '', state: 'idle', reply: null, error: null, draft: {}, errors: {}, refusal: '', saving: false, users: null, left: '' };
+  const ED = { key: '', state: 'idle', reply: null, error: null, draft: {}, errors: {}, refusal: '', saving: false, left: '' };
   const CAT = { io: 'IO', gps: 'GPS', rtac: 'RTAC', sfp: 'SFP' };
   const catName = (c) => c.split('_').map((w) => CAT[w] || w).join(' ').replace(/^./, (m) => m.toUpperCase());
   /* A choice's label (editing.md "Validation"): codes such as VDC, L1, RJ45 or 10M stay; words read as words. */
@@ -154,11 +154,9 @@
   }
 
   function loadDevice(id) {
-    Object.assign(ED, { key: id, state: 'loading', reply: null, error: null, draft: {}, errors: {}, refusal: '', users: null, alts: null });
+    Object.assign(ED, { key: id, state: 'loading', reply: null, error: null, draft: {}, errors: {}, refusal: '', alts: null });
     Bridge.call('library_alternatives', id).then((a) => { if (ED.key === id) { ED.alts = a; App.render(); } }).catch(() => {});
-    if (S.project && S.project.real && S.sub) {  /* who uses it in the open substation: the In use banner and the delete warning */
-      Bridge.call('library_part_users', id, S.project.file, S.sub).then((u) => { if (ED.key === id) { ED.users = u; App.render(); } }).catch(() => {});
-    }
+    App.partUsage();  // the In use banner's scan, once per visit to the Library
     Bridge.call('library_device', id).then((r) => { if (ED.key === id) ED.reply = r; }).catch((e) => { if (ED.key === id) ED.error = e; })
       .then(() => { if (ED.key === id) { ED.state = 'loaded'; App.render(); } });
   }
@@ -222,8 +220,8 @@
       datasheet: noRecord ? 'This part has no record in the library\'s device database, so there are no datasheet figures to edit.' : 'What the datasheet confirms. These figures are for reference; the BOM uses the Electrical and Ports values.' }[t];
     const lede = ledeText ? `<p class="muted small lib-note-mb">${ledeText}</p>` : '';
     const pend = ED.reply.pending_fields.length && ED.reply.saved ? `<div class="lib-mb-4">${banner('info', `<b>This device has pending changes</b> (${ED.reply.pending_fields.map(esc).join(', ')}). The fields show them; the library keeps the saved values until you apply.`)}</div>` : '';
-    const inUse = usesText();
-    const used = inUse ? `<div class="lib-mb-4">${banner('info', `<b>This device is in use.</b> ${inUse} Projects keep the library version they record, so an edit reaches a project only when it records the version you apply.`)}</div>` : '';
+    const inUse = usesText(d.part_id);
+    const used = inUse ? `<div class="lib-mb-4">${banner('info', `<b>This device is in use.</b> ${inUse} Projects keep the library version they record, so an edit reaches a project only when it records the version you apply.`, `<button type="button" class="btn btn--secondary btn--sm" data-action="de-where" data-id="${esc(d.part_id)}">Show where</button>`)}</div>` : '';
     const notice = ED.refusal ? `<div class="lib-mb-4">${banner('bad', `<b>Not saved.</b> ${esc(ED.refusal)}`)}</div>` : '';
     const isNew = !ED.reply.saved;
     return `<div class="page">${pageHead(esc(d.part_id), esc([d.make, d.model, isNew ? 'new device, not applied yet' : ''].filter(Boolean).join(' · ')), `<button class="btn btn--danger" data-action="delete-device" data-id="${esc(d.part_id)}" data-new="${isNew ? 1 : ''}">${icon('trash')}Delete…</button>`, crumbs)}${notice}${used}${pend}
@@ -276,23 +274,38 @@
   };
   ACTIONS['add-alternative'] = (el) => { addDevice(el.dataset.id); $('#ad-from').dispatchEvent(new Event('change', { bubbles: true })); $('#ad-group').value = el.dataset.group; $('#ad-title-note').textContent = `It joins the group ${el.dataset.group}.`; };
 
-  /* "GIS Substation uses it in 2 rows: the equipment row rtac (Network) and a row on panel psa3 (Panels)." Library rows that bring it are named apart. */
-  function usesText() {
-    const u = ED.users;
-    if (!u || !u.uses || !u.uses.length) return '';
-    const rows = u.uses.filter((x) => x.where !== 'library'), lib = u.uses.filter((x) => x.where === 'library');
-    const m = (s) => `<span class="mono">${esc(s)}</span>`;
-    const panels = {};
-    rows.filter((x) => x.where === 'panel').forEach((x) => { panels[x.panel] = (panels[x.panel] || 0) + 1; });
-    const parts = [
-      ...rows.filter((x) => x.where === 'equipment').map((x) => `the equipment row ${m(x.name)} (Parts)`),
-      ...Object.entries(panels).map(([p, n]) => `${n === 1 ? 'a row' : `${n} rows`} on panel ${m(p)} (Panels)`),
-      ...rows.filter((x) => x.where === 'loose material').map((x) => `the loose material row ${m(x.name)} (Loose material)`),
-    ];
-    const and = (xs) => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs.join('');
-    return [rows.length ? `${esc(u.substation)} uses it in ${plural(rows.length, 'row')}: ${and(parts)}.` : '',
-      lib.length ? `In the library it comes with ${and(lib.map((x) => m(x.name)))}.` : ''].filter(Boolean).join(' ');
+  /* ---------- In use (editing.md "Device editor", plan N19): the Library's Where used scan of the projects Home lists ----------
+     App.partUsage() starts the scan once per visit to the Library and keeps it, so a redraw or a key never reads the projects again. */
+  function usedIn(id) {
+    const u = App.partUsage().data, m = (s) => `<span class="mono">${esc(s)}</span>`;
+    const and = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs.join(''));
+    const subs = u.projects.flatMap((p) => p.substations.filter((s) => s.uses && s.uses[id]).map((s) => ({ p, s, places: s.uses[id] })));
+    const badP = u.projects.filter((p) => p.problem).length, badS = u.projects.reduce((n, p) => n + p.substations.filter((s) => s.problem).length, 0);
+    const bad = [badP ? plural(badP, 'project') : '', badS ? plural(badS, 'substation') : ''].filter(Boolean), lib = ED.reply.brought_by || [];
+    return {
+      subs,
+      count: subs.length ? `Used in <b>${plural(subs.length, 'substation')}</b> of ${plural(new Set(subs.map((x) => x.p.file)).size, 'project')}.` : 'No project uses this part directly.',
+      library: lib.length ? `In the library it comes with ${and(lib.map(m))}.` : '',
+      unread: bad.length ? `${and(bad)} could not be read, so ${badP + badS === 1 ? 'it is' : 'they are'} not counted.` : '',
+    };
   }
+  /* The banner's words; none while the scan reads, when it failed, and for a part nothing uses or brings. */
+  function usesText(id) {
+    if (App.partUsage().state !== 'loaded') return '';
+    const u = usedIn(id);
+    return u.subs.length || u.library ? [u.count, u.library, u.unread].filter(Boolean).join(' ') : '';
+  }
+  /* The delete warning names each substation that uses the part, with its places in the words of Where used. */
+  function deleteUses(id) {
+    const U = App.partUsage(), after = 'A project that uses it reports an error once it records the new version, until another part is picked.';
+    if (U.state === 'failed') return `<p class="muted small">Where it is used is not known: the projects could not be read. ${esc(U.failed)} ${after}</p>`;
+    if (U.state !== 'loaded') return '<p class="muted small" role="status" aria-busy="true">Reading where it is used…</p>';
+    const u = usedIn(id);
+    if (!u.subs.length && !u.library) return `<p class="muted small">No project on this PC uses this part.${u.unread ? ` ${u.unread}` : ''} ${after}</p>`;
+    const list = u.subs.length ? `<ul class="lib-used-uses">${u.subs.map((x) => `<li><b>${esc(x.p.name)}</b> · ${esc(x.s.name)}: ${x.places.map((y) => esc(y.text)).join('; ')}</li>`).join('')}</ul>` : '';
+    return banner('bad', `<b>It is still used.</b> ${u.count}${list}<p>${[u.library, u.unread].filter(Boolean).map((t) => `${t} `).join('')}After you apply this change, a project that records the new version reports an error until another part is picked.</p>`);
+  }
+  ACTIONS['de-where'] = (el) => App.showWhereUsed(el.dataset.id);
   /* ---------- Sources (ADR 0037): one row per sized figure the device sets ---------- */
   const isSet = (v) => v != null && !(Array.isArray(v) && !v.length);
   const sourceOf = (sources, f) => (sources || {})[f] || null;
@@ -510,9 +523,11 @@
   ACTIONS['delete-device'] = (el) => {
     const id = el.dataset.id, isNew = !!el.dataset.new;
     const body = isNew ? `<p>${esc(id)} was added in the pending changes. It is not in the library yet, so it goes at once, with its edits.</p>`
-      : `<p>The device is removed from the library when you apply the pending changes. You can still discard it before then.</p>${usesText() ? banner('bad', `<b>It is still used.</b> ${usesText()} After you apply this change, a project that records the new version reports an error until another part is picked.`) : '<p class="muted small">A project that uses it reports an error once it records the new version, until another part is picked.</p>'}`;
+      : `<p>The device is removed from the library when you apply the pending changes. You can still discard it before then.</p><div id="dd-used">${deleteUses(id)}</div>`;
     dialog({ title: `Delete ${esc(id)}?`, body: `<div class="stack">${body}<div id="dd-err"></div></div>`,
       actions: `<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--danger" data-action="delete-device-do" data-id="${esc(id)}" data-new="${isNew ? 1 : ''}">${icon('trash')}Delete device</button>` });
+    const U = App.partUsage();  // still reading: the warning follows when the scan is done
+    if (!isNew && U.state === 'loading') U.ready.then(() => { const box = $('#dd-used'); if (box) box.innerHTML = deleteUses(id); });
   };
   ACTIONS['delete-device-do'] = (el) => {
     const id = el.dataset.id;

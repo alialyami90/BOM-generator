@@ -20,6 +20,7 @@ from typing import Any, get_args
 
 from bomgen.app import catalogue_edit
 from bomgen.app.catalogue_edit import CatalogueEditError
+from bomgen.app.library_detail import brought_by
 from bomgen.app.parts import picker_options
 from bomgen.io.errors import PATTERN_SENTENCES, InputError
 from bomgen.io.loader import load_library
@@ -239,6 +240,7 @@ class LibraryEditor:
             "saved_record": saved_record.model_dump(mode="json") if saved_record else None,
             "pending_fields": [k for k, v in now.items() if was is None or was.get(k) != v],
             "used_by": [],
+            "brought_by": brought_by(library, part_id),  # the In use banner's library line
             "choices": CHOICES,
             "part_ids": sorted(d.part_id for d in library.devices),
             "part_names": {

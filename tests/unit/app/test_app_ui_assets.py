@@ -255,11 +255,118 @@ def test_n19_the_librarys_part_fields_are_the_one_part_picker() -> None:
     assert 'id="cat-${i}-part_id"' not in library
 
 
-def test_in_use_rows_are_named_as_the_screens_show_them() -> None:
-    edit = (UI_DIR / "screens-libedit.js").read_text(encoding="utf-8")
-    assert "the equipment row ${m(x.name)} (Parts)" in edit
-    assert "on panel ${m(p)} (Panels)" in edit
+def test_m184_in_use_reads_the_where_used_scan_once_per_visit() -> None:
+    """editing.md "Device editor", plan N19: the banner and the delete warning read the
+    Library's Where used scan of every project Home lists, not the open substation."""
+    edit = LIBEDIT.read_text(encoding="utf-8")
+    library = (UI_DIR / "screens-library.js").read_text(encoding="utf-8")
+
+    assert "App.partUsage = usage;" in library
+    load = edit[
+        edit.index("  function loadDevice(") : edit.index("  /* The value as it now stands")
+    ]
+    assert "App.partUsage();" in load
+    assert "library_part_users" not in load
+    assert "users:" not in edit
+    # Use this instead still lists the open substation's equipment rows
+    assert "Bridge.call('library_part_users', from, S.project.file, S.sub)" in edit
+    assert 'data-action="de-where"' in edit
+    assert "ACTIONS['de-where'] = (el) => App.showWhereUsed(el.dataset.id);" in edit
     assert "Fixed once created: projects refer to it." in edit
+
+
+def _in_use_js(call: str, tmp_path: Path, state: str = "loaded") -> Any:
+    """Runs `call` against the device editor's In use words (screens-libedit.js) in node, over
+    the Where used scan of the example project, a second project that uses the same parts and
+    a third whose project file does not load; SEL-2241 comes with SEL-2240."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    usage = _example_usage(tmp_path)
+    [example] = usage["projects"]
+    other = {**example, "name": "Training", "file": "C:/t/project.yaml", "folder": "C:/t"}
+    broken = {**other, "name": "Broken", "file": "C:/b/project.yaml", "substations": []}
+    broken["problem"] = "Its project file has errors, so its substations were not read."
+    usage["projects"] += [other, broken]
+    js = LIBEDIT.read_text(encoding="utf-8")
+    block = js[
+        js.index("  /* ---------- In use (") : js.index("  /* ---------- Sources (ADR 0037)")
+    ]
+    script = tmp_path / "in-use.js"
+    script.write_text(
+        "const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')"
+        ".replace(/\"/g, '&quot;');\n"
+        "const banner = (k, t) => `<banner ${k}>${t}</banner>`;\n"
+        "const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;\n"
+        f"const USE = {{ state: {json.dumps(state)}, data: {json.dumps(usage)},"
+        " failed: 'No access.' };\n"
+        "const App = { partUsage: () => USE }, ACTIONS = {};\n"
+        "const ED = { reply: { brought_by: [] } };\n"
+        "const brought = (id, f) => { ED.reply.brought_by = id === 'SEL-2241' ? ['SEL-2240'] : [];"
+        " return f(id); };\n"
+        f"{block}\n"
+        f"process.stdout.write(JSON.stringify({call}), () => process.exit(0));\n",
+        encoding="utf-8",
+    )
+    run = subprocess.run([node, str(script)], capture_output=True, encoding="utf-8", check=True)
+    return json.loads(run.stdout)
+
+
+UNREAD = "1 project could not be read, so it is not counted."
+AFTER = (
+    "A project that uses it reports an error once it records the new version, until another"
+    " part is picked."
+)
+
+
+def test_m184_the_in_use_banner_counts_every_project_home_lists(tmp_path: Path) -> None:
+    out = _in_use_js(
+        "{ used: brought('RST2228-L1-24MM', usesText), child: brought('SEL-2241', usesText),"
+        " none: brought('NOPE-1', usesText) }",
+        tmp_path,
+    )
+
+    assert out["used"] == f"Used in <b>2 substations</b> of 2 projects. {UNREAD}"
+    assert out["child"] == (
+        "No project uses this part directly. In the library it comes with"
+        f' <span class="mono">SEL-2240</span>. {UNREAD}'
+    )
+    assert out["none"] == ""  # no banner for a part nothing uses
+
+
+def test_m184_the_delete_warning_names_each_place_in_every_project(tmp_path: Path) -> None:
+    out = _in_use_js(
+        "{ used: brought('RST2228-L1-24MM', deleteUses), none: brought('NOPE-1', deleteUses) }",
+        tmp_path,
+    )
+    [sub] = _example_usage(tmp_path / "again")["projects"][0]["substations"]
+    places = "; ".join(x["text"] for x in sub["uses"]["RST2228-L1-24MM"])
+    project = "JAFURAH JFGP2 PKG.3 UTILITIES, SULFUR and INTERCONNECTING SYSTEMS"
+
+    used = out["used"]
+    assert used.startswith("<banner bad><b>It is still used.</b> Used in <b>2 substations</b>")
+    assert f"<li><b>{project}</b> \u00b7 GIS Substation: {places}</li>" in used
+    assert f"<li><b>Training</b> \u00b7 GIS Substation: {places}</li>" in used
+    assert (
+        f"{UNREAD} After you apply this change, a project that records the new version reports"
+        " an error until another part is picked.</p></banner>" in used
+    )
+    assert out["none"] == (
+        f'<p class="muted small">No project on this PC uses this part. {UNREAD} {AFTER}</p>'
+    )
+
+
+def test_m184_the_delete_warning_while_the_scan_reads_and_when_it_failed(tmp_path: Path) -> None:
+    loading = _in_use_js("deleteUses('NOPE-1')", tmp_path, "loading")
+    failed = _in_use_js("deleteUses('NOPE-1')", tmp_path / "f", "failed")
+
+    assert loading == (
+        '<p class="muted small" role="status" aria-busy="true">Reading where it is used\u2026</p>'
+    )
+    assert failed == (
+        '<p class="muted small">Where it is used is not known: the projects could not be read.'
+        f" No access. {AFTER}</p>"
+    )
 
 
 def test_m81_function_tags_are_edited_and_searched() -> None:
@@ -9399,6 +9506,7 @@ def _m174_replies(tmp_path: Path, part: str) -> dict[str, Any]:
         "library_pending": api.library_pending(),
         "library_device": api.library_device(part),
         "library_alternatives": api.library_alternatives(part),
+        "library_part_usage": api.library_part_usage(),  # the In use banner's scan (M184)
     }
     replies: dict[str, Any] = {}
     for name, envelope in answers.items():

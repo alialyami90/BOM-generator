@@ -256,6 +256,16 @@ def test_library_device_shows_the_saved_value_beside_the_pending_one(app: api.Ap
     assert reply["pending_fields"] == ["unit_power_w"]
 
 
+def test_m184_library_device_names_the_parts_that_bring_it_with_the_pending_edits(
+    app: api.Api,
+) -> None:
+    """The In use banner's "In the library it comes with …" (editing.md "Device editor")."""
+    assert ok(app.library_device("SEL-2241"))["brought_by"] == ["SEL-2240"]
+    assert ok(app.library_device(PART))["brought_by"] == []
+    ok(app.add_library_edits([{"op": "remove", "path": ["devices", "SEL-2240"]}]))
+    assert ok(app.library_device("SEL-2241"))["brought_by"] == []
+
+
 def test_library_device_lists_the_models_choices(app: api.Api) -> None:
     choices = ok(app.library_device(PART))["choices"]
     assert "rtac" in choices["category"]
@@ -447,7 +457,7 @@ def test_a_deleted_device_is_listed_as_removed(app: api.Api) -> None:
     assert ("SEL-2488", "removed") in {(e["label"], e["kind"]) for e in entries}
 
 
-# -- who uses a part (the In use banner and the delete warning) --------------------------------
+# -- who uses a part in the open substation (Use this instead) ---------------------------------
 
 
 def test_part_users_lists_the_open_substations_rows(app: api.Api, tmp_path: Path) -> None:
