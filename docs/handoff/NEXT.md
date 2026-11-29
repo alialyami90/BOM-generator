@@ -127,7 +127,7 @@ path exists before relying on it.
 the draft he asked for.**
 [`2026-11-28-gap-closure`](../superpowers/plans/2026-11-28-gap-closure.md) is the one list to
 follow; its boxes and rows carry their PRs. `plan.md` "Gap closure" has the milestone numbers
-(M106 to M162) and section 6 the questions (Q114 to Q174), each on its recommended answer until
+(M106 to M162) and section 6 the questions (Q114 to Q175), each on its recommended answer until
 Ali answers.
 
 - **Released:** v0.7.0 on 2026-11-29 (https://github.com/alialyami90/BOM-generator/releases/tag/v0.7.0), psa-devices 1.31.0. Ali's answers of that day: ADR
@@ -139,19 +139,21 @@ Ali answers.
   (#470, Q135), N19 (#494, Q153), N2, N12 and the keys and words dialog (#502, Q157). **Not
   started:** N15 (needs D2), N20 (needs D12 for its first half).
 - **"Later" list:** L1 and L11 are done. L2 to L10 and L12 each need Ali, an ADR or research.
-- **M162, the draft Ali asked for:** the engine's own check messages in the engineer's words
-  (polish-v07 N11.1, N11.3 to N11.8, Q158 (2)), with ADR 0045 Proposed. Open it as a draft PR
-  with every message before and after; it merges only when Ali accepts. The engine's stops
-  (Q161 (3), 20 `EngineError` messages in the agents' modules) follow it under the same rules.
+- **M162, the draft Ali asked for, is up: draft #534**, the engine's own check messages in the
+  engineer's words (polish-v07 N11.1, N11.3 to N11.8, Q158 (2)) with ADR 0045 Proposed and every
+  message before and after in the PR. It merges only when Ali accepts (Q175). No golden value
+  moves in it. When it merges: rebase it on main first and read it again, tick the rows of
+  `docs/ui/polish-v07.md`, and plan the engine's stops (Q161 (3), 20 `EngineError` messages in
+  the agents' modules) as the next milestone under the same rule.
 - **Small follow-ups the agents named**, none urgent: one `App.copyText` for the nine copy
   buttons (Q167 (4)); *Add a device* on the shared row menu (Q170 (2)); the Terminals tab's
   "engine" (Q172 (2)); two old-style texts (Q173 (2)); the failure block's place and label (Q173
   (4)); the side bar of a selected unit (Q171, Ali); two notes in `data/device-db` that still
   explain the old Cisco code; an engine stop as an Error row on Checks (Q165 (1)).
-- **Waiting for Ali:** the draft of M162 when it is up; a read of `docs/ui/states.md`; a look at
+- **Waiting for Ali:** the draft of M162 (#534, Q175); a read of `docs/ui/states.md`; a look at
   the prototype for N8, N9, N10, N19, N2, N12 and the dialog; D2 and D12; Q171; the PC checks
   each merged PR lists (nothing was seen in the WebView2 window; many items were seen in Edge,
-  LESSONS section 1), first of all the installed v0.7.0; Q114 to Q174 if he wants another answer
+  LESSONS section 1), first of all the installed v0.7.0; Q114 to Q175 if he wants another answer
   than the recommended one.
 
 How the work was run, to keep doing: a feature PR carries no `CHANGELOG.md`, `plan.md` or
