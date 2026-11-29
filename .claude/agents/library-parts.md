@@ -23,7 +23,8 @@ workstream W1.
 - `data/library/` (`build.py`, `additions.yaml` and the generated `psa-devices.yaml`) and
   `data/device-db/tools/`.
 - `examples/library.yaml`, for new parts only (see the rules below).
-- App: `src/bomgen/app/library_edit.py`, `library_csv.py`, `catalogues.py`, `catalogue_edit.py`
+- App: `src/bomgen/app/library_edit.py`, `library_csv.py`, `library_detail.py`, `catalogues.py`,
+  `catalogue_edit.py`
   and the screens `screens-library.js`, `screens-libedit.js`, `screens-libcsv.js`.
 - Tests: `tests/unit/library_store/`, `tests/unit/test_shipped_library.py`,
   `tests/unit/engine/test_engine_shipped_library.py`.
