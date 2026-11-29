@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Literal
 import yaml
 
 from bomgen.engine.errors import EngineError
+from bomgen.engine.names import row_names
 from bomgen.engine.sizing import (
     L1Candidate,
     L2Link,
@@ -136,11 +137,12 @@ class LayoutIssue:
 class Names:
     """How the layout's sentences name a device and a panel: as the engineer knows them
     (docs/ui/states.md section 7, polish N11.15), never by a unit key. The substation
-    adapter gives each equipment row's make and model and the panels' name pattern;
-    without them a device is named by its part id. ``units`` is each row's units per side,
-    so a unit number is named only where a row has more than one."""
+    adapter gives each equipment row's name as Parts gives it (plan M146) and the panels'
+    name pattern; without them a device is named by its part id. ``units`` is each row's
+    units per side, so a unit is counted, "(2 of 3)", only where a row has more than one
+    (design ruling 4 of M135, docs/ui/components.md "Names of rows")."""
 
-    devices: Mapping[str, str] = field(default_factory=dict)  # equipment id -> make and model
+    devices: Mapping[str, str] = field(default_factory=dict)  # equipment id -> row's name
     panel_name: str = "Panel {n}"
     units: Mapping[str, int] = field(default_factory=dict)
 
@@ -160,7 +162,11 @@ class Names:
 
     def _qualified(self, name: str, device: str, n: int | None, side: str | None) -> str:
         count = self.units.get(device, 0)
-        parts = [f"unit {n}"] if n is not None and (count > 1 or n > count) else []
+        parts: list[str] = []
+        if n is not None and n > count:  # a unit the row no longer has
+            parts = [f"unit {n}"]
+        elif n is not None and count > 1:
+            parts = [f"{n} of {count}"]
         parts += [f"side {side.upper()}"] if side else []
         return f"{name} ({', '.join(parts)})" if parts else name
 
@@ -327,6 +333,18 @@ class PanelFill:
     def is_pinned(self, unit: Unit) -> bool:
         """A layout override placed this unit here, even where the fill would have."""
         return unit in self.pins
+
+    def away_from_waist(self, unit: Unit, top: int | None, rules: LayoutRules) -> bool:
+        """A KVM or console pinned to a place, ``top`` its top U, whose bottom edge misses
+        waist height: Panel layout and the Panels board flag it (plan M152)."""
+        pinned = self.pins.get(unit) is not None or unit in self.fixed
+        return (
+            unit.waist
+            and pinned
+            and top is not None
+            and rules.waist_u is not None
+            and top - unit.block_u + 1 != rules.waist_u
+        )
 
     def position(self, unit: Unit) -> int | None:
         """The unit's place among the panel's rack devices, 1 = top; None on DIN rail."""
@@ -714,7 +732,7 @@ def auto_layout(
 
 def _gone(name: str | None) -> str:
     """A device a pin or deletion names that the substation no longer has."""
-    if name is None:  # its equipment row is gone, and with it its make and model
+    if name is None:  # its equipment row is gone, and with it its name
         return "a device this substation no longer has"
     return f"{name}, which this substation no longer has"
 
@@ -862,10 +880,7 @@ def _units(loaded: LoadedSubstation, plan: NetworkPlan, issues: list[LayoutIssue
         if entry.cable_manager is not None:
             managed = entry.cable_manager
         manager = 1 if managed and height > 0 else 0
-        count = {
-            EquipmentRole.L1_SWITCH: plan.l1_per_side,
-            EquipmentRole.L2_SWITCH: plan.l2_per_side,
-        }.get(entry.role, entry.qty)
+        count = units_per_side(entry, plan)
         sides = [Side.A, Side.B] if entry.redundant else [entry.side]
         priority = entry.priority or PRIORITY.get(device.category, 4)  # M76: the row's own
         waist = device.category in WAIST
@@ -879,20 +894,33 @@ def _units(loaded: LoadedSubstation, plan: NetworkPlan, issues: list[LayoutIssue
     return units
 
 
+def units_per_side(entry: Equipment, plan: NetworkPlan) -> int:
+    """The units an equipment row has on each side, the deleted ones included: the sizing's
+    count for the L1 and L2 switches, else the row's quantity."""
+    return {
+        EquipmentRole.L1_SWITCH: plan.l1_per_side,
+        EquipmentRole.L2_SWITCH: plan.l2_per_side,
+    }.get(entry.role, entry.qty)
+
+
 def make_model(device: DeviceType) -> str:
     """A library part as the engineer knows it: make and model, else its part id."""
     return " ".join(x for x in (device.make, device.model) if x) or device.part_id
 
 
-def _substation_names(loaded: LoadedSubstation, plan: NetworkPlan) -> Names:
-    """Each equipment row by its part's make and model, each panel by its name."""
-    devices = {}
-    for entry in loaded.substation.equipment:
-        found = loaded.library.get(_part_id(entry, plan))
-        if found is not None:
-            devices[entry.id] = make_model(found)
+def _substation_names(loaded: LoadedSubstation) -> Names:
+    """Each equipment row as Parts names it (plan M146), each panel by its name."""
+    devices = row_names(loaded.substation.equipment, loaded.library)
     spec = loaded.substation.generated_panels
     return Names(devices, spec.cabinet_name if spec is not None else Names.panel_name)
+
+
+def unit_names(loaded: LoadedSubstation) -> Names:
+    """Each unit as the layout's sentences name it: its row as Parts names it, counted by
+    the row's units per side, the deleted ones included (plan M152, for Checks' pins and
+    deletions)."""
+    plan = layout_preview(loaded).plan
+    return _names(_substation_names(loaded), _units(loaded, plan, []))
 
 
 def _part_id(entry: Equipment, plan: NetworkPlan) -> str:
@@ -1271,7 +1299,7 @@ def layout_preview(loaded: LoadedSubstation, overrides: LayoutInputs | None = No
         units = _units(loaded, kept_plan, [])
         kept = [x for x in units if not _removed(x, inputs.removed)]
     plan = kept_plan
-    names = _substation_names(loaded, plan)
+    names = _substation_names(loaded)
     layout = auto_layout(units, rules, removed=inputs.removed, moves=inputs.overrides, names=names)
     panels = [_panel(f, layout.panels, loaded, plan, net, sides) for f in layout.panels if f.units]
     issues += _capacity_issues(plan, sides, kept, loaded)

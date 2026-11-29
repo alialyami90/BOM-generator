@@ -7,9 +7,10 @@ from typing import Any
 
 import pytest
 
-from bomgen.app.parts import ADD_CATEGORIES, CATEGORY_LABEL, ROLE_LABEL
+from bomgen.app.parts import ADD_CATEGORIES
 from bomgen.checks import TAGGED_CATEGORIES
 from bomgen.engine.layout import CABLE_MANAGED, PRIORITY, layout_preview, with_layout
+from bomgen.engine.names import CATEGORY_LABEL, ROLE_LABEL
 from bomgen.engine.pipeline import build
 from bomgen.io.loader import LoadedSubstation, load_substation
 from bomgen.io.parts_edit import link_defaults

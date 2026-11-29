@@ -220,7 +220,9 @@ def test_a_chosen_socket_is_the_panels_socket_row(app: api.Api, project: Path) -
 def test_a_part_that_is_no_socket_is_refused_naming_the_field(app: api.Api, project: Path) -> None:
     path: list[str | int] = ["options", "housekeeping", "socket"]
     message = ok(app.check_panel_field(str(project), "gis01", "psa1", path, "NAP-K55"))
-    assert message == "part 'NAP-K55' is not a socket (its category is annunciator)"
+    assert message == (
+        '"NAP-K55" is not a socket (its category is annunciator). Pick a socket from the list.'
+    )
     shared: list[str | int] = ["generated_panels", "options", "housekeeping", "socket"]
     assert ok(app.check_substation_field(str(project), "gis01", shared, "NOPE"))
 

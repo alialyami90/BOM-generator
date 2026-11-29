@@ -7,6 +7,7 @@ words match the Checks screen (``docs/ui/screens.md``, Home).
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import json
 import os
 import sys
@@ -18,6 +19,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from bomgen import __version__
+from bomgen.app import settings
 from bomgen.app.launcher import BUNDLED_LIBRARY
 from bomgen.bundle.container import inspect_bundle
 from bomgen.io.errors import InputError, Issue
@@ -34,7 +36,6 @@ from bomgen.models.project import LayoutDefaults, Project, ProjectInfo
 
 RECENT_FILE = "recent-projects.json"
 MAX_RECENT = 50
-SETTINGS_FILE = "settings.json"  # the app's own settings, beside RECENT_FILE in the app home
 DISMISSED_UPDATES = "dismissed_library_updates"  # library name -> the shipped version dismissed
 
 
@@ -112,17 +113,21 @@ COUNTS = ("errors", "failed", "warnings", "skipped")
 
 
 def substation_readiness(
-    project_file: Path, substation_id: str, store: LibraryStore
+    project_file: Path,
+    substation_id: str,
+    store: LibraryStore,
+    loaded: LoadedProject | None,
+    issues: Sequence[Issue],
 ) -> dict[str, Any]:
-    """The readiness Checks gives the substation (``output.readiness``); Checks could not run
-    when its run fails, as the shell says for a failed ``run_checks``."""
-    from bomgen.app.output import checks_page  # output imports this module
+    """The readiness Checks gives the substation (``output.readiness``), from the project as
+    ``load_with_issues`` gave it (Q149); Checks could not run when its run fails, as the
+    shell says for a failed ``run_checks``."""
+    from bomgen.app.output import loaded_readiness  # output imports this module
 
     try:
-        readiness: dict[str, Any] = checks_page(project_file, substation_id, store)["readiness"]
+        return loaded_readiness(project_file, substation_id, store, loaded, issues)
     except Exception:  # one substation's failed run must not hide the list
         return {"state": "could_not_run", "counts": None}
-    return readiness
 
 
 def worst_readiness(readings: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
@@ -191,14 +196,6 @@ def shipped_package() -> Path:
     return Path(sys.executable).parent / BUNDLED_LIBRARY
 
 
-def _settings(app_home: Path) -> dict[str, Any]:
-    try:
-        settings = json.loads((app_home / SETTINGS_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return settings if isinstance(settings, dict) else {}
-
-
 def shipped_library_update(
     package: Path, store: LibraryStore, app_home: Path
 ) -> dict[str, str] | None:
@@ -220,7 +217,7 @@ def shipped_library_update(
         return None
     if active is None or Version.parse(active) >= shipped.parsed_version:
         return None
-    dismissed = _settings(app_home).get(DISMISSED_UPDATES)
+    dismissed = settings.read(app_home).get(DISMISSED_UPDATES)
     if isinstance(dismissed, dict) and dismissed.get(shipped.name) == shipped.version:
         return None
     return {
@@ -233,16 +230,9 @@ def shipped_library_update(
 
 def dismiss_library_update(app_home: Path, name: str, version: str) -> None:
     """Remember that the banner was dismissed for this shipped version of ``name``."""
-    settings = _settings(app_home)
-    dismissed = settings.get(DISMISSED_UPDATES)
-    settings[DISMISSED_UPDATES] = (dismissed if isinstance(dismissed, dict) else {}) | {
-        name: version
-    }
-    file = app_home / SETTINGS_FILE
-    partial = file.with_name(f".{file.name}.partial")
-    app_home.mkdir(parents=True, exist_ok=True)
-    partial.write_text(json.dumps(settings, indent=2), encoding="utf-8")
-    os.replace(partial, file)
+    dismissed = settings.read(app_home).get(DISMISSED_UPDATES)
+    kept = dismissed if isinstance(dismissed, dict) else {}
+    settings.write(app_home, DISMISSED_UPDATES, kept | {name: version})
 
 
 def _changed(path: Path) -> datetime | None:
@@ -361,20 +351,47 @@ def register(
     project_file: Path, project: Project, loaded: LoadedProject | None
 ) -> list[dict[str, Any]]:
     """The register's documents in file order, each with its fields marked ``ASSUMED`` and
-    what uses it (None while the project does not load, so Remove stays off)."""
+    what uses it, by id and by name (None while the project does not load, so Remove stays
+    off)."""
     assumed: dict[int, list[str]] = {}
     for loc in assumed_fields(project_file):
         if len(loc) == 3 and loc[0] == "documents" and isinstance(loc[1], int):
             assumed.setdefault(loc[1], []).append(str(loc[2]))
-    return [
-        {
-            "index": index,
-            **entry.model_dump(mode="json"),
-            "assumed": assumed.get(index, []),
-            "used_by": document_users(loaded, entry.key) if loaded is not None else None,
-        }
-        for index, entry in enumerate(project.documents)
-    ]
+    rows = []
+    for index, entry in enumerate(project.documents):
+        used_by: list[str] | None = None
+        names: list[str] | None = None
+        if loaded is not None:
+            used_by = document_users(loaded, entry.key)
+            names = _named_users(loaded, used_by)
+        rows.append(
+            {
+                "index": index,
+                **entry.model_dump(mode="json"),
+                "assumed": assumed.get(index, []),
+                "used_by": used_by,
+                "used_by_names": names,
+            }
+        )
+    return rows
+
+
+def _named_users(loaded: LoadedProject, users: list[str]) -> list[str]:
+    """``document_users`` in the screens' words (M150): "gis01: panel psa1" reads "GIS
+    Substation: PSA Cabinet - 001"; the workbook, sheets and generated panels keep theirs."""
+    names = {
+        s.substation.substation.id: (
+            s.substation.substation.name,
+            {f"panel {p.id}": p.cabinet_name for p in s.panels},
+        )
+        for s in loaded.substations
+    }
+    named = []
+    for user in users:
+        substation_id, what = user.split(": ", 1)
+        name, panels = names[substation_id]
+        named.append(f"{name}: {panels.get(what, what)}")
+    return named
 
 
 def layout_assumed(project_file: Path) -> dict[str, str]:
@@ -399,7 +416,7 @@ def summarize(project_file: Path, store: LibraryStore, *, details: bool = False)
     note = library_note(project, store) if project is not None else None
     substations = _substations(project_file, project, loaded, issues)
     for row in substations:
-        row["readiness"] = substation_readiness(project_file, row["id"], store)
+        row["readiness"] = substation_readiness(project_file, row["id"], store, loaded, issues)
     summary: dict[str, Any] = {
         "id": project.project.id if project else project_file.parent.name,
         "name": project.project.name if project else project_file.parent.name,
@@ -430,13 +447,39 @@ def summarize(project_file: Path, store: LibraryStore, *, details: bool = False)
             "documents": project.documents if project else [],
             "register": register(project_file, project, loaded) if project else [],
             "layout_assumed": layout_assumed(project_file) if project else {},
-            "problems": issues,
+            "problems": _problems(project_file, project, substations, issues),
             "vendor_lists": _vendor_lists(project, loaded),
             "makes": sorted({d.make for d in loaded.library.devices if d.make})
             if loaded is not None
             else [],
         }
     return summary
+
+
+def _problems(
+    project_file: Path,
+    project: Project | None,
+    substations: list[dict[str, Any]],
+    issues: list[Issue],
+) -> list[dict[str, Any]]:
+    """Each problem as Checks names it (polish-v07 N11.22): the label of its field and where
+    it is set, after the name of the substation whose files hold it."""
+    from bomgen.app.substations import described, places  # substations imports this module
+
+    folders = {
+        (project_file.parent / path).parent.resolve(): project_file.parent / path
+        for path in (project.substations if project else [])
+    }
+    names = {Path(row["file"]).parent.resolve(): row["name"] for row in substations}
+    found = []
+    for issue in issues:
+        folder = next((f for f in folders if f in issue.file.resolve().parents), None)
+        at = places(project_file, folders[folder] if folder else project_file, None, None)
+        problem = described({"level": "error", **dataclasses.asdict(issue)}, at)
+        if folder is not None:
+            problem["where"] = ", ".join(filter(None, (names.get(folder), problem["where"])))
+        found.append(problem)
+    return found
 
 
 def _project_info(info: ProjectInfo) -> dict[str, Any]:

@@ -97,6 +97,7 @@ records:
       power_note: 'Console only, screen on: max. 14 W; power saving mode max. 2 W; power button off max. 1 W.
         The figure is given for the AC model; the DC option has no separate figure.'
       supply_options: 'AC 100-240 V standard; DC 12 / 24 / 48 / 125 / 250 V as an option'
+      ac_standard_model: 'F1417, auto-sensing 100-240 V AC 50/60 Hz, 14 W max (datasheet PS-CV-751-F1417-Q326V3 p. 1)'
       supply_ok_125vdc: true
       purpose: Local console (screen, keyboard, pointer) for a cabinet rack, for DC-only stations; the layout puts it at waist height.
       video_input: HDMI 1.4 + VGA
@@ -121,10 +122,17 @@ records:
     - RoHS3
     - REACH
     datasheet_url: https://www.austin-hughes.com/wp-content/uploads/2020/07/PS-CV-F1417.pdf
-    notes: Datasheet PS-CV-751-F1417-Q326V3 (2026), read in full. Austin Hughes publishes no ordering suffix for
-      the DC option on the datasheet or in the search results, so the code is the model F1417 only and the
-      125 V DC variant is not an ordering code seen anywhere; ask Austin Hughes for the code and for the DC
-      input range and power. Advantech (a library make) sells the Austin Hughes drawers in AC only.
+    notes: 'Datasheet PS-CV-751-F1417-Q326V3 (2026), read in full. Austin Hughes publishes no ordering suffix for
+      the DC option on the datasheet or in the search results, so the code is the model F1417 only and the 125
+      V DC variant is not an ordering code seen anywhere; ask Austin Hughes for the code and for the DC input
+      range and power. Advantech (a library make) sells the Austin Hughes drawers in AC only. Second pass
+      2026-11-28: the datasheet (PS-CV-751-F1417-Q326V3), the Austin Hughes product page (austin-
+      hughes.com/?p=3513) and a search of Austin Hughes'' other console datasheets (F117, X117, K117, D117 and
+      others, all with the same line) give only "DC power : 12V / 24V / 48V / 125V / 250V" as an option: no
+      ordering suffix, no DC input range, no DC power figure. The product page''s ordering list names only the
+      AC models (F1417 and its KVM variants) and says nothing of DC. The AC standard model is F1417: "Auto-
+      sensing 100 to 240VAC, 50 / 60Hz", screen on max. 14 W, power saving mode max. 2 W, power button off
+      max. 1 W (datasheet p. 1, power table "console / KVM").'
     mounting_kind: rack
     height_u: 1
     inrush_basis: not_given
@@ -154,6 +162,7 @@ records:
       power_note: 'Console with KVM, screen on: max. 45 W; power saving mode max. 34 W (datasheet table, AC
         model). The DC option has no separate figure.'
       supply_options: 'AC 100-240 V standard; DC 12 / 24 / 48 / 125 / 250 V as an option'
+      ac_standard_model: 'F1417-801K, auto-sensing 100-240 V AC 50/60 Hz, 45 W max (datasheet PS-CV-751-F1417-Q326V3 pp. 1-2)'
       supply_ok_125vdc: true
       purpose: One console for up to eight servers or IEDs with HDMI output; waist-height console in a cabinet rack.
       kvm_ports: 8
@@ -173,7 +182,9 @@ records:
     datasheet_url: https://www.austin-hughes.com/wp-content/uploads/2020/07/PS-CV-F1417.pdf
     notes: 'Page 2 of the datasheet lists F1417 - 801K in the HDMI KVM row (Remote 0, 8-port). Dimensions and
       weight are the console-with-KVM column (442 x 540 x 44 mm, 11.6 kg). As for the F1417, the DC option
-      has no published ordering suffix.'
+      has no published ordering suffix. Second pass 2026-11-28: nothing more published (see F1417); the AC
+      standard model is F1417-801K, "Auto-sensing 100 to 240VAC, 50 / 60Hz", screen on max. 45 W, power saving
+      mode max. 34 W, power button off nil (datasheet p. 1 power table and p. 2 KVM table).'
     mounting_kind: rack
     height_u: 1
     inrush_basis: not_given
@@ -235,11 +246,17 @@ records:
       A: power 125/250 Vdc; 120/240 Vac (B 48/125 Vdc; 120 Vac, C 24/48 Vdc)
       '0 (Ethernet)': two 10/100BASE-T (1 to 4 are FX or LX10 options)
       '0 (coat)': no conformal coating (1 = coated)
+      '3610HA00': the four option cells read in the grid's order (mounting H, power A, Ethernet 0, coat 0); built from the grid, not printed by SEL
     datasheet_url: https://selinc.com/api/download/6784
     product_url: https://selinc.com/products/3610/
     notes: 'Data sheet PDS3610-01, date code 20221003, and the SEL-3610 ordering sheet WI-8673 (20150317, the
       sheet is older). The 12-cell part number grid on the ordering sheet was read as an image, but which
       cell holds which digit was not decoded, so no full part number is recorded and verified is partial.
+      Second pass 2026-11-28: the grid reads "3610X XXX" (four option cells) and the four option groups list in
+      the order mounting (H, 3), power (A, B, C), Ethernet (0 to 4), conformal coat (0, 1) (coordinates of the
+      letters in the PDF checked), so the part number for a rack-mount unit with the 125/250 V DC supply,
+      two 10/100BASE-T ports and no coating reads 3610HA00. SEL prints no complete example, and no SEL or
+      distributor page showing 3610HA00 was found (search 2026-11-28), so the code stays unverified.
       The operating range -40 to +85 C is marked "not applicable to UL applications". The data sheet gives
       no inrush figure.'
     mounting_kind: rack
@@ -364,12 +381,18 @@ records:
       max: 85
     ordering_code_decoded:
       6GK6003-0AC2: RMC30 family code; the digits for the HI supply were not seen
+      6GK6003-0AC23-0AA0: HI supply (88-300 VDC / 85-264 VAC), standard coating, built from Siemens' ordering structure (6GK6003-0AC2 + power digit 1/2/3 + -0AA + coating 0/1); Siemens prints only the 24 V coated example 6GK6003-0AC21-0AA1; not seen as such
     datasheet_url: https://cdn.shopify.com/s/files/1/0267/5366/3039/files/RUGGEDCOM-RMC30_Datasheet_rev_01.pdf
     product_url: https://assets.new.siemens.com/siemens/assets/api/uuid:8f83d876-2cf5-4c6e-9075-2a81707d2d62/di-pa-ci-rcm-its-media-converters-datasheet-en.pdf
     notes: 'The datasheet copy is dated 02/2014 and its column alignment is lost in the text, so the voltage
       ranges and the 2 W line were paired by order; the Siemens RMC overview (08.2021) gives the HI, 24 V and
       48 V options and the DIN or panel mounting. The full ordering code of the HI variant was not found. This
-      part is not a media converter.'
+      part is not a media converter. Second pass 2026-11-28: Siemens'' RUGGEDCOM Compact Switches Ordering
+      Overview (edition 07/2022, p. 18, cache.industry.siemens.com att_1113698) gives for the RMC30 the article number
+      6GK6003-0AC2 + power (1 = 24 V DC 18-36 V, 2 = 48 V DC 36-59 V, 3 = HI 88-300 V DC / 85-264 V AC) +
+      -0AA + coating (0 standard, 1 conformal), with the example 6GK6003-0AC21-0AA1. The HI standard unit is
+      therefore 6GK6003-0AC23-0AA0 by Siemens'' own structure; that exact string was not seen on any page
+      (search 2026-11-28; Siemens Industry Mall refused the fetch), so it is not verified.'
     mounting_kind: din_rail
     height_u: 0
     input_v_min: 88
@@ -497,12 +520,21 @@ records:
       max: 85
     ordering_code_decoded:
       6GK6083-8AC2: RMC8388 base article; suffix digits select power (24 V, 48 V, HI), mounting, Ethernet port and coating
+      6GK6083-8AC23-0BA0-Z A00: HI supply, DIN rail mounting, variant A (IEEE 1588 in, IRIG-B TTL out), standard coating, 100BASE-TX RJ45; built from Siemens' ordering structure (6GK6083-8AC2 + power 1/2/3 + -0 + mounting A/B/C + conversion variant A/B/C + coating 0/1 + -Z + port A00/A01/A02); not seen as such
     datasheet_url: https://www.siemens-pro.ru/docs/ruggedcom/RMC8388_Hardware-Installation-Guide_EN.pdf
     product_url: https://ipc2u.com/catalog/ruggedcom-rmc8388/
     notes: 'RMC8388 Installation Guide (siemens-pro.ru copy), sections 1.1, 3 and 4.1 to 4.6. Dimensions are in
       drawings only (chapter 5), not read. The base article 6GK6083-8AC2 and the three mounting options are
       from a search summary of Siemens'' ordering table; the suffix for the HI, DIN rail, 100BASE-TX variant
-      was not seen, so verified is partial.'
+      was not seen, so verified is partial. Second pass 2026-11-28: Siemens'' Compact Switches Ordering
+      Overview (edition 07/2022, p. 20, cache.industry.siemens.com att_1113698) gives 6GK6083-8AC2, power 1 = 24 V DC
+      (10-36 V), 2 = 48 V DC (36-72 V), 3 = HI (88-300 V DC / 85-264 V AC), mounting A (none), B (DIN rail),
+      C (panel), conversion variant A (1588 in, IRIG-B TTL out), B (1588 in, IRIG-B AM out), C (IRIG-B AM in,
+      1588 out), coating 0 / 1, and Z option port A00 (100BASE-TX RJ45), A01 (FastConnect), A02 (100BASE-FX LC);
+      its one example is 6GK6083-8AC22-0CB0-Z A00 (48 V, panel, variant B, standard, RJ45). By that structure the HI,
+      DIN rail, variant A (TTL out), standard, RJ45 unit is 6GK6083-8AC23-0BA0-Z A00; the exact string was not
+      seen on any page (search 2026-11-28), so it is not verified. Which conversion variant the station
+      needs (A TTL or B AM out) is not decided here.'
     mounting_kind: din_rail
     height_u: 0
     input_v_min: 88
@@ -819,18 +851,28 @@ records:
     - IEEE 1613
     ordering_code_decoded:
       IR8340-K9: chassis SKU
-      PWR-RGD-AC-DC: high-range AC/DC supply, 150 W
+      PWR-RGD-AC-DC: high-range AC/DC supply, 150 W; orderable SKU in Table 3 ("High AC/DC (100-250 VDC/100-240 VAC)"); Table 10 groups it with PWR-RGD-AC-DC-H, a suffix the data sheet does not explain and lists in no ordering table
     datasheet_url: https://www.cisco.com/c/en/us/products/collateral/routers/catalyst-ir8300-rugged-series-router/nb-06-cat-ir8340-rugged-ser-rout-ds-cte-en.html
     notes: 'Cisco IR8300 data sheet Tables 2, 3 and 10. The data sheet gives -40 to 60 C continuous operation.
       The supply is ordered as a separate SKU, so the ordering code is the chassis plus PWR-RGD-AC-DC; the
-      combination was not seen as one line. No inrush figure is published. The 4 + 4 + 2 combo ports share
-      cages: 6 combo ports are counted as SFP slots below, so the 14 physical ports are 4 RJ45 plus 10 cages.'
+      combination was not seen as one line. The 4 + 4 + 2 combo ports share
+      cages: 6 combo ports are counted as SFP slots below, so the 14 physical ports are 4 RJ45 plus 10 cages.
+      Second pass 2026-11-28: the data sheet was read again. Table 3 (Product SKUs) lists PWR-RGD-AC-DC,
+      PWR-RGD-LOW-DC and PWR-RGD-AC-DC-250 as the orderable supplies; the -H names occur only in Table 10, in
+      the same row as their base SKU. So the supply for a 125 V DC station is PWR-RGD-AC-DC (the -H code in
+      the FGR-60F alternative of network.yaml is the Catalyst IE9300 data sheet''s spelling and is not in the
+      IR8340 data sheet''s ordering table). Table 10 gives the inrush of the 150 W module (see inrush_note);
+      "67.5 base watts" stays the only power figure, with no maximum and no efficiency.'
     mounting_kind: rack
     height_u: 2
     input_v_min: 88
     input_v_max: 300
-    inrush_basis: not_given
-    inrush_note: The data sheet gives no inrush current.
+    inrush_a: 30
+    inrush_basis: datasheet
+    inrush_note: 'Cisco IR8340 data sheet Table 10, per PWR-RGD-AC-DC module (150 W): DC "less than 30 A at cold
+      start, maximum load, at 25 C and at 125 V" (less than 60 A at 250 V); AC less than 30 A at 115 V/60 Hz and
+      less than 60 A at 230 V/50 Hz, maximum load, 25 C (70 A at 230 V and 65 C). No duration is given. The
+      figure is for one module; the data sheet does not say how two modules starting together add up.'
     port_groups:
     - ports: LAN RJ45
       count: 4
@@ -880,6 +922,7 @@ records:
         the supply module''s rating: PS-8622 "DC 110 V to 220 V, 12 W" (PS-8642: 45 W). It is the capacity the
         supply delivers to the CP-8031 and its I/O modules, not a measured input power; the CP-8031 alone has no
         published figure in the documents read.'
+      cp8031_consumed_power_w: 4.2
       supply_ok_125vdc: true
       purpose: Protocol gateway or small RTU at station level, a second family to the RTAC (IEC 61850, IEC 60870-5-104, DNP3, Modbus).
       standards:
@@ -915,7 +958,15 @@ records:
       Siemens SICAM Station Automation Catalog Edition 5.0 (SIDG-C10072-00-7600) pp. 28 and 35 (temperature -25 to
       +70 C for CP-8031 and CP-8050, -40 C on request). The manual (DC8-027) could not be fetched, so the
       Ethernet speed is not stated in what was read and the port group uses 100M as the floor class; no inrush
-      figure was read. The catalogue lists the 110-220 V rows of the PS-8622 under two MLFBs (6MF2862-2AA00 and
+      figure was read. Second pass 2026-11-28 (the manual DC8-027 was again not reachable; Siemens Industry
+      Mall and the support site refuse the fetch tool): the Siemens data sheet of 6MF2803-1AA00 (Industry Mall
+      sheet, copy on 5.imimg.com, 3 pp.) states "consumed active power / rated value / maximum" 4 200 mW for
+      the CP-8031 and "number of ports / of the Ethernet interface" 2, with no port speed (the columns of the
+      text are shifted, so the 4.2 W is paired by row order). The speed class therefore stays unknown and the
+      port group keeps 100M. Neither that sheet nor any other document read gives the PS-8622''s input power
+      or efficiency; a copy of its data sheet (novapart.co) shows "18 mW", which cannot be right for a 12 W
+      module and is not used. The 12 W is the supply''s output rating, so max_w stays 12 as the ceiling the
+      supply can feed to the CP-8031 and its I/O modules, not as the CP-8031''s own draw (4.2 W). The catalogue lists the 110-220 V rows of the PS-8622 under two MLFBs (6MF2862-2AA00 and
       6MF2864-0AA00 in garbled columns); the presentation gives 6MF28622AA00, recorded here.'
     mounting_kind: din_rail
     height_u: 0
@@ -990,6 +1041,7 @@ records:
       '1': DIN rail mounting kit ('3' is DIN rail and panel kit)
       C: HI power supply 85-264 VAC / 88-300 VDC ('A' is 24/48 VDC, 12-60 VDC)
       '0': standard ('1' is conformal coating)
+      6GK6490-7RB00-1CN0-Z: the same unit as one string; Siemens prints only 6GK6490-7RB00-1AN0-Z (24 V, ordering overview) and 6GK6490-7RB00-3AN1-Z (brochure), so this is built from the matrix and not seen
     datasheet_url: https://assets.new.siemens.com/siemens/assets/api/uuid:21b53003-402a-4933-af46-8b8caad21f03/di-pa-ci-rsg907r-rsg909r-brohcure-en.pdf
     product_url: https://www.siemens.com/en-gb/products/ruggedcom/rsg900/
     notes: 'Equipment manual C79000-G8976-1387-21 (02/2025), read in full by text: pp. 1 and 3 (ports, RedBox),
@@ -999,7 +1051,15 @@ records:
       6GK6490-7RB00-1CN0-Z is built from the brochure matrix (mounting 1, supply C, standard coating 0); the
       brochure prints only 6GK6490-7RB00-3AN1-Z (DIN and panel kit, 24/48 VDC, conformal) as an example, so
       the code is not verified as seen. The axes of the drawing are not labelled; the brochure width of
-      91 mm matches the 90 mm drawing figure. No inrush figure is published. The brochure''s HI range is 85-264 VAC / 88-300 VDC.'
+      91 mm matches the 90 mm drawing figure. No inrush figure is published. The brochure''s HI range is 85-264 VAC / 88-300 VDC.
+      Second pass 2026-11-28: Siemens'' newer ordering overview "RUGGEDCOM Compact Switches Ordering Overview |
+      RSG907R / RSG908C" (a reseller copy of the Siemens page) gives the HI supply as "HI (100-240 VAC /
+      100-300 VDC)" and the example 6GK6490-7RB00-1AN0-Z (DIN rail, 12/24/48 VDC, standard coating), with the
+      same matrix (mounting 1 or 3, supply A or C, coating 0 or 1). The code 6GK6490-7RB00-1CN0-Z follows
+      from it and was not seen on any page (a reseller lists 6GK6490-7RB00-1CN1, the coated unit, and
+      -1AN0); it stays unverified. The two Siemens documents differ on the lower DC limit of HI (88 V in the
+      brochure and the 02/2025 manual read here, 100 V in the newer overview): 125 V DC with the usual battery
+      tolerance is inside both.'
     mounting_kind: din_rail
     height_u: 0
     input_v_min: 88
@@ -1082,6 +1142,7 @@ records:
       HI: 88-300 VDC or 85-264 VAC
       MLML: ports 3 and 4 both multimode LC (ML = multimode LC); ports 1 and 2 are 10/100TX
       XX: no manufacturing modification (C01 is conformal coating)
+      6GK6004-0AC03-0BA0-Z A22: the same unit under Siemens' article number, built from the order code table (6GK6004-0AC0 + power 3 = HI, + -0B (power supply 2 none, DIN rail) + A + coating 0, Z option A22 = MLML); Siemens prints only the 24 V coated A07 example 6GK6004-0AC01-0BA1-Z A07
     datasheet_url: https://cdn.shopify.com/s/files/1/0455/5286/1338/files/rmc40_datasheet.pdf
     product_url: https://directindustry.com/prod/siemens-industrial-communication/product-50160-1711986.html
     notes: 'RMC40 data sheet (5 pp.): power, order codes, dimensions given in inches (4.3 x 2.3 x 3.7 in max,
@@ -1090,7 +1151,14 @@ records:
       so RMC40-HI-MLML-XX is built from the pattern and is not verified as seen. The RMC40 supports 10/100
       TX only on ports 1 and 2; fibre is 100FX. The Siemens installation guide (cache.industry.siemens.com,
       RMC40_Hardware-Installation-Guide_EN.pdf) was read for the supply range and temperature (-40 to 85 C).
-      No inrush figure is published.'
+      No inrush figure is published. Second pass 2026-11-28: Siemens'' own "RUGGEDCOM RMC40 - New RuggedCom Order
+      Codes 6GK6004-0AC0" table (support.industry.siemens.com/cs/attachments/80516095, 5 pp.) lists every part of
+      the code as a field: power supply 1 "3 HI = 88-300VDC or 85-264VAC", power supply 2 "0 XX = No power
+      supply 2", mounting "B D = DIN Rail Mounting", hardware modification "0 XX = none" and ports 3/4 "A22 MLML
+      = 2 x 100FX - Multimode 1300nm, LC connector"; its legacy code pages are empty in the text. The string
+      RMC40-HI-MLML-XX was seen as the title of a UK eBay listing (a reseller page, not Siemens); Siemens'' own
+      documents print the fields, not that string. The ordering overview (edition 07/2022, p. 19) gives the
+      article-number form, so the same unit is 6GK6004-0AC03-0BA0-Z A22, built from the structure and not seen.'
     mounting_kind: din_rail
     height_u: 0
     input_v_min: 88

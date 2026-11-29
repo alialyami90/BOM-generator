@@ -123,46 +123,47 @@ path exists before relying on it.
    being an IP KVM (Q78, partly answered). Each open question has a recommended answer that its
    milestone assumes until Ali answers.
 
-**Start here (2026-11-28, night): the gap-closure list, 19 of its 20 must-do items merged.**
+**Start here (2026-11-29, third entry): everything that does not need Ali is merged. The next
+step is his.**
 [`2026-11-28-gap-closure`](../superpowers/plans/2026-11-28-gap-closure.md) is the one list to
-follow; its boxes are ticked with their PRs. Ali said "Start work on NEXT.md points" and "I want
-everything to be closed", so the lead works through it in order on the recommended answers.
-`plan.md` "Gap closure" has the milestone numbers (M106 to M135) and section 6 the questions the
-agents raised (Q114 to Q148), each on its recommended answer until Ali answers.
+follow; its boxes and rows carry their PRs. Ali said "Start work on NEXT.md points" and "I want
+everything to be closed", and the lead worked through it in order on the recommended answers.
+`plan.md` "Gap closure" has the milestone numbers (M106 to M161) and section 6 the questions the
+agents raised (Q114 to Q173), each on its recommended answer until Ali answers.
 
-- **Step 0 is merged** but for the release (#445 to #462).
-- **Must-do:** G1 to G8, G10 to G12 and G14 to G20 are merged. **G9** is merged for the shell,
-  Checks and Build (#487); its box stays open until the Home and Project lists use the same
-  readiness (`setup-design-basis`, branch `fix/m114-lists-readiness`). **G13 is draft #475**: the
-  Skipped check status with ADR 0044 (Proposed) and two golden values of the check report (the
-  count line gains "1 skipped"; 73 items become 74). It waits for Ali.
-- **"Next" list:** N3, N5, N6 and N7 are merged. N8, N9 and N10 are designed with a prototype
-  (#470) and wait for Ali to look (Q135). Of the polish list (`docs/ui/polish-v07.md`, 104 rows)
-  the rows of `parts-network`, `panel-detailing` and `panel-layout` are merged (#485, #486,
-  #488). psa-devices is 1.27.0 (#483).
-- **In work when this was written** (one branch each, from main, not pushed until the lead
-  integrates): M133 `fix/m133-labels-on-problems` (`issue-outputs`); G9's lists
-  `fix/m114-lists-readiness` (`setup-design-basis`); M101 `feat/m101-function-tags`
-  (`library-parts`, psa-devices 1.28.0); M134 `feat/m134-cable-manager-role` (`parts-network`, N14,
-  with a proposed note in ADR 0017 for Ali); `data/research-mcb-codes` (`device-research`, Q138 and
-  Q145); M135 `docs/m135-library-detail-design` (`ui-design`, N19 and four rulings). If a session
-  ends before they report, look for these branches in `.claude/worktrees/` and for their commits.
-- **Held:** `panel-detailing` until M133 is merged (Q148 (1) and (3)); `panel-layout` for N16's
-  board part and the numbering of shared labels (Q146 (2)); the polish rows of
-  `setup-design-basis`, `issue-outputs`, `library-parts` and the lead's 31, most of which read
-  M133's label.
+- **Must-do: 19 of 20 merged.** **G13 is draft #475** (the Skipped check status, ADR 0044
+  Proposed, two golden values of the check report). It waits for Ali.
+- **"Next" list, merged:** N1, N3, N4, N5, N6, N7, N13, N18, N11 and N17 (the polish list's
+  rows); N16 but for the keys dialog. **Draft for Ali:** N14 (#495, a proposed line in ADR 0017
+  and Q151). **Designed, waiting for Ali's look at the prototype, no app code before that:** N8,
+  N9, N10 (#470, Q135), N19 (#494, Q153), N2, N12 and the keys and words dialog (#502, Q157).
+  **Not started:** N15 (needs D2), N20 (needs D12 for its first half).
+- **"Later" list:** L1 (the polish) and L11 are done. L2 to L10 and L12 each need Ali, an ADR or
+  research; none is started.
+- **The polish list** (`docs/ui/polish-v07.md`, 104 rows) is done. **What it leaves:** the
+  engine's own check messages (N11.1, N11.3 to N11.8, Q158 (2), Q161 (3)), which the golden check
+  report pins: an ADR and Ali, as a draft like #475; and the side bar of a selected unit, which a
+  design rule forbids (Q171).
+- **Small follow-ups the agents named**, each on a recommended answer and none urgent: one
+  `App.copyText` for the nine copy buttons (Q167 (4)); *Add a device* on the shared row menu
+  (Q170 (2)); the Terminals tab's "engine" (Q172 (2)); two old-style texts (Q173 (2)); the
+  failure block's place and label (Q173 (4)); two notes in `data/device-db` that still explain
+  the old Cisco code; an engine stop as an Error row on Checks (Q165 (1)).
 - **Release:** one release, v0.7.0, held for Ali's answer on G13 (the lead said so to Ali). It
-  ships whatever `data/library/VERSION` says. Follow section 5.
-- **Waiting for Ali:** ADR 0044 and its golden values (#475); a read of `docs/ui/states.md`
-  (G8's "done when"); a look at the prototype for N8, N9 and N10; the PC checks each merged PR
-  lists (nothing was seen in the WebView2 window; G5, G7, G2 and G9 were seen in Edge, LESSONS
-  section 1); Q114 to Q148 if he wants another answer than the recommended one; whether to
-  release before G13 is decided.
+  ships whatever `data/library/VERSION` says (1.30.0). Follow section 5.
+- **Waiting for Ali:** ADR 0044 and its golden values (#475); the ADR 0017 line and Q151 (#495);
+  whether the engine's check messages may be reworded (golden); the mark of a selected unit
+  (Q171); a read of `docs/ui/states.md`; a look at the prototype for N8, N9, N10, N19, N2, N12
+  and the dialog; D2 and D12; the PC checks each merged PR lists (nothing was seen in the
+  WebView2 window; many items were seen in Edge, LESSONS section 1); Q114 to Q173 if he wants
+  another answer than the recommended one; the release.
 
-How the day was run, to keep doing: a feature PR carries no `CHANGELOG.md`, `plan.md` or
-gap-closure edit; the lead records merged PRs in docs batches (#464, #474, #481, and the fourth).
-After a batch of merges run the whole suite on main: two green PRs turned main red twice (#466,
-#482).
+How the work was run, to keep doing: a feature PR carries no `CHANGELOG.md`, `plan.md` or
+gap-closure edit; the lead records merged PRs in docs batches (nine so far). To integrate an
+agent's branch: merge main, run ruff, the format check, mypy and the tests of its area, and push
+only when all pass, in one script. After a batch of merges run the whole suite on main and walk
+every screen in Edge. Read each before-and-after text in a report as a list of facts. Drive an
+interactive change (a menu, a drag, a toast) in Edge with real keys and clicks before its PR.
 
 **Audit of 2026-11-27.** Ali asked for a deep audit and a task for the library builder. Read
 [`2026-11-27-repo-audit`](../superpowers/specs/2026-11-27-repo-audit.md) (section 5 ranks the

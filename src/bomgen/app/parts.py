@@ -8,7 +8,6 @@ the screen only shows it.
 
 from __future__ import annotations
 
-from collections import Counter
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -27,6 +26,15 @@ from bomgen.engine.layout import (
     runs,
 )
 from bomgen.engine.mcb import has_branch_mcb
+from bomgen.engine.names import (
+    CATEGORY_LABEL,
+    ROLE_CATEGORY,
+    ROLE_LABEL,
+    category_of,
+    label_of,
+    numbered_labels,
+    row_label,
+)
 from bomgen.engine.network import automatic_sfp, port_plan, unserved_links
 from bomgen.engine.rules_text import sfp_rule, sfp_spare_rule, sfp_total_rule
 from bomgen.engine.sizing import external_sides
@@ -54,57 +62,6 @@ from bomgen.models.panel import Panel
 from bomgen.models.project import Project
 from bomgen.models.substation import Equipment, EquipmentRole, Side, Substation
 
-ROLE_LABEL = {
-    EquipmentRole.TIME_SERVER: "Time server clock",
-    EquipmentRole.L2_SWITCH: "L2 switch",
-    EquipmentRole.L1_SWITCH: "L1 switch",
-    EquipmentRole.OPERATOR_WS: "Operator workstation",
-    EquipmentRole.ENGINEERING_WS: "Engineering workstation",
-    EquipmentRole.DA_SERVER: "DA server",
-    EquipmentRole.KVM: "KVM",
-    EquipmentRole.CONSOLE: "Console",
-    EquipmentRole.ANNUNCIATOR: "Annunciator",
-    EquipmentRole.TIME_ACCESSORY: "Time accessory",
-    EquipmentRole.EXT_SWITCH: "External switch",
-    EquipmentRole.FIREWALL: "Firewall",
-    EquipmentRole.FOPP: "Fibre patch panel",
-    EquipmentRole.REDBOX: "RedBox",
-    EquipmentRole.MEDIA_CONVERTER: "Media converter",
-}
-# a row with role "other" is named by its part's category
-CATEGORY_LABEL = {
-    Category.GPS_CLOCK: "Time server clock",
-    Category.GATEWAY: "Gateway",
-    Category.RTAC: "RTAC",
-    Category.IO_CHASSIS: "I/O rack",
-    Category.WORKSTATION: "Workstation",
-    Category.FIREWALL: "Firewall",
-    Category.PATCH_PANEL: "Fibre patch panel",
-    Category.NETWORK_SWITCH: "Switch",
-    Category.ANNUNCIATOR: "Annunciator",
-    Category.KVM: "KVM",
-    Category.CONSOLE: "Console",
-    Category.MONITOR: "Monitor",
-    Category.PERIPHERAL: "Keyboard and mouse",
-    Category.REDBOX: "RedBox",
-    Category.MEDIA_CONVERTER: "Media converter",
-}
-ROLE_CATEGORY = {
-    EquipmentRole.TIME_SERVER: Category.GPS_CLOCK,
-    EquipmentRole.L2_SWITCH: Category.NETWORK_SWITCH,
-    EquipmentRole.L1_SWITCH: Category.NETWORK_SWITCH,
-    EquipmentRole.EXT_SWITCH: Category.NETWORK_SWITCH,
-    EquipmentRole.OPERATOR_WS: Category.WORKSTATION,
-    EquipmentRole.ENGINEERING_WS: Category.WORKSTATION,
-    EquipmentRole.DA_SERVER: Category.WORKSTATION,
-    EquipmentRole.KVM: Category.KVM,
-    EquipmentRole.CONSOLE: Category.CONSOLE,
-    EquipmentRole.ANNUNCIATOR: Category.ANNUNCIATOR,
-    EquipmentRole.FIREWALL: Category.FIREWALL,
-    EquipmentRole.FOPP: Category.PATCH_PANEL,
-    EquipmentRole.REDBOX: Category.REDBOX,
-    EquipmentRole.MEDIA_CONVERTER: Category.MEDIA_CONVERTER,
-}
 # the design §3 rows a new substation starts with, in order
 DEFAULT_ROWS = (
     EquipmentRole.TIME_SERVER,
@@ -214,37 +171,7 @@ def time_accessory_parts(library: Library, part_id: str) -> frozenset[str]:
     return frozenset(found)
 
 
-def _category(entry: Equipment, part: DeviceType | None) -> Category | None:
-    if part is not None:
-        return part.category
-    return ROLE_CATEGORY.get(entry.role)
-
-
 BOM_TEXT = ("purpose", "tag", "tag_type", "first_nn", "hwio_points", "note")  # M59; note M71
-
-
-def _label(entry: Equipment, category: Category | None) -> str:
-    if entry.role in ROLE_LABEL:
-        return ROLE_LABEL[entry.role]
-    return CATEGORY_LABEL.get(category, "Other") if category is not None else "Other"
-
-
-def _numbered(rows: list[dict[str, Any]]) -> None:
-    """Rows that share a label get a number in page order ("Monitor 1", "Monitor 2"): Parts
-    titles a row by its label alone (polish-v07 N11.32)."""
-    total = Counter(r["label"] for r in rows)
-    seen: Counter[str] = Counter()
-    for r in rows:
-        label = r["label"]
-        if total[label] > 1:
-            seen[label] += 1
-            r["label"] = f"{label} {seen[label]}"
-
-
-def row_label(entry: Equipment, library: Library) -> str:
-    """The name Parts gives equipment ``entry``: its role, or else its part's category."""
-    part = library.get(entry.part_id) if entry.part_id else None
-    return _label(entry, _category(entry, part))
 
 
 class SfpRow(NamedTuple):
@@ -564,7 +491,7 @@ def _row(
     rows (plan M86); ``hand``: the build uses hand-written panel files (plan M87). An SFP
     row names its parts by id; ``options["sfp"]`` names them."""
     part = library.get(entry.part_id) if library and entry.part_id else None
-    category = _category(entry, part)
+    category = category_of(entry.role, part)
     default = category in CABLE_MANAGED  # the layout's rule (ADR 0013, amended)
     host = part or sized_part  # the switch whose ports take the SFPs
     # M90: the layout racks no annunciator and gives a 0 U part no cable manager; the
@@ -611,7 +538,7 @@ def _row(
         "index": index,
         "id": entry.id,
         "role": entry.role.value,
-        "label": _label(entry, category),
+        "label": label_of(entry.role, category),
         "category": category.value if category is not None else None,
         "part_id": entry.part_id,
         "known": part is not None or entry.part_id is None,
@@ -763,7 +690,9 @@ def parts_page(project_file: Path, substation_id: str, store: LibraryStore) -> d
         return [opts[d.part_id] for d in sorted(found, key=first)]
 
     def row_category(entry: Equipment) -> Category | None:
-        return _category(entry, library.get(entry.part_id) if library and entry.part_id else None)
+        return category_of(
+            entry.role, library.get(entry.part_id) if library and entry.part_id else None
+        )
 
     has_clock = any(row_category(e) is Category.GPS_CLOCK for e in substation.equipment)
     # SFP: the names of the parts the SFP rows offer (plan M86)
@@ -834,5 +763,5 @@ def parts_page(project_file: Path, substation_id: str, store: LibraryStore) -> d
             "vendor_list": avl.name if avl is not None else None,
         }
     }
-    _numbered(found["parts"]["rows"])
+    numbered_labels(found["parts"]["rows"])
     return found

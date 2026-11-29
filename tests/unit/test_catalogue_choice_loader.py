@@ -72,7 +72,7 @@ def test_unknown_brand_in_the_substation_names_the_brands(tmp_path: Path) -> Non
     assert (issue.file, issue.location, issue.message) == (
         substation_file,
         "catalogue_choice.mcb",
-        "no mcb brand 'siemens-5sy' in library.yaml (it has: default, abb-s200m)",
+        '"siemens-5sy" is not in library.yaml, which has default, abb-s200m. Pick one of them.',
     )
     assert issue.line == line_of(substation_file, "siemens-5sy")
 
@@ -85,7 +85,7 @@ def test_unknown_brand_in_the_project_defaults_is_reported_once(tmp_path: Path) 
     assert (issue.file, issue.location, issue.message) == (
         project_file,
         "defaults.catalogue_choice.busbars",
-        "no busbars brand 'copper' in library.yaml (it has: default)",
+        '"copper" is not in library.yaml, which has default. Pick one of them.',
     )
 
 
@@ -95,7 +95,7 @@ def test_housekeeping_brand_parts_must_be_in_the_library(tmp_path: Path) -> None
     (issue,) = issues_for(write_project(tmp_path, library=library))
     assert (issue.location, issue.message) == (
         "catalogue_brands.housekeeping[0].fan.part_id",
-        "unknown part_id 'FAN-999' (not in library.yaml)",
+        '"FAN-999" is not in this library. Pick another part.',
     )
 
 
@@ -107,7 +107,7 @@ def test_larger_fans_must_be_in_the_library(tmp_path: Path) -> None:
     (issue,) = issues_for(write_project(tmp_path, library=library))
     assert (issue.location, issue.message) == (
         "catalogues.housekeeping.larger_fans[0].part_id",
-        "unknown part_id 'FAN-999' (not in library.yaml)",
+        '"FAN-999" is not in this library. Pick another part.',
     )
 
 
@@ -128,8 +128,8 @@ def test_a_brand_not_rated_for_ac_cannot_be_the_mcb_choice(tmp_path: Path) -> No
     assert (issue.file, issue.location, issue.message) == (
         substation_file,
         "catalogue_choice.mcb",
-        "mcb brand 'c60h-dc' is not rated for AC, and this choice also sizes the AC "
-        "branches; choose an AC-rated brand (default, abb-s200m)",
+        '"c60h-dc" is not rated for AC, and this choice also sizes the AC branches. '
+        "Pick an AC-rated one: default, abb-s200m.",
     )
     assert issue.line == line_of(substation_file, "c60h-dc")
 
@@ -142,7 +142,7 @@ def test_a_brand_not_rated_for_ac_in_the_project_defaults_is_reported_there(
     project_file = write_project(tmp_path, project=project, library=dc_only_library())
     (issue,) = issues_for(project_file)
     assert (issue.file, issue.location) == (project_file, "defaults.catalogue_choice.mcb")
-    assert issue.message.startswith("mcb brand 'c60h-dc' is not rated for AC")
+    assert issue.message.startswith('"c60h-dc" is not rated for AC')
 
 
 def test_an_ac_rated_brand_beside_a_dc_only_one_loads(tmp_path: Path) -> None:
@@ -182,8 +182,8 @@ def test_an_mcb_dc_brand_without_a_dc_rating_is_refused(tmp_path: Path) -> None:
     assert (issue.file, issue.location, issue.message) == (
         substation_file,
         "catalogue_choice.mcb_dc",
-        "mcb_dc brand 'abb-s200m' has no dc_rating_v, so it cannot size the DC branches; "
-        "choose a DC-rated brand (c60h-dc)",
+        '"abb-s200m" has no DC rating, so it cannot size the DC branches. '
+        "Pick a DC-rated one: c60h-dc.",
     )
     assert issue.line == line_of(substation_file, "mcb_dc")
 
@@ -195,7 +195,8 @@ def test_an_unknown_mcb_dc_brand_names_the_mcb_brands(tmp_path: Path) -> None:
     (issue,) = issues_for(project_file)
     assert (issue.location, issue.message) == (
         "defaults.catalogue_choice.mcb_dc",
-        "no mcb_dc brand 'siemens-5sy' in library.yaml (it has: default, abb-s200m, c60h-dc)",
+        '"siemens-5sy" is not in library.yaml, which has default, abb-s200m, c60h-dc. '
+        "Pick one of them.",
     )
 
 

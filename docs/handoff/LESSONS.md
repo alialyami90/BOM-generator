@@ -214,6 +214,68 @@ replaced entry "superseded by …".
   harness that only fires `focus` sees nothing happen; fire `blur`, wait for `file_stamps`,
   change the file, fire `focus`.
 
+- **Look at a rewritten screen in Edge before its PR, with a broken input.** M133's 4,870 tests
+  passed and the Checks row for a mistyped key read "Input files: unknown key", with no key, file
+  or line. The rule "no key or path on a screen" holds where a field has a name in words; a
+  problem with no field keeps its key and its file and line. Send such a finding back to the
+  agent that built it (`SendMessage` to its id resumes it with its context) with what was seen,
+  the exact text before and after, and the tests to add.
+- **The harness must not write into the real app folder.** Start `serve.py` with
+  `BOMGEN_APP_HOME` set to a scratch folder as well as the workspace and library homes: the theme
+  and a dismissed banner are saved there since M129 and M137.
+- **A shell change that moves the focus meets three others:** G5 keeps the focus across a redraw
+  by the element's id, G2's failure block takes it on a page just opened, and a dialog gives it
+  back on closing. M137's heading focus needed an id on the heading (`page-title`) for the first
+  and one condition in `settleFailure` for the second; the node page of the tests needed the
+  heading to be one object.
+
+- **A row that prints a label does not print its subject.** Since M133 Checks shows a check
+  item's `label` in place of its `subject`. A new label must therefore carry by itself what tells
+  the item apart: M142's "Branch MCB for power supply 1 of …" dropped the breaker's tag from the
+  row until the review put it into the label. Ask of every new label: what did the row show
+  before, and is each of those facts still on the screen?
+- **Run the whole `test_app_ui_assets.py` after a screen change, not a `-k` pick.** Many of its
+  tests pin a screen's source text and are named for what they protect, not for the screen:
+  moving Loose material's inline styles to classes broke
+  `test_suggest_cables_dialog_cable_columns_and_preview_tab` (#501, caught by CI). The module
+  takes about 35 s.
+
+- **After merging main into an agent's branch, run ruff and mypy before pushing** (30 s). The
+  merge can be clean and the result wrong: M146 moved `row_label` out of `app/parts.py` while
+  M143, already on main, had started importing it from there (#509 failed the type check in CI).
+- **Walk every screen in Edge after a batch of merges.** `steps_smoke.js` in the session's
+  harness opens the example and visits all twelve screens, collecting `error` and
+  `unhandledrejection` events and whether a page is stuck on "Reading…". **Restart the harness
+  server first**: it keeps the Python it started with, and screens newer than its replies throw
+  errors that are not real (a `TypeError … startsWith` cost a detour).
+- **An agent's "recommended" answer can lose what the engineer needs.** Three times in one day a
+  tidy wording dropped a fact from the screen: a mistyped key's file and line (M133), a
+  breaker's tag (M142), the engine's sentence on a stop (M143). The briefs now end with: "ask of
+  every text you changed what it showed before, and whether each of those facts is still there",
+  and the lead reads each before-and-after text in a report as a list of facts, not as prose.
+
+- **Gate the push in the same script as the checks.** Chaining by hand (`ruff …; git push`) sent
+  a branch out with a lint error twice in two days, although the rule was written down after the
+  first. A small script that merges main, runs ruff, the format check, mypy and the named tests,
+  and pushes only when every line says pass, ended it (`integrate.sh <worktree> <tests…>` in the
+  session scratchpad; rewrite it from this description if the scratchpad is gone).
+- **A hung CI job on a PR is cleared by `gh pr update-branch`**, not by cancel and re-run: the
+  release workflow's concurrency group cancels the PR's older run when a new one starts, while a
+  run that hangs "in progress" refuses both a cancel and a re-run for a long time.
+- **Tell an agent to stop only what it started, by exact port or process id.** One agent's
+  cleanup matched `serve.py` with "876" in the command line and stopped the lead's harness
+  servers too. The session scratchpad and the PC are shared by every agent.
+
+- **A node test script leaves only after its output is written.** `console.log(big);
+  process.exit(0)` loses everything past 64 KB on Linux, where a pipe is written in pieces; the
+  same test passes on Windows. #526 failed in CI with a JSON error for that reason. Use
+  `process.stdout.write(text, () => process.exit(0))`; the three drivers in
+  `test_app_ui_assets.py` do since #526.
+- **An agent that stops at a design rule has done its job.** M159 built the side bar the fix list
+  asked for, saw the test of "no coloured side stripes" fail and the dark theme's contrast fall
+  under 3:1, took the bar out and put the choice to Ali. The other way round, a guard edited to
+  let a row through, would have gone unseen.
+
 ### Reviewing a PR
 
 1. `git fetch -q origin main refs/pull/N/head:refs/remotes/pr/N` (wrap in `timeout 90` with retries;

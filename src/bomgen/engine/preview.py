@@ -15,9 +15,12 @@ from bomgen.engine.layout import (
     layout_preview,
     make_model,
     runs,
+    units_per_side,
     waist_u,
 )
+from bomgen.engine.names import row_names
 from bomgen.engine.pipeline import build
+from bomgen.engine.sizing import NetworkPlan
 from bomgen.engine.terminals import unit_strips
 from bomgen.engine.units import DeviceRow, expand_devices
 from bomgen.io.loader import LoadedSubstation
@@ -81,10 +84,13 @@ def _preview(
         for x in layout.report.issues
     ]
     panels = []
+    rows = row_names(target.substation.equipment, target.library)  # as Parts names them
     for panel, fill in zip(layout.panels, fills, strict=True):
-        units = _units(target, panel, fill, layout.rules, result.branch_mcbs)
+        units = _units(target, panel, fill, layout.rules, result.branch_mcbs, layout.plan)
         issues += [
-            _away_issue(x, fill.number, layout.rules) for x in units.values() if x.away_from_waist
+            _away_issue(x, fill.number, layout.rules, rows[x.device])
+            for x in units.values()
+            if x.away_from_waist
         ]
         placement = fill.placement(layout.rules)
         frame = panel.enclosure.base_frame
@@ -110,6 +116,7 @@ def _preview(
                 message=item.message,
                 subject=item.subject,
                 panel=numbers.get(item.panel_id or ""),
+                label=item.label,
             )
         )
     return panels, issues
@@ -126,6 +133,7 @@ def _units(
     fill: PanelFill,
     rules: LayoutRules,
     mcbs: tuple[BranchMcb, ...],
+    plan: NetworkPlan,
 ) -> dict[Unit, PreviewUnit]:
     entries = {e.id: e for e in loaded.substation.equipment}
     tops = fill.placement(rules).tops
@@ -136,9 +144,9 @@ def _units(
     units: dict[Unit, PreviewUnit] = {}
     for row, run in zip(rows, runs(fill), strict=True):
         for index, unit in enumerate(run):
-            units[unit] = _unit(
-                loaded, entries[unit.device], unit, row, index, fill, rules, tops, feeds
-            )
+            entry = entries[unit.device]
+            of = units_per_side(entry, plan)
+            units[unit] = _unit(loaded, entry, unit, of, row, index, fill, rules, tops, feeds)
     return units
 
 
@@ -146,6 +154,7 @@ def _unit(
     loaded: LoadedSubstation,
     entry: Equipment,
     unit: Unit,
+    of: int,
     row: DeviceRow,
     index: int,
     fill: PanelFill,
@@ -156,14 +165,6 @@ def _unit(
     device = row.device
     tag = row.unit_tags[index]
     top = tops.get(unit)
-    pinned_place = fill.pins.get(unit) is not None or unit in fill.fixed
-    away = (
-        unit.waist
-        and pinned_place
-        and top is not None
-        and rules.waist_u is not None
-        and top - unit.block_u + 1 != rules.waist_u
-    )
     set_fields = entry.overrides.model_fields_set if entry.overrides is not None else set()
     return PreviewUnit(
         device=unit.device,
@@ -173,6 +174,7 @@ def _unit(
         library_part_id=device.derived_from or unit.part_id,
         part_name=make_model(device),
         n=unit.n,
+        of=of,
         side=None if unit.side is Side.NONE else unit.side.value,
         bom_code=device.ordering_code,
         has_part_number=device.ordering_code is not None,
@@ -181,7 +183,7 @@ def _unit(
         din_rail=unit.block_u == 0,
         pinned=fill.is_pinned(unit),
         waist=unit.waist,
-        away_from_waist=away,
+        away_from_waist=fill.away_from_waist(unit, top, rules),
         top_u=top,
         height_u=unit.height_u,
         cable_manager_u=unit.cable_manager_u,
@@ -222,9 +224,10 @@ def _ordered(
     return [*placed, *unplaced, *din]
 
 
-def _away_issue(unit: PreviewUnit, number: int, rules: LayoutRules) -> PreviewIssue:
+def _away_issue(unit: PreviewUnit, number: int, rules: LayoutRules, row: str) -> PreviewIssue:
+    """``row``: the unit's row as Parts names it (plan M146); its tag tells the unit."""
     label = f"{unit.device}#{unit.n}" + (f"/{unit.side}" if unit.side else "")
-    name = unit.part_name + (f" ({unit.tag})" if unit.tag else "")
+    name = row + (f" ({unit.tag})" if unit.tag else "")
     return PreviewIssue(
         severity="warning",
         kind="pinned-away-from-waist",

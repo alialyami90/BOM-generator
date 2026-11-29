@@ -22,7 +22,6 @@ from bomgen.io.references import (
     catalogue_choice_issues,
     document_issues,
     equipment_issues,
-    generated_name,
     layout_issues,
     library_issues,
     mirror_issues,
@@ -32,6 +31,7 @@ from bomgen.io.references import (
     role_issues,
     socket_issues,
     substation_issues,
+    unknown_busbar,
 )
 from bomgen.io.yaml_source import YamlSource, read_yaml
 from bomgen.models._base import InputModel
@@ -164,18 +164,19 @@ def load_project(project_file: Path, *, store: LibraryStore | None = None) -> Lo
 
     substation_sources: list[tuple[Substation, YamlSource]] = []
     panel_sources: dict[Path, list[tuple[YamlSource, Panel | PanelMirror]]] = {}
-    seen: dict[Path, int] = {}
+    seen: dict[Path, str | None] = {}  # each file listed, to its substation's name
     for index, path in enumerate(project.substations):
         file = base / path
         key = file.resolve()
         if key in seen:
-            message = f"substation file listed twice (first at substations[{seen[key]}])"
+            again = f"substation {seen[key]}, listed already" if seen[key] else "listed already"
+            message = f'"{path.as_posix()}" is {again}. List each substation once.'
             line = project_source.line_for(("substations", index))
             issues.append(Issue(project_file, f"substations[{index}]", message, line))
             continue
-        seen[key] = index
         source = _read(file, issues)
         substation = _validate_into(Substation, source, issues)
+        seen[key] = substation.substation.name if substation is not None else None
         if source is not None and substation is not None:
             substation_sources.append((substation, source))
             panel_sources[source.path] = _read_panels(substation, source, issues)
@@ -286,7 +287,10 @@ def _load_substation(
     found.extend(_generated_panel_issues(substation, source, library))
     for panel_source, entry in panel_sources:
         if entry.generated and panel_source.path.resolve() in manual_files:
-            message = "a manual panel is never written by the layout; remove generated: true"
+            message = (
+                '"true" asks the layout to write this panel, but it is a manual panel, '
+                "which the layout never writes. Remove it."
+            )
             line = panel_source.line_for(("generated",))
             found.append(Issue(panel_source.path, "generated", message, line))
 
@@ -354,17 +358,20 @@ def _read_panels(
     listed = [("panels", i, p) for i, p in enumerate(substation.panels)]
     listed += [("manual_panels", i, p) for i, p in enumerate(substation.manual_panels)]
     panel_sources: list[tuple[YamlSource, Panel | PanelMirror]] = []
-    seen: dict[Path, str] = {}
+    seen: dict[Path, tuple[str, str | None]] = {}  # each file, to its list and panel name
     for key_name, index, path in listed:
         panel_file = base / path
         key = panel_file.resolve()
         listed_as = f"{key_name}[{index}]"
         if key in seen:
-            message = f"panel file listed twice (first at {seen[key]})"
+            first_list, name = seen[key]
+            again = f"panel {name}, listed already" if name else "listed already"
+            among = " as a manual panel" if first_list == "manual_panels" else ""
+            message = f'"{path.as_posix()}" is {again}{among}. List each panel once.'
             line = substation_source.line_for((key_name, index))
             issues.append(Issue(substation_source.path, listed_as, message, line))
             continue
-        seen[key] = listed_as
+        seen[key] = (key_name, None)
         panel_source = _read(panel_file, issues)
         if panel_source is None:
             continue
@@ -374,6 +381,7 @@ def _read_panels(
         else:
             panel = _validate_into(Panel, panel_source, issues)
         if panel is not None:
+            seen[key] = (key_name, panel.cabinet_name)
             panel_sources.append((panel_source, panel))
     return panel_sources
 
@@ -403,7 +411,10 @@ def _resolve_panels(
                     "mirror the original panel instead"
                 )
             else:
-                message = f"mirror_of '{entry.mirror_of}' is not a panel in this substation"
+                message = (
+                    f'"{entry.mirror_of}" is not one of this substation\'s panels. '
+                    "Pick the panel to mirror."
+                )
             issues.append(Issue(source.path, "mirror_of", message, source.line_for(("mirror_of",))))
             continue
         try:
@@ -436,16 +447,12 @@ def _generated_panel_issues(
         busbars = own.get("grounding_busbars")
         for index, busbar in enumerate(busbars if isinstance(busbars, list) else []):
             if busbar not in library.catalogues.busbars:
-                bar_loc = (*loc, "grounding_busbars", index)
-                message = f"unknown busbar '{busbar}' (not in catalogues.busbars)"
-                issues.append(
-                    Issue(source.path, format_location(bar_loc), message, source.line_for(bar_loc))
-                )
+                issues.append(unknown_busbar(source, (*loc, "grounding_busbars", index), busbar))
         housekeeping = own.get("housekeeping")
         socket = housekeeping.get("socket") if isinstance(housekeeping, dict) else None
         issues += socket_issues(source, (*loc, "housekeeping", "socket"), socket, library)
-        issues += rating_issues(source, generated_name(generated, loc), own, library, loc)
-        issues += role_issues(source, generated_name(generated, loc), own, library, loc)
+        issues += rating_issues(source, own, library, loc)
+        issues += role_issues(source, own, library, loc)
     return issues
 
 

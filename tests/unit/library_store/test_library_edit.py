@@ -110,7 +110,7 @@ def test_removing_a_device_another_part_uses_is_a_problem(library: Library) -> N
     result = apply_edits(library, [Remove(path=["devices", SPOOL])])
 
     assert result.library is None
-    assert any(f"unknown part_id '{SPOOL}'" in p.message for p in result.problems)
+    assert any(f'"{SPOOL}" is not in this library' in p.message for p in result.problems)
     assert all("devices[" in p.location for p in result.problems)
 
 
@@ -125,7 +125,7 @@ def test_a_duplicate_part_id_is_a_problem(library: Library) -> None:
     result = apply_edits(library, [Insert(path=["devices"], value=_device(library, SPOOL))])
 
     assert result.library is None
-    assert any("duplicate part_id" in p.message for p in result.problems)
+    assert any("is already used by" in p.message for p in result.problems)
 
 
 def test_a_path_that_leads_nowhere_is_a_problem_not_an_exception(library: Library) -> None:
@@ -170,7 +170,9 @@ def test_removing_a_terminal_block_a_device_uses_is_a_problem(library: Library) 
     result = apply_edits(library, [Remove(path=["catalogues", "terminal_blocks", used])])
 
     assert result.library is None
-    assert any(f"unknown terminal block '{used}'" in p.message for p in result.problems)
+    assert any(
+        f'"{used}" is not in the library\'s terminal blocks' in p.message for p in result.problems
+    )
 
 
 def test_a_brand_is_added_to_a_catalogue_and_found_by_its_id(library: Library) -> None:
@@ -244,7 +246,7 @@ def test_a_bad_value_gets_the_models_message(library: Library) -> None:
     message = check_field(library, ["devices", SWITCH, "voltage_v"], -5)
 
     assert message is not None
-    assert "greater than 0" in message
+    assert "Enter a number above 0." in message
 
 
 def test_a_rule_between_fields_is_reported_on_the_field_being_edited(library: Library) -> None:

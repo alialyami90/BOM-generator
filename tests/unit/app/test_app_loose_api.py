@@ -13,6 +13,8 @@ from typing import Any
 import pytest
 
 from bomgen.app import api
+from bomgen.app import cables as cables_module
+from bomgen.engine.errors import EngineError
 from bomgen.io.yaml_source import read_yaml
 from bomgen.library_store.package import pack
 from bomgen.library_store.store import LibraryStore
@@ -188,6 +190,24 @@ def test_suggest_cables_gives_the_rows_and_writes_nothing(
     assert fw["item"]["cable"]["media"] == "MM"
     assert "No library cable for MM 2 m: 16 cords are free text" in data["warnings"]
     assert substation.read_text("utf-8") == before
+    assert data["detail"] is None
+
+
+def test_an_engine_stop_on_suggest_cables_says_so_in_words_and_keeps_the_engines_text(
+    app: api.Api, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """M151 (Q161): as on Checks and Spares, the reason is a sentence in words and the
+    engine's own text, which often names what to fix, comes with it as ``detail``."""
+
+    def stops(loaded: object) -> object:
+        raise EngineError("psa1: busbar 'x' is not in the library catalogue")
+
+    monkeypatch.setattr(cables_module, "build", stops)
+    data = ok(app.suggest_cables(str(project), "gis01"))
+
+    assert data["reason"] == "The cable suggestions stopped inside the app. Nothing was changed."
+    assert data["detail"] == "psa1: busbar 'x' is not in the library catalogue"
+    assert data["rows"] == []
 
 
 def test_accepted_cables_become_loose_rows_and_are_not_suggested_again(

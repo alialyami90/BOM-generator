@@ -5,7 +5,7 @@
   const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   const S = {
-    theme: 'light',            // light | dark | system
+    theme: 'system',           // light | dark | system (follows Windows); the chosen one is in app_info
     firstRun: false,           // true: nothing installed yet, no projects
     launch: 'normal',          // normal | bomproj (app was started by double-clicking a .bomproj file)
     proj: null,                // open project id, or null
@@ -23,10 +23,16 @@
   };
   const ACTIONS = {};
   const SCREENS = {};
+  /* The theme is Windows' own until the engineer chooses one; the choice is kept in the app's settings (plan N16). */
+  const THEMES = { light: 'Light', dark: 'Dark', system: 'Follows Windows' };
+  const windowsDark = matchMedia('(prefers-color-scheme: dark)');
+  const shownTheme = () => (S.theme === 'system' ? (windowsDark.matches ? 'dark' : 'light') : S.theme);
+  windowsDark.addEventListener('change', () => { if (S.theme === 'system') render(); });
   /* Real state from bomgen.app.api.app_info. */
   function setAppInfo(info) {
     S.backend = 'yes';
     S.app = info;
+    if (info.theme) S.theme = info.theme;
     const active = info.libraries.find((l) => l.active);
     S.library = active ? { name: active.name, version: active.active } : null;
     S.firstRun = info.libraries.length === 0;  // installed but broken is not a first run
@@ -76,14 +82,14 @@
   const CHECK = { ok: ['ok', 'check'], warning: ['warn', 'warn'], failed: ['bad', 'error'], skipped: ['info', 'info'] };
   function checkList(checks) {
     const failed = checks.some((c) => c.status === 'failed');
-    const item = (cls, ic, label, detail) => `<li class="${cls}">${icon(ic)}<span style="color:var(--color-text)">${esc(label)}${detail ? `<span class="cell-sub">${esc(detail)}</span>` : ''}</span></li>`;
+    const item = (cls, ic, label, detail) => `<li class="${cls}">${icon(ic)}<span class="cl-text">${esc(label)}${detail ? `<span class="cell-sub">${esc(detail)}</span>` : ''}</span></li>`;
     const shown = failed ? checks.filter((c) => c.status !== 'skipped') : checks;
     const skipped = checks.length - shown.length;
     return shown.map((c) => {
-      if (c.id === 'signature' && c.status === 'skipped') return item('info', 'info', 'Not signed (not used)', c.detail);
+      if (c.id === 'signature' && c.status === 'skipped') return item('info', 'info', 'Signature: Skipped. Packages are not signed.', c.detail);
       const [cls, ic] = CHECK[c.status];
       return item(cls, ic, c.label, c.detail);
-    }).join('') + (skipped ? `<li class="info">${icon('info')}<span>${skipped} later ${skipped === 1 ? 'check was' : 'checks were'} not run</span></li>` : '');
+    }).join('') + (skipped ? `<li class="info">${icon('info')}<span>${skipped} later ${skipped === 1 ? 'check' : 'checks'}: Not checked</span></li>` : '');
   }
 
   /* ---------- overlay: dialog, toast ---------- */
@@ -99,16 +105,25 @@
     first && first.focus();
   }
   function closeDialog() { const ov = $('#overlay'); ov.innerHTML = ''; delete ov.dataset.typed; $$(BEHIND).forEach((el) => { el.inert = false; }); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+  /* The toasts' lane (polish-v07 L1.13): at most three at once, the oldest that is not an error going first; and
+     the end of the page scrolls clear of them, as #main is padded by what the stack covers of it. */
+  function toastLane() {
+    const box = $('#toasts'), main = $('#main'), all = [...box.querySelectorAll('.toast')];
+    if (all.length > 3) (all.find((x) => x.getAttribute('role') !== 'alert') || all[0]).remove();
+    const over = box.querySelectorAll('.toast').length ? main.getBoundingClientRect().bottom - box.getBoundingClientRect().top : 0;
+    main.style.paddingBottom = over > 0 ? `${Math.ceil(over) + 24}px` : '';
+  }
   function toast(text, ic = 'check', undo = null) {
     const sticky = ic === 'error';  // an error stays until it is dismissed (plan G3)
     const t = document.createElement('div'); t.className = 'toast'; if (sticky) t.setAttribute('role', 'alert');
     t.innerHTML = `${icon(ic)}<span>${esc(text)}</span>${undo ? '<button class="toast-btn" data-toast-undo>Undo</button>' : ''}${sticky ? `<button class="toast-btn toast-btn--close" data-toast-close aria-label="Dismiss">${icon('x')}</button>` : ''}`;
-    if (undo) t.querySelector('[data-toast-undo]').addEventListener('click', () => { undo(); t.remove(); });
-    $('#toasts').appendChild(t);
-    if (sticky) { t.querySelector('[data-toast-close]').addEventListener('click', () => t.remove()); return; }
+    const gone = () => { t.remove(); toastLane(); };
+    if (undo) t.querySelector('[data-toast-undo]').addEventListener('click', () => { undo(); gone(); });
+    $('#toasts').appendChild(t); toastLane();
+    if (sticky) { t.querySelector('[data-toast-close]').addEventListener('click', gone); return; }
     // the others go by themselves; the time left is kept while the pointer or the focus is on the toast
     let left = undo ? 8000 : 3600, since = 0, timer = null;
-    const run = () => { if (timer === null) { since = Date.now(); timer = setTimeout(() => t.remove(), left); } };
+    const run = () => { if (timer === null) { since = Date.now(); timer = setTimeout(gone, left); } };
     const hold = () => { if (timer !== null) { clearTimeout(timer); timer = null; left -= Date.now() - since; } };
     const free = (e) => { if (!t.matches(':hover') && !t.contains(e.type === 'focusout' ? e.relatedTarget : document.activeElement)) run(); };
     t.addEventListener('mouseenter', hold); t.addEventListener('focusin', hold);
@@ -130,21 +145,20 @@
   function renderBar() {
     const p = curProject(), s = curSub();
     $('#bar').innerHTML = `
-      <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>BOM Generator</div>
+      <div class="brand"><span class="brand-mark" aria-hidden="true">${"<i></i>".repeat(6)}</span>BOM Generator</div>
       ${hasProject() ? `<span class="bar-divider"></span><div class="bar-project"><b title="${esc(p.name)}">${esc(p.name)}</b><span>${s ? esc(s.name) : 'No substation open'}</span></div>` : ''}
       <div class="bar-spacer"></div>
-      <a class="bar-btn" href="#/library" style="text-decoration:none" aria-label="Device library ${S.backend !== 'yes' ? 'unknown' : S.firstRun ? 'not installed' : noActive() ? 'needs attention' : esc(lib().name + ' ' + lib().version)}">
+      <a class="bar-btn" href="#/library" aria-label="Device library ${S.backend !== 'yes' ? 'unknown' : S.firstRun ? 'not installed' : noActive() ? 'needs attention' : esc(lib().name + ' ' + lib().version)}">
         <span class="dot ${S.backend !== 'yes' || S.firstRun || noActive() ? 'dot--bad' : 'dot--ok'}" aria-hidden="true"></span>${S.backend !== 'yes' ? 'Library unknown' : S.firstRun ? 'No library installed' : noActive() ? 'No active library' : `${esc(lib().name)} ${esc(lib().version)}`}</a>
-      <button class="bar-btn bar-btn--icon" data-action="theme" aria-label="Theme: ${S.theme}. Change theme" title="Theme: ${S.theme}">${icon(S.theme === 'dark' ? 'moon' : 'sun')}</button>
-      <button class="bar-btn bar-btn--icon" data-action="help" aria-label="Help" title="Help">${icon('help')}</button>`;
+      <button class="bar-btn bar-btn--icon" data-action="theme" aria-label="Theme: ${THEMES[S.theme]}. Change theme" title="Theme: ${THEMES[S.theme]}">${icon(shownTheme() === 'dark' ? 'moon' : 'sun')}</button>`;
   }
   /* tip: the tail's tooltip; name: what the item's accessible name adds after its label (plan G9) */
-  function navItem(href, ic, label, tail = '', tailCls = '', disabled = false, cur = false, tip = '', name = '') {
-    return `<a href="${disabled ? '#' : href}"${name ? ` aria-label="${esc(label)}: ${esc(name)}"` : ''} ${cur ? 'aria-current="page"' : ''} ${disabled ? 'aria-disabled="true" tabindex="-1"' : ''}>${icon(ic)}<span>${label}</span>${tail ? `<span class="tail ${tailCls}"${tip ? ` title="${esc(tip)}"` : ''}>${tail}</span>` : ''}</a>`;
+  function navItem(href, ic, label, tail = '', tailCls = '', disabled = false, cur = false, tip = '', name = '', full = '') {  // full: the label uncut, for its tooltip
+    return `<a href="${disabled ? '#' : href}"${name ? ` aria-label="${esc(label)}: ${esc(name)}"` : ''} ${cur ? 'aria-current="page"' : ''} ${disabled ? `aria-disabled="true" tabindex="-1"${typeof disabled === 'string' ? ` aria-describedby="${disabled}"` : ''}` : ''}>${icon(ic)}<span${full ? ` title="${esc(full)}"` : ''}>${label}</span>${tail ? `<span class="tail ${tailCls}"${tip ? ` title="${esc(tip)}"` : ''}>${tail}</span>` : ''}</a>`;
   }
   function renderNav() {
     const r = route().a, np = hasProject(), p = curProject();
-    const ns = hasSub();
+    const ns = hasSub(), off = !ns && 'nav-why';  // greyed with no substation: the line under the switcher says why (plan N16)
     const noParts = () => { const sp = App.sub && App.sub.peek(); return !!sp && !!sp.equipment && !sp.equipment.length; };  // Panel layout waits for the first parts
     /* APP-24: "Not set up" until the first parts; else a count of rows whose part the library lacks, as on Checks */
     const unknown = () => { const sp = App.sub && App.sub.peek(); return sp && sp.parts ? sp.parts.rows.filter((x) => x.part_id && !x.known).length : 0; };
@@ -158,24 +172,24 @@
     const [cic, cword, ccls] = !rd ? [] : counts.length ? [counts[0].ic, counts[0].text, counts[0].cls] : ran ? ['check', 'Passed', 'ok']
       : rd.state === 'could_not_run' ? ['error', 'Could not run', 'bad'] : READY[rd.state];
     const checksTip = !rd ? '' : moved ? MOVED : line || cword;
-    const projTail = !np ? '' : p.status === 'bad' ? `${icon('error')}${p.statusText}` : p.status === 'warn' ? `${icon('warn')}1` : `${icon('check')}`;
+    const projTail = !np ? '' : p.status === 'ok' ? `${icon('check')}<span class="sr-only">${esc(p.statusText)}</span>` : `${icon(p.status === 'bad' ? 'error' : 'warn')}${esc(p.statusText)}`;  // states.md 5.2: the count in words; the tick is named
     const switcher = np ? `<div class="nav-switch"><label class="sr-only" for="sub-switch">Substation</label><select class="select" id="sub-switch" data-action="sub-switch">${S.sub ? '' : '<option value="">Choose a substation…</option>'}${p.substations.map((x) => `<option value="${x.id}" ${x.id === S.sub ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : '';
     $('#nav').innerHTML = `
       ${navItem('#/home', 'home', 'Home', '', '', false, r === 'home')}
-      ${navItem('#/library', 'library', 'Library', S.firstRun || noActive() ? '' : esc(lib().version), '', false, r === 'library')}
+      ${navItem('#/library', 'library', 'Library', '', '', false, r === 'library')}
       ${np ? `<div class="nav-group">Project</div>
-      ${navItem('#/project', 'project', esc(p.name), projTail, p.status === 'bad' ? 'bad' : p.status === 'warn' ? 'warn' : 'ok', false, r === 'project')}
-      <div class="nav-group">Substation</div>${switcher}
-      ${navItem('#/settings', 'file', 'Settings', '', 'ok', !ns, r === 'settings')}
-      ${navItem('#/parts', 'parts', 'Parts', partsTail, partsTail ? (noParts() ? 'warn' : 'bad') : 'ok', !ns, r === 'parts')}
-      ${navItem('#/device-preview', 'elevation', 'Panel layout', '', '', !ns || noParts(), r === 'device-preview')}
-      ${navItem('#/panels', 'panels', 'Panels', ns ? esc(App.panelCount && App.panelCount() != null ? App.panelCount() : curSub().panels) : '', '', !ns, r === 'panels')}
-      ${navItem('#/loose', 'pkg', 'Loose material', App.looseCount && App.looseCount() != null ? String(App.looseCount()) : '', '', !ns, r === 'loose')}
-      ${navItem('#/spares', 'shield', 'Spares', '', '', !ns, r === 'spares')}
+      ${navItem('#/project', 'project', esc(p.name), projTail, p.status === 'bad' ? 'bad' : p.status === 'warn' ? 'warn' : 'ok', false, r === 'project', '', '', p.name)}
+      <div class="nav-group">Substation</div>${switcher}${off ? '<div class="nav-why" id="nav-why">Choose a substation to open these pages.</div>' : ''}
+      ${navItem('#/settings', 'sliders', 'Settings', '', 'ok', off, r === 'settings')}
+      ${navItem('#/parts', 'parts', 'Parts', partsTail, partsTail ? (noParts() ? 'warn' : 'bad') : 'ok', off, r === 'parts')}
+      ${navItem('#/device-preview', 'elevation', 'Panel layout', ns && noParts() ? 'Needs parts' : '', '', off || noParts(), r === 'device-preview')}
+      ${navItem('#/panels', 'panels', 'Panels', ns ? esc(App.panelCount && App.panelCount() != null ? App.panelCount() : curSub().panels) : '', '', off, r === 'panels')}
+      ${navItem('#/loose', 'pkg', 'Loose material', App.looseCount && App.looseCount() != null ? String(App.looseCount()) : '', '', off, r === 'loose')}
+      ${navItem('#/spares', 'spares', 'Spares', '', '', off, r === 'spares')}
       <div class="nav-group">Verify and issue</div>
-      ${navItem('#/checks', 'checks', 'Checks', rd ? `${mark(cic)}${cword}` : '', ccls || '', !ns, r === 'checks', checksTip, moved ? `${cword}. ${MOVED}` : checksTip)}
-      ${navItem('#/preview', 'preview', 'Workbook preview', '', '', !ns, r === 'preview')}
-      ${navItem('#/build', 'build', 'Build', rd ? `${mark(bic)}${bword}` : '', `${bcls || ''} tail--wrap`, !ns, r === 'build', buildTip, moved ? `${bword}. ${MOVED}` : buildTip)}` : ''}
+      ${navItem('#/checks', 'checks', 'Checks', rd ? `${mark(cic)}${cword}` : '', ccls || '', off, r === 'checks', checksTip, moved ? `${cword}. ${MOVED}` : checksTip)}
+      ${navItem('#/preview', 'preview', 'Workbook preview', '', '', off, r === 'preview')}
+      ${navItem('#/build', 'build', 'Build', rd ? `${mark(bic)}${bword}` : '', `${bcls || ''} tail--wrap`, off, r === 'build', buildTip, moved ? `${bword}. ${MOVED}` : buildTip)}` : ''}
       <div class="nav-foot">App ${S.app ? esc(S.app.version) : ''}<br>Works offline. Nothing leaves this PC.</div>`;
   }
   const saveState = () => (unsaved() ? `<span class="warn">${icon('warn')} Unsaved changes</span>` : '');
@@ -215,6 +229,8 @@
   };
   document.addEventListener('pointerdown', () => { pointerDown = true; }, true);
   ['pointerup', 'pointercancel'].forEach((type) => document.addEventListener(type, () => { pointerDown = false; setTimeout(redraw, 0); }, true));
+  /* A screen's name in the window title, as the rail shows it (plan N16). */
+  const TITLES = { home: 'Home', library: 'Library', project: 'Project', settings: 'Settings', parts: 'Parts', 'device-preview': 'Panel layout', panels: 'Panels', loose: 'Loose material', spares: 'Spares', checks: 'Checks', preview: 'Workbook preview', build: 'Build' };
   function renderMain() {
     const { a } = route();
     if (a === 'network') { location.replace('#/parts'); return; }  // Network became Parts (M23)
@@ -222,9 +238,12 @@
     const key = ({ home: 'home', project: 'project', settings: 'settings', parts: 'parts', 'device-preview': 'device-preview', panels: 'panels', loose: 'loose', spares: 'spares', library: 'library', checks: 'checks', preview: 'preview', build: 'build' })[a] || 'home';
     const needsProject = key === 'project', needsSub = ['settings', 'parts', 'device-preview', 'panels', 'loose', 'spares', 'checks', 'preview', 'build'].includes(key);
     const m = $('#main'), held = holdFocus(m);
-    m.innerHTML = (needsProject && !hasProject()) || (needsSub && !hasSub()) ? SCREENS.home() : SCREENS[key]();
+    const home = (needsProject && !hasProject()) || (needsSub && !hasSub());
+    m.innerHTML = home ? SCREENS.home() : SCREENS[key]();
     if (SCREENS[key + 'After']) SCREENS[key + 'After']();
     if (disk) { const page = m.querySelector('.page'); if (page) page.insertAdjacentHTML('afterbegin', diskBanner()); }
+    const h1 = $('#main h1');  // a screen change puts the focus on the heading; its id lets a redraw keep it there
+    if (h1 && !h1.id) { h1.id = 'page-title'; h1.tabIndex = -1; }
     giveFocus(m, held);
     if (fixing) {  // the field a problem leads to, once its page has loaded
       if (fixing.screen !== a) fixing = null;
@@ -238,13 +257,12 @@
       else if (r.right > s.right) strip.scrollLeft += r.right - s.right;
     });
     settleFailure();
-    document.title = 'BOM Generator';
+    document.title = [TITLES[home ? 'home' : key], home ? '' : needsSub ? curSub().name : needsProject ? curProject().name : '', 'BOM Generator'].filter(Boolean).join(' · ');
   }
   function render() {
-    document.documentElement.dataset.theme = S.theme === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : S.theme;
+    document.documentElement.dataset.theme = shownTheme();
     document.documentElement.classList.toggle('comfort', S.density === 'comfort');
     renderBar(); renderNav(); renderStatus(); renderMain();
-    document.title = 'BOM Generator';
   }
 
   /* ---------- events ---------- */
@@ -280,6 +298,53 @@
 
   ACTIONS.tab = (el) => { S.tab[el.dataset.group] = el.dataset.value; if (el.dataset.group === 'project') history.replaceState(null, '', '#/project/' + el.dataset.value); if (el.dataset.group === 'settings') history.replaceState(null, '', '#/settings/' + el.dataset.value); if (el.dataset.group === 'panel') history.replaceState(null, '', '#/panels/' + route().b + '/' + el.dataset.value); const keep = $('#main').scrollTop; renderMain(); $('#main').scrollTop = keep; const nt = document.getElementById(el.id); nt && nt.focus(); };
   ACTIONS.goto = (el) => go(el.dataset.to);
+
+  /* ---------- row menu (components.md "Row menu", polish-v07 N17.12) ----------
+     A "⋯" button and its menu, drawn open while its id is the open one; one is open at a time. Opening puts the focus
+     on the first item that is on; ↑ ↓ move (and wrap), Home and End jump, Enter or Space act (the items are buttons),
+     Esc closes and gives the focus back to the button. A click elsewhere, a scroll of the page or leaving the screen
+     closes it. Each listener returns at once while no menu is open, so it never acts on another screen.
+     items: { text, action, data, icon, danger, disabled: true or the reason } or '-' for a rule; off: why the button is off. */
+  const RM = { open: null, at: '' };  // the open menu's button id; where the page was scrolled once it was in view
+  const rmScroll = () => `${$('#main').scrollTop} ${window.scrollY}`;
+  function rowMenu(id, label, items, off) {
+    let n = 0;
+    const item = (it) => {
+      if (it === '-') return '<hr>';
+      const why = typeof it.disabled === 'string' ? it.disabled : '';
+      const data = Object.entries(it.data || {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
+      return `<button role="menuitem" id="${esc(id)}-item-${n++}"${it.danger ? ' class="danger"' : ''} data-action="${it.action}"${data}${it.disabled ? ` disabled${why ? ` title="${esc(why)}"` : ''}` : ''}>${it.icon ? icon(it.icon) : ''}${esc(it.text)}${why ? `<span class="muted small">${esc(why)}</span>` : ''}</button>`;
+    };
+    if (off && RM.open === id) RM.open = null;  // a button that is off has no menu open
+    const open = RM.open === id;
+    return `<div class="prow-menu-wrap"><button class="btn btn--ghost btn--icon btn--sm" id="${esc(id)}" data-action="row-menu" aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(label)}"${off ? ` disabled title="${esc(off)}"` : ''}>${icon('dots')}</button>${open ? `<div class="menu prow-menu" role="menu" id="${esc(id)}-menu" aria-label="${esc(label)}">${items.map(item).join('')}</div>` : ''}</div>`;
+  }
+  const rmItems = () => { const on = []; for (let n = 0, el; (el = document.getElementById(`${RM.open}-item-${n}`)); n++) if (!el.disabled) on.push(el); return on; };
+  const rmDraw = () => { const m = $('#main'), y = m.scrollTop; render(); m.scrollTop = y; };
+  const rmFocus = (el) => { if (el) { el.focus({ preventScroll: true }); RM.at = rmScroll(); } };
+  function rmClose(back) {
+    const id = RM.open; RM.open = null; rmDraw();
+    if (back) { const b = document.getElementById(id); if (b) b.focus(); }
+  }
+  ACTIONS['row-menu'] = (el) => {
+    if (RM.open === el.id) { rmClose(true); return; }
+    RM.open = el.id; rmDraw();
+    const menu = document.getElementById(`${el.id}-menu`); if (menu) menu.scrollIntoView({ block: 'nearest' });
+    RM.at = rmScroll(); rmFocus(rmItems()[0]);
+  };
+  document.addEventListener('keydown', (e) => {
+    if (!RM.open) return;
+    const at = (e.target && e.target.id) || '', inMenu = at.startsWith(`${RM.open}-item-`);
+    if (!inMenu && at !== RM.open) return;
+    if (e.key === 'Escape') { e.preventDefault(); rmClose(true); return; }
+    const on = inMenu ? rmItems() : [], i = on.findIndex((x) => x.id === at);
+    const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: on.length - 1 }[e.key];
+    if (to === undefined || !on.length) return;
+    e.preventDefault(); rmFocus(on[(to + on.length) % on.length]);
+  });
+  document.addEventListener('click', (e) => { if (RM.open && !(e.target.closest && e.target.closest('[data-action="row-menu"]'))) queueMicrotask(() => { if (RM.open) rmClose(false); }); });
+  document.addEventListener('scroll', () => { if (RM.open && rmScroll() !== RM.at) rmClose(false); }, true);
+  window.addEventListener('hashchange', () => { RM.open = null; });  // before the render's listener below
 
   /* ---------- where to fix a located problem (APP-7; the M32 design brief) ---------- */
   /* One action per problem: its label, the page that holds the value, and the control to focus there. */
@@ -332,7 +397,8 @@
   let fixable = null;
   const fixButtons = (problems) => {
     fixable = (problems || []).find((p) => p.level === 'error') || null;
-    return `${fixable ? `<button class="btn btn--primary btn--sm" data-action="fix-first">${esc(whereToFix(fixable).label)}</button>` : ''}<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>`;
+    const to = fixable ? whereToFix(fixable).label : '', what = fixable ? [fixable.label, fixable.where].filter(Boolean).join(', ') : '';  // polish-v07 C10
+    return `${fixable ? `<button class="btn btn--primary btn--sm" data-action="fix-first"${what ? ` aria-label="${esc(`${to}: ${what}`)}"` : ''}>${esc(to)}</button>` : ''}<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>`;
   };
   ACTIONS['fix-first'] = () => { if (fixable) fix(fixable); };
   /* Opens where a problem is fixed and focuses the control once the page draws it. */
@@ -351,20 +417,23 @@
      renders; leaving the page forgets the failure. The screen shows words only: a located problem's message
      with Go to the field, or a fixed sentence; the error's kind and text go to Copy details. */
   let failing = null, drawn = null;  // the block on screen, and the one the render in progress draws
+  /* A located problem's message; one no screen names by a label (a typo in a hand-edited file) leads with its key as written. */
+  const problemText = (p) => (p.label === null && p.location ? `${p.location}: ${p.message}` : p.message);
   function failure(o) {
     const err = o.error || {}, problem = (err.problems || []).find((p) => p.level !== 'warning') || null;
     const to = problem && whereToFix(problem), busy = o.cache.state === 'loading', at = document.activeElement;
-    const message = problem ? problem.message
+    const message = problem ? problemText(problem)
       : err.kind === 'io' ? `A file could not be read while ${o.doing}. Nothing was changed. Check that the project folder is still there, then try again.`
         : `Something went wrong inside the app while ${o.doing}. Nothing was changed. Try again, and if it happens again copy the details and send them to the person who supports this app.`;
-    const details = [o.title, `kind: ${err.kind || 'unknown'}`, `message: ${err.message || ''}`,
+    const details = [o.title, `kind: ${err.kind || 'unknown'}`, `message: ${err.message || ''}`, ...(err.details ? [`details: ${err.details}`] : []),  // N11.16: the exception's text
       ...(err.problems || []).map((p) => `${p.file || ''}${p.line ? `:${p.line}` : ''} ${p.location || ''}: ${p.message}`)].join('\n');
+    const named = problem ? [problem.label, problem.where].filter(Boolean).join(', ') : '';  // polish-v07 C10: the field and where, in words
     drawn = { screen: route().a, key: o.cache.key, cache: o.cache, title: o.title, problem, details, busy, held: at && /^failure/.test(at.id || '') ? at.id : null };
     const fresh = !failing || failing.screen !== drawn.screen || failing.key !== drawn.key;  // a redraw re-inserts the block: announce it once
     return `<div class="failure" id="failure"${fresh ? ' role="alert"' : ''} tabindex="-1">
       <h2 class="failure-title" id="failure-title">${icon('error')}<span>${esc(o.title)}</span></h2>
       <p class="failure-msg" id="failure-msg">${esc(message)}</p>
-      <div class="failure-actions">${to ? `<button class="btn btn--primary" id="failure-go" data-action="failure-go" aria-describedby="failure-msg">${esc(to.label)}</button>` : ''}<button class="btn ${to ? 'btn--secondary' : 'btn--primary'}" id="failure-retry" data-action="failure-retry"${busy ? ' aria-busy="true" aria-disabled="true"><span class="spinner"></span>Trying again…' : `>${icon('refresh')}Retry`}</button>${o.checks === false ? '' : '<a class="btn btn--secondary" href="#/checks">Open Checks</a>'}<button class="btn btn--ghost" id="failure-copy" data-action="failure-copy">${icon('copy')}Copy details</button></div></div>`;
+      <div class="failure-actions">${to ? `<button class="btn btn--primary" id="failure-go" data-action="failure-go"${named ? ` aria-label="${esc(`${to.label}: ${named}`)}"` : ''} aria-describedby="failure-msg">${esc(to.label)}</button>` : ''}<button class="btn ${to ? 'btn--secondary' : 'btn--primary'}" id="failure-retry" data-action="failure-retry"${busy ? ' aria-busy="true" aria-disabled="true"><span class="spinner"></span>Trying again…' : `>${icon('refresh')}Retry`}</button>${o.checks === false ? '' : '<a class="btn btn--secondary" href="#/checks">Open Checks</a>'}<button class="btn btn--ghost" id="failure-copy" data-action="failure-copy">${icon('copy')}Copy details</button></div></div>`;
   }
   const say = (text) => {  // a polite live region that outlives the page's redraws
     let n = $('#failure-live');
@@ -380,7 +449,7 @@
       if (was && was.screen === route().a && was.key === was.cache.key && !was.cache.error) { const h = $('#main h1'); if (h) { h.tabIndex = -1; h.focus(); } }
       return;
     }
-    if (!was || was.screen !== now.screen || was.key !== now.key) { if (!$('#main').contains(document.activeElement)) focusOn('failure'); return; }  // Failed, on a page just opened
+    if (!was || was.screen !== now.screen || was.key !== now.key) { const at = document.activeElement; if (!$('#main').contains(at) || at === $('#main h1')) focusOn('failure'); return; }  // Failed, on a page just opened (its heading has the focus after a screen change)
     if (now.busy !== was.busy) { focusOn('failure-retry'); say(now.busy ? 'Trying again.' : `${still(now.title)}.`); return; }  // Retrying, Failed again
     if (now.held) focusOn(now.held);  // any other redraw keeps the focus in the block
   }
@@ -404,8 +473,10 @@
     if (leaving(() => switchTo(value))) return;
     switchTo(value);
   };
-  ACTIONS.theme = () => { S.theme = { light: 'dark', dark: 'system', system: 'light' }[S.theme]; render(); toast(`Theme: ${S.theme}`, 'info'); };
-  ACTIONS.help = () => dialog({ title: 'Help', body: '<p>The user guide is not written yet.</p>', actions: '<button class="btn btn--primary" data-action="close">Close</button>' });
+  ACTIONS.theme = () => {
+    S.theme = { light: 'dark', dark: 'system', system: 'light' }[S.theme]; render(); toast(`Theme: ${THEMES[S.theme]}`, 'info');
+    Bridge.call('set_theme', S.theme).catch(() => {});  // kept for the next start; without Python it lasts this session
+  };
   ACTIONS.close = () => closeDialog();
   ACTIONS['retry-backend'] = () => { S.backend = 'unknown'; render(); Bridge.call('app_info').then(setAppInfo).catch((err) => { if (err.kind === 'no_backend') { S.backend = 'no'; render(); } else toast(`Could not read the app's state: ${err.message}`, 'error'); }); };
   ACTIONS.scrim = () => { if (!$('#overlay').dataset.typed) closeDialog(); };  // a click beside the dialog keeps what was typed (plan G4)
@@ -423,6 +494,9 @@
       leaving(() => go(to)); return;
     }
     closeDialog(); render(); $('#main').scrollTop = 0;
+    if (from !== route().a && !$('#main').contains(document.activeElement)) {  // another screen: a screen reader hears its heading (plan N16)
+      const h1 = $('#main h1'); if (h1) h1.focus({ preventScroll: true });
+    }
   });
 
   /* ---------- a file changed behind the app (docs/ui/editing.md "When the file changes behind the app", APP-25) ----------
@@ -457,7 +531,7 @@
     }).catch(() => {});
   });
   const diskNames = (names) => (names.length > 2 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(' and '));
-  const diskBanner = () => `<div class="disk-banner" style="margin-bottom:var(--space-4)">${banner('warn', `<b>${esc(diskNames(disk.names))} changed on disk since you opened ${disk.names.length === 1 ? 'it' : 'them'}.</b> Your unsaved changes are still on this page.`,
+  const diskBanner = () => `<div class="disk-banner mb-4">${banner('warn', `<b>${esc(diskNames(disk.names))} changed on disk since you opened ${disk.names.length === 1 ? 'it' : 'them'}.</b> Your unsaved changes are still on this page.`,
     '<button class="btn btn--secondary btn--sm" data-action="disk-reload">Reload (lose my changes)</button><button class="btn btn--secondary btn--sm" data-action="disk-keep">Keep mine (overwrite the file)</button>')}</div>`;
   ACTIONS['disk-reload'] = () => { GUARDS.filter((g) => g.screen === route().a).forEach((g) => g.reset()); disk = null; S.dirty = false; reloadAll().then(() => toast('Reloaded from disk', 'refresh')); };
   ACTIONS['disk-keep'] = () => { disk = null; render(); toast('Your changes stay. Saving writes them over the file.', 'info'); };
@@ -624,7 +698,7 @@
     GUARDS.push({ screen: o.screen, dirty: () => D.dirty() && !D.saving, changes: () => n(D.draft), reset: () => D.reset(), ask: (next) => {
       then = next;
       const c = n(D.draft), bad = n(D.errors), why = bad ? `${bad} ${bad === 1 ? 'field needs' : 'fields need'} fixing before you can save.` : '';
-      dialog({ title: 'Save the changes first?', body: `<p>You have ${c} unsaved change${c === 1 ? '' : 's'} on this page. They are saved to ${esc(o.file)}.</p>${bad ? `<p class="small" id="${o.prefix}leave-why" style="color:var(--color-danger-text);display:flex;gap:6px">${icon('error')}${esc(why)}</p>` : ''}`,
+      dialog({ title: 'Save the changes first?', body: `<p>You have ${c} unsaved change${c === 1 ? '' : 's'} on this page. They are saved to ${esc(o.file)}.</p>${bad ? `<p class="small leave-why" id="${o.prefix}leave-why">${icon('error')}${esc(why)}</p>` : ''}`,
         actions: `<button class="btn btn--secondary" data-action="close">Keep editing</button><button class="btn btn--secondary" data-action="${o.prefix}leave-discard">Discard changes</button><button class="btn btn--primary" data-action="${o.prefix}leave-save" ${bad ? `disabled aria-describedby="${o.prefix}leave-why" title="${esc(why)}"` : ''}>${icon('save')}Save and leave</button>` });
     } });
     const leave = () => { const t = then; then = null; if (t) t(); };
@@ -638,5 +712,5 @@
     return D;
   }
 
-  window.App = { onDiskChange, $, $$, esc, S, ACTIONS, SCREENS, badge, verified, banner, tabs, field, input, select, pageHead, dialog, closeDialog, toast, go, render, setAppInfo, checkList, route, hasProject, hasSub, curProject, curSub, renderStatus, draftForm, derived, changedField, changedCell, fixLine, whereToFix, fix, fixButtons, failure, checks, readiness, recheck, checked };
+  window.App = { onDiskChange, $, $$, esc, S, ACTIONS, SCREENS, badge, verified, banner, tabs, field, input, select, pageHead, dialog, closeDialog, toast, go, render, setAppInfo, checkList, route, hasProject, hasSub, curProject, curSub, renderStatus, draftForm, rowMenu, derived, changedField, changedCell, fixLine, whereToFix, fix, fixButtons, failure, checks, readiness, recheck, checked, problemText };
 })();

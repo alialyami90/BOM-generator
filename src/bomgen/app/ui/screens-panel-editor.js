@@ -167,7 +167,9 @@
   };
   ACTIONS['pe-reason'] = (el) => {
     const p = PE.page, subject = el.dataset.subject, reason = (p.override_reasons || {})[subject] || '';
-    App.dialog({ title: 'Why this override?', body: `<div class="form"><p>${esc(p.panel.cabinet_name)} · ${esc(el.dataset.name)}</p>${App.field('Reason', App.input('pe-or-reason', reason, { placeholder: 'For example, the client feeds this panel at 6 A' }).replace('data-dirty="1"', 'data-dirty="0"'), 'Saved beside the override and printed on the Revision History sheet of the next issue. Empty removes it.')}<div id="pe-or-err"></div></div>`,
+    /* the Overrides item's own words, as Checks and Build print them; the button's until there is one (N11.41) */
+    const item = (p.overrides || {})[subject], line = item && item.label ? `${item.panel_name || p.panel.cabinet_name} · ${item.label}` : `${p.panel.cabinet_name} · ${el.dataset.name}`;
+    App.dialog({ title: 'Why this override?', body: `<div class="form"><p>${esc(line)}</p>${App.field('Reason', App.input('pe-or-reason', reason, { placeholder: 'For example, the client feeds this panel at 6 A' }).replace('data-dirty="1"', 'data-dirty="0"'), 'Saved beside the override and printed on the Revision History sheet of the next issue. Empty removes it.')}<div id="pe-or-err"></div></div>`,
       actions: `<button class="btn btn--secondary" data-action="close">Cancel</button><button class="btn btn--primary" data-action="pe-reason-do" data-subject="${esc(subject)}">Save reason</button>` });
     setTimeout(() => { const n = document.getElementById('pe-or-reason'); if (n) n.focus(); }, 0);
   };
@@ -232,9 +234,12 @@
       ? banner('info', '<b>Written by the layout.</b> Its devices come from Parts and where you place them on Panel layout or the board. Numbering, enclosure, port plans, options and the document are yours to set.',
         '<a class="btn btn--secondary btn--sm" href="#/parts">Open Parts</a><a class="btn btn--secondary btn--sm" href="#/device-preview">Open Panel layout</a>')
       : mirror ? banner('info', `<b>Mirror of ${mirrored}.</b> It takes its devices, enclosure and options from that panel, so they are shown here as they are. Change them on ${mirrored}.`, `<a class="btn btn--secondary btn--sm" href="#/panels/${esc(h.mirror_of)}">Open ${mirrored}</a>`)
-      : banner('info', '<b>Hand-written panel.</b> The layout does not touch it. Everything on it is yours to set here.');
+      : banner('info', '<b><a href="#/panels">Hand-written panels</a>.</b> Everything on this panel is yours to set here.');
     const other = !gen && HD.dirty() && hPanel !== h.id ? `<div class="pe-mb-4">${banner('warn', `<b>Unsaved changes on ${esc(hName)}.</b> Save or discard them before you change this panel.`, `<a class="btn btn--secondary btn--sm" href="#/panels/${esc(hPanel)}">Open ${esc(hName)}</a>`)}</div>` : '';
-    const engine = p.engine_error ? `<div class="pe-mb-4">${banner('warn', `<b>The engine stopped on this substation.</b> ${esc(p.engine_error)}`, '<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>')}</div>` : '';
+    /* M160: an engine stop reads as on every other page (docs/ui/states.md 7.1), the sentence in words with
+       the engine's own text under it; the panel under it still shows and can still be edited */
+    const engine = p.reason ? `<div class="pe-mb-4">${banner('warn', `<b>${esc(p.reason)}</b>${p.detail ? `<div class="small muted">${esc(p.detail)}</div>` : ''}`,
+      `<a class="btn btn--secondary btn--sm" href="#/checks">Open checks</a>${p.detail ? '<button class="btn btn--ghost btn--sm" data-action="pe-copy">Copy details</button>' : ''}`)}</div>` : '';
     const body = gen ? { enclosure, devices, ports, options, terminals, document: docTab, yaml }[t](p)
       : t === 'yaml' ? yaml(p) : mirror || other || t === 'ports' ? readOnly(p, t)
         : { enclosure: handEnclosure, devices: handDevices, options: handOptions, terminals, document: docTab }[t](p);
@@ -243,6 +248,11 @@
       <div class="pe-mb-4">${intro}</div>${other}${engine}
       ${tabs('panel', TABS.map(([k, x]) => [k, x, mirror ? '' : tabMark(k)]), t, 'Panel sections')}
       <div role="tabpanel" aria-labelledby="tab-panel-${t}" class="pe-mt-4">${body}</div>${F.bar()}</div>`;
+  };
+  ACTIONS['pe-copy'] = () => {  // M160: both lines, as on Checks
+    const text = `${PE.page.reason}\n${PE.page.detail}`;
+    const fallback = () => { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); };
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(fallback).then(() => toast('Copied'));
   };
 
   App.panelEditor.reload = reload;  // Parts and Project › Overview write the spare terminals (M57)
@@ -285,14 +295,13 @@
     ${edit(`${e}.ip_rating`, 'IP rating', text(`${e}.ip_rating`, { mono: true, placeholder: 'e.g. IP54' }), 'Printed on the PANEL row when given.')}${edit(`${e}.colour`, 'Colour', text(`${e}.colour`, { placeholder: 'e.g. RAL 7035' }), 'Printed on the PANEL row when given.')}</div>`;
 
   /* ---------- Devices: what the layout placed, read-only ---------- */
-  const ROLES = { fopp: 'Fibre patch panel', l2_switch: 'L2 switch', l1_switch: 'L1 switch', ext_switch: 'External switch', firewall: 'Firewall' };
-  const devName = (d) => ROLES[d.role] || d.label;
+  /* d.name: the unit as Panel layout and Parts name it (plan M147); d.label its make, model and purpose */
   function devices(p) {
     return `<div class="toolbar"><span class="muted small">Add or remove devices on Parts. Move or pin them on Panel layout or the board.</span><span class="sp"></span><a class="btn btn--secondary btn--sm" href="#/parts">${icon('parts')}Open Parts</a></div>
       <div class="table-wrap"><table class="table"><thead><tr><th>Device</th><th>Part</th><th class="num pe-w-80">Height</th><th class="pe-w-90">Side</th><th class="pe-w-110">Origin</th><th class="pe-w-190"><span class="sr-only">Action</span></th></tr></thead>
-      <tbody>${p.devices.map((d, i) => `<tr><td>${esc(devName(d))}${d.label !== devName(d) ? `<span class="cell-sub">${esc(d.label)}</span>` : ''}</td><td>${esc(d.part_label)}<span class="cell-sub"><span class="mono">${esc(d.part_id)}</span></span></td><td class="num">${d.height_u ? d.height_u + ' U' : 'DIN rail'}</td><td>${d.side ? 'Side ' + esc(d.side) : 'Common'}</td>
+      <tbody>${p.devices.map((d, i) => `<tr><td>${esc(d.name)}<span class="cell-sub">${esc(d.label)}</span></td><td>${esc(d.part_label)}<span class="cell-sub"><span class="mono">${esc(d.part_id)}</span></span></td><td class="num">${d.height_u ? d.height_u + ' U' : 'DIN rail'}</td><td>${d.side ? 'Side ' + esc(d.side) : 'Common'}</td>
         <td>${d.origin === 'pinned' ? badge('info', 'Pinned', 'pin') : '<span class="muted small">Layout</span>'}</td>
-        <td><button class="btn btn--ghost btn--sm" data-action="pe-show" data-i="${i}">${icon('elevation')}Show on Panel layout</button></td></tr>`).join('')}</tbody></table>
+        <td><button class="btn btn--ghost btn--sm" aria-label="Show on Panel layout, ${esc(d.name)}" data-action="pe-show" data-i="${i}">${icon('elevation')}Show on Panel layout</button></td></tr>`).join('')}</tbody></table>
       <div class="table-foot"><span>${plural(p.devices.length, 'unit')} in this panel</span></div></div>`;
   }
   ACTIONS['pe-show'] = (el) => {
@@ -420,9 +429,9 @@
   const l2Line = (r) => `<p class="small pe-l2-line">${r.l2 && r.l2.ports ? `Linked to the L2 switch: ${r.l2.ports} × ${esc(r.l2.speed)} ${esc(r.l2.media)}.` : 'Not linked to the L2 switch.'}${r.l2 ? ` <a href="#/parts" data-action="pe-parts" data-i="${r.equipment}">Change on Parts</a>` : ''}</p>`;
   /* one section per generated row, headed by its BOM tag (plan M96, Q97) */
   function portSection(r, p) {
-    const d = p.devices.find((x) => x.device === r.device) || { role: r.role, label: r.label }, tag = r.tag ? ` <span class="mono pe-head-sub">${esc(r.tag)}</span>` : '';
-    /* a device named by its role also shows its make and model; a label already says them (polish-v07 N11.43) */
-    const head = `<h3>${esc(devName(d))}${tag}${devName(d) !== d.label ? ` <span class="muted pe-head-sub">${esc(r.label)}</span>` : ''}</h3>`;
+    const d = p.devices.find((x) => x.device === r.device) || r, tag = r.tag ? ` <span class="mono pe-head-sub">${esc(r.tag)}</span>` : '';
+    /* the row's name, its tag, then its make, model and purpose as the Devices tab gives them (polish-v07 N11.43, plan M147) */
+    const head = `<h3>${esc(r.name)}${tag} <span class="muted pe-head-sub">${esc(d.label)}</span></h3>`;
     if (!r.editable) {
       const rows = allocs(r.used);
       return `<section class="section">${head}<p class="muted small pe-port-note">Worked out by the switch sizing from Parts. Read-only.</p>
@@ -543,7 +552,7 @@
       + (eff && subject ? reasonLine(PE.page, subject, eff, d.value, name) : '');
   }
   function terminals(p) {
-    if (!p.terminals.length) return `<p class="muted">${p.engine_error ? 'The strips show once the engine runs on this substation.' : 'This panel has no terminal strips.'}</p>`;
+    if (!p.terminals.length) return `<p class="muted">${p.reason ? 'The strips show once the engine runs on this substation.' : 'This panel has no terminal strips.'}</p>`;
     const gen = p.panel.generated, own = gen && S.optScope === 'own', pre = gen ? `${own ? p.panel.number : 'all'}.` : '';
     const ov = p.options.find((x) => x.key === 'terminal_overrides'), bo = p.options.find((x) => x.key === 'terminal_block_overrides');
     const inherited = (o, code) => (own && !o.own ? str(o.shared[code]) : '');  // this panel's own list replaces the shared one

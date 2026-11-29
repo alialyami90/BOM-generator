@@ -7,11 +7,11 @@ module only flattens the result. The board is read-only until substation writers
 
 from __future__ import annotations
 
-from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from bomgen.app.output import problems_of
+from bomgen.app.device_preview import row_names, unit_name
+from bomgen.app.output import problems_of, stopped
 from bomgen.app.substations import layout_message, resolve
 from bomgen.engine.errors import EngineError
 from bomgen.engine.layout import (
@@ -21,6 +21,7 @@ from bomgen.engine.layout import (
     layout_preview,
     make_model,
     network_inputs,
+    units_per_side,
 )
 from bomgen.engine.rules_text import reserved_rule, spare_ports_rule, switch_count_rule
 from bomgen.engine.sizing import NetworkPlan, PortBudget, port_budgets, switch_ports
@@ -47,9 +48,11 @@ def _plates_below(units: list[Unit], plate_u: int) -> dict[int, int]:
 def _board(loaded: LoadedSubstation, result: LayoutResult) -> list[Any]:
     rules = result.rules
     roles = {e.id: e.role for e in loaded.substation.equipment}
-    counts = Counter((u.device, u.side) for f in result.fills for u in f.units)
+    rows = row_names(loaded)  # as Parts names them (design ruling 4 of M135)
+    counts = {e.id: units_per_side(e, result.plan) for e in loaded.substation.equipment}
     stacks = [fill.stack() for fill in result.fills]
     plates = {k: v for s in stacks for k, v in _plates_below(s, rules.blank_plate_u).items()}
+    tops = [fill.placement(rules).tops for fill in result.fills]  # for the waist mark (M152)
     return [
         {
             "number": fill.number,
@@ -69,10 +72,12 @@ def _board(loaded: LoadedSubstation, result: LayoutResult) -> list[Any]:
                     "device": unit.device,
                     "role": roles[unit.device],
                     "n": unit.n,
-                    "of": counts[unit.device, unit.side],
+                    "of": counts[unit.device],
                     "side": None if unit.side is Side.NONE else unit.side.value.upper(),
                     "part_id": unit.part_id,
                     "label": _label(loaded, unit),
+                    "row": rows[unit.device],
+                    "name": unit_name(rows[unit.device], unit.n, counts[unit.device]),
                     "part_name": make_model(_device(loaded, unit.part_id)),  # polish N11.39
                     "height_u": unit.height_u,
                     "cable_manager_u": unit.cable_manager_u,
@@ -80,11 +85,13 @@ def _board(loaded: LoadedSubstation, result: LayoutResult) -> list[Any]:
                     "plate_below_u": plates.get(id(unit), 0),
                     "pinned": fill.is_pinned(unit),
                     "position": fill.position(unit),
+                    "waist": unit.waist,  # a KVM or console, as on Panel layout
+                    "away_from_waist": fill.away_from_waist(unit, top.get(unit), rules),
                 }
                 for unit in stack
             ],
         }
-        for panel, fill, stack in zip(result.panels, result.fills, stacks, strict=True)
+        for panel, fill, stack, top in zip(result.panels, result.fills, stacks, tops, strict=True)
     ]
 
 
@@ -211,11 +218,13 @@ def _network(loaded: LoadedSubstation, page: dict[str, Any]) -> None:
 
 
 def layout_page(project_file: Path, substation_id: str, store: LibraryStore) -> dict[str, Any]:
-    """The engine's sizing and layout for one substation, or why there is none."""
+    """The engine's sizing and layout for one substation, or why there is none; for an
+    engine stop ``detail`` holds the engine's own text."""
     found = resolve(project_file, substation_id, store)
     page: dict[str, Any] = {
         "problems": problems_of(project_file, found, store),
         "reason": None,
+        "detail": None,
         "generated": False,
         "reserved_u": None,
         "plan": None,
@@ -255,5 +264,6 @@ def layout_page(project_file: Path, substation_id: str, store: LibraryStore) -> 
     try:
         _network(loaded, page)
     except EngineError as exc:
-        page["reason"] = f"The engine stopped: {exc}"
+        page["reason"] = stopped("panel layout")  # M151: as on Checks
+        page["detail"] = str(exc)
     return page

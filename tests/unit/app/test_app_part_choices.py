@@ -13,7 +13,8 @@ from typing import Any
 
 import pytest
 
-from bomgen.app.parts import ADD_CATEGORIES, ADD_ROLE, ROLE_CATEGORY, parts_page, row_choices
+from bomgen.app.parts import ADD_CATEGORIES, ADD_ROLE, parts_page, row_choices
+from bomgen.engine.names import ROLE_CATEGORY
 from bomgen.io.yaml_source import read_yaml
 from bomgen.library_store.store import LibraryStore
 from bomgen.models.library import Category, Library

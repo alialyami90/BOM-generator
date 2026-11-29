@@ -19,14 +19,14 @@ from typing import Any, get_args
 
 from bomgen.app import catalogue_edit
 from bomgen.app.catalogue_edit import CatalogueEditError
-from bomgen.io.errors import InputError
+from bomgen.io.errors import PATTERN_SENTENCES, InputError
 from bomgen.io.loader import load_library
 from bomgen.library_store.alternatives import compare_alternatives
 from bomgen.library_store.device_db import DeviceRecord, MountingKind, load_device_records
 from bomgen.library_store.edit import apply_edits, check_field, parse_edits
 from bomgen.library_store.errors import LibraryPackageError, RefusalKind
 from bomgen.library_store.health import library_health, missing_sources
-from bomgen.library_store.local import next_local_version, save_edits
+from bomgen.library_store.local import CHANGE_FIELDS, next_local_version, save_edits
 from bomgen.library_store.records import apply_record_edits, check_record_field
 from bomgen.library_store.store import LibraryStore
 from bomgen.library_store.versions import Version
@@ -65,8 +65,9 @@ CHOICES = {
     "verified": list(get_args(DeviceRecord.model_fields["verified"].annotation)),
     "mounting_kind": list(get_args(MountingKind)),
 }
-# What a copy leaves behind: it is a new part, not a member of the source's alternative group.
-_NOT_COPIED = ("alt_group", "tier")
+# What a copy leaves behind: it is a new part, not a member of the source's alternative group,
+# and a draft with no successor and no last change yet (plan N13).
+_NOT_COPIED = ("alt_group", "tier", "successor", *CHANGE_FIELDS)
 _MISSING = object()
 
 
@@ -129,7 +130,6 @@ class LibraryEditor:
 
     def __init__(self, store: LibraryStore, pending: PendingEdits, name: str) -> None:
         self.store, self.pending, self.name = store, pending, name
-        self._records_read: dict[str, dict[str, DeviceRecord]] = {}
 
     def _active(self) -> str | None:
         try:
@@ -160,11 +160,9 @@ class LibraryEditor:
             raise EditRefusedError(listed)
         return result.library
 
-    def _saved_records(self, version: str) -> dict[str, DeviceRecord]:
-        """The installed version's device records, read once per editor (one bridge call)."""
-        if version not in self._records_read:
-            self._records_read[version] = load_device_records(self.store, self.name, version)
-        return self._records_read[version]
+    def _saved_records(self, version: str) -> Mapping[str, DeviceRecord]:
+        """The installed version's device records (read-only; `load_device_records` caches)."""
+        return load_device_records(self.store, self.name, version)
 
     def _records(self, pending: Pending, more: Sequence[dict[str, Any]] | None = None) -> Any:
         """The base version's device records with the pending record edits (or `more`
@@ -363,7 +361,7 @@ class LibraryEditor:
         alt_group: str | None = None,
     ) -> dict[str, Any]:
         """Add a device to the pending set: blank, or a copy of `copy_of` under a new identity;
-        with `alt_group`, as an alternative in that group."""
+        with `alt_group`, as an alternative in that group. It starts as a draft (plan N13)."""
         pending = self._ready()
         body: dict[str, Any] = {}
         edited = self._edited(pending)
@@ -375,6 +373,7 @@ class LibraryEditor:
         name = " ".join(filter(None, (make.strip(), model.strip()))) or part_id
         body.update(part_id=part_id, category=category, make=make or None, model=model or None)
         body["alt_group"] = alt_group
+        body["state"] = "draft"
         body.setdefault("description_template", name)
         body = {k: v for k, v in body.items() if v is not None}
         if any(d.part_id == part_id for d in edited.devices):
@@ -493,25 +492,18 @@ class LibraryEditor:
 
 
 _PART_LISTS = frozenset({"children", "loose_items"})
-_TYPE_WORDS = (
-    ("Input should be a valid integer", "Enter a whole number, for example 2."),
-    ("Input should be a valid number", "Enter a number, for example 12.5."),
-    ("Input should be a valid boolean", "Choose yes or no."),
-)
 
 
 def in_words(key: str, message: str | None) -> str | None:
-    """The model's message as the page shows it (editing.md "Validation"): a pattern or type
-    error names what to enter; any other message is already in words and is kept."""
+    """The model's message as the page shows it (editing.md "Validation"). The loader already
+    says a pattern or type error in words (`io/errors.py`, polish-v07 N11.12); the editor only
+    adds what its controls know: a list of parts is picked from, and a switch is yes or no."""
     if message is None:
         return None
-    if message.startswith("String should match pattern"):
-        if key in _PART_LISTS:
-            return "Pick a part from the library."
-        return "Use letters, digits, dots, dashes, plus signs or underscores."
-    for start, words in _TYPE_WORDS:
-        if message.startswith(start):
-            return words
+    if key in _PART_LISTS and message in PATTERN_SENTENCES.values():
+        return "Pick a part from the library."
+    if message == "Enter true or false.":
+        return "Choose yes or no."
     return message
 
 

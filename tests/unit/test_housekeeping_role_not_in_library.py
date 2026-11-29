@@ -100,7 +100,7 @@ def assert_one_located_line(project: Path, file: Path, location: str, message: s
 def test_a_housekeeping_part_the_library_lacks_is_refused(
     app: api.Api, project: Path, path: tuple[str, ...], asks: object, label: str, reason: str
 ) -> None:
-    message = f"PSA Cabinet - 003, {label}: {reason}"
+    message = f"{reason}."
     file = panel_file(project, "psa3")
     before = file.read_text(encoding="utf-8")
 
@@ -126,7 +126,7 @@ def test_a_housekeeping_part_the_library_lacks_is_refused(
     # the panel editor still opens, with the message on the field and the value as written
     page = ok(app.panel_page(str(project), "gis01", "psa3"))
     assert page["panel"]["id"] == "psa3"
-    assert page["engine_error"] is None
+    assert page["detail"] is None
     assert page["refused"] == [{"path": list(path), "value": asks, "message": message}]
     options = {o["key"]: o for o in page["options"]}
     written = options[path[1]]
@@ -141,7 +141,7 @@ def test_a_mirror_asking_for_a_part_the_library_lacks_is_refused_in_its_file(
     app: api.Api, project: Path
 ) -> None:
     """psa2 mirrors psa1; a heater its own options ask for is refused in psa2.yaml."""
-    message = "PSA Cabinet - 002, Heater: This library has no heater part"
+    message = "This library has no heater part."
     file = panel_file(project, "psa2")
     path = ("options", "housekeeping", "heater")
     assert ok(app.check_panel_field(str(project), "gis01", "psa2", list(path), True)) == message
@@ -177,7 +177,7 @@ def test_a_generated_panel_asking_for_a_part_the_library_lacks_is_refused(
     label: str,
     reason: str,
 ) -> None:
-    message = f"{name}, {label}: {reason}"
+    message = f"{reason}."
     file = generated.parent / "substations" / "gis01" / "substation.yaml"
     path: tuple[str | int, ...] = ("generated_panels", *scope, *field)
     location = ".".join(str(k) for k in path).replace(".options_by_panel.1", ".options_by_panel[1]")
@@ -197,7 +197,7 @@ def test_a_generated_panel_asking_for_a_part_the_library_lacks_is_refused(
 
     # the generated panel's editor opens, with the message on the field and no engine stop
     page = ok(app.panel_page(str(generated), "gis01", "psa1"))
-    assert page["engine_error"] is None
+    assert page["detail"] is None
     assert page["refused"] == [{"path": list(path), "value": asks, "message": message}]
     shared = scope == ("options",)
     written = {o["key"]: o for o in page["options"]}[field[0]]
@@ -251,7 +251,7 @@ def test_a_housekeeping_part_the_library_has_can_be_chosen(
     assert ok(app.check_panel_field(str(project), "gis01", "psa3", list(path), asks)) is None
 
     page = ok(app.set_panel_field(str(project), "gis01", "psa3", list(path), asks))
-    assert page["engine_error"] is None
+    assert page["detail"] is None
     assert page["refused"] == []
     loaded = load_project(project)
     panel = next(p for p in loaded.substations[0].panels if p.id == "psa3")

@@ -66,7 +66,7 @@ def test_an_unknown_part_is_refused_and_nothing_is_written(project: Path) -> Non
     before = substation_yaml(project).read_text("utf-8")
     result = loose_edit.add_loose_item(project, "gis01", {"part_id": "GHOST"})
     assert not result.written
-    assert any("unknown part_id 'GHOST'" in issue.message for issue in result.issues)
+    assert any('"GHOST" is not in' in issue.message for issue in result.issues)
     assert substation_yaml(project).read_text("utf-8") == before
 
 
@@ -110,8 +110,8 @@ def test_validate_loose_item_reports_by_field(project: Path) -> None:
     bad = {"part_id": "GHOST", "fed_from": "zz"}
     messages = loose_edit.validate_loose_item(project, "gis01", 0, bad)
     assert messages == {
-        "part_id": "unknown part_id 'GHOST' (not in library.yaml)",
-        "fed_from": "fed_from 'zz' is not a panel id in this substation",
+        "part_id": '"GHOST" is not in library.yaml. Pick another part.',
+        "fed_from": '"zz" is not one of this substation\'s panels. Pick a panel from the list.',
     }
     assert loose_edit.validate_loose_item(project, "gis01", None, {"description": "x"}) == {}
     whole = loose_edit.validate_loose_item(project, "gis01", None, {"qty": 2})

@@ -6,19 +6,23 @@ inrush and input range. The goldens stay on examples/ (Q38).
 """
 
 import dataclasses
+import re
 import shutil
 from pathlib import Path
 
 import pytest
+import yaml
 
 from bomgen.checks import check_report
 from bomgen.engine.cables import suggest_cables
+from bomgen.engine.layout import l1_candidates, with_layout
 from bomgen.engine.network import automatic_sfp
 from bomgen.engine.pipeline import build
-from bomgen.io.loader import load_library, load_substation
+from bomgen.io.loader import LoadedSubstation, load_library, load_substation
 from bomgen.models.bom import BuildResult, Group
 from bomgen.models.library import Media, PortSpeed, SfpChoice
 from bomgen.models.report import CheckReport, CheckStatus
+from bomgen.models.substation import Equipment
 
 REPO = Path(__file__).resolve().parents[3]
 SHIPPED = REPO / "data" / "library" / "psa-devices.yaml"
@@ -366,3 +370,124 @@ def test_m103_psa1_builds_with_a_13a_socket_alternative(tmp_path: Path) -> None:
     assert socket in {line.part_id for line in psa1.lines if line.group is Group.D}
     group_e = [line.description for line in psa1.lines if line.group is Group.E]
     assert "20A, 2P MCB For Main Auxiliary AC Supply" in group_e
+
+
+# plan M105: the records of M104 (data/device-db/new-class-parts.yaml) as shipped parts
+
+
+def _m105_without_them(loaded: LoadedSubstation) -> LoadedSubstation:
+    """``loaded`` on the shipped library less the parts M105 added."""
+    records = yaml.safe_load(
+        (REPO / "data" / "device-db" / "new-class-parts.yaml").read_text(encoding="utf-8")
+    )["records"]
+    new = {r["part_id"] for r in records}
+    assert new & set(loaded.library.part_ids())
+    devices = [d for d in loaded.library.devices if d.part_id not in new]
+    return dataclasses.replace(
+        loaded, library=loaded.library.model_copy(update={"devices": devices})
+    )
+
+
+def test_m105_the_new_parts_leave_the_examples_automatic_picks_alone(tmp_path: Path) -> None:
+    loaded = load_substation(_gis01(tmp_path) / "substation.yaml")
+    before = _m105_without_them(loaded)
+    hosts = [d for d in before.library.devices if d.category in ("network_switch", "firewall")]
+    links = [(speed, media) for speed in PortSpeed for media in Media if media is not Media.RJ45]
+
+    result, older = build(loaded), build(before)
+
+    assert result == older  # every line, tag, MCB and power and heat figure
+    assert check_report(loaded, result) == check_report(before, older)
+    assert suggest_cables(loaded) == suggest_cables(before)
+    assert l1_candidates(loaded) == l1_candidates(before)
+    for host in hosts:  # no new part is an automatic SFP pick of a host that was there
+        for speed, media in links:
+            now = automatic_sfp(host, speed, media, loaded.library)
+            then = automatic_sfp(host, speed, media, before.library)
+            assert now == then, (host.part_id, speed, media)
+
+
+def test_m105_an_rj45_cord_of_a_cord_length_is_the_cable_suggestions_pick(
+    tmp_path: Path,
+) -> None:
+    # the one automatic pick M105 adds: an RJ45 cord of 2 m or 5 m names the library cord
+    # where it was free text ("RJ45 patch cord"), as the LC-LC cords of M103 do for fibre
+    substation = _gis01(tmp_path) / "substation.yaml"
+    _edit(
+        substation.parent / "panels" / "psa1.yaml",
+        ("- { count: 2, speed: 1G, media: SM }", "- { count: 2, speed: 1G, media: RJ45 }"),
+    )
+    with substation.open("a", encoding="utf-8") as f:
+        f.write("design_basis: { cables: { external_m: 5 } }\n")
+    loaded = load_substation(substation)
+
+    now, before = suggest_cables(loaded), suggest_cables(_m105_without_them(loaded))
+
+    copper = [r for r in now.rows if r.media is Media.RJ45]
+    assert copper
+    assert {r.part_id for r in copper} == {"PATCH-RJ45-5M"}
+    assert {r.part_id for r in before.rows if r.media is Media.RJ45} == {None}
+    assert [r for r in now.rows if r.media is not Media.RJ45] == [
+        r for r in before.rows if r.media is not Media.RJ45
+    ]
+
+
+def test_m105_a_serial_server_a_time_converter_and_a_console_build_with_their_mcbs(
+    tmp_path: Path,
+) -> None:
+    loaded = load_substation(_gis01(tmp_path) / "substation.yaml")
+    panels = tuple(p.model_copy(update={"generated": True}) for p in loaded.panels)
+    rows = [
+        Equipment.model_validate({"id": "sps", "part_id": "SEL-3610", "role": "other"}),
+        Equipment.model_validate(
+            {"id": "console", "part_id": "CONSOLE-ADV-96KVM-R17V1C", "role": "console"}
+        ),
+        Equipment.model_validate({"id": "ptp", "part_id": "RMC8388-HI", "role": "other"}),
+    ]
+    equipment = [*loaded.substation.equipment, *rows]
+    without = dataclasses.replace(loaded, panels=panels)
+    with_rows = dataclasses.replace(
+        without, substation=loaded.substation.model_copy(update={"equipment": equipment})
+    )
+
+    built, before = build(with_layout(with_rows)[0]), build(with_layout(without)[0])
+
+    for part_id in ("SEL-3610", "CONSOLE-ADV-96KVM-R17V1C", "RMC8388-HI"):
+        lines = [x for p in built.panels for x in p.lines if x.part_id == part_id]
+        assert len(lines) == 1, part_id
+    assert len(built.branch_mcbs) == len(before.branch_mcbs) + 3  # one feed each
+    server = next(x for p in built.panels for x in p.lines if x.part_id == "SEL-3610")
+    assert server.tag is not None
+    assert "-L2-GW-" in server.tag  # ADR 0030
+    assert [m.rating_a for m in built.branch_mcbs if m.unit_tag == server.tag] == [2]
+
+
+# plan M153 (Q159 (3) (a)): the Austin Hughes drawers as their AC standard models
+
+
+def test_q159_the_austin_hughes_drawer_and_kvm_build_on_the_ac_supply(tmp_path: Path) -> None:
+    loaded = load_substation(_gis01(tmp_path) / "substation.yaml")
+    panels = tuple(p.model_copy(update={"generated": True}) for p in loaded.panels)
+    rows = [
+        Equipment.model_validate(
+            {"id": "drawer", "part_id": "CONSOLE-AH-F1417", "role": "console"}
+        ),
+        Equipment.model_validate({"id": "kvm", "part_id": "KVM-AH-F1417-801K", "role": "kvm"}),
+    ]
+    equipment = [*loaded.substation.equipment, *rows]
+    without = dataclasses.replace(loaded, panels=panels)
+    with_rows = dataclasses.replace(
+        without, substation=loaded.substation.model_copy(update={"equipment": equipment})
+    )
+
+    built, before = build(with_layout(with_rows)[0]), build(with_layout(without)[0])
+
+    for part_id, model in (("CONSOLE-AH-F1417", "F1417"), ("KVM-AH-F1417-801K", "F1417-801K")):
+        lines = [x for p in built.panels for x in p.lines if x.part_id == part_id]
+        assert len(lines) == 1, part_id
+        mcbs = [m for m in built.branch_mcbs if m.load == model]
+        # one AC branch MCB (Cn), no DC feed
+        assert [(re.sub(r"\d+$", "n", m.tag), m.feed, m.rating_a) for m in mcbs] == [
+            ("PSA2-Cn", None, 2)
+        ], part_id
+    assert len(built.branch_mcbs) == len(before.branch_mcbs) + 2

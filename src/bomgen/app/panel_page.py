@@ -16,9 +16,9 @@ from typing import Any
 from ruamel.yaml.comments import CommentedMap
 
 from bomgen.app.network import _board
-from bomgen.app.output import problems_of
+from bomgen.app.output import problems_of, stopped
 from bomgen.app.substations import Resolved, resolve
-from bomgen.checks import duplicate_tag_checks
+from bomgen.checks import check_report, duplicate_tag_checks
 from bomgen.engine.errors import EngineError
 from bomgen.engine.housekeeping import (
     FORCED_FANS,
@@ -30,6 +30,7 @@ from bomgen.engine.housekeeping import (
 )
 from bomgen.engine.layout import PanelFill, layout_preview, runs
 from bomgen.engine.mcb import has_branch_mcb
+from bomgen.engine.names import row_names
 from bomgen.engine.network import cable_managers, port_plan
 from bomgen.engine.pipeline import build
 from bomgen.engine.rules_text import cable_manager_rule, grounding_rule
@@ -77,6 +78,7 @@ def _ports(
     A device is offered an allocation only when it has a link to the L2 switch or a port plan
     written (plan M89): a monitor or a plain KVM has neither."""
     equipment = loaded.substation.equipment
+    names = row_names(equipment, loaded.library)  # a section is a row: no "(1 of 3)" (M147)
     try:
         tagged: Sequence[DeviceRow] = expand_devices(panel, loaded.library, tagging=loaded.tagging)
     except EngineError:  # a first number that cannot be used: the build says so
@@ -94,6 +96,7 @@ def _ports(
         rows.append(
             {
                 "device": device,
+                "name": names[device],
                 "role": entry.role.value,
                 "part_id": part_id,
                 "tag": tag,  # the row's BOM tag, which tells two rows of a device apart
@@ -266,12 +269,14 @@ def _written_refused(
 def panel_page(
     project_file: Path, substation_id: str, panel_id: str, store: LibraryStore
 ) -> dict[str, Any]:
-    """The panel editor's view of one panel, or the substation's problems when it can't load."""
+    """The panel editor's view of one panel, or the substation's problems when it can't load;
+    when the engine stops the panel still loads, ``reason`` says so in words and ``detail``
+    holds the engine's own text (M160)."""
     found = resolve(project_file, substation_id, store)
     page: dict[str, Any] = {
         "problems": problems_of(project_file, found, store),
         "reason": None,
-        "engine_error": None,
+        "detail": None,
         "panel": None,
         # refused values in the panel's options, on their fields (plans M106, M124)
         "refused": [],
@@ -303,6 +308,7 @@ def panel_page(
     kit: list[HousekeepingBranch] = []
     fan: FanChoice | None = None
     managers: Derived[int] | None = None
+    named: dict[str, dict[str, str | None]] = {}
     try:
         result = build(loaded)
         lines = next(b.lines for b in result.panels if b.panel_id == panel.id)
@@ -313,8 +319,14 @@ def panel_page(
         fan = next((f for f in result.fans if f.panel_id == panel.id), None)
         count = cable_managers(expand_devices(panel, loaded.library, tagging=loaded.tagging))
         managers = Derived[int](value=count, rule=cable_manager_rule(count))
+        named = {  # each override in the words Checks and Build print (polish-v07 N11.41)
+            i.subject: {"label": i.label, "panel_name": i.panel_name}
+            for i in check_report(loaded, result).items
+            if i.check == "override" and i.panel_id == panel.id and i.subject
+        }
     except EngineError as exc:
-        page["engine_error"] = str(exc)
+        page["reason"] = stopped("automatic values for this substation")  # M160: as on Checks
+        page["detail"] = str(exc)
     busbars = loaded.library.catalogues.busbars
     chosen = [busbars[k].tag or k for k in panel.options.grounding_busbars if k in busbars]
     tagging = _tagging(loaded, panel)
@@ -364,6 +376,7 @@ def panel_page(
             [
                 {
                     **{k: u[k] for k in ("device", "part_id", "label", "role", "side", "n")},
+                    "name": u["name"],  # as Panel layout names the unit (plan M147)
                     **{k: u[k] for k in ("height_u", "position")},
                     "part_label": _part_label(loaded, u["part_id"]),  # make and model
                     "origin": "pinned" if u["pinned"] else "layout",
@@ -422,6 +435,8 @@ def panel_page(
         },
         # why an override weakens a check, by the Overrides check's subject (ADR 0040)
         "override_reasons": dict(panel.options.override_reasons),
+        # the Overrides check's label and panel name by subject, for the reason dialog
+        "overrides": named,
         # the busbar catalogue, for the grounding choice (plan M58)
         "busbars": [
             {"key": k, "tag": b.tag, "description": b.description}

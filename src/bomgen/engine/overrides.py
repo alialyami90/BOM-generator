@@ -10,13 +10,16 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from bomgen.engine.errors import EngineError
+from bomgen.engine.names import row_names
 from bomgen.engine.spares import spares
 from bomgen.engine.units import lookup
 from bomgen.io.loader import LoadedSubstation
+from bomgen.io.references import BRANCH_LABELS, RATING_FIELDS
 from bomgen.models.bom import BuildResult
+from bomgen.models.library import DeviceType
 from bomgen.models.panel import Panel, Ventilation
 from bomgen.models.report import CheckItem, CheckStatus
-from bomgen.models.substation import DeviceMove, OverrideNote, PairMove
+from bomgen.models.substation import DeviceMove, OverrideNote, PairMove, UnitRef
 
 
 @dataclass(frozen=True)
@@ -30,6 +33,7 @@ class Override:
     risky: bool = False  # it weakens a check, so it needs a reason
     reason: str | None = None
     field: str | None = None  # where Checks' "Go to the field" leads (substation.yaml)
+    label: str | None = None  # what is overridden, in words (polish-v07 N11.9)
 
 
 def overrides(loaded: LoadedSubstation, result: BuildResult) -> list[Override]:
@@ -67,6 +71,7 @@ def override_checks(loaded: LoadedSubstation, result: BuildResult) -> list[Check
                 subject=o.subject,
                 message=message,
                 values=values,
+                label=o.label,
             )
         )
     return items
@@ -93,7 +98,7 @@ def _panel_overrides(loaded: LoadedSubstation, panel: Panel, result: BuildResult
     where = _option_field(loaded, panel)
     found: list[Override] = []
 
-    def rating(subject: str, key: str, own: int | None, rule_a: int) -> None:
+    def rating(subject: str, key: str, own: int | None, rule_a: int, label: str) -> None:
         if own is None or not rule_a:
             return
         found.append(
@@ -105,16 +110,24 @@ def _panel_overrides(loaded: LoadedSubstation, panel: Panel, result: BuildResult
                 risky=own < rule_a,
                 reason=reasons.get(subject),
                 field=where(key),
+                label=label,
             )
         )
 
     main = next((m for m in result.mains if m.panel_id == panel.id), None)
     if main is not None:
-        rating("main_mcb", "main_mcb_override_a", options.main_mcb_override_a, main.rule_rating_a)
+        rating(
+            "main_mcb",
+            "main_mcb_override_a",
+            options.main_mcb_override_a,
+            main.rule_rating_a,
+            RATING_FIELDS["main_mcb_override_a"][0],
+        )
     spare = next((s for s in result.spares if s.panel_id == panel.id), None)
     if spare is not None:
-        rating("ac_spare", "ac_spare_rating_a", options.ac_spare_rating_a, spare.ac_rule_a)
-        rating("dc_spare", "dc_spare_rating_a", options.dc_spare_rating_a, spare.dc_rule_a)
+        ac, dc = RATING_FIELDS["ac_spare_rating_a"][0], RATING_FIELDS["dc_spare_rating_a"][0]
+        rating("ac_spare", "ac_spare_rating_a", options.ac_spare_rating_a, spare.ac_rule_a, ac)
+        rating("dc_spare", "dc_spare_rating_a", options.dc_spare_rating_a, spare.dc_rule_a, dc)
     seen: set[str] = set()
     for branch in result.housekeeping:
         if branch.panel_id != panel.id or branch.key in seen:
@@ -126,6 +139,7 @@ def _panel_overrides(loaded: LoadedSubstation, panel: Panel, result: BuildResult
             f"housekeeping.branch_ratings.{branch.key}",
             own,
             branch.rule_rating_a,
+            BRANCH_LABELS[branch.key],
         )
     strips = next((s.strips for s in result.strips if s.panel_id == panel.id), ())
     for strip in strips:
@@ -140,6 +154,7 @@ def _panel_overrides(loaded: LoadedSubstation, panel: Panel, result: BuildResult
                     risky=strip.override < strip.auto_qty,
                     reason=reasons.get(subject),
                     field=where(f"terminal_overrides.{strip.code}"),
+                    label=f"Terminal strip {strip.code}",
                 )
             )
         if strip.block_override is not None:
@@ -150,6 +165,7 @@ def _panel_overrides(loaded: LoadedSubstation, panel: Panel, result: BuildResult
                     override=strip.block_override,
                     panel_id=panel.id,
                     field=where(f"terminal_block_overrides.{strip.code}"),
+                    label=f"Terminal block, strip {strip.code}",
                 )
             )
     if options.ventilation is not Ventilation.AUTO and result.heat is not None:
@@ -165,6 +181,7 @@ def _panel_overrides(loaded: LoadedSubstation, panel: Panel, result: BuildResult
                     risky=options.ventilation is Ventilation.NATURAL and not cabinet.natural.passes,
                     reason=reasons.get("ventilation"),
                     field=where("ventilation"),
+                    label="Ventilation",
                 )
             )
     return found
@@ -195,17 +212,20 @@ def _part_overrides(loaded: LoadedSubstation) -> list[Override]:
     """Part values and SFP counts the Parts rows replace (ADR 0024, plan M49)."""
     found: list[Override] = []
     spare_per_l1 = loaded.spares.sfp_per_l1
+    rows = row_names(loaded.substation.equipment, loaded.library)
     for index, entry in enumerate(loaded.substation.equipment):
         if entry.part_id is None:
             continue
         part = lookup(loaded.library, entry.part_id)
-        for name, value in (entry.overrides.values() if entry.overrides else {}).items():
+        name = f"{rows[entry.id]} ({_part_name(part)})"  # the row as Parts names it (M146)
+        for field, value in (entry.overrides.values() if entry.overrides else {}).items():
             found.append(
                 Override(
-                    subject=f"parts.{entry.id}.{name}",
-                    automatic=_text(getattr(part, name)),
+                    subject=f"parts.{entry.id}.{field}",
+                    automatic=_text(getattr(part, field)),
                     override=_text(value),
-                    field=f"equipment[{index}].overrides.{name}",
+                    field=f"equipment[{index}].overrides.{field}",
+                    label=f"{_PART_FIELDS[field]}, {name}",
                 )
             )
         for n, choice in enumerate(entry.sfp):
@@ -218,6 +238,7 @@ def _part_overrides(loaded: LoadedSubstation) -> list[Override]:
                         automatic=str(automatic),
                         override=str(choice.spare),
                         field=f"equipment[{index}].sfp[{n}].spare",
+                        label=f"Spare {port} SFPs, {name}",
                     )
                 )
             if choice.extra:
@@ -227,9 +248,27 @@ def _part_overrides(loaded: LoadedSubstation) -> list[Override]:
                         automatic="0",
                         override=str(choice.extra),
                         field=f"equipment[{index}].sfp[{n}].extra",
+                        label=f"Extra {port} SFPs, {name}",
                     )
                 )
     return found
+
+
+# the Parts page's words for a part value an equipment row overrides (ADR 0024)
+_PART_FIELDS = {
+    "height_u": "Height",
+    "unit_power_w": "Unit power",
+    "supply_type": "Supply",
+    "voltage_v": "Voltage",
+    "power_supplies": "Supplies",
+    "inrush_a": "Inrush",
+    "load_type": "Load type",
+}
+
+
+def _part_name(part: DeviceType) -> str:
+    """A part by make and model, as the engineer knows it (``docs/ui/states.md`` rule 4)."""
+    return f"{part.make or ''} {part.model or part.part_id}".strip()
 
 
 def _text(value: object) -> str:
@@ -241,13 +280,34 @@ def _text(value: object) -> str:
 def _layout_overrides(loaded: LoadedSubstation) -> list[Override]:
     """Units moved or left out on the Panels board (ADR 0013, R7)."""
     layout = loaded.substation.layout
+    if not layout.overrides and not layout.removed:
+        return []
+    from bomgen.engine.layout import Names, unit_names  # the counts come from the sizing
+
+    equipment = loaded.substation.equipment
+    rows = {e.id: e.part_id for e in equipment}
+    try:
+        names = unit_names(loaded)
+    except EngineError:  # not sized yet: each row's quantity is its count
+        names = Names(row_names(equipment, loaded.library), units={e.id: e.qty for e in equipment})
+
+    def named(what: str, ref: UnitRef) -> str:
+        """The unit as the layout's sentences name it, then its part (M152, Q162 (1) (a))."""
+        row = names.ref(ref)
+        part = loaded.library.get(rows.get(ref.device) or "")
+        if row is None:  # its row is gone
+            return what
+        return f"{what}, {row} ({_part_name(part)})" if part is not None else f"{what}, {row}"
+
     found = []
     for index, move in enumerate(layout.overrides):
         if isinstance(move, DeviceMove):
+            ref: UnitRef = move
             name, place = move.device, f"panel {move.panel}"
         else:
             assert isinstance(move, PairMove)
             name, place = move.pair, f"panels {move.panel[0]} and {move.panel[1]}"
+            ref = UnitRef(device=move.pair, unit=move.unit)
         if move.position is not None:
             place += f", position {move.position}"
         elif move.top_u is not None:
@@ -258,6 +318,7 @@ def _layout_overrides(loaded: LoadedSubstation) -> list[Override]:
                 automatic="the layout's place",
                 override=place,
                 field=f"layout.overrides[{index}]",
+                label=named("Pin on the Panels board", ref),
             )
         )
     for index, unit in enumerate(layout.removed):
@@ -267,6 +328,7 @@ def _layout_overrides(loaded: LoadedSubstation) -> list[Override]:
                 automatic="in the layout",
                 override="left out",
                 field=f"layout.removed[{index}]",
+                label=named("Deletion on the Panels board", unit),
             )
         )
     return found
@@ -291,9 +353,14 @@ def _spares_overrides(loaded: LoadedSubstation, result: BuildResult) -> list[Ove
                 risky=rule is not None and line.spare < rule,
                 reason=edits.reasons.get(key),
                 field=f"spares_list.items.{key}",
+                label=f"Spare quantity, {_line_name(line.make, line.model, line.description)}",
             )
         )
     return found
+
+
+def _line_name(make: str | None, model: str | None, description: str) -> str:
+    return f"{make or ''} {model}".strip() if model else description
 
 
 def _switch_counts(loaded: LoadedSubstation) -> list[Override]:
@@ -320,6 +387,7 @@ def _switch_counts(loaded: LoadedSubstation) -> list[Override]:
                     automatic=str(needed),
                     override=str(own),
                     field=f"network.{level}_per_side",
+                    label=f"{level.upper()} switches per side",
                 )
             )
     return found

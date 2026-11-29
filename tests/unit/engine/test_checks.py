@@ -240,6 +240,26 @@ def test_m121_check_report_flags_the_siemens_sfps_of_a_sel_l1_switch(tmp_path: A
     )
 
 
+def test_n11_10_every_item_on_a_panel_carries_the_panels_name() -> None:
+    """polish-v07 N11.10: the screens print the name; the id stays to navigate."""
+    from pathlib import Path
+
+    from bomgen.checks import check_report
+    from bomgen.engine.pipeline import build
+    from bomgen.io.loader import load_substation
+
+    repo = Path(__file__).resolve().parents[3]
+    loaded = load_substation(repo / "examples" / "substations" / "gis01" / "substation.yaml")
+    names = {p.id: p.cabinet_name for p in loaded.panels}
+
+    items = check_report(loaded, build(loaded)).items
+
+    assert {i.panel_name for i in items if i.panel_id is None} == {None}
+    on_panels = [i for i in items if i.panel_id is not None]
+    assert on_panels
+    assert all(i.panel_name == names[i.panel_id or ""] for i in on_panels)
+
+
 def test_main_below_design_current_fails() -> None:
     (item,) = dc_main_checks(
         [DcMains(panel_id="p", design_current_a=7.1, rating_a=6, rule_rating_a=6)]
@@ -440,6 +460,29 @@ def test_inrush_the_catalogue_cannot_check_is_a_warning() -> None:
     (item,) = branch_mcb_checks([branch(2, ("floor",), inrush_a=12)])
     assert item.status is CheckStatus.WARN
     assert "inrush 12 A, but the MCB catalogue has no trip curve" in item.message
+
+
+def test_n11_2_a_branch_mcbs_label_names_its_load_by_make_and_model_and_the_message_stays() -> None:
+    """polish-v07 N11.2, Q148 (1) (a): the label says which breaker, and which supply of which
+    unit it feeds (a screen that prints a label does not print the subject as well); the
+    message, which the golden check report pins, is the one it was."""
+    unit = {"make_model": "Siemens RST-2228", "unit_tag": "PSA1-L2-ESW-A01"}
+    fed, qcod, loose, unnamed = branch_mcb_checks(
+        [
+            branch(2, ("floor",), feed=1, **unit),
+            branch(2, ("floor",), tag="WS-QCOD-1", load="Monitor", **unit),
+            branch(2, ("floor",), tag="PSA3-QCOD-1", load="Annunciator", make_model="SEL SEL-2523"),
+            branch(2, ("floor",)),
+        ]
+    )
+
+    assert fed.label == (
+        "Branch MCB PSA1-Q1.1 for power supply 1 of Siemens RST-2228 (PSA1-L2-ESW-A01)"
+    )
+    assert fed.message == "2 A for L2_ESW_A01 PS1: running 0.80 A, floor 2 A; set by floor"
+    assert qcod.label == "Branch MCB WS-QCOD-1 for Siemens RST-2228 (PSA1-L2-ESW-A01)"
+    assert loose.label == "Branch MCB PSA3-QCOD-1 for SEL SEL-2523"
+    assert unnamed.label is None  # the screens print the check's name and the subject
 
 
 def float_items(

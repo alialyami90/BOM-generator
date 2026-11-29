@@ -22,6 +22,7 @@ class PreviewUnit(OutputModel):
     library_part_id: str
     part_name: str  # make and model, as the engineer knows the part (polish N11.39)
     n: int
+    of: int  # the row's units on each side, the deleted ones included (design ruling M135)
     side: Literal["a", "b"] | None
     bom_code: str | None
     has_part_number: bool
@@ -59,6 +60,7 @@ class PreviewIssue(OutputModel):
     subject: str | None = None
     device: str | None = None
     panel: int | None = None
+    label: str | None = None  # a check's label, what it checks in words (M152)
 
 
 class DevicePreview(OutputModel):

@@ -11,19 +11,38 @@ implementation. General rules for all components:
 - **Targets:** at least 24 × 24 px (`size.targetMin`); default controls are 32 px
   high, compact in-table controls 26 px.
 - **Disabled** never hides an action. It is shown disabled and the reason is
-  stated next to it ("Unavailable until the 2 errors are fixed").
+  on the page: stated next to it, or, when a banner above already says it, in that
+  banner, which the control names with `aria-describedby` ("2 errors block the build."
+  above Build's two buttons: no second sentence beside them, `states.md` section 5.5).
 - **Reduced motion:** all transitions drop to zero.
 - **Text:** at least 4.5:1 against its background, in both themes.
+- **No style attribute** (polish L1.22 to L1.28). A screen draws with the shared classes in
+  `styles.css`, or with classes of its own that carry its prefix (`lib-`, `vf-`, `pv-`, `pe-`,
+  `spr-`), never with a `style="…"` attribute. The shared ones are the margins `.mt-2` to `.mt-6`
+  and `.mb-3` and `.mb-4` (4 px grid steps from `space.2` to `space.6`), `.lede-block` (a lede
+  under a title: at most 68 characters wide, `space.4` below) and `.table-wrap--tall` (a table
+  that scrolls inside the page, at most the window's height less 320 px). A size that only the
+  engine knows (a rack's height in U, a meter's percentage) is the one allowed `style`, and it
+  carries only that value. A test counts `style="` per screen file and the count may only go
+  down. The prototype keeps its inline styles: it shows the design, not the build.
 
 ## Shell
 
 ### Top bar
 Navy (`color.bar`), 48 px. Left to right: app mark and name, divider, current
-project (name, with the open substation's name under it), spacer, library chip, theme button,
-help button. The library chip is a link to the Library screen: a status dot
-(green installed, red none) plus `name version`. The theme button cycles light,
-dark and system, announces the new theme, and has the current mode in its
-accessible name.
+project (name, with the open substation's name under it), spacer, library chip, theme button.
+The library chip is a link to the Library screen: a status dot
+(green installed, red none) plus `name version`; it is the one place the library's version is
+shown in the shell (the rail's Library item has none). The theme button cycles light,
+dark and **Follows Windows**, announces the new theme, and has the current mode in its
+accessible name ("Theme: Follows Windows. Change theme"). **The theme follows Windows until the
+engineer chooses one, and the choice is remembered** across starts (M137, plan N16: kept in the
+app's own settings file, never in a project; a change of the Windows setting is followed at once
+while "Follows Windows" is the mode; with no engine behind the page it lasts the session).
+**There is no help button** (M145, plan L1.14): the "?" dialog that said "The user guide is not
+written yet." is gone, and nothing in the product claims a guide. **Plan D7 (M140, proposed):** the
+**Keys and words** button (below) takes its place on the right of the theme button, with the name
+"Keys and words" and `aria-keyshortcuts="?"`, when that dialog is built.
 
 | State | Behaviour |
 | --- | --- |
@@ -37,17 +56,25 @@ accessible name.
 ellipsis when long), optional tail status at the right edge. Under the Substation
 label sits the **substation switcher**, a full-width select listing the project's
 substations; choosing one keeps the current screen when it exists for every
-substation, otherwise opens Panels.
+substation, otherwise opens Panels. **While no substation is open** a line of muted 12 px
+text sits under the switcher, "Choose a substation to open these pages." (M137, plan N16): it
+says in words why the items below are grey, where a tooltip on a disabled item could not
+(a disabled item takes no hover or focus), and it is the description of each of them. **A long
+label is cut with an ellipsis and its full text is its tooltip** (the project's name, which can
+run to 70 characters; M145, L1.19). **Panel layout** shows the tail "Needs parts" and is disabled while the substation has no
+parts, because it has nothing to lay out (it says so in words, not by greying alone).
+**The Library item has no tail** (M145, L1.19): the version is on the bar's library chip, and
+the same fact in two places was one too many.
 
 | State | Appearance |
 | --- | --- |
 | Default | Text colour, no fill. |
 | Hover | `surfaceSunken` fill. |
 | Current | `actionSoft` fill, semibold heading colour, cobalt icon; `aria-current="page"`. |
-| Disabled (no project, or no substation) | 45% opacity, not focusable, tooltip "Open a project first" or "Open a substation first". |
+| Disabled (no substation open) | 45% opacity, `aria-disabled`, not focusable, `aria-describedby` the line under the switcher (below). With no project open the Project and Substation groups are not drawn at all (M137), so there is nothing to disable and no "Open a project first" tooltip. |
 
-Tail status types: tick (complete), count (neutral), version (neutral), error
-count (red with icon), `Not set up` (amber with icon), and on Checks and Build the words of
+Tail status types: tick (complete, with its meaning as a hidden "No errors"), count (neutral), error
+count (red with icon, in words: "2 errors", "1 warning"), `Not set up` (amber with icon), and on Checks and Build the words of
 [`states.md`](states.md) (`2 errors`, `3 failed`, `4 warnings`, `5 skipped`, `Passed`, `Blocked`, `Do not
 issue`, `Partly checked`, `Ready`, `Not checked`, `Checking…`, `Could not run`). The status is text, so it does not
 rely on colour. Items are named **Panel layout** (was Device preview) and **Workbook preview** (was
@@ -98,6 +125,25 @@ button that looks like a link (`link-btn`) is for actions inside a sentence.
 weight; `aria-pressed`. Shows an optional muted count. Used for the BOM group
 and problem-level filters.
 
+**Two variants (plan N2, M140, proposed).** A chip with a **count of 0** is dashed with muted text and `aria-disabled="true"`: it stays in its place and does nothing. A **removable chip** (`chip--x`) is a pressed
+chip with an `x` icon after its words, one per filter that is on; it is a button, and its accessible name says what it does: "Remove the filter Supply: 125 V DC".
+
+### Library filters (plan N2, M140, proposed)
+
+The Filters button and its popover, on the Library's Devices list; the chips and the groups are in `screens.md` "Library list". **Proposed, not approved.**
+
+| Part | Spec |
+| --- | --- |
+| **Filters button** | Secondary button with the `filter` icon and "Filters"; when any filter is on, a cobalt count (18 px high, 12 px medium text, `action` fill, `onAction` text) after the word, and `aria-label` "Filters, 3 on". `aria-expanded`, `aria-controls`, `aria-haspopup="dialog"` |
+| **Popover** | The popover of the part picker (`popover` radius and shadow, rises 8 px over 240 ms), non-modal, anchored under the toolbar, 640 px wide or the page's width, at most 520 px and the window's height less 140 px; `role="dialog"` labelled "Filters". Header (title, close icon button), body (scrolls), foot (`surfaceSunken`: live count, *Clear all* ghost, primary "Show N parts") |
+| **Group row** | A 112 px label (13 px medium) and the chips, wrapping; `role="group"` labelled by the label. The chips of a group are **one tab stop**, ← → move among them (roving `tabindex`), Enter or Space toggles |
+| **Number field** | "Ports, at least": a 120 px numeric field with the unit "ports" in an affix, placeholder "e.g. 24", applies as it is typed. A value that is not a whole number sets `aria-invalid` and the line "Enter a whole number, for example 24." in place of the muted sentence beside it; nothing is filtered while it is invalid |
+| **Live count** | The foot's sentence is `role="status"` (polite); every change also puts "31 parts match." in the list's hidden status line |
+| **Active filters row** | See `screens.md`; removable chips and the link *Clear filters*, `role="group"` labelled "Filters that are on" |
+| **Closing** | Esc, the close button, **Show N parts**, or a press outside; the focus returns to the Filters button. With reduced motion the popover does not rise |
+
+What it does not do: it has no Apply button (a change applies when it is made), keeps no history, and does not write to disk.
+
 ### Segmented control
 Joined options, 30 px, one selected (`action` fill). Built on radio inputs, so
 the arrow keys move the choice and a screen reader hears a radio group with a
@@ -118,7 +164,10 @@ stated in words ("Optional" in the placeholder), not with asterisks.
 a value that stands in for an empty field starts with a word ("Default 125", "Automatic: PSA1-L2-GPS-A01",
 "Library 15 W"); a bare number, tag or name is never a placeholder. Italic, in `textMuted`, contrast kept at
 4.5:1, so it cannot be read as an entered value. A confirmation that asks for a name prints the name in
-its label ("Type North Gas Plant to confirm"), not in the field.
+its label ("Type North Gas Plant to confirm"), not in the field. Before a number the word stands alone
+("Default 125", "Shared 6 A"); "Automatic" keeps its colon in a placeholder as it does in a select
+("Automatic: PSA1-L2-GPS-A01"), because it names what the engine chose. The first option of a select has its own rule,
+under "Select".
 
 | State | Appearance |
 | --- | --- |
@@ -135,7 +184,27 @@ and next to a unit, left-aligned elsewhere), with a unit suffix (an attached
 
 ### Select
 Native `<select>` styled like the text input with a chevron; same states. Used
-for short fixed lists. Long or searchable lists use the device picker.
+for short fixed lists. A list of library parts, long or short, is never a select: it uses the part picker (N19, proposed;
+the device picker until it is approved).
+
+**The first option of a select (design ruling for N17, M135, 2026-11-28).** A select whose first option stands for "no choice here,
+use the fallback" says where the fallback comes from, then the value, **with a colon**: "Default: Fans", "Shared: Network
+cabinet", "Rule: UT-2.5", "Library: on", "Automatic: Siemens SFP991-1". The word is one of **Default** (the
+default of this form), **Shared** (what the other panels use), **Rule** (what an engine rule gives), **Library**
+(what the library part says) and **Automatic** (what the engine picks). A fallback from the project keeps its sentence form,
+"Same as the project (ABB S200)". The colon stays when the value is a number ("Default: 6 A").
+
+| Where | Form | Example |
+| --- | --- | --- |
+| First option of a select | word, colon, value, always | "Shared: Network cabinet", "Default: 6 A" |
+| Placeholder of a text input, a word or a name after it | word, colon, value | "Automatic: PSA1-L2-GPS-A01" |
+| Placeholder of a text input, a number after it | word, value, no colon | "Default 125", "Library 15 W", "Shared 6 A" |
+
+Why they differ: a placeholder is italic and muted, which already says "stand-in", so a number needs no mark between the word
+and itself. An option of a select is upright text in a list of real choices, so the colon is what marks it as a stand-in, and a
+screen reader reads it as a pause ("Default, Fans"). One form for every select, so nobody has to judge whether the value is a
+word or a number. Applies to the panel editor's selects (Options, Terminals, Housekeeping, Alarm on breaker trip) and every
+select that offers a fallback.
 
 ### Checkbox, radio
 16 px, 1 px `borderControl`, checked = `action` fill with a white tick (radio:
@@ -146,7 +215,8 @@ dot). Label is part of the target. Group labels use a `label` element above.
 simple on/off options. Always has a text label to its right; `role` is checkbox.
 
 ### Device picker (combobox)
-Opens from a part cell (built on the Parts page). A popover with a search input (`role="combobox"`),
+*Plan N19 proposes to replace this with the **Part picker** below, for every screen. Until Ali approves it, this section
+describes what is built.* Opens from a part cell (built on the Parts page). A popover with a search input (`role="combobox"`),
 a listbox of up to 8 matches, and a hint line ("Showing 8 of 20. Type to narrow the list. From
 psa-devices 1.20.0. ↑ ↓ to move, Enter to pick, Esc to close."). Keyboard: type to filter, ↑ ↓ to
 move, Enter to pick, Esc to close and return focus. Source is always the active library version,
@@ -184,6 +254,148 @@ the voltage text shows always; the picker compares nothing, it shows `supply_not
 - **Select or picker.** A row whose category has 12 parts or fewer, all of which the row offers,
   uses a plain select with the same option text; every other row uses the picker. The *Add a device*
   dialog is a select of the category's own list, without Search all parts.
+
+### Part picker (plan N19, proposed)
+
+**Proposed, not approved.** Ali has not seen it; nothing is built from it until he has. It replaces the Device picker
+above and the eight other ways the app picks a part today (`screens.md` "Part picking everywhere"). Prototype:
+**Prototype states ▸ Part picker and where used**, and every part field on Parts and in *Add a hand-written panel*.
+
+One component in two pieces: the **part field**, which holds a part, and the **popover** it opens. An add flow does not get
+a different picker: its dialog has a part field like any other field.
+
+**The part field.** A button drawn as a select (32 px, `borderControl`, chevron) that shows the part's name, make and model, in
+the text font (it was mono while it showed ids), cut by an ellipsis with the full name as its tooltip. Empty, it reads "Pick a part" in muted
+text; a row that may leave it to the engine reads that sentence ("The sizing picks the switch"); a part the library no longer
+has reads in `dangerText` with a `danger` border and the error line under it. `aria-haspopup="listbox"`, `aria-expanded`, accessible name
+"Part for L2 switch: Siemens RST-2228". It opens on click, Enter, Space and ↓. Inside a dialog it has a label and help like any field;
+when it is the dialog's first required field the popover opens with the dialog and the focus is in its search.
+
+**The popover.** 480 px wide, under the field, above it when the room below is under 340 px, at most 560 px high, `popover`
+radius and shadow, rising 8 px over 240 ms. Top to bottom:
+
+| Region | What it holds |
+| --- | --- |
+| Search | A search input, `role="combobox"`, 32 px, placeholder "Search make, model, code, or a figure such as 24-port" |
+| Filter chips | At most one row: five chips, then a dashed "3 more filters" chip. Absent when no tag would narrow the list |
+| Rule line | `surfaceSunken`, 12 px: what the row offers and how many ("L2 switches, and the alternatives of the row's part · 5 parts"; "of 5" when a search or chip narrows it) |
+| List | `role="listbox"`, scrolls inside the popover, at least 120 px high. Every offered part is in it: no "Showing 8 of 20" cut-off |
+| Foot | `surfaceSunken`, 12 px: the library and its version at the left, "↑ ↓ move · Enter picks · Esc closes" at the right |
+
+**The row** (44 px, two lines; a part with a reason has three). Line 1: the **name** in medium weight, make then model
+(the model alone when it starts with the make, as the Library does), then "current" in muted text on the part the field holds; at the right the
+**marks**. Line 2, muted 12 px, the **facts**, joined by " · ": the role ("L2 switch", only when the list spans roles), the supply
+("125 V DC"), the power ("77 W"), the height ("1 U", "DIN rail") and the first port group ("24 × 1G SFP"). The API supplies the strings; the
+picker formats nothing it was not given and compares nothing. Two parts that share a make and model both show their part id in muted mono
+after the name, and only then (Q82, M130 to M132). The part id and the ordering code also show on line 2 when the search matched
+them and nothing else the row shows ("Part ID RST2228-L2", "Code 6GK6222-6AB00"), so a search by code says why it found the part.
+
+| Mark | Kind | When |
+| --- | --- | --- |
+| Not on the list | `warn` | the project's vendor list does not allow the make (the part is still offered, listed after those that are on it) |
+| 24 V DC supply | `warn` | the engine says the part's supply differs from the station's (G14); the sentence is the API's `supply_note`, shown only then |
+| Assumed power, Assumed inrush, Assumed ports, Assumed mounting, or Assumed figures | `warn` | a sized figure rests on an `assumed` source (ADR 0037); one figure names itself, several say "Assumed figures" and the tooltip lists them. The Library list says "Assumed" alone (`Assumed mark`) |
+| Draft, Reviewed | `warn`, `info` | the part's state; a released part shows nothing |
+| Obsolete | `bad` | the part's state; its reason line names the successor |
+| Partial record, Unverified record | `plain` | the device database's grade for the part; **a confirmed record shows nothing** (three badges that all say "fine" are noise, plan rule 4) |
+
+At most two marks are drawn, worst first, then "+2" in muted text with the rest in its tooltip. A mark is a word with its icon, never colour alone.
+"Record" in the last row keeps the two systems apart: the device database's grade of the *record* (`verified`) is not the model's `sources` of a *figure*.
+Plan L9 later makes them one; N19 only stops the one hiding the other.
+
+**Search.** Every word typed must match somewhere in the part's make, model, ordering code, part id, **description**, role or tags (so "moxa 24-port"
+works). Matching ignores case, spaces, dashes and dots, so "rst2228" finds "RST-2228" and "-40" finds "-40 °C". The list keeps the order the API gave: the current part first,
+then the parts on the vendor list, then the rest by make and model. **Plan M140 (proposed) amends this paragraph:** the description, with each `{placeholder}` removed, is searched (it was left out
+because it is a template, "LAN-{lan} Industrial Ethernet switch"), and the search is the one function the Library shares ("Part search" below).
+
+**Tags and chips.** The tags are the library's (M101): category and level, ports by speed and medium, the port count, supply, dual
+supply, temperature class, rack mounting. The API sends each tag with its group, because grouping tags by their text is a
+classification and the UI decides nothing.
+
+| Group | Tags (M101) | A chip? |
+| --- | --- | --- |
+| Category | "Network switch", "Workstation", "SFP"… | only when the list spans categories (Add a hand-written panel, Spares, Loose material) |
+| Level | "L1 switch", "L2 switch" | only when the list spans levels |
+| Ports | "1G SFP", "10G SFP", "100M MM", "1G RJ45", "1G MM" | yes |
+| Port count | "24-port" | no: it has too many values; typing "24-port" finds it |
+| Supply | "125 V DC", "24 V DC", "230 V AC", "Dual supply" (M140: "Dual feed" is its own yes-or-no chip, as in the Library) | yes |
+| Temperature | "-40 °C" | yes |
+| Mounting | "Rack" | yes |
+
+A chip is a toggle (`aria-pressed`) with the number of listed parts that carry its tag. It is drawn when some, not all, of the listed parts carry it,
+or while it is pressed, so a chip that cannot narrow the list never appears. Inside a group the chips add (1G SFP or 100M MM); across groups they narrow
+(1G SFP and 125 V DC). The row of chips is a `toolbar`: one tab stop, ← → move, Enter or Space toggles. The Library's own filters (plan N2) use the
+same groups and words, so a figure is called the same thing in both places.
+
+**What the row offers, and why a part is not offered.** The API decides what a row offers (`parts.row_choices`, Q74 (a)); the picker shows it
+and says it. Four places say so:
+
+1. **The rule line** names what is offered, in words ("L2 switches, and the alternatives of the row's part"). A part of another category is never listed, and the
+   line says which category the row takes.
+2. **The last option** is "Show 5 parts not offered for this row" with "Another level, an alternative of another part, or obsolete. Each says why." under it;
+   Enter or a click opens a group, "Not offered for this row", under the offered parts. It replaces *Search all parts*, which offered the same parts without
+   saying why they had been left out. The option turns into "Hide the parts not offered".
+3. **Each part not offered carries its reason** on the line under its name, with the `info` icon and in text colour, in the API's words:
+   "An L1 switch. This row takes L2 switches." · "An alternative of Moxa PT-G7728, not of this row's part." · "A low-tier alternative to Siemens RST-2228 (24 MM), not to this row's part." ·
+   "Obsolete. Siemens RST-2228 replaces it." (or "Obsolete. The library names no successor."). A part not offered can still be picked, as today;
+   a part picked from this group stays in the row's list.
+4. **A search that finds nothing offered** says so and counts what it found outside: "No part matches "rs20". 1 part that this row does not offer matches." with *Show them*.
+
+A list that offers every part (Spares, Loose material, a new library device's "Start from") has no rule beyond "Any library part", no last option and no group.
+
+**States.**
+
+| State | What the popover shows |
+| --- | --- |
+| Reading | "Reading the parts…" in the list, `aria-busy`; the search is usable |
+| Nothing in the category | "The library has no KVM parts yet. Add one in the Library." No search, no chips. A row of that category is disabled where it is added, with the same sentence (built today) |
+| No library installed | "No library is installed. Import one in Library › Import update." |
+| No match | "No part matches "xyz"." and one recovery: *Show them* (parts not offered match), *Clear the filters* (chips are on), or "Check the spelling, or search by make, model, ordering code or a figure such as 24-port or 125 V DC. If the library lacks the part, add it in the Library first." |
+| Could not read | The failure block in small form: "The parts could not be read." and *Try again* |
+
+**Keyboard** (WAI-ARIA combobox; focus stays in the search, `aria-activedescendant` names the option).
+
+| Key | Does |
+| --- | --- |
+| ↓ on the field | Opens the picker |
+| Type | Narrows the list; the first match is active; a polite line announces "12 parts" |
+| ↑ ↓, PgUp, PgDn | Move the active option by one or by eight; Ctrl+Home and Ctrl+End jump to the ends |
+| Enter | Picks the active option, closes, returns the focus to the field. On "Show … not offered" it opens or shuts the group and keeps the picker open |
+| Tab | From the search to the chips (one stop), then to the end of the popover; leaving it closes the picker without picking and returns the focus to the field |
+| ← → in the chips | Move between chips; Enter or Space toggles |
+| Esc | Closes without picking and returns the focus to the field; it does not close a dialog the picker is in |
+
+**Accessibility.** The popover is a `dialog` labelled "Pick a part: Part for L2 switch". Each option is read as its name, facts, marks and reason, so no meaning
+sits in colour or in a tooltip only. The count is a `status`. With reduced motion the popover does not rise. Text is 12 px at least; the active option is
+`actionSoft`, never an outline that could be read as the focus ring.
+
+**What changes from the built Device picker.** The 8-match cap goes (the list scrolls); a row with 12 parts or fewer no longer gets a plain select; *Search all
+parts* becomes the group with reasons; the data-quality badge shows only when it is not confirmed, and the model's assumed figures and a part's state
+show for the first time; the sub-line's supply voltage stays; search and chips are new; the picker opens inside dialogs.
+
+### Part search (plans N2 and N19, M140: one behaviour)
+
+**Proposed, not approved.** Workflow finding 13: a part cannot be found by what it does. The Library's search box and the part picker's search box are **one function, written once** (`App.partFind(query, part)`;
+the home of the file is the lead's to give), so a word that finds a part in one finds it in the other. The picker's own search paragraph above says what it matched on; this section is the rule.
+
+| Rule | Behaviour |
+| --- | --- |
+| **Words** | The query is split on spaces. **Every word must match**: "moxa 24-port" is a Moxa part with 24 ports |
+| **Matching** | A word matches when it appears **anywhere** in a field, not only at the start. Case, spaces, dashes, dots and every other mark are ignored on both sides, so "rst2228" finds "RST-2228" and "6gk6222 6ab00" finds "6GK6222-6AB00". A word of digits only matches any number in any field ("40" finds "2740" and "-40 °C"): the filters are the exact route |
+| **Fields** | make, model, ordering code, part id, **description**, the role (the category's name, and the level, "L2 switch"), the tags, and the port count written as the tag writes it ("28-port") |
+| **Description** | Searched, with each `{placeholder}` taken out (the API supplies it that way). The N19 picker left it out because the template has placeholders; seven parts lack a make or a model (a spool and a splice holder with no model, four cables with no make, the patch cords with neither) and are known only by it. **This amends the picker's Search paragraph** |
+| **Why it was found** | When the row shows none of the text a word matched, the row says so in muted text on a line of its own: "Code 6GK6222-6AB00", "Part ID RST2228-L2", or the description. Tags and the role are on the row already |
+| **Placeholder** | "Search make, model, code, or a figure such as 24-port" in both; the Library's box is 400 px wide so it reads whole |
+| **Nothing found** | The sentence of the list's own empty state; the picker's and the Library's both end "Check the spelling, or search by make, model, ordering code or a figure such as 24-port or 125 V DC." |
+| **A part with no tags** | A part added in the app has none until its owner types some. It is found by everything else, and by "28-port" because that word is read from its ports. Its filters work (they read fields, `screens.md` "Library list") |
+
+**What differs, on purpose.** The picker keeps the API's order (the row's part first, then the vendor list) and shows the reasons a part is not offered; the Library keeps the library's order or the sort and folds alternatives
+under their original, opening one that only an alternative matched. The picker's chips are tags in groups; the Library's filters read the same facts from fields, so the two agree wherever a part has tags, and the Library is right for a part
+that has none. **Two words change in the picker's chip table** (question M140-10): "Dual supply" becomes the single chip "Dual feed", and "Rack" becomes "Rack-mount", each its own yes-or-no chip across groups, because the tags read
+"dual feed" and "rack" and a "Dual supply" chip inside the Supply group would mean "125 V DC or dual".
+
+**Tests (`library-parts`, `parts-network`):** both screens call the one function; "moxa 24-port" finds the one Moxa part with 24 ports in 1.28.0 (SEL-2730M-EXT.MOXA-HIGH, the PT-G7728) and no other Moxa part; "6GK6222-6AB00" finds by code and the row says "Code"; "rst 2228" finds "RST-2228"; a part with
+no `tags` is found by "28-port"; a description-only part ("fiber management spool") is found.
 
 ### File picker field
 A mono text field showing the path, plus a "Browse…" secondary button that
@@ -237,7 +449,23 @@ Columns: numbers right-aligned, text left, status last. Headers are real `th`
 with `scope`. Tables never wrap ids; descriptions wrap only where marked.
 Horizontal overflow scrolls inside the table, the page never scrolls sideways.
 Sortable columns (library, projects) show a sort button in the header with
-`aria-sort`; not all prototype tables implement sorting.
+`aria-sort`; not all prototype tables implement sorting. The Library list's headings are specified in full below
+("Sortable column heading", plan N2, proposed).
+
+### Sortable column heading (plan N2, M140, proposed)
+
+**Proposed, not approved.** UI critique 31: no table can be sorted. The Library's Devices list is the first; the same heading serves Home's projects and any later table.
+
+| Aspect | Spec |
+| --- | --- |
+| **Markup** | `<th scope="col">` with `aria-sort` set to `ascending`, `descending` or `none`, holding one `<button>` with the heading's words, an icon and a hidden suffix |
+| **Icon** | Unsorted: the `sort` icon (two arrows) at 55% opacity. Ascending: `chevu`; descending: `chevd`; both 12 px, in `actionText`, and the heading's words in the heading colour |
+| **Cycle** | Ascending, descending, then none (the table's own order). A different heading starts at ascending |
+| **Suffix** | Hidden text after the words: ", not sorted. Press to sort" · ", sorted ascending. Press to reverse" · ", sorted descending. Press to return to the library's order" |
+| **Target** | At least 24 px high (`size.target.min`); the focus ring is 2 px `focus`, 2 px outside |
+| **Empty values** | Rows with nothing in the column come last in both directions |
+| **Announced** | A polite status line, "Sorted by ports, most ports first.", and the table's foot says the same in words with a link back to the table's own order, so the sort is never shown by an icon alone |
+| **Keys** | Enter and Space on the button; no key sorts from a cell |
 
 ### Badge
 20 px, 12 px medium text, 2 px radius, soft fill, optional 12 px icon. Kinds:
@@ -334,6 +562,7 @@ a link.
 | Loose material | Could not read the loose material |
 | Panel layout | Could not draw the panel layout |
 | Build (also; `waiting()` is shared with Checks) | Could not read the substation for the build |
+| Spares (M148) | Could not read the spares list |
 
 **States**
 
@@ -347,6 +576,7 @@ a link.
 | Left and came back | Leaving the page forgets the failure: coming back loads again. The block is never remembered across visits |
 | Offline engine | Not this component. "BOM Generator could not reach its engine" keeps its own page |
 | An expected "no" | Not this component. An answer such as "No panel layout: 2 errors block it" is a banner with its own text; the block is for a call that failed |
+| An engine stop | Not this component either: the call succeeded and its answer is "the engine stopped". Checks shows one Not checked row and Spares a `bad` banner "Nothing to show.", each with "The checks stopped inside the app. Nothing was changed." (or "The spares list …"), the engine's own sentence under it as a muted line, and *Copy details* (`states.md` section 7.1: the engine's sentence stays on the screen because it often names what to fix). The failure block's rule "the technical text is never shown" is for an exception, not for a sentence the engine wrote to be read |
 
 **Focus order** inside the block: the title is not focusable; Tab goes Go to the field, Retry, Open Checks,
 Copy details, then on to the page behind the block (the rail and bar come before it as usual). The
@@ -364,6 +594,7 @@ buttons are 32 px).
 | Loose material (`screens-loose.js`) | Lede "Reading the list…" is replaced by the error text | Block |
 | Panel layout (`screens-device-preview.js`) | "Generating the preview…" stays for good; the failed call marks the page loaded with nothing to show | Block |
 | Build (`screens-verify.js`, shared `waiting()`) | Same as Checks | Block |
+| Spares (`screens-spares.js`, M148, #512) | "Reading the spares list…" stayed for good when the call failed | Block under the page head, title "Could not read the spares list", doing "reading the spares list", with Open Checks. A stop of the engine is not this block: see the state table above |
 
 **For the owners.** `ui.js` holds one `App.failure({ title, message, field, retry, checks })` that
 returns the block; each page asks it when its cache holds an error, and its Retry sets the cache back to
@@ -400,6 +631,11 @@ dialog closes it only while nothing has been typed in it (plan G4). A dialog
 never holds a form longer than five fields; use a screen for more, or split
 the dialog into steps.
 
+**Reference dialog (plans D7 and N16, M140, proposed).** A dialog that is read, not filled in: the Keys and words window. It is **720 px wide** (the window less 32 px when that is less), at most the window's height less
+64 px, the body scrolls and the title and footer stay. It holds no form, so the five-field rule does not apply; it keeps every other rule (focus trapped, the page inert, Esc closes, the focus returns). It opens on its
+first tab. The footer has one primary button, **Close**, and at the left a muted sentence. The tablist is the Tabs component with its arrow keys; the panel is `tabindex="0"` so a keyboard user can scroll it. Specified in
+"Keys and words dialog" below.
+
 **Two-step dialog (plan N8, M126).** A dialog whose task has two parts that each fit five fields. Anatomy: the
 title as usual, then a muted 12 px "Step 1 of 2" after it in the same heading (so the accessible name reads
 "New substation Step 1 of 2"); the body of the step; the footer.
@@ -413,6 +649,25 @@ title as usual, then a muted 12 px "Step 1 of 2" after it in the same heading (s
 | Back | Keeps what was typed on both steps; nothing is read again from the engine |
 | Esc | Cancels the whole dialog, as for any dialog. An outside click closes a dialog only while nothing in it has changed (G4); from step 2 on it never closes |
 | Size | 520 px wide on both steps; the second step may be shorter, the dialog is not resized in width |
+
+### Keys and words dialog (plans D7 and N16, M140, proposed)
+
+**Proposed, not approved.** The window behind the Help button and the `?` key; the screens' side is in `screens.md` "Keys and words". Prototype: Prototype states ▸ Keys and words.
+
+| Part | Spec |
+| --- | --- |
+| **Title** | "Keys and words", 18 px, `aria-labelledby`. No "Help" and no "User guide": the product has none |
+| **Tabs** | **Keys**, **Words** (the Tabs component; ← → switch; the panel is the one `tabpanel`, labelled by its tab) |
+| **Lead line** | 12 px muted, above the first block: "The keys of this screen come first. Then the keys that work everywhere, and the other screens'." (or, on a screen with none, "The keys that work everywhere come first. A screen with keys of its own lists them below.") |
+| **A block** | An `h3` (14 px semibold; "On this screen: " before the current screen's title), an optional muted note (12 px), then a two-column table: keys (200 px, no wrap) and what they do (13 px). Rows have a hairline rule; no zebra |
+| **A key** | `kbd` (11.5 px mono, 1 px `borderControl`, 2 px bottom border, 3 px radius): "Alt+↑", "Ctrl+Z", "Esc". Two keys that do the same are joined by a muted "or"; keys pressed together are written with "+" in one `kbd`. Arrows are the characters ← → ↑ ↓. Nothing here is an image |
+| **A word** | A two-column definition list on the Words tab: the word (170 px; for a check word, the **state badge** of `states.md`, so the icon and colour match the screens) and one or two sentences. Group headings are `h3` |
+| **Footer** | Left, muted 12 px: "Press `?` to open or close this window." Right, **Close** (primary) |
+| **Focus** | Opens on the active tab. Closing returns the focus to the Help button, or to the element that had it when `?` opened the dialog |
+| **Scroll** | The body scrolls; at 960 × 540 the dialog is about 476 px high and the body 300 px. The scroll position is not kept between openings; the block of the current screen is first, so it is on screen |
+| **Source of the rows** | The registry `App.registerKeys`, one entry per screen, written by the screen that handles the key. The dialog formats; it owns no key. The words are one list in one file |
+
+Measured in the prototype at 1280 × 720: the dialog is 720 × 656 px, its body 542 px and scrolls (the Keys tab is 1,637 px of content with the library's block first, the Words tab 1,237 px). Nothing is clipped.
 
 ### Save bar
 Fixed to the foot of the content area while a form page has unsaved changes; it has a
@@ -450,6 +705,11 @@ fill and border and an error state still reads. It never changes the control.
 
 It is never yellow (the revised-cell yellow is for the workbook) and never a seventh check state
 (`states.md` section 2).
+
+**On a library part (plan N19, proposed).** The same badge names the sized figure that rests on an `assumed` source (ADR 0037):
+"Assumed power", "Assumed inrush", "Assumed ports", "Assumed mounting", and "Assumed figures" when several (the tooltip lists them). It shows
+in the part picker, and as "Assumed" on the figure's own row in the detail pane. In the Library list's Data column, beside the data-quality badge, it is the short word
+"Assumed" with the figures in its tooltip: the column is narrow, and at 1280 px the longer words squeezed the Supply column onto two lines (measured in the prototype).
 
 ### Pending bar
 Like the save bar (same height, rule and shadow) with a warning dot, "3 pending changes · not applied yet.
@@ -513,6 +773,56 @@ Any input that overrides an engine rule (main MCB, HWIO points, terminal
 quantities) shows a warning-coloured help line saying what it overrides and how
 to return to the rule, and appears as a warning in Checks.
 
+### Figures the engine uses (plan N19, proposed)
+
+**Proposed, not approved.** The first section of the Library detail pane's Overview: every figure the engine sizes with, and
+beside each where it came from, so the engineer judging a part does not open *Edit device* to see them. Prototype: **Prototype
+states ▸ Part picker and where used ▸ Library: figures and sources**.
+
+A list (`role="list"`, labelled "Figures the engine uses, with their sources"), one hairline-separated row per figure, in this order, each
+only when the part gives the figure or the API says the part's category needs it:
+
+| Figure | Value | The model's field | Source |
+| --- | --- | --- | --- |
+| Rated power | "77 W, continuous"; "Left out of the power total" for a passive part | `unit_power_w`, `load_type`, `excluded_from_power` | `sources.unit_power_w` |
+| Supply | "125 V DC, 2 supplies" | `supply_type`, `voltage_v`, `power_supplies` | none recorded |
+| Input range | "88 to 300 V" | `input_v_min`, `input_v_max` | `sources.input_v_max`, which covers the highest value only; the row says "for the highest value" |
+| Inrush | "3 A for 10 ms" | `inrush_a`, `inrush_ms` | `sources.inrush_a` |
+| Mounting | "Rack, 1 U", "DIN rail" | `height_u` (0 is DIN rail) | `sources.height_u` |
+| Ports | one line per group by speed and medium, "20 × 1G SFP slot", "4 × 1G SFP slot, uplink", "24 × 100M MM" | `ports` | `sources.ports` |
+| Fibre cores | "96" | `cores` | none recorded |
+| Temperature | "−40 to 85 °C" | `operating_temp_c` | none recorded |
+
+A row is a 96 px muted label, the value (13.5 px, tabular figures; a figure with several lines stacks them) and, at the right, the **source badge**; under the value, in muted
+12 px, the **reference**. A figure the part should have and does not reads "Not given" in muted text, with no badge.
+
+**The source.** `kind` is the word of the badge: *Datasheet*, *Contractor* and *Measured* are `plain` badges; **Assumed** is the `warn` badge with its icon (the Assumed mark) and its
+reference says why ("the spec's example workbook"). The reference is what `ref` holds: a web address shows as its host with the whole address as its tooltip and a
+*Copy the source of rated power* icon button (24 px target); a sentence shows as written; a `date`, when there is one, follows after a dot ("31 Oct 2026"). A source that repeats the one above is not written
+twice: "Same source as rated power". A sized figure with no source at all reads "No source" (`plain`), which the model allows for the parts that predate ADR 0037.
+
+**What the data does not have.** The model records a source for five figures only: power, inrush, the highest input voltage, height and ports. Supply, the lowest input voltage,
+fibre cores and temperature have none, so their rows show no badge; a note under the list says so once ("The library records where power, inrush, the highest input voltage, mounting and ports come from. The other
+figures have no source."). The device-database record's own sources (the Datasheet tab) are a different list and stay there. Whether temperature and the lowest voltage should get a source is a model change, not a design one
+(plan L9).
+
+**Numbers come from the library.** The pane formats; it computes nothing. It shows the active version's figures, and says so; edits waiting in the pending set show in *Edit device*.
+
+### Where used (plan N19, proposed)
+
+**Proposed, not approved.** A section of the Library detail pane's Overview, after the figures: which projects and substations use the part. It is a section, not a fourth tab: the pane is 400 px,
+four tabs measured 338 px in the 330 px inside it (`getBoundingClientRect`, prototype at 1440 px), with the count still to add. Prototype: **Prototype states ▸ Part picker and where used ▸ Library: where used**.
+
+- **Closed:** a heading, one line, and *Show where*: "Used in **3 substations** of 2 projects." / "No project uses this part directly." (the part is brought by another) / "No project on this PC uses this part."
+  While the scan runs the line reads "Reading 5 substations in 3 projects…" (`aria-busy`). The scan covers the projects Home lists; the app reads it once for every part, not once per selected row, and again after a project saves.
+- **Open** (`aria-expanded`, the list `aria-controls`): one group per project, headed by its name with its folder under it in muted 12 px, and "built with psa-devices 1.3.2" when its library is not the active one. Under it, each substation that uses the part: its name, an
+  *Open* ghost button at the right, and one link per place it is used, in words: "Parts: L1 switch", "WS Console, hand-written: 1 device", "Loose material: 1 item". A substation the app could not read is named with its reason ("Its files have 2 errors, so its rows were not read. Open Checks there.") and no link.
+  After the projects, **Brought by other parts**: the parts whose child or loose parts include this one, by make and model with "comes with it", each selecting that part in the table.
+- **A click** opens that project and substation at that place: *Open* and a link close the Library and go to the screen the use is on (Parts with the row's part field focused, the panel editor's Devices tab, Loose material). If another project is open the app switches to it, after the usual
+  "Save your changes?" dialog when it has unsaved changes. The Library remembers its part and opens on it again from the rail. The Library never edits another project: replacing a part in a project goes through that project's Parts page, as *Use this instead* does.
+- **The foot** says what was counted: "Counts the 3 projects Home lists, 5 substations; 1 could not be read. A project in a folder the app has not listed is not counted. Nothing here changes a project."
+- Health's "Obsolete and still used" reads the same scan, so it stops missing a part on a hand-written panel, in loose material or as a child.
+
 ### Rack (plan N9, M127: one component for the Panels board and Panel layout)
 Ali decided the two rack screens stay two screens and are aligned (2026-11-27). They draw one component, the
 **rack**, take one set of selection, pin, drag and key rules, and differ only in what surrounds it: the board
@@ -546,11 +856,19 @@ in U; the screens draw them and never infer a gap (see "needs" in `editing.md`).
 
 | Block | Look |
 | --- | --- |
-| Unit | A bordered tile as tall as its height (`surface`, control border, 3 px radius). **First line:** the unit's name, role plus number ("L1 switch 2"), 12 px medium. **Second line**, only when the tile is 2 U or taller: the BOM tag in 12 px mono muted. Below 2 U the tag is in the tooltip and the accessible name. At the right: the **pin mark** (a 12 px pin icon in `actionText`, only on a pinned unit), the waist check or warning flag on a KVM or console, and the height ("1 U", 12 px muted). Text never goes below 12 px. No grip icon on either screen (it cost 16 px of the tag): a tile that can be dragged shows the cursor `grab`, and the hint says it can |
+| Unit | A bordered tile as tall as its height (`surface`, control border, 3 px radius). **First line:** the `check` icon when the unit is selected (see "Two marks, two meanings"), then the unit's name: its row's label as Parts shows it ("L1 switch", "Monitor 2"), and "(1 of 2)" after it when the row has several units (see "Names of rows" in "Part row"), 12 px medium. **Second line**, only when the tile is 2 U or taller: the BOM tag in 12 px mono muted. Below 2 U the tag is in the tooltip and the accessible name. At the right: the **pin mark** (a 12 px pin icon in `actionText`, only on a pinned unit), the **waist mark** or the warning flag on a KVM or console, and the height ("1 U", 12 px muted). Text never goes below 12 px. No grip icon on either screen (it cost 16 px of the tag): a tile that can be dragged shows the cursor `grab`, and the hint says it can |
 | Cable manager | Part of its unit's tile, not a block of its own: a 17 px band under the device row, separated by a 1 px dashed control-border rule, no fill, 12 px muted text, "Cable manager" at the left and "1 U" at the right. The tile selects, drags and moves as one and its height is the sum. The device row reads its own height ("1 U"), never "1 U + CM". A unit whose switch is off on Parts has no band |
 | Blank plate | A 1 U gap with a centred 2 px rule, 60% wide, in `border` colour. Not focusable, `aria-hidden`, `title` "Blank plate (not in the BOM)". It is not a BOM row |
 | Free space | A dashed control-border box labelled "11 U free", for each run of free U of 2 U or more |
 | Reserve | A dotted box labelled "10 U kept free for expansion" at the bottom, never available for devices |
+
+**Two marks, two meanings (design ruling for M132, M135, 2026-11-28).** Panel layout drew a `check` for a selected unit (polish L1.8) and a `check` for a
+KVM or console at waist height, so a selected KVM at waist height carried two. **The `check` means selected, and only that**, on both screens.
+Waist height has a mark of its own, the **`waist` glyph**: a short dashed rule (24 px grid, `M2.5 12h4.5M9.75 12h4.5M17 12h4.5`), drawn in `actionText`
+at 12 px. It is the same sign as the waist key in the rack's meta line and the dashed line across the frame, so it needs no legend beyond the tooltip
+"Bottom edge at waist height". It is never green and never a check: a unit at waist height has passed nothing, it is where it should be. The accessible
+name says ", at waist height" and, when selected, ", selected". A KVM or console away from waist height keeps the `warn` flag. A selected KVM at waist height
+reads "✓ KVM ┄ 1 U". Prototype: **Panel layout**, select the KVM. Built by `panel-layout`; the lead adds the `waist` icon to `icons.js`.
 
 **States of a unit** (selection and focus are different things and never share a mark):
 
@@ -559,7 +877,7 @@ in U; the screens draw them and never infer a gap (see "needs" in `editing.md`).
 | Default | `surface` fill, control border |
 | Hover | `actionText` border |
 | **Focus** (keyboard) | A 2 px `focus` ring **outside** the tile, offset 1 px. Nothing inside the tile changes. A mouse press gives no ring |
-| **Selected** | `actionSoft` fill, `action` border and a **4 px solid `action` bar inside the left edge**; `aria-pressed="true"`. Never an outline, so it cannot be mistaken for the focus ring. A selected, focused tile shows both |
+| **Selected** | `actionSoft` fill, `action` border, a **4 px solid `action` bar inside the left edge** and the **`check` icon before the name** (12 px, `actionText`; the mark of polish L1.8 and L1.9, so selection is not told by colour alone); `aria-pressed="true"`, "selected" at the end of the accessible name. Never an outline, so it cannot be mistaken for the focus ring. A selected, focused tile shows both |
 | Partner of the selection | Dashed `actionText` border and `actionFaint` fill; named in the selection bar ("with L1 switch 1, side B") |
 | Pinned | The pin mark and an `actionText` border; "pinned" in the accessible name. A selected pinned tile keeps both |
 | Dragging | 45% opacity at the source; cursor `grabbing` |
@@ -735,6 +1053,32 @@ Accessible name of the row group: the role and the part's name, "Time server clo
 without one). The summary button's name is the role and the facts ("L2 switch: 1 U, 77 W, 125 V DC, A and
 B"), its description is the marks, and it carries `aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"`.
 
+**Names of rows (design ruling for N11.32 and M130 to M132, M135, 2026-11-28).** Parts numbers every row that shares a label, and Panel layout named units
+without numbers, so the same two monitors were "Monitor 1" and "Monitor 2" on one screen and "Monitor" twice on the other. One rule for both:
+
+- **Number all of them, or none.** Rows that share a label are numbered from 1 in Parts' order: "Monitor 1", "Monitor 2". A row whose label is alone has no number.
+  The first row is never left bare: "Monitor" beside "Monitor 2" reads as two kinds of thing, and the first would be renamed anyway the day a second is added. The number follows
+  the order on Parts, so Move up and Move down renumber, and the label never carries the part.
+- **One name on every screen.** Panel layout, the Panels board, the selection bar, Checks and every message use the row's label as Parts shows it. A **unit** of a row that has
+  several (an A and a B unit, or a quantity above 1) adds "(1 of 2)" after it: "L1 switch (1 of 2)", "Monitor 2 (1 of 2)"; a row with one unit adds nothing. This replaces
+  "L1 switch 2" (the unit's number), which would be read as the row's number. The side stays in its badge. The BOM tag stays the identity on the second line, and the name when the row has no label.
+- **The accessible name of a row is its label and its part's name**, "Monitor 2, Dell P2422H". Two rows that share a make and model have different labels, because rows
+  with the same label are numbered, so the label alone is enough and a name never needs the first tag. The tag is not in the name because it is generated: a new row has none until the layout runs, and
+  it changes when the layout does, so a name made of it would change under a screen reader. When a row has tags they are its **description**
+  (`aria-describedby`: "PSA1-WS-MON-02", then "and 1 more" when there are several).
+- Two **parts** that share a make and model are a different matter, settled in the part picker (the part id follows the name, and only then).
+
+Built by `parts-network` (a `numbered_labels` function in `app/parts.py` that the page and `app/device_preview.py` and `app/network.py` both call, so there is one numbering) and `panel-layout` (units named from it, "(1 of 2)").
+
+**As built (M139 #500, M146 #509).**
+- **One place for the name.** The role and category labels, the row's label and `numbered_labels` live in `engine/names.py`, below the app, so the engine's own
+  sentences and the command line name a row as every screen does: the layout's ("L1 switch (2 of 3, side A) cannot go in …"), the waist warning ("KVM (PSA1-L2-GPS-A01) is
+  pinned …"), a Parts override's label on Checks ("Unit power, I/O rack (SEL SEL-2240)") and an equipment problem's place ("Parts, Fibre patch panel (Hubbell FEUR96LCSM)").
+  `app/parts.py` and `app/device_preview.py` call it; nothing builds a row's name a second way.
+- **"(2 of 3)" is counted per side.** A row with units on both sides numbers each side's units on their own ("L1 switch (1 of 2)" on A, "(1 of 2)" on B); a row with one unit on a side
+  adds nothing, and the side stays in its badge. In the layout's sentences the side follows the count, "(2 of 3, side A)", which replaced "(unit 2, side A)".
+- **A delete does not renumber.** The count includes the units a person deleted, so the other units keep their names; a unit the row no longer has reads "(unit 3)" in a sentence about it.
+
 ### Detail value
 One library value in the Data group of a row's details: a 24 px button with the label in muted text and the value in mono
 ("Height **1 U**", "Power **15 W**", "Supply **VDC**", "Voltage **125 V**", "Supplies **2**", "Inrush
@@ -750,7 +1094,9 @@ supply and load type) with Enter to keep and Esc to cancel.
 
 ### Derived value
 A detail value whose automatic value comes from an engine rule rather than the library (plan M48): the
-same 24 px button, then the rule in muted 12 px on its own line ("10 A: next standard size above 7.1 A,
+same 24 px button, with the same **dotted 1 px `borderControl` underline at rest** as a detail value so a value that can be pressed
+reads as one (built in M145, polish N17.10; on hover the underline turns solid and the sunken fill shows),
+then the rule in muted 12 px on its own line ("10 A: next standard size above 7.1 A,
 minimum 6 A"), returned by the engine with the value, never worked out in the UI. Overridden, it shows
 the dot, "Automatic 10 A" and a reset icon button ("Use the automatic 10 A"); resetting removes the
 override on save. `App.derived()` in `ui.js` renders both this and the detail value (`autoLabel:
@@ -815,8 +1161,8 @@ waist-height lines meet across panels.
   and drop states are the board's (Device block, Panel column).
 - **Blank plates, free space and the reserve:** drawn from the engine's block list as in "Rack"; none has a BOM row.
 - **Waist-height line:** a 1 px dashed `action` line across the frame at the waist height, starting in
-  the ruler at the waist U number (it has no label over the frame, so it never covers the unit on it). A KVM or console whose bottom edge sits on it shows a small
-  check; one pinned away from it carries a warning badge "Pinned away from waist height".
+  the ruler at the waist U number (it has no label over the frame, so it never covers the unit on it). A KVM or console whose bottom edge sits on it shows the
+  `waist` mark ("Two marks, two meanings" in "Rack"), never a check; one pinned away from it carries a warning badge "Pinned away from waist height".
 - **Overflow and waist errors:** units that do not fit are not drawn. The sentence goes in a danger
   banner above the front views, in the check report's words plus the fix ("Move a device to panel 3,
   or raise the rack space on Settings."). A KVM that cannot sit at waist height is drawn where it
