@@ -5851,6 +5851,46 @@ def test_l1_5_spares_remove_is_the_one_row_delete_style(tmp_path: Path) -> None:
     )
 
 
+def _m171_policy(policy: dict[str, Any]) -> dict[str, Any]:
+    return {"ok": True, "data": _M143_SPARES["data"] | {"policy": policy}}
+
+
+def test_m171_spares_policy_line_names_the_catalogue_families(tmp_path: Path) -> None:
+    """ADR 0047 (Proposed): the page's policy sentence names each family with its percent,
+    after the kinds of library part, in the words the BOM uses for them."""
+    both = {
+        "percent": {"sfp": 10},
+        "minimum_per_part": 1,
+        "categories": ["sfp"],
+        "families": ["mcb", "aux_contact", "terminal_blocks"],
+        "family_percent": {"mcb": 10},
+    }
+    html = _failed_load(
+        tmp_path, ("screens-spares.js",), "#/spares", {"spares": [_m171_policy(both)]}
+    )["open"]["html"]
+    assert (
+        "Policy from the design basis: sfp 10%, MCBs 10%, auxiliary contacts 0%,"
+        " terminal blocks 0%, rounded up, at least 1 per part." in html
+    )
+
+
+def test_m171_a_policy_of_families_only_is_still_a_policy(tmp_path: Path) -> None:
+    only = {
+        "percent": {},
+        "minimum_per_part": 2,
+        "categories": [],
+        "families": ["terminal_blocks"],
+        "family_percent": {"terminal_blocks": 5},
+    }
+    html = _failed_load(
+        tmp_path, ("screens-spares.js",), "#/spares", {"spares": [_m171_policy(only)]}
+    )["open"]["html"]
+    assert (
+        "Policy from the design basis: terminal blocks 5%, rounded up, at least 2 per part." in html
+    )
+    assert "has no spares policy" not in html
+
+
 def test_g2_spares_shows_the_failure_block_when_its_list_cannot_be_read(tmp_path: Path) -> None:
     """Plan G2, M148: a failed ``spares`` call was a toast and "Reading the spares list…" for
     good. Now it is the block; Retry while still broken keeps it and returns the focus."""

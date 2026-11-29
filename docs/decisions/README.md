@@ -52,3 +52,4 @@ An ADR stays "Proposed" until Ali accepts it in review.
 | 0044 | [A check that cannot run is reported as Skipped](0044-a-check-that-cannot-run-is-reported-as-skipped.md) | Accepted (Ali, 2026-11-29) |
 | 0045 | [A check names things as the screens do](0045-a-check-names-things-as-the-screens-do.md) | Accepted (Ali, 2026-11-29) |
 | 0046 | [An assumed design value is marked in the substation file](0046-an-assumed-design-value-is-marked-in-the-file.md) | Accepted (Ali, 2026-11-29) |
+| 0047 | [A spares rule per catalogue family](0047-spares-rule-per-catalogue-family.md) | Accepted (Ali, 2026-11-29) |

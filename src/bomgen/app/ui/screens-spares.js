@@ -25,9 +25,12 @@
     .then(() => { SP.state = 'idle'; App.preview.reload(); App.render(); if (done) toast(done); })
     .catch((err) => { toast(err.message, 'error'); App.render(); });
 
+  /* ADR 0047 (Proposed): the catalogue families after the kinds of library part, named as the BOM prints them */
+  const FAMILIES = { mcb: 'MCBs', aux_contact: 'auxiliary contacts', terminal_blocks: 'terminal blocks' };
   const policyText = (p) => {
-    if (!p || !p.categories.length) return 'The design basis has no spares policy, so only the lines you set or add are listed.';
-    const cats = p.categories.map((c) => `${c.replace(/_/g, ' ')} ${p.percent[c] || 0}%`).join(', ');
+    if (!p || !(p.categories.length || p.families.length)) return 'The design basis has no spares policy, so only the lines you set or add are listed.';
+    const cats = [...p.categories.map((c) => `${c.replace(/_/g, ' ')} ${p.percent[c] || 0}%`),
+      ...p.families.map((f) => `${FAMILIES[f]} ${p.family_percent[f] || 0}%`)].join(', ');
     return `Policy from the design basis: ${esc(cats)}, rounded up, at least ${p.minimum_per_part} per part.`;
   };
 
