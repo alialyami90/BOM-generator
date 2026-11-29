@@ -20,6 +20,7 @@ from typing import Any, get_args
 
 from bomgen.app import catalogue_edit
 from bomgen.app.catalogue_edit import CatalogueEditError
+from bomgen.app.parts import picker_options
 from bomgen.io.errors import PATTERN_SENTENCES, InputError
 from bomgen.io.loader import load_library
 from bomgen.library_store.alternatives import compare_alternatives
@@ -441,6 +442,17 @@ class LibraryEditor:
         note = f"From project {origin}: {field} {value} ({source['kind']}: {source['ref']})"
         edits.append({"op": "set", "path": [*path, "note"], "value": note})
         return self.add(edits)
+
+    def picker(self) -> dict[str, Any]:
+        """Every part of the library with the pending edits applied, as the part picker shows
+        it (plan N19), for the Library's part fields: ``{"library", "rule", "parts"}``."""
+        pending = self._ready()
+        library = self._edited(pending)
+        return {
+            "library": {"name": self.name, "version": pending.base},
+            "rule": "Any library part",
+            "parts": list(picker_options(library, self._records(pending), None).values()),
+        }
 
     def catalogues(self) -> dict[str, Any]:
         """The Catalogues tab: every brand set as rows, with the pending edits applied."""

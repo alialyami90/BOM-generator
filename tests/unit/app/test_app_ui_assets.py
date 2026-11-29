@@ -231,6 +231,29 @@ def test_the_device_editor_edits_every_list_the_model_has() -> None:
     assert "can't be edited here yet" not in edit
 
 
+def test_n19_the_librarys_part_fields_are_the_one_part_picker() -> None:
+    """Plan N19, Q153 (4) (a): Start from, Parts it brings and Housekeeping open the picker
+    over every part of the library with the pending changes (M178)."""
+    library = (UI_DIR / "screens-library.js").read_text(encoding="utf-8")
+    edit = LIBEDIT.read_text(encoding="utf-8")
+    html = (UI_DIR / "index.html").read_text(encoding="utf-8")
+
+    assert html.index("screens-parts.js") < html.index("screens-library.js")
+    assert "App.libraryParts = () => Bridge.call('library_part_picker');" in library
+    assert "App.partField(id, { ...cfg, text: say(cfg.value), load: App.libraryParts," in library
+    # Start from: a blank device first, as the select had it
+    assert "App.libraryPartField('ad-from', { label: 'Start from', value: from," in edit
+    assert "none: { text: 'A blank device' }" in edit
+    assert "select('ad-from'" not in edit
+    # Parts it brings: each row's part
+    assert "kind === 'part' ? App.libraryPartField(id, { label: `${label}, row ${i + 1}`" in edit
+    assert " list=\"dl-parts\"' : ''" not in edit
+    # Housekeeping: None only for a role a brand set may leave empty
+    assert "App.libraryPartField(`cat-${i}-part_id`, { label: `Part for " in library
+    assert "none: OPTIONAL.includes(r.role) ? { text: 'None' } : null" in library
+    assert 'id="cat-${i}-part_id"' not in library
+
+
 def test_in_use_rows_are_named_as_the_screens_show_them() -> None:
     edit = (UI_DIR / "screens-libedit.js").read_text(encoding="utf-8")
     assert "the equipment row ${m(x.name)} (Parts)" in edit

@@ -597,6 +597,12 @@ class Api:
         """The Catalogues tab: each catalogue's brand sets as rows, pending edits applied."""
         return self._editor().catalogues()
 
+    @endpoint
+    def library_part_picker(self) -> dict[str, Any]:
+        """Every library part as the part picker shows it, pending edits applied (plan N19):
+        the Library's own part fields (Start from, Parts it brings, Housekeeping)."""
+        return self._editor().picker()
+
     def _catalogue_edit(self, action: str, kind: str, *args: Any) -> dict[str, Any]:
         try:
             return self._editor().edit_catalogue(action, kind, *args)

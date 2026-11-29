@@ -362,6 +362,25 @@ def test_a_blank_device_needs_only_its_identity(app: api.Api) -> None:
     assert device["excluded_from_power"] is True
 
 
+def test_the_library_part_picker_lists_every_part_with_the_pending_changes(
+    app: api.Api,
+) -> None:
+    # plan N19: Start from, Parts it brings and Housekeeping pick from the one picker (M178)
+    ok(app.add_library_device("SITE-CABLE", "component", "Local", "Cable", None))
+    ok(app.add_library_edits([{"op": "remove", "path": ["devices", "SEL-2488"]}]))
+
+    reply = ok(app.library_part_picker())
+
+    assert reply["library"] == {"name": NAME, "version": "1.0.0"}
+    assert reply["rule"] == "Any library part"
+    ids = [o["part_id"] for o in reply["parts"]]
+    assert "SITE-CABLE" in ids
+    assert "SEL-2488" not in ids
+    assert len(ids) == len(ok(app.library_device(PART))["part_ids"])
+    rtac = next(o for o in reply["parts"] if o["part_id"] == PART)
+    assert {"make", "model", "facts", "chips", "marks", "tags"} <= set(rtac)
+
+
 def test_a_new_device_with_a_part_id_in_use_is_refused(app: api.Api) -> None:
     error = refused(app.add_library_device(PART, "rtac", "SEL", "x", None))
     assert error["kind"] == "invalid_edit"
