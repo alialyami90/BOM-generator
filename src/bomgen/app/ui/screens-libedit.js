@@ -68,26 +68,35 @@
   };
 
   /* ---------- Device editor ---------- */
-  const ED = { key: '', state: 'idle', reply: null, error: null, draft: {}, errors: {}, refusal: '', saving: false, users: null };
+  const ED = { key: '', state: 'idle', reply: null, error: null, draft: {}, errors: {}, refusal: '', saving: false, users: null, left: '' };
   const CAT = { io: 'IO', gps: 'GPS', rtac: 'RTAC', sfp: 'SFP' };
   const catName = (c) => c.split('_').map((w) => CAT[w] || w).join(' ').replace(/^./, (m) => m.toUpperCase());
   /* A choice's label (editing.md "Validation"): codes such as VDC, L1, RJ45 or 10M stay; words read as words. */
   const LABEL = { serial_port: 'Serial port', din_rail: 'DIN rail', plug_in: 'Plug-in', ied: 'IEDs', uplink: 'Uplinks' };
   const choiceName = (key, c) => (key === 'category' ? catName(c) : LABEL[c] || (/^[A-Z0-9]{1,4}$/.test(c) || /\d/.test(c) ? c : catName(c.toLowerCase())));
-  /* [key, label, kind, help]; kinds: text, mono, area, int, num, choice, feeds, bool. The model checks every value. */
+  /* [key, label, kind, help, span, unit, { ph: placeholder, bad: what a figure that is not above 0 reads, when: the parts it shows for }];
+     span 2 is full width in Identity and 'row' starts a row. Kinds: text, mono, area, prose, int, num, pos (above 0), choice, feeds, bool. The model checks every value. */
   const TABS = {
     identity: ['Identity', [['part_id', 'Part ID', 'fixed', 'Fixed: projects refer to it. To rename, add a copy and retire this one.'], ['category', 'Category', 'choice'], ['make', 'Make', 'text'], ['model', 'Model', 'text'],
       ['tags', 'Function tags', 'tags', 'One per line: what the part is for, for example L1 switch or 24-port. Library search and the part picker find it by them.', 2],
       ['ordering_code', 'Ordering code', 'mono', 'Printed in the BOM. Leave empty if the manufacturer gives none.', 2],
-      ['description_template', 'Description in the BOM', 'area', 'Placeholders in braces, such as <span class="mono">{side}</span> and <span class="mono">{level}</span>, are filled in by the engine.', 2],
+      ['description_template', 'Description in the BOM', 'area', 'Placeholders in braces are filled in by the engine: <span class="mono">{lan}</span>, <span class="mono">{level}</span> and <span class="mono">{purpose}</span>.', 2],
       ['tag_type', 'Tag type', 'mono', 'First part of the generated tag, e.g. ESW.'], ['purdue_level', 'Purdue level', 'choice'],
-      ['state', 'State', 'choice', 'Released parts are ready for projects; draft and reviewed parts are still being checked.'], ['successor', 'Successor', 'part', 'The part that replaces this one. Only for an obsolete part.']]],
+      ['tag_pattern', 'Tag pattern', 'mono', 'Replaces the generated tag. Words in braces are filled in by the engine: <span class="mono">{prefix}</span> the panel\'s tag prefix, <span class="mono">{nn}</span> the unit number (01, 02…), <span class="mono">{level}</span>, <span class="mono">{type}</span>, <span class="mono">{lan}</span> and <span class="mono">{lan_index}</span>. Leave empty to build the tag from the tag type.', 2, '', { ph: 'e.g. {prefix}-MONITOR' }],
+      ['state', 'State', 'choice', 'Released parts are ready for projects; draft and reviewed parts are still being checked.'], ['successor', 'Successor', 'part', 'The part that replaces this one. Only for an obsolete part.'],
+      ['note', 'Note on the last change', 'prose', 'Shown in Review beside the date and who. The next set you apply that changes this part replaces it with that set\'s note, unless you edit this field in that set.', 2, '', { ph: 'e.g. Waiting for the datasheet of the 125 V version' }]]],
     electrical: ['Electrical', [['supply_type', 'Supply type', 'choice'], ['voltage_v', 'Voltage', 'int', '', 0, 'V'], ['power_supplies', 'Power supplies', 'feeds'],
-      ['unit_power_w', 'Rated power', 'num', 'What the power sheet uses.', 0, 'W'], ['inrush_a', 'Inrush current', 'num', 'The branch MCB is sized to clear it.', 0, 'A'], ['load_type', 'Load type', 'choice'],
+      ['input_v_min', 'Lowest input voltage', 'pos', 'The lowest supply voltage it works from, as the datasheet gives it. Give one end alone if the datasheet states only that.', 0, 'V', { ph: 'e.g. 88', bad: 'Enter a number above 0, for example 88.', when: 'supply' }],
+      ['input_v_max', 'Highest input voltage', 'pos', 'The highest supply voltage it works to. Checked against the station voltage and, for a DC part, the battery float voltage. Its source is asked under Sources.', 0, 'V', { ph: 'e.g. 300', bad: 'Enter a number above 0, for example 300.', when: 'supply' }],
+      ['unit_power_w', 'Rated power', 'num', 'What the power sheet uses.', 0, 'W'], ['inrush_a', 'Inrush current', 'num', 'The branch MCB is sized to clear it.', 0, 'A'],
+      ['inrush_ms', 'Inrush duration', 'pos', 'How long the inrush lasts. One shorter than the design constant “Shortest inrush that sizes an MCB” does not size the branch MCB. Empty: the inrush counts.', 0, 'ms', { ph: 'e.g. 3.6', bad: 'Enter a number above 0, for example 3.6.', when: 'supply' }],
+      ['load_type', 'Load type', 'choice'],
       ['min_branch_mcb_a', 'Minimum branch MCB (deprecated)', 'fixed', 'Kept from older libraries; it no longer sets a rating. Branch MCBs are sized from the rated power and the inrush current.', 0, 'A'], ['hwio_points', 'HWIO points', 'int', 'Hardwired points one unit gives.'], ['di_inputs', 'Digital inputs', 'int'],
       ['operating_temp_c__min', 'Lowest operating temperature', 'snum', 'The rated range. Give both ends, or leave both empty.', 0, '°C'], ['operating_temp_c__max', 'Highest operating temperature', 'snum', '', 0, '°C'],
       ['alarm_on_branch_mcb', 'Alarm on the branch MCB', 'bool'], ['excluded_from_power', 'Leave out of the power total', 'bool']]],
-    ports: ['Ports and mounting', [['height_u', 'Height', 'int', '0 for a DIN-rail part; empty if not known yet.', 0, 'U'], ['cores', 'Fibre cores', 'int', 'For patch panels.']]],
+    ports: ['Ports and mounting', [['height_u', 'Height', 'int', '0 for a DIN-rail part; empty if not known yet.', 0, 'U'], ['cores', 'Fibre cores', 'int', 'For patch panels.'],
+      ['media', 'Cable media', 'choice', 'The type of cord. It is suggested for a link only when its media and length both match the link\'s.', 'row', '', { when: 'cable' }],
+      ['length_m', 'Cable length', 'pos', 'In metres. It must equal one of the standard cord lengths in Settings › Design basis to be suggested.', 0, 'm', { ph: 'e.g. 2', bad: 'Enter a length in metres above 0, for example 2.', when: 'cable' }]]],
     parts: ['Parts it brings', []],
     /* The device-database record (rec__ keys: the record path with __ for each dot). */
     datasheet: ['Datasheet', [['rec__verified', 'Research status', 'choice', 'Confirmed once every figure is checked against the datasheet.'], ['rec__datasheet__mounting_kind', 'Mounting', 'choice'],
@@ -125,6 +134,21 @@
   const sourcedLabel = (f) => (SOURCED.find((x) => x[0] === f) || [f, f])[1];
   const labelOf = (key) => (key.startsWith('sources.') ? `Source of ${sourcedLabel(key.slice(8)).toLowerCase()}` : LISTS[key] ? LISTS[key][0] : RANGES[key] || (fieldOf(key) || [key, key])[1]);
   const withUnit = (key, v) => { const u = (fieldOf(key) || [])[5]; return v ? (u ? `${v} ${u}` : v) : 'empty'; };
+  /* Plan N12 (question M140-9): a field shows when it applies to the part, by its supply type or the Cable category, or
+     when the part holds a value, so a figure that came in by CSV is never hidden. The two cable fields show together. */
+  const holds = (key) => current(key) != null || key in ED.draft;
+  const APPLIES = { supply: () => value('supply_type') != null, cable: () => value('category') === 'cable' || holds('media') || holds('length_m') };
+  const shown = (f) => { const when = (f[6] || {}).when; return !when || APPLIES[when]() || holds(f[0]); };
+  const MEDIA = { MM: 'MM (multi-mode fibre)', SM: 'SM (single-mode fibre)', RJ45: 'RJ45 (copper)' };
+  const oneCordEnd = () => (value('media') == null) !== (value('length_m') == null);
+  /* The input range: the model checks each end against the other as saved, so the pair is checked here on the form's
+     values, under the end just left, as the temperature pair is. */
+  const PAIR = 'The lowest input voltage must not be above the highest.';
+  function rangeRule() {
+    const ends = ['input_v_min', 'input_v_max'], lo = value(ends[0]), hi = value(ends[1]), at = ends.includes(ED.left) ? ED.left : ends[0];
+    ends.forEach((k) => { if (ED.errors[k] === PAIR) delete ED.errors[k]; });
+    if (typeof lo === 'number' && typeof hi === 'number' && lo > hi && !ED.errors[at]) ED.errors[at] = PAIR;
+  }
 
   function loadDevice(id) {
     Object.assign(ED, { key: id, state: 'loading', reply: null, error: null, draft: {}, errors: {}, refusal: '', users: null, alts: null });
@@ -145,7 +169,7 @@
   const invalid = () => Object.keys(ED.errors).length;
   const dirty = () => !!ED.reply && changes() > 0;
   /* What a typed value means; a number field takes digits and one decimal point, anything else waits to be fixed. */
-  function parse(kind, raw) {
+  function parse(kind, raw, bad) {
     const t = String(raw).trim();
     if (kind === 'bool') return [raw === true, null];
     if (kind === 'feeds') return [Number(t), null];
@@ -153,28 +177,32 @@
     if (!t) return [null, null];
     if (kind === 'int') return /^\d+$/.test(t) ? [Number(t), null] : [t, 'Enter a whole number, for example 2.'];
     if (kind === 'num') return /^\d+(\.\d+)?$/.test(t) ? [Number(t), null] : [t, 'Enter a number, for example 25 or 12.5.'];
+    if (kind === 'pos') return /^\d+(\.\d+)?$/.test(t) ? [Number(t), null] : [t, bad];  // 0 goes to the model, which refuses it in the field's words
     if (kind === 'snum') return /^-?\d+(\.\d+)?$/.test(t) ? [Number(t), null] : [t, 'Enter a number, for example -40 or 70.'];
     if (kind === 'csv') return [t.split(',').map((x) => x.trim()).filter(Boolean), null];
     if (kind === 'lines') return [t.split('\n').map((x) => x.trim()).filter(Boolean), null];
     return [t, null];
   }
   function control(f) {
-    const [key, label, kind, help = '', , unit] = f, id = 'de-' + key, err = ED.errors[key];
+    const [key, label, kind, help = '', , unit, opt = {}] = f, id = 'de-' + key, err = ED.errors[key];
     const raw = value(key), v = Array.isArray(raw) ? raw.join(kind === 'csv' ? ', ' : '\n') : raw;
     const changed = key in ED.draft, o = { invalid: !!err };
     const choices = (ED.reply.choices || {})[isRec(key) ? recPath(key).pop() : key] || [];
     let html;
     if (kind === 'fixed') html = input(id, v, { mono: true, readonly: true });
     else if (kind === 'bool') return ((h) => (changed ? App.changedField(h) : h))(`<div class="field"><label class="switch"><input type="checkbox" id="${id}" ${v ? 'checked' : ''}>${esc(label)}</label>${err ? `<span class="err" id="${id}-err">${icon('error')}<span>${esc(err)}</span></span>` : ''}</div>`);
-    else if (kind === 'choice') html = select(id, [['', 'Not set'], ...choices.map((c) => [c, choiceName(key, c)])], v == null ? '' : String(v), o);
+    else if (kind === 'choice') html = select(id, [['', 'Not set'], ...choices.map((c) => [c, choiceName(key, c)]).map(([c, n]) => [c, (key === 'media' && MEDIA[c]) || n])], v == null ? '' : String(v), o);
     else if (kind === 'part') html = input(id, v == null ? '' : String(v), { ...o, mono: true }).replace('<input', '<input list="dl-parts"');
     else if (kind === 'feeds') html = select(id, [['0', 'None'], ['1', 'Single feed'], ['2', 'Dual feed (2 supplies)']], String(v || 0), o);
+    else if (kind === 'prose') html = `<textarea class="input lib-textarea" id="${id}" rows="2" placeholder="${esc(opt.ph)}" ${err ? 'aria-invalid="true"' : ''}>${esc(v == null ? '' : v)}</textarea>`;
     else if (kind === 'area' || kind === 'lines' || kind === 'tags') html = `<textarea class="input input--mono lib-textarea" id="${id}" rows="3" ${err ? 'aria-invalid="true"' : ''}>${esc(v == null ? '' : v)}</textarea>`;
-    else html = input(id, v == null ? '' : String(v), { ...o, mono: kind !== 'text' && kind !== 'csv', num: kind === 'int' || kind === 'num' || kind === 'snum' });
+    else html = input(id, v == null ? '' : String(v), { ...o, mono: kind !== 'text' && kind !== 'csv', num: kind === 'int' || kind === 'num' || kind === 'snum' || kind === 'pos', placeholder: opt.ph });
     if (unit) html = `<div class="input-affix">${html}<span class="affix">${unit}</span></div>`;
     const out = field(esc(label), html, help, err ? esc(err) : '');
     return changed ? App.changedField(out) : out;
   }
+  /* "Last changed 2026-11-03 by ali." under the note, from the part's changed_on and changed_by (ADR 0037). */
+  const lastChanged = (d) => (d.changed_on || d.changed_by ? `<p class="muted small lib-note-tight">Last changed${d.changed_on ? ` ${esc(d.changed_on)}` : ''}${d.changed_by ? ` by ${esc(d.changed_by)}` : ''}.</p>` : '');
   function editor(id) {
     if (ED.key !== id) loadDevice(id);
     const crumbs = `<a href="#/library">Library</a>${icon('chevr')}<span class="mono">${esc(id)}</span>`;
@@ -182,8 +210,10 @@
     if (!ED.reply) return `<div class="page">${pageHead('Device not found', esc(ED.error ? ED.error.message : ''), '<a class="btn btn--secondary" href="#/library">Back to the library</a>', crumbs)}</div>`;
     const d = ED.reply.device, t = TABS[S.tab.devEdit] ? S.tab.devEdit : 'identity';
     const noRecord = t === 'datasheet' && !ED.reply.record;
-    const fields = noRecord ? [] : TABS[t][1], spans = (f) => (f[4] === 2 ? `<div class="span-2">${control(f)}</div>` : control(f));
-    sourceRule(); successorRule();
+    sourceRule(); successorRule(); rangeRule();
+    const fields = noRecord ? [] : TABS[t][1].filter(shown);
+    const after = (f) => (f[0] === 'note' ? lastChanged(d) : f[0] === 'length_m' && oneCordEnd() ? '<p class="muted small span-3 lib-cord-note">A cord is suggested only when both are given.</p>' : '');
+    const spans = (f) => (f[4] === 2 ? `<div class="span-2">${control(f)}${after(f)}</div>` : f[4] === 'row' ? `<div class="lib-row-start">${control(f)}</div>` : control(f) + after(f));
     const lists = Object.entries(LISTS).filter(([, l]) => l[1] === t).map(([key]) => listTable(key)).join('') + (t === 'alternatives' ? altTable(d) : '') + sourcesTable(t);
     const ledeText = { parts: 'Parts that come with each unit of this device. They appear as extra rows in the BOM.',
       datasheet: noRecord ? 'This part has no record in the library\'s device database, so there are no datasheet figures to edit.' : 'What the datasheet confirms. These figures are for reference; the BOM uses the Electrical and Ports values.' }[t];
@@ -375,7 +405,8 @@
     if (!m || !ED.reply || App.route().b !== 'device') return;
     const key = m[1], kind = kindOf(key);
     if (!kind || kind === 'fixed') return;
-    const [v, local] = parse(kind, kind === 'bool' ? e.target.checked : e.target.value);
+    const [v, local] = parse(kind, kind === 'bool' ? e.target.checked : e.target.value, (fieldOf(key)[6] || {}).bad);
+    ED.left = key;
     if (isEnd(key)) { setEnd(key, v, local); return; }
     const was = current(key);
     if (same(v, was) || (Array.isArray(v) && !v.length && was == null)) { delete ED.draft[key]; delete ED.errors[key]; queueMicrotask(App.render); return; }
