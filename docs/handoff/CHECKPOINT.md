@@ -3,6 +3,25 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-11-29, fourth entry: v0.7.0 released (Lead)
+
+- **Base:** main at `f8af61b`, tag `v0.7.0`.
+- **Ali answered four questions** (the question dialog): accept ADR 0044 and merge G13; N14 with
+  the warning (Q151 (a)); draft the reworded check messages for his review; release after G13
+  and N14.
+- **Merged since the last entry:** #529 (docs batch 9), #475 (G13: brought onto main, three
+  checks not four, the app counts the checks an item stands for), #495 (N14: the warning, the
+  roles named in the example and the shipped library, psa-devices 1.31.0), #530 (the changelog
+  section), #531 (the bump).
+- **Main before the bump (740783d):** the whole gate: 5197 passed, 7 skipped; ruff, the format
+  check and mypy clean; the walk over all twelve screens in Edge with no error.
+- **Release:** the run of `release.yml` on `f8af61b` passed its three jobs; https://github.com/alialyami90/BOM-generator/releases/tag/v0.7.0 has
+  `bomgen-setup-0.7.0.exe` (38.3 MB) and `default.bomlib`; the tag is on the merge commit.
+- **Seen in Edge:** G13 on the example (Partly checked, the Skipped row, its button landing on
+  Settings › Design basis); N14's two warnings on a project whose library names no role.
+- **Open PRs:** none. **Running:** no agent.
+- **Next:** NEXT.md "Start here": M162, the draft of the reworded check messages.
+
 ## 2026-11-29, third entry: the polish list is done; the next step is Ali's (Lead)
 
 - **Base:** main after #528.

@@ -9,10 +9,12 @@ rather than copy it.
 
 ## 1. Overview (2026-11-04)
 
-- **2026-11-28: main is ahead of v0.6.0 by the unreleased M96 to M100 and the gap closure's
-  work** (#445 to #528, CHECKPOINT.md has the list; `CHANGELOG.md` `[Unreleased]` has every
-  entry). psa-devices is 1.30.0, written once in `data/library/VERSION` with its notes in
-  `data/library/NOTES.md` (N5). New since v0.6.0, in short: the checks `supply`, `sfp_make`,
+- **v0.7.0 is released** (#531, 2026-11-29, `f8af61b`) with `bomgen-setup-0.7.0.exe` and
+  psa-devices 1.31.0: https://github.com/alialyami90/BOM-generator/releases/tag/v0.7.0. It ships M96 to M105 and the gap closure's work (#445 to #531,
+  CHECKPOINT.md has the list; changelog section #530). The must-do list is 20 of 20.
+  psa-devices' version is written once in `data/library/VERSION` with its notes in
+  `data/library/NOTES.md` (N5). New since v0.6.0, in short: the check status `skipped` (ADR
+  0044) and the check `commodity_role` (N14); the checks `supply`, `sfp_make`,
   `sfp_choice` and `ac_main`, and `dc_main`'s branch warning; `App.failure` (the failure block),
   focus kept across a redraw and the 960 x 480 page floor in `ui.js` and `styles.css`; an issue
   record's `inputs_sha256`; `io/yaml_source.py` on libyaml; the screens named Panel layout and

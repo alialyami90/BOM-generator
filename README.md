@@ -13,9 +13,11 @@ setup, and page headers/footers.
 
 ## Status
 
-v0.4.0 is released ([`CHANGELOG.md`](CHANGELOG.md)): the engineer-controlled
-workflow, M48 to M69 in `docs/plan.md`. Next are M70 to M81, the points of the
-workflow review that M48 to M69 left out.
+v0.7.0 is released ([`CHANGELOG.md`](CHANGELOG.md)): M96 to M105 and the gap
+closure of 2026-11-28, M106 to M161 in `docs/plan.md`
+([`the list`](docs/superpowers/plans/2026-11-28-gap-closure.md)). Next are the
+screen designs that wait for Ali's look at the prototype and the "Later" items of
+that list ([`docs/handoff/NEXT.md`](docs/handoff/NEXT.md)).
 
 Done in v0.1:
 
@@ -145,6 +147,30 @@ Done in v0.3.4 (the v0.3 roadmap, M35 to M47):
 - M46: an L2 link with no matching library SFP is a located problem on
   Parts, Checks and Build instead of stopping the engine.
 - M47: an edited panel-numbering pattern is no longer marked ASSUMED.
+
+Done in v0.7.0 (M96 to M105; the gap closure, M106 to M161):
+
+- Trust: one readiness word per substation (Blocked, Do not issue, Partly
+  checked, Ready) on every screen; a failed check says so on Build; a check
+  that could not run is Skipped, not passed (ADR 0044); a draft and an issue
+  are told apart and an issue records the inputs it was built from.
+- Checks: one table in the engineer's words, each problem named by its label
+  and where it is; new checks for a part on another supply voltage, an SFP of
+  another make, an incoming AC MCB under its branches and a DC main under its
+  branches.
+- Messages: a mistake in a file, a missing reference and a refused value read
+  in words, on every page and in the command line.
+- Library psa-devices 1.31.0: function tags, new device classes (console
+  drawers, time servers, gateways, RedBox and media converters), operating
+  temperature per part, catalogue roles for the heater, hygrostat, cable
+  manager and serial cable, MCB ratings to 63 A.
+- App: keyboard use of the Panels board, one row menu, the failure block with
+  its fix button, light, dark and "Follows Windows" themes, page titles, the
+  spares policy on Settings › Design basis.
+
+Done in v0.6.0 (Ali's six points on v0.5.0, M82 to M91 and M95): the
+substation switch in the rail, the part picker that offers what fits a row,
+SFP rows and typed SFP quantities on Parts, the Library list by device.
 
 Done in v0.5.0 (the review points M48 to M69 left out, M70 to M81):
 
