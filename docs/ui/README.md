@@ -20,10 +20,13 @@ selected rack unit, a focused Parts row or a selected table row (`components.md`
 M179 (2026-11-29) did the same for v0.8.0: the **device editor's seven fields** (N12, M167), the **part picker** on Parts (N19, M168), the **Library detail pane and Where used** (N19, M168), the **new-substation setup** (N8, M163; ADR 0046 accepted),
 **spares for catalogue lines** (M171, M175; ADR 0047 accepted) and the changes of M174 (a note alone is applied; a screen redraws through `App.renderSoon`) are built, their sections no longer say "proposed", and each departure is recorded in `components.md`, `editing.md` and `screens.md` "Departures in the built app".
 
-**Status of the design: no section is a proposal.** The screens that were proposals are accepted (Ali, "Build all as designed", 2026-11-29) and built, except what is listed here as **not built yet**, which is designed and waits for its owner:
-the part picker on the other screens (the panel editor's *Add device*, *Add hand-written panel*, Loose material, Spares, and three places in the Library: M176 to M178; `components.md` "Part picker › Where it is used"); the **Confirm the design basis** step of the Parts setup card (M176) and the clause on Build's issue line
-(`states.md` 6.5); the racks' "Keys:" sentence read from the registry (M177, which also measures the rack gap); the cross-project count in the device editor's *In use* banner and delete warning; the "24 V DC supply" mark on a closed Parts row; Library health's scan on the *Where used* scan (M178) and the focus after a
-link into a Parts row (M176); the "No library is installed" state of the picker. **Still open for Ali:** plan Q171 (the side bar ruling), the read-only reviewer mode (`screens.md` "Decisions from the critique pass") and questions 1 to 5 of `states.md` section 9 (plan Q114 to Q118, with their recommendations assumed). A label in the prototype that ends "· proposed" is the prototype's own mark and is not changed.
+M191 (2026-11-29) did the same for what was built after v0.8.0 (#558 to #573, M176 to M190): the **part picker on every screen that picks a part** and its new group "As ordered on Parts" (M178, M181, M182, M183, M184, M187, M188), the **fibre-core check** and the first Skipped item outside the design basis (M176), the setup card's
+**Confirm the design basis** step and Build's clause about assumed values (M176, M182), the racks' **"Keys:" line** from the registry, the drag line's words and the **measured rack gap** (M177), **Start the next revision from Project › Documents** and the register band (M180, M185), the panel editor's *Add device…*, **a mirror panel's editable Options and Terminals**, the breaker ratings while values are stopped and stray strip overrides (M181, M189), the device editor's **cross-project In use** (M184), Loose material's redraw (M186) and the row menu's keys (M190). They are recorded in `components.md`, `editing.md`, `screens.md` "Departures in the built app" and `states.md`; the questions that came out of it are `screens.md` "Open questions of M191" (M191-1 to M191-8). The prototype is not changed.
+
+**Status of the design: no section is a proposal, and almost nothing designed waits to be built.** The screens that were proposals are accepted (Ali, "Build all as designed", 2026-11-29) and built. **What is designed and not built is two small things, no longer a list of screens:**
+(1) the **"No library is installed" state of the part picker** (`components.md` "Part picker › States": the top bar's chip and the Library say it; the picker, Parts and the other places do not), and (2) **Home and End in a tab list** (`screens.md` "Keys and words": no key row lists them until they exist).
+Two pieces of the design were built differently on purpose and are not "to do": the Keys button (the `?` key and the dialog do its work) and the prototype's tooltips on the Library filters' group labels (`screens.md` "Departures in the built app").
+**Still open for Ali:** plan Q171 (the side bar ruling), the read-only reviewer mode (`screens.md` "Decisions from the critique pass"), questions 1 to 5 of `states.md` section 9 (plan Q114 to Q118, with their recommendations assumed) and the questions of `screens.md` "Open questions of M191". A label in the prototype that ends "· proposed" is the prototype's own mark and is not changed.
 
 ## Read in this order
 
@@ -93,8 +96,8 @@ In the prototype: deep links (`#/panels/<id>/<tab>`, `#/project/<tab>`) and the
 part picker keys (↑ ↓ Enter Esc).
 
 Part picker (N19) states not in the prototype: reading, nothing in the category, no library installed and could not read; the
-picker on the SFP, accessory, Loose material, Spares and Library call sites (one component, so one prototype use stands for them). They are in `components.md` and `screens.md`; the picker is built on Parts and
-the other call sites are being moved onto it (M176 to M178).
+picker on the SFP, accessory, panel editor, Loose material, Spares and Library call sites, and its group "As ordered on Parts" (one component, so one prototype use stands for them). They are in `components.md` and `screens.md`; the picker is built on every place that picks a part (M168 to M188).
+Also not in the prototype, because it was built after the design was approved: Start the next revision (Build and Project › Documents), the fibre-core check, a mirror panel's editable Options and Terminals, stray strip overrides, the row menu's keys and the registry-built "Keys:" line; the prototype's register band has *Add* at the right end, where the built band has it beside the document count.
 
 ## Depends on other work
 
