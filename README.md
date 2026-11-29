@@ -160,7 +160,7 @@ Done in v0.7.0 (M96 to M105; the gap closure, M106 to M161):
   branches.
 - Messages: a mistake in a file, a missing reference and a refused value read
   in words, on every page and in the command line.
-- Library psa-devices 1.31.0: function tags, new device classes (console
+- The shipped library, psa-devices: function tags, new device classes (console
   drawers, time servers, gateways, RedBox and media converters), operating
   temperature per part, catalogue roles for the heater, hygrostat, cable
   manager and serial cable, MCB ratings to 63 A.

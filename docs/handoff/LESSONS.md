@@ -276,6 +276,12 @@ replaced entry "superseded by …".
   under 3:1, took the bar out and put the choice to Ali. The other way round, a guard edited to
   let a row through, would have gone unseen.
 
+- **A docs-only PR skips the tests, and some tests read the docs.** `test_packaging` reads
+  `README.md` (the shipped library's version is written once, in `data/library/VERSION`, so
+  the README may not name it) and the release workflow. #532 wrote "psa-devices 1.31.0" into the
+  README's status, CI skipped the tests, and main was red for one test until the next whole run
+  found it. Before a docs PR that touches `README.md`, run `pytest tests/unit/test_packaging.py`.
+
 ### Reviewing a PR
 
 1. `git fetch -q origin main refs/pull/N/head:refs/remotes/pr/N` (wrap in `timeout 90` with retries;
