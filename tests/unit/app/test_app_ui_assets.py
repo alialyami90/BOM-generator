@@ -6615,9 +6615,11 @@ def test_m170_a_revision_no_rule_advances_is_asked_for_not_guessed(tmp_path: Pat
 
 def test_m170_start_the_next_revision_writes_once_and_offers_undo() -> None:
     verify = (UI_DIR / "screens-verify.js").read_text(encoding="utf-8")
-    assert "Bridge.call('next_revision', S.project.file, S.sub)" in verify
-    assert "Bridge.call('start_next_revision', S.project.file, S.sub, revs, " in verify
-    assert "Bridge.call('restore_revisions', S.project.file, S.sub, r.before)" in verify
+    # M180: the dialog opens for a given substation, so Project > Documents can open it too
+    assert "ACTIONS['build-next-rev'] = () => App.nextRevision(S.sub);" in verify
+    assert "Bridge.call('next_revision', S.project.file, sub)" in verify
+    assert "Bridge.call('start_next_revision', file, sub, revs, " in verify
+    assert "Bridge.call('restore_revisions', file, sub, r.before)" in verify
     assert "toast(`Next revision started: Rev ${r.target.revision}`, 'check', () =>" in verify
     assert ">Start the next revision</button>" in verify  # the dialog's primary action
     # the file name follows the new rev unless the engineer typed another
