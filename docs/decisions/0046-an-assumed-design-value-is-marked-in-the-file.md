@@ -1,6 +1,6 @@
 # 0046. An assumed design value is marked in the substation file
 
-- Status: Proposed
+- Status: Accepted (Ali, 2026-11-29)
 - Date: 2026-11-29
 - Spec sections: Inputs the tool needs (3. Project settings); Data model and generation order (step 15)
 
