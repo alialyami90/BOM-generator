@@ -962,6 +962,7 @@ h3 .pe-head-sub { font-weight: 400; font-size: 13px; }
 .lib-wrap-920 { max-width: 920px; margin-top: 6px; }
 .lib-wrap-760 { max-width: 760px; margin-top: 6px; }
 .lib-wrap-760 .partfield { min-width: 240px; font-family: var(--font-mono); }  /* a part id, as the cell's input showed it (M178) */
+.partfield.input--mono { font-family: var(--font-mono); }  /* Successor: a part id, as its input showed it (M184) */
 .lib-why { color: var(--color-danger-text); display: flex; gap: 6px; }
 .lib-block { display: block; }
 .lib-block-label { display: block; margin-bottom: 4px; }
