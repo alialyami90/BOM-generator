@@ -3,6 +3,26 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-12-01: v0.9.0 checked again; UI critique 2 folded into one open-items list (Lead)
+
+- **Base:** main at `670d3a6`, v0.9.0. No code changed.
+- **Re-check on Ali's PC:** the whole gate, 5555 passed, 7 skipped; ruff, the format check and
+  mypy clean. All 80 PRs the gap-closure list cites are merged. The audit's failing inputs
+  were run again on the shipped library and are refused or flagged (G1, G12 to G16, G19).
+- **UI critique 2** ([Claude Doc](https://claude.ai/artifact/9263g7mKmMCXJxUpHzowwu), made in
+  another session with the impeccable skill): 29/40, up from 24/40; 20 to-do items. Ali chose
+  the issuing moment first, then the rest.
+- **The one list now:**
+  [`2026-12-01-open-items`](../superpowers/plans/2026-12-01-open-items.md): R1 to R33, the
+  library's open ends, L2 to L10 and L12, one checklist for Ali's PC, decisions D16 to D22.
+  The gap-closure list is marked closed.
+- **Found:** three rules still at 11.5 px (R16); a "supplied" smoke detector still cannot be
+  built (Q119 (2)); the main checkout on Ali's PC was 134 commits behind `origin/main`.
+- **Corrected:** the next free numbers in NEXT.md and STATE.md; Q110 to Q113 in `plan.md`,
+  which said "nothing changed" though each was built on (a); NEXT.md's audit paragraph.
+- **Open PRs:** none after this one. **Running:** no agent. Nothing of the list is dispatched.
+- **Next numbers:** ADR 0048; Q201; M192.
+
 ## 2026-11-29, thirteenth entry: v0.9.0 released (Lead)
 
 - **Base:** main at `b3039cd`, tag `v0.9.0`.

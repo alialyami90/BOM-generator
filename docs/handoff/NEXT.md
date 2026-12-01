@@ -74,11 +74,9 @@ path exists before relying on it.
   either. Don't move golden values without an ADR. Only Ali marks ADRs Accepted. Don't commit `.xlsx`.
   Don't force-push (LESSONS "Branch restart"). Don't bump the version outside a release PR (on main it
   publishes at once). Don't push tags.
-- Next free numbers: ADR 0045 (0044 is G13's, Proposed), Q144, milestone M134 (M129 to M133
-  are in `plan.md` "Gap closure"; M128 is N7;
-  M125 to M127 are the designs of N10,
-  N8 and N9; M106 to M124 are the gap closure's
-  must-do items, `plan.md` "Gap closure"; ADR 0043 is Q99's, the one make name). Handed out on 2026-11-27 for the library
+- Next free numbers (2026-12-01): ADR 0048, Q201, milestone M192. M106 to M191 and Q114 to
+  Q200 are the gap closure's (`plan.md` "Gap closure" and section 6); ADRs 0044 to 0047 were
+  accepted by Ali on 2026-11-29. Handed out on 2026-11-27 for the library
   expansion: M101–M105 and Q110–Q113 (`plan.md` "M101–M105"). Handed out for M82–M94 (2026-11-11): ADR 0041
   to `parts-network` for M88, Q74–Q81 as `plan.md` section 6 lists them. Handed out for M70–M81
   (2026-11-04): ADR 0038 to
@@ -123,9 +121,30 @@ path exists before relying on it.
    being an IP KVM (Q78, partly answered). Each open question has a recommended answer that its
    milestone assumes until Ali answers.
 
-**Start here (2026-11-29, eleventh entry): v0.9.0 is released. No agent is running and no PR
-is open. What is left needs Ali: his checks on his PC, his answers, and the "Later" items.**
-[`2026-11-28-gap-closure`](../superpowers/plans/2026-11-28-gap-closure.md) is the one list to
+**Start here (2026-12-01): v0.9.0 was checked again and holds; a second UI critique scores it
+29/40, up from 24/40. No agent is running and no PR is open.**
+[`2026-12-01-open-items`](../superpowers/plans/2026-12-01-open-items.md) is now the one list
+to follow. It folds the critique's 20 items with everything v0.9.0 left open: 22 items for
+the critique and the focus rule of Q200 (5) (R1 to R22), 11 small builds carried over (R23 to
+R33: the rest of Q199 and Q200, and the two designed states below), the library's open ends,
+the "Later" items, one checklist for Ali's PC and seven decisions (D16 to D22).
+
+- **Ali chose on 2026-12-01:** the issuing moment first (R1 to R4: the build result in view
+  and focused, the issue dialog restating the readiness, Ctrl+S with a refused field), then
+  every other item of the critique. "Build a draft" stays the main button (D2 (a)).
+- **Nothing of it is dispatched.** R1 to R4 need no decision. D16 to D19 unlock R5, R6, R9
+  and R11; each has a recommended answer.
+- **Two of the critique's items meet an earlier decision:** the Checks chip count is Q174 (a)
+  as built (D16), and the key chips above the racks are M136's answer to the first critique
+  (D19). The list's section 3 has all eight conflicts and overlaps.
+- **The re-check** (the list's section 2): the gate on `670d3a6` gives 5555 passed, 7
+  skipped; the audit's failing inputs are refused or flagged on the shipped library. It
+  found three rules still at 11.5 px (R16) and that a "supplied" smoke detector still
+  cannot be built (Q119 (2)).
+
+**Entry of 2026-11-29 (eleventh): v0.9.0 is released. What is left needs Ali: his checks on
+his PC, his answers, and the "Later" items.** *The open-items list above carries all of it.*
+[`2026-11-28-gap-closure`](../superpowers/plans/2026-11-28-gap-closure.md) was the one list to
 follow; its boxes and rows carry their PRs. `plan.md` "Gap closure" has the milestone numbers
 (M106 to M191) and section 6 the questions (Q114 to Q200), each on its recommended answer until
 Ali answers.
@@ -186,14 +205,12 @@ work, section 6 has Q110–Q113), the
 [workflow review](../superpowers/specs/2026-11-27-workflow-review-after-v0.6.md) (20 findings,
 eight questions) and the
 [library expansion plan](../superpowers/plans/2026-11-27-library-expansion.md) (M101–M105, with a
-dispatch prompt). Nothing is dispatched: ask Ali which to start. M101 and M102 can start at once
-on the questions' defaults. The audit's first fix needs no decision: an MCB rating the catalogue
-lacks (`main_mcb_override_a: 7`) passes `validate`, crashes `build` and locks the panel editor.
+dispatch prompt). *Closed: all of it went into the gap-closure list, which is done. The MCB
+rating the catalogue lacks is refused since G1 (#449), and M101 to M105 are merged.*
 
-Still open, no decision needed: "Low-tier" vs "Low tier" in the picker and Library sub-lines; `pdf.py`
-`_Sheet` crashes on a sheet with no print area (unreachable today, a one-word fix). Ali must import
-the next release's `default.bomlib`, since an upgrade keeps the installed library. Ali's field
-tests of v0.5.0 (PDF export with Excel, drag and drop) stay open.
+*Done (L11, #525): the "Low tier" wording and the `pdf.py` fix.* Ali must import each
+release's `default.bomlib`, since an upgrade keeps the installed library. Ali's field tests
+(PDF export with Excel, drag and drop) stay open: the open-items list, section 8.
 
 ## 4. When Ali's feedback arrives
 
