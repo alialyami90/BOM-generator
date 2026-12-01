@@ -186,7 +186,7 @@ rather than copy it.
   the UI polish pass from [`docs/ui/polish-v02.md`](../ui/polish-v02.md) (items 1–16, #205–#208) plus
   #194, #198–#201.
 - **Numbers (2026-12-01, after v0.9.0).** The next free ADR is **0048**, the next free
-  question **Q201** and the next milestone **M192**. ADRs 0041 to 0047 are Accepted (the
+  question **Q205** and the next milestone **M192**. ADRs 0041 to 0047 are Accepted (the
   index in `docs/decisions/README.md`); M106 to M191 and Q114 to Q200 are the gap closure's.
   The next bullet is the record up to 2026-11-27.
 - **Numbers (2026-11-04, after v0.5.0).** ADRs 0001–0027 and 0029–0040 are Accepted and 0028

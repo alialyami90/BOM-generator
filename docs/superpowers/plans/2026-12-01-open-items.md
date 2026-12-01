@@ -19,7 +19,7 @@ every other item of the critique in the next round. "Build a draft" stays the ma
 
 **How to use it.** Sections 5 and 6 are the work, in the order to do it. The PR that closes an
 item ticks its box and adds its number. Milestone numbers start at M192 and are handed out when
-an item is dispatched; the next free ADR is 0048 and the next question Q201. The rules of the
+an item is dispatched; the next free ADR is 0048 and the next question Q205. The rules of the
 gap-closure list (its section 4, "Rules for every item") still hold.
 
 ## 1. Summary
@@ -28,13 +28,13 @@ The critique scores v0.9.0 at **29/40 (Good)**, up from 24/40 on 27 Nov, and say
 problems are fixed. What is weak now is the moment of issuing a revision, and how much text
 sits above the rack drawing.
 
-| Group | Items | Waits for a decision |
+| Group | Items | Decision |
 | --- | --- | --- |
 | Step 1: the issuing moment | 4 (R1 to R4) | none |
-| Step 2: counts and density | 2 (R5, R6) | D16, D19 |
-| Step 3: medium | 8 (R7 to R14) | D17, D18 |
+| Step 2: counts and density | 2 (R5, R6) | D16 (a), D19 (a) |
+| Step 3: medium | 8 (R7 to R14) | D17 (a), D18 (a) |
 | Step 4: minor | 8 (R15 to R22) | none |
-| Carried over from v0.9.0 | 11 (R23 to R33) | D20 for R23 |
+| Carried over from v0.9.0 | 11 (R23 to R33) | D20 (a) for R23 |
 | Library | 3 | Q119 (2), Q138 (1), Q159 |
 | Later | 10 (L2 to L10, L12) | each needs Ali, an ADR or research |
 | Ali's PC | 10 checks (section 8) | Ali |
@@ -65,7 +65,7 @@ What the re-check found:
 | V2 | A "supplied" smoke detector still cannot be built with the shipped library. It is refused with "This library has no smoke detector part", so nothing crashes, but G19's proof listed it | section 7 |
 | V3 | There is no single list of the checks to do on a PC; each merged PR carries its own | section 8 |
 | V4 | Stale lines in `NEXT.md`, `STATE.md`, `plan.md` (Q110 to Q113) and the gap-closure list | corrected in this list's PR |
-| V5 | 109 agent worktrees and 267 remote branches (20 worktrees at the audit) | L10, D22 |
+| V5 | 109 agent worktrees and 262 remote branches besides `main` (20 worktrees at the audit) | L10, D22 |
 
 The main checkout on Ali's PC was 134 commits behind `origin/main` (the lead of 28 and 29 Nov
 worked through worktrees). It is now at `670d3a6`. The critique's line references match
@@ -91,27 +91,28 @@ written design rule, and three meet work that was already open.
 | # | Overlap | Resolution in this list |
 | --- | --- | --- |
 | C19 | UI2 1 and UI2 5 are two more cases of Q200 (5): the focus is left on the page after an action | One written rule first (R1), then all five cases: R2, R4 and R14 |
-| C20 | UI2 10 is Q200 (6): the Documents register does not fit 1280 px. The two name different fixes | One item, R11, and D18 picks the fix |
+| C20 | UI2 10 is Q200 (6): the Documents register does not fit 1280 px. The two name different fixes | One item, R11, on D18's answer |
 | C21 | UI2 14 calls `.dv-rule` the last text under 12 px. The detector saw only what Parts drew; V1 has three rules | R16 covers the three and widens the test |
 
 Nothing in critique 2 asks to undo a fix of the gap-closure list. It respects D2 (a): its
 reviewer suggested making "Build as issued…" the main button when the checks are clear, and the
 critique left that out.
 
-## 4. Decisions for Ali
+## 4. Decisions (answered by Ali on 2026-12-01)
 
-The recommendation comes first and is the default until Ali answers. An answer is recorded as a
-`docs/plan.md` section 6 question.
+**Ali answered all seven on 2026-12-01 by the question dialog: the recommended option, (a),
+each time.** The answers are in `docs/plan.md` section 6 under the question the last column
+names.
 
-| # | Decision | Recommended | Other options | Unlocks |
-| --- | --- | --- | --- | --- |
-| D16 | Checks counts (Q174 again, C14) | (a) Every count on a screen counts checks: the chip reads "Skipped 3" like the banner | (b) The chip names both, "Skipped 3 (1 row)". (c) As built | R5 |
-| D17 | The route into a project with one substation | (a) A Home row gets an *Open* button that continues in the substation last opened; the Project page stays the way to Documents, Vendor lists and Backup | (b) A project with one substation opens straight in it. (c) Leave it at three clicks | R9 |
-| D18 | The Documents register at 1280 px (C20) | (a) Prepared, Checked and Approved fold into a per-row disclosure, as M191 designed (Q200 (6) (a)) | (b) The Used by column wraps, as critique 2 suggests. (c) *Remove* is pinned to the right edge | R11 |
-| D19 | The text above the racks (C15) | (a) The "Keys:" sentence becomes one pointer, "Press ? for the keys"; the trial-layout box shows its count and opens on request; a line is never listed twice | (b) Keep the keys sentence and only collapse the box. (c) Leave it | R6 |
-| D20 | The mirror panel's warning (Q199 (1)) | (a) It says where the value is set ("… set on PSA Cabinet - 001, which PSA Cabinet - 002 mirrors"). One message of the example's pinned check report changes with it | (b) A mirror can write "use the automatic value" for itself, which needs a new endpoint. (c) Leave it | R23 |
-| D21 | `app/library_list.py` is in no agent file | (a) One line in `library-parts`' file, as for `library_detail.py` | (b) It stays the lead's | none |
-| D22 | The 109 agent worktrees and the remote branches of merged PRs (L10) | (a) The lead lists them, then removes the worktrees and deletes the remote branches whose PR is merged | (b) The worktrees only. (c) Leave them | L10 |
+| # | Decision | Chosen: (a) | Not chosen | Unlocks | Recorded as |
+| --- | --- | --- | --- | --- | --- |
+| D16 | Checks counts (Q174 again, C14) | (a) Every count on a screen counts checks: the chip reads "Skipped 3" like the banner | (b) The chip names both, "Skipped 3 (1 row)". (c) As built | R5 | Q174 |
+| D17 | The route into a project with one substation | (a) A Home row gets an *Open* button that continues in the substation last opened; the Project page stays the way to Documents, Vendor lists and Backup | (b) A project with one substation opens straight in it. (c) Leave it at three clicks | R9 | Q201 |
+| D18 | The Documents register at 1280 px (C20) | (a) Prepared, Checked and Approved fold into a per-row disclosure, as M191 designed (Q200 (6) (a)) | (b) The Used by column wraps, as critique 2 suggests. (c) *Remove* is pinned to the right edge | R11 | Q200 (6) |
+| D19 | The text above the racks (C15) | (a) The "Keys:" sentence becomes one pointer, "Press ? for the keys"; the trial-layout box shows its count and opens on request; a line is never listed twice | (b) Keep the keys sentence and only collapse the box. (c) Leave it | R6 | Q202 |
+| D20 | The mirror panel's warning (Q199 (1)) | (a) It says where the value is set ("… set on PSA Cabinet - 001, which PSA Cabinet - 002 mirrors"). One message of the example's pinned check report changes with it | (b) A mirror can write "use the automatic value" for itself, which needs a new endpoint. (c) Leave it | R23 | Q199 (1) |
+| D21 | `app/library_list.py` is in no agent file | (a) One line in `library-parts`' file, as for `library_detail.py` | (b) It stays the lead's | done with this answer | Q203 |
+| D22 | The 109 agent worktrees and the remote branches of merged PRs (L10) | (a) The lead lists them, then removes the worktrees and deletes the remote branches whose PR is merged | (b) The worktrees only. (c) Leave them | L10 | Q204 |
 
 Still on their recommended answer from before: D1 to D6 of the gap-closure list, and 81 of
 the questions from Q110 on (10 are answered). Each is built or assumed on (a). The ones with
@@ -160,7 +161,7 @@ taken as the critique measured it on screen (headless Edge, a copy of Ali's work
 
 ### Step 2. Counts and density (P2)
 
-- [ ] **R5. One thing is counted in one unit.** (UI2 3, C14, C17) **Needs D16.**
+- [ ] **R5. One thing is counted in one unit.** (UI2 3, C14, C17) **D16 (a): every count on a screen counts checks.**
   - **Proof:** lead: the chips count rows and the banner counts checks
     (`screens-verify.js:61`, `:70`, `:127`); "All" leaves out the passed rows. Critique:
     the Library says "129 devices" in the list and "433 parts" in the filter.
@@ -168,7 +169,7 @@ taken as the critique measured it on screen (headless Edge, a copy of Ali's work
   - **Done when:** a substation with no design basis shows the same skipped number in every
     place on the screens; the chip for the open rows says what it holds; the Library's two
     numbers each name what they count. The command line's count line does not change.
-- [ ] **R6. The rack comes first on Panels and Panel layout.** (UI2 4, C15) **Needs D19.**
+- [ ] **R6. The rack comes first on Panels and Panel layout.** (UI2 4, C15) **D19 (a): one pointer to the keys, and the box folds.**
   - **Proof:** critique: on Panels an intro, a hint and three lines of key chips put the
     first rack at about y 400; Panel layout adds seven "Would be …" lines, two of them the
     same, and the rack starts at about y 690 (1440 × 900).
@@ -185,7 +186,7 @@ taken as the critique measured it on screen (headless Edge, a copy of Ali's work
 - [ ] **R8. "Unsaved changes" stays inside the status bar.** (UI2 7) Critique: it wraps to
       36 px in a 28 px bar (`styles.css:94-103`). The items stay on one line and only the
       path shrinks. **Owner:** lead.
-- [ ] **R9. A shorter route to the work.** (UI2 8) **Needs D17.** Critique: a project with
+- [ ] **R9. A shorter route to the work.** (UI2 8) **D17 (a): an *Open* button on the Home row.** Critique: a project with
       one substation takes three clicks. Lead: a Home row is a `<tr tabindex="0">` with no
       role and no name (`screens-projects.js:117`). **Owner:** `ui-design`, then
       `setup-design-basis`; the rail: lead. **Done when** a project's last substation opens
@@ -196,7 +197,7 @@ taken as the critique measured it on screen (headless Edge, a copy of Ali's work
       "Naming (optional)" with a live preview ("SUBSTATION-PSA-0001 · PSA Cabinet - 001 ·
       PSA1"). **Owner:** `ui-design` (`editing.md`), then `setup-design-basis`. **Done when**
       step 1 shows no `{n…}` until Naming is opened and writes the same values as today.
-- [ ] **R11. The Documents register fits 1280 px.** (UI2 10, Q200 (6), C20) **Needs D18.**
+- [ ] **R11. The Documents register fits 1280 px.** (UI2 10, Q200 (6), C20) **D18 (a): three columns fold into a per-row disclosure.**
       M191: the register is 242 px wider than its box, so Approved, Used by and Remove are
       cut off. Critique: the placeholder reads "e.g. BOM shee", and the warning has no way
       to confirm all dates at once. **Owner:** `setup-design-basis`. **Done when** every
@@ -249,7 +250,7 @@ Small builds that `plan.md` already describes. Each is on its recommended answer
 
 | # | Work | From | Owner | Needs |
 | --- | --- | --- | --- | --- |
-| R23 | A mirror panel's "main MCB is set to 16 A … Remove the override" warning says where the value is set | Q199 (1) | lead (`checks.py`) | D20 |
+| R23 | A mirror panel's "main MCB is set to 16 A … Remove the override" warning says where the value is set | Q199 (1) | lead (`checks.py`) | D20 (a); one message of the example's pinned check report changes |
 | R24 | A mirror's Document tab and identity fields can be edited | Q199 (2) | `panel-detailing` | |
 | R25 | The ↺ on a generated panel's "This panel only" view of a shared override opens the shared scope | Q199 (3) | `panel-detailing` | |
 | R26 | Q199's open ends: `di_capacity` can point at a mirror's *Add device*, which a mirror lacks; a reason saved on a mirror replaces the mirrored panel's reasons | Q199 | lead, `panel-detailing` | |
@@ -287,7 +288,7 @@ Unchanged from the gap-closure list, section 6, but for L10.
 | L7 | One meaning for a tier, or explicit figures in its place | Ali |
 | L8 | A place in the model for the DC/DC converter or inverter a 24 V or 230 V part needs | an ADR |
 | L9 | One way to say how sure a figure is | |
-| L10 | The agent worktrees under `.claude/worktrees/`: 109 now, and 267 remote branches | D22 |
+| L10 | **Mostly done on 2026-12-01 (D22 (a)).** Removed: 55 of the 109 worktrees; deleted: 252 of the 262 remote branches and 218 local branches. Each was the unchanged head of a merged PR, or had no commit of its own. Left: 50 worktrees locked by a Claude session that is still open on the PC, with their 50 local branches; 4 worktrees whose branch has no PR (`feat/m96-ports-tab`, `feat/m96-parts-needs`, `feat/m96-cable-cords`, `data/research-open-ends`); the local branches `wip/m176-fibre-cores` (no PR) and `feat/m93-retire-duplicates` (PR closed, not merged); 10 remote branches (5 with no PR, 3 that moved after their merge, 2 whose PR was closed unmerged) | the 50 locked worktrees go once that session is closed; Ali says what to do with the branches that have no merged PR |
 | L12 | The earlier open questions: Q11, Q23, Q51, Q55 | Ali |
 
 ## 8. Ali's PC: one checklist
