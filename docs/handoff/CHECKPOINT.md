@@ -3,6 +3,25 @@
 A dated log of where the project stood, newest first. Add a new entry at the top whenever work stops;
 keep it short and point at [STATE.md](STATE.md) and [NEXT.md](NEXT.md) for detail.
 
+## 2026-12-01, second entry: Ali's answers D16 to D22; worktrees and merged branches cleared (Lead)
+
+- **Base:** main at `637623c` (#580, the open-items list). No code changed.
+- **Ali answered seven questions by the question dialog, the recommended option each time:**
+  every count on a screen counts checks (Q174 changed); a Home row gets an *Open* button
+  (Q201); the register's Prepared, Checked and Approved fold (Q200 (6)); one pointer to the
+  keys above the racks and a folded trial box (Q202); a mirror's warning says where its
+  value is set (Q199 (1)); `app/library_list.py` goes into `library-parts`' agent file
+  (Q203, done in this PR on his word); clear the worktrees and merged branches (Q204).
+- **Cleared:** 55 of 109 agent worktrees, 252 of 262 remote branches, 218 local branches.
+  Each was checked against its PR first: the branch tip is the merged PR's head commit, or
+  the branch has no commit of its own. Nothing was forced.
+- **Left:** 50 worktrees locked by a Claude session still open on the PC (pid 15288,
+  started 2026-11-27); 4 worktrees and 6 local branches with no merged PR; 10 remote
+  branches (open-items L10 names them).
+- **Open PRs:** none after this one. **Running:** no agent. Nothing of the list is dispatched;
+  no item waits for a decision.
+- **Next numbers:** ADR 0048; Q205; M192.
+
 ## 2026-12-01: v0.9.0 checked again; UI critique 2 folded into one open-items list (Lead)
 
 - **Base:** main at `670d3a6`, v0.9.0. No code changed.

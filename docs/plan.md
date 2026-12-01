@@ -3100,7 +3100,10 @@ it (recommended); (b) by its name, with a change in the loader. (4) The failure 
 problem's message without its place and label: (a) add them, one line in the shell, in a
 follow-up (recommended); (b) leave it.
 
-**Q174 — How many checks a skipped item counts for** (M118, #475). *Open; (a) built.* The engine
+**Q174 — How many checks a skipped item counts for** (M118, #475). *Answered by Ali,
+2026-12-01, after UI critique 2 flagged the chip: every count on a screen counts checks, so
+Checks' chip reads "Skipped 3" like the banner; the command line's count line stays (ADR 0044
+decision 4). To build as open-items R5; until then (a) below is what is built.* The engine
 writes one Skipped item for the design basis, "Design basis not stated: 3 checks skipped". (a)
 The app's counts (the rail, the status bar, Checks' banner, Home and Project) count the checks,
 "3 skipped", so they agree with the row; Checks' chip counts rows ("Skipped 1"); the command
@@ -3305,9 +3308,10 @@ opens when its field is reached, as the dialog's first field is the panel's name
 (b) it opens with the dialog, as in the panel editor's *Add device…*, where the part is the
 only field.
 
-**Q199 — What a mirror panel's editable options leave open** (M189, #573). *Open; (a)
-planned.* (1) The "main MCB is set to 16 A … Remove the override" warning and the Overrides
-item on a mirror whose value is the mirrored panel's: (a) they say where to change it ("… set
+**Q199 — What a mirror panel's editable options leave open** (M189, #573). *(1) answered by
+Ali, 2026-12-01: (a), with the one message of the example's pinned check report that changes
+(open-items R23). (2) and (3) open; (a) planned.* (1) The "main MCB is set to 16 A … Remove
+the override" warning and the Overrides item on a mirror whose value is the mirrored panel's: (a) they say where to change it ("… set
 on PSA Cabinet - 001, which PSA Cabinet - 002 mirrors"), a line in `checks.py` (recommended);
 (b) a mirror can write "use the automatic value" for itself, which needs a new endpoint; (c)
 left. (2) The mirror's Document tab and identity fields, its own and still read-only: (a) made
@@ -3318,7 +3322,8 @@ Add device, which a mirror does not have; a reason saved on a mirror replaces th
 took from the mirrored panel.
 
 **Q200 — What the third design pass found in the build** (M191, #575; `docs/ui/screens.md`
-"Open questions of M191"). *Open; (a) planned unless said.* (1) Where the as-ordered group
+"Open questions of M191"). *(6) answered by Ali, 2026-12-01: (a) (open-items R11). The rest
+open; (a) planned unless said.* (1) Where the as-ordered group
 sits in the picker: Q195. (2) The fibre-core Skipped row has no button, as it names no
 field: (a) an "Open in Library" button (recommended); (b) left. (3) A mirror's "Clear for
 this panel" writes at once, where the other *Clear* goes through the save bar: (a) drafted
@@ -3335,3 +3340,26 @@ The Words tab's "Mirror" line says nothing about options: (a) it gains "Its opti
 too, until you set one for the mirror." (recommended); (b) left. (8) Off the Parts screen
 the Keys dialog lists "The part picker" before "Parts: the rows": (a) the registry sorts by
 a fixed order, a line in `keys.js` (recommended); (b) left.
+
+**Q201 — The route from Home into a project** (UI critique 2, item 8; open-items D17, R9).
+*Answered by Ali, 2026-12-01: (a).* A project with one substation takes three clicks from
+Home to the work. (a) A Home row gets an *Open* button that continues in the substation last
+opened; the Project page stays the way to Documents, Vendor lists and Backup (recommended);
+(b) a project with one substation opens straight in it; (c) left.
+
+**Q202 — The text above the racks** (UI critique 2, item 4; open-items D19, R6). *Answered by
+Ali, 2026-12-01: (a).* On Panels and Panel layout an intro, a hint, the "Keys:" sentence of
+M136 and the trial-layout lines push the first rack down the page. (a) The keys become one
+pointer, "Press ? for the keys", as the Keys dialog (M169) lists them; the trial-layout box
+shows its count and opens on request; no line is listed twice (recommended); (b) the keys
+sentence stays and only the box folds; (c) left.
+
+**Q203 — `app/library_list.py` and the agent files** (open-items D21). *Answered by Ali,
+2026-12-01: (a), done.* (a) It goes into `library-parts`' file, as `library_detail.py` did
+(Q186 (3)) (recommended); (b) it stays the lead's.
+
+**Q204 — The agent worktrees and the branches of merged PRs** (gap-closure L10, open-items
+D22). *Answered by Ali, 2026-12-01: (a); done the same day but for what was left, which the
+open-items L10 row names.* (a) The lead lists them, then removes the worktrees
+and deletes the remote branches whose PR is merged; anything open, unmerged or with
+uncommitted changes is left and reported (recommended); (b) the worktrees only; (c) left.

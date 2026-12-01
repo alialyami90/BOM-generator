@@ -159,6 +159,14 @@ replaced entry "superseded by …".
   the same PC** (2026-12-01: 23 minutes, 5 s of CPU, no child process; the cause was not
   found). Run it as `python -u -m pytest -q -p no:cacheprovider -o faulthandler_timeout=240`,
   so a hang names its test. The rerun passed in 9 min 25 s.
+- **An agent's worktree stays locked by the Claude session that made it** ("claude agent …
+  (pid N)" in `git worktree list --porcelain`) for as long as that session is open, also
+  after the agent is done. Do not force the lock; remove the worktree once the session is
+  closed. On 2026-12-01 50 of 109 were locked this way.
+- **Before deleting a branch, compare its tip with its PR's head commit**
+  (`gh pr list --state all --json headRefName,headRefOid,state`): PRs are squash-merged, so
+  `git branch --merged` says nothing. Three remote branches had moved after their merge and
+  were left.
 
 ### PRs and GitHub
 

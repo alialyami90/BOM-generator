@@ -74,7 +74,7 @@ path exists before relying on it.
   either. Don't move golden values without an ADR. Only Ali marks ADRs Accepted. Don't commit `.xlsx`.
   Don't force-push (LESSONS "Branch restart"). Don't bump the version outside a release PR (on main it
   publishes at once). Don't push tags.
-- Next free numbers (2026-12-01): ADR 0048, Q201, milestone M192. M106 to M191 and Q114 to
+- Next free numbers (2026-12-01): ADR 0048, Q205, milestone M192. M106 to M191 and Q114 to
   Q200 are the gap closure's (`plan.md` "Gap closure" and section 6); ADRs 0044 to 0047 were
   accepted by Ali on 2026-11-29. Handed out on 2026-11-27 for the library
   expansion: M101–M105 and Q110–Q113 (`plan.md` "M101–M105"). Handed out for M82–M94 (2026-11-11): ADR 0041
@@ -127,16 +127,26 @@ path exists before relying on it.
 to follow. It folds the critique's 20 items with everything v0.9.0 left open: 22 items for
 the critique and the focus rule of Q200 (5) (R1 to R22), 11 small builds carried over (R23 to
 R33: the rest of Q199 and Q200, and the two designed states below), the library's open ends,
-the "Later" items, one checklist for Ali's PC and seven decisions (D16 to D22).
+the "Later" items, one checklist for Ali's PC and seven decisions (D16 to D22), which Ali
+answered on 2026-12-01.
 
 - **Ali chose on 2026-12-01:** the issuing moment first (R1 to R4: the build result in view
   and focused, the issue dialog restating the readiness, Ctrl+S with a refused field), then
   every other item of the critique. "Build a draft" stays the main button (D2 (a)).
-- **Nothing of it is dispatched.** R1 to R4 need no decision. D16 to D19 unlock R5, R6, R9
-  and R11; each has a recommended answer.
-- **Two of the critique's items meet an earlier decision:** the Checks chip count is Q174 (a)
-  as built (D16), and the key chips above the racks are M136's answer to the first critique
-  (D19). The list's section 3 has all eight conflicts and overlaps.
+- **Nothing of it is dispatched, and no item waits for a decision.** Ali answered D16 to
+  D22 by the question dialog, the recommended option each time (`plan.md` Q174, Q199 (1),
+  Q200 (6), Q201 to Q204): every count on a screen counts checks; a Home row gets an *Open*
+  button; the register's three name columns fold; one pointer to the keys above the racks
+  and a folded trial box; a mirror's warning says where its value is set, with the one
+  pinned message that changes; `app/library_list.py` is in `library-parts`' file (done).
+- **Cleared on 2026-12-01 (Q204):** 55 agent worktrees, 252 remote branches and 218 local
+  branches, each the unchanged head of a merged PR or with no commit of its own. Left: 50
+  worktrees locked by a Claude session still open on Ali's PC (remove them once it is
+  closed; do not force a lock), and the branches with no merged PR, which the list's L10
+  row names.
+- **Two of the critique's items met an earlier decision:** the Checks chip count was Q174 (a)
+  as built, and the key chips above the racks were M136's answer to the first critique. Ali
+  changed both (D16, D19). The list's section 3 has all eight conflicts and overlaps.
 - **The re-check** (the list's section 2): the gate on `670d3a6` gives 5555 passed, 7
   skipped; the audit's failing inputs are refused or flagged on the shipped library. It
   found three rules still at 11.5 px (R16) and that a "supplied" smoke detector still
