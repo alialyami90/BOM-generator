@@ -156,6 +156,8 @@ rather than copy it.
   that morning, on `246eecb`, had 16 failed; M95 (#405–#407) fixed twelve test faults and two
   faults of the app and added the CI job `test-windows`, so CI now runs the suite on Linux
   and on Windows.
+- **Gate on `670d3a6` (v0.9.0, Ali's PC, 2026-12-01):** ruff and format pass (436 files), mypy
+  passes (308 source files), pytest has 5555 passed, 7 skipped.
 - **Gate on `628ff1c`:** ruff and format pass (319 files), mypy passes (240 files), pytest has
   2852 passed. The table under "Verification" below is from 2026-10-30.
 - **Audit of 2026-10-30** ([Claude Doc "Repo audit after v0.2.1"](https://claude.ai/artifact/DXyJnufrHguPCCVWgeLGPh)): no code defect; 14
@@ -183,8 +185,12 @@ rather than copy it.
   round-trip writers (ADR 0021), and the loose material sheet and page (ADR 0020, ADR 0022). v0.2.1 is
   the UI polish pass from [`docs/ui/polish-v02.md`](../ui/polish-v02.md) (items 1–16, #205–#208) plus
   #194, #198–#201.
+- **Numbers (2026-12-01, after v0.9.0).** The next free ADR is **0048**, the next free
+  question **Q201** and the next milestone **M192**. ADRs 0041 to 0047 are Accepted (the
+  index in `docs/decisions/README.md`); M106 to M191 and Q114 to Q200 are the gap closure's.
+  The next bullet is the record up to 2026-11-27.
 - **Numbers (2026-11-04, after v0.5.0).** ADRs 0001–0027 and 0029–0040 are Accepted and 0028
-  is Rejected. The next free ADR is **0043**, the next free question **Q114** and the next
+  is Rejected. The next free ADR was then **0043**, the next free question **Q114** and the next
   milestone **M106** (2026-11-27; M101–M105 and Q110–Q113 are the proposed library expansion,
   `plan.md` "M101–M105", from the audit of 2026-11-27) (M70–M81 are done; Q72 "only above", Q73 "both, built-in by default").
   M82–M96 are planned (2026-11-11), ADR 0041 is reserved for M88 and Q74–Q84 belong to them

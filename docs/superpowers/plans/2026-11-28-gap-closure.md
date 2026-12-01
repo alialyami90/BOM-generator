@@ -3,6 +3,10 @@
 2026-11-28, by the lead. Base: `main` at `685f891` (v0.6.0 plus the unreleased M96 to M100,
 psa-devices 1.22.0).
 
+**Closed on 2026-12-01.** The must-do and "Next" items are merged and released in v0.9.0.
+What this list left open (L2 to L10, L12 and the actions only Ali can take) is carried into
+the [open-items list](2026-12-01-open-items.md), which is the one to follow now.
+
 This is the one list to follow. It folds four documents together:
 
 | Short name | Document | Items |
@@ -143,8 +147,9 @@ recommended option on all seven items in another session.
 - [x] Build M88 (`parts-network`), Q98 and Q99 (`device-research`, `library-parts`), Q101, Q106,
       Q107 and Q109. *Q101 (#446), M88 (#452), Q98 and Q99 as psa-devices 1.24.0 (#455), Q109
       (#459), Q106 and Q107 as psa-devices 1.25.0 (#462).*
-- [ ] Release v0.7.0 after all of it (Ali's answer). G1 is small and needs no decision, so it
-      can ride in v0.7.0 if Ali wants.
+- [x] Release v0.7.0 after all of it (Ali's answer). G1 is small and needs no decision, so it
+      can ride in v0.7.0 if Ali wants. *v0.7.0, v0.8.0 and v0.9.0 were released on
+      2026-11-29.*
 
 ### Step 1. Nothing stops the app or loses work
 
@@ -326,6 +331,8 @@ This step uses other agents than steps 1 and 2, so it can run beside them from t
 
 ### Actions only Ali can take
 
+*The open boxes are carried into the open-items list, sections 4 and 8.*
+
 - [ ] Answer D1 to D6 (section 3), or leave them on the recommendation.
 - [x] Say which items to start, and in what batches. *All of them, in this list's order
       (2026-11-28).*
@@ -365,7 +372,7 @@ cheap. In rough order of value.
 | N8 | **Done (#544, M163; ADR 0046 accepted by Ali on 2026-11-29).** New substation: the setup asks for the design basis; prefilled values are marked "Assumed"; a two-step dialog | W2, UI 34 (C1) | `ui-design`, `setup-design-basis` | D8 |
 | N9 | **Done (#542, M164).** One rack component and one key map for Panels board and Panel layout | UI 14 (decided) | `ui-design`, `panel-layout` | after G17 |
 | N10 | **Done (#541, M165).** Parts: the details strip opens only for the focused row; structural actions work with an unsaved draft | UI 17, UI 18 (C2) | `ui-design`, `parts-network` | before or with M88 |
-| N11 | **In work:** the rows of `parts-network`, `panel-detailing` and `panel-layout` are done (#485, #486, #488), with M133 (#498), the lead's Loose material rows (#501) and the panel editor's follow-ups (#503), M141 (#505), M143 (#507), the lead's shell rows (#508) and the library's (#511); and the last rows (#515, #523, #526 to #528): every row is done, the engine's own check messages with M162 (#534, ADR 0045 accepted by Ali on 2026-11-29). Sweep the internal names off the screens and bring the Checks table to G8's words | UI 11, UI 12 | each screen's owner | after G8 |
+| N11 | **Done:** the rows of `parts-network`, `panel-detailing` and `panel-layout` are done (#485, #486, #488), with M133 (#498), the lead's Loose material rows (#501) and the panel editor's follow-ups (#503), M141 (#505), M143 (#507), the lead's shell rows (#508) and the library's (#511); and the last rows (#515, #523, #526 to #528): every row is done, the engine's own check messages with M162 (#534, ADR 0045 accepted by Ali on 2026-11-29). Sweep the internal names off the screens and bring the Checks table to G8's words | UI 11, UI 12 | each screen's owner | after G8 |
 | N12 | **Done (#546, M167).** Device editor: `input_v_min`, `input_v_max`, `inrush_ms`, `tag_pattern`, `media`, `length_m`, `note` | W16, A4.5 | `library-parts` | G14 and the cable suggestions read these |
 | N13 | **Done (#511, M149).** A part added in the app or from a CSV starts as `draft` | W18, A4.5 | `library-parts` | D11 |
 | N14 | **Done (#495, M134; Q151 (a), Ali 2026-11-29).** The cable manager and serial cable come from a catalogue role, not from the library's file order | A2.8 (C2) | `parts-network` | a line in ADR 0017 |
@@ -380,7 +387,7 @@ cheap. In rough order of value.
 
 | # | Work | From | Needs |
 | --- | --- | --- | --- |
-| L1 | **In work:** rows done in #485, #486, #488, #500, #501, #505, #507, #508, #511, #519 and #520, #523 and #527: every row is done; the side bar of L1.8 waits for Ali (Q171). UI polish: text under 12 px, three delete-button styles, inline styles, drag feedback in words, repeated banners, the Help stub, selection against focus on the board, the logo and Spares icons, Settings order, truncated and doubled labels, the Preview "Mark" link, toasts over content | UI 35 to 46, less UI 39 | D7 for Help |
+| L1 | **Done, but for three rules still at 11.5 px (open-items R16):** rows done in #485, #486, #488, #500, #501, #505, #507, #508, #511, #519 and #520, #523 and #527: every row is done; the side bar of L1.8 waits for Ali (Q171). UI polish: text under 12 px, three delete-button styles, inline styles, drag feedback in words, repeated banners, the Help stub, selection against focus on the board, the logo and Spares icons, Settings order, truncated and doubled labels, the Preview "Mark" link, toasts over content | UI 35 to 46, less UI 39 | D7 for Help |
 | L2 | Remove or keep the three unused endpoints and three test-only helpers | A3.4 | after steps 1 and 2: a fix may want `panel_options` |
 | L3 | Time sync, serial ports and protocols on library parts, with checks on the clock, RTAC and gateway; protocol tags | W5, W6, W14 | D13, an ADR, research |
 | L4 | A project-wide Summary BOM and CSV | W9 | D14 |

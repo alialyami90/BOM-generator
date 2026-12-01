@@ -151,6 +151,14 @@ replaced entry "superseded by …".
   already: use plain `git add -A`, and compare `git rev-parse HEAD` with the remote after a push.
 - **Two git commands in two worktrees at once can fail on `refs/remotes/origin/main`** ("cannot
   lock ref"): both ran `git fetch`. Run the fetch again; nothing is lost.
+- **On Ali's PC, pull the main checkout before reading `docs/handoff/`.** On 2026-12-01 it
+  was 134 commits behind `origin/main`: the lead of 28 and 29 Nov worked in worktrees and
+  merged on GitHub, so the checkout's NEXT.md was three releases old and read as current.
+  `git pull --ff-only origin main`.
+- **A full test run can hang with no output while another session drives Edge and Excel on
+  the same PC** (2026-12-01: 23 minutes, 5 s of CPU, no child process; the cause was not
+  found). Run it as `python -u -m pytest -q -p no:cacheprovider -o faulthandler_timeout=240`,
+  so a hang names its test. The rerun passed in 9 min 25 s.
 
 ### PRs and GitHub
 

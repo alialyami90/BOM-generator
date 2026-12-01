@@ -2616,25 +2616,27 @@ gateway (recommended, built). (b) No level (`PSA1-RBX`). (c) L1 for the media co
 ADR 0038 starts the row at 1G MM; the shipped RMC41 is 100M. (a) Take it from the part's fibre
 port (`io/parts_edit.py`; recommended). (b) Keep 1G, set by hand.
 
-**Q110 — The DC main and its largest branch** (audit 2026-11-27, 2.2). *Open; nothing changed.*
+**Q110 — The DC main and its largest branch** (audit 2026-11-27, 2.2). *Open; (a) built (G15,
+M120, #465).*
 With the shipped library `psa3` and `ws` build with a 6 A main over a 6 A branch, and `dc_main`
 passes. (a) Warn in `dc_main` when a main is not above its largest branch; ratings unchanged
 (recommended). (b) Raise the main above the largest branch, as CINC is (ADR 0019 amendment; those
 two mains go to 10 A). (c) Leave it.
 
-**Q111 — MCB ratings to add to the shipped sets** (audit 2.7, M102). *Open; nothing changed.*
+**Q111 — MCB ratings to add to the shipped sets** (audit 2.7, M102). *Open; (a) built (G19,
+M103, #480).*
 Every set stops at 16 A, so a 13 A or 16 A socket cannot be built. (a) Only above 16 A: 20, 25
 and 32 A, and 40 and 63 A where the family has them; nothing sized today changes (recommended).
 (b) The full series, 3, 4 and 13 A too; the 6 A branches set by inrush drop to 3 A. (c) None.
 
-**Q112 — Alternatives for a new device-db record** (audit 4.3, M102, M104). *Open; nothing
-changed.* The database asks for two other brands with three tiers each on every record. (a) A new
-record may have none, one or two brands, and a tier only where a distinct part exists; the rule
+**Q112 — Alternatives for a new device-db record** (audit 4.3, M102, M104). *Open; (a)
+followed by M102 to M105.* The database asks for two other brands with three tiers each on
+every record. (a) A new record may have none, one or two brands, and a tier only where a distinct part exists; the rule
 stays for the example's parts (recommended). (b) Keep the rule for every record. (c) No
 alternatives on new records.
 
-**Q113 — Makes for the new device classes** (M104). *Open; nothing changed.* (a) The makes the
-library already has, another only where none of them builds the device; Ali strikes or adds makes
+**Q113 — Makes for the new device classes** (M104). *Open; (a) followed (M104, M105, #504).*
+(a) The makes the library already has, another only where none of them builds the device; Ali strikes or adds makes
 in the M104 table first (recommended). (b) Ali gives the approved vendor list first. (c) The
 researcher's choice.
 
